@@ -22,13 +22,14 @@ Status legend: ✅ done · 🚧 active · ⬜ next / planned · 🔮 post-1.0
 | 4 — Async Operations & Error Handling | v0.4.0 | ✅ done | [history](docs/history/phase-4-async-compensation.md) |
 | 4b — Action Sequence Grammar | v0.4.0 | ✅ done | [history](docs/history/phase-4b-action-sequence-grammar.md) |
 | 5 — YAML DSL & Component System | v0.5.0 | ✅ done | [history](docs/history/phase-5-yaml-dsl.md) |
+| 5b — Pre-Release Simplification | v0.5.x | ⬜ next | [phase 5b](docs/roadmap/phase-5b-pre-release-simplification.md) |
 | 6 — Integration, Polish & Release Prep | v0.6.0 → v1.0.0 | ⬜ planned | [phase 6](docs/roadmap/phase-6-integration-release.md) |
 | Contracting sample application | alongside Phase 6 | ⬜ planned | [sample](docs/roadmap/contracting-sample.md) · [design](docs/design/contracting-sample.md) |
 | Post-1.0 — Additive & Breaking themes | 1.x / 2.x | 🔮 future | [below](#post-10--additive-themes-1x-line) |
 
 ## Document Map
 
-- **[docs/roadmap/](docs/roadmap/)** — one file per **remaining** phase (6), plus the contracting sample's track, which runs alongside Phase 6. A phase moves to `docs/history/` when it ships.
+- **[docs/roadmap/](docs/roadmap/)** — one file per **remaining** phase (5b, 6), plus the contracting sample's track, which runs alongside Phase 6. A phase moves to `docs/history/` when it ships.
 - **[docs/history/](docs/history/)** — one file per **shipped** phase (1, 2, 2.5, 2.6, 3, 4, 4b, 5), verbatim, nothing compressed.
 - **[docs/design/](docs/design/)** - design notes for individual changes large enough to want one before they become a plan. Written against the model at the time; reconciled into `requirements.md` when the change lands.
 - **[docs/project-baseline.md](docs/project-baseline.md)** — Java baseline, dependency versions, release cadence.
@@ -57,14 +58,14 @@ The first stable release. Semantic versioning applies from this point on.
 
 **1.0 contract summary:**
 - Programmatic and YAML DSLs at parity.
-- Core abstractions: `StateMachine`, `State`, `Transition`, `Action` (imperative "step" and declarative "operation" forms, nestable, with type-safe context mapping via `ContextMapper<P, N>`), `Context`, `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
+- Core abstractions: `StateMachine`, `State`, `Transition`, actions (a `Step` - a leaf Java body - an operation and a choice, declared in place or registered, with type-safe call-site mapping via `ContextMapper<P, N>`), `Context`, `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
 - Paired `StateResolver<T>` + `StateApplier<T>` (class / lambda / SpEL forms).
 - Condition Descriptor grammar (reference, class, predicate, expression).
 - Multi-branch conditional operations.
 - LIFO compensation engine with exception-specific routing.
-- Forked members (`fork(...)`), fire-and-forget, on a configurable per-state-machine executor.
-- Spring auto-configuration (optional) + manual wiring via `ComponentRegistry`.
-- `MetricsCollector` SPI hook (no shipped backend integration).
+- Loops (`repeatWhile`) on any declared action.
+- A transition's async tail, fire-and-forget once the transition succeeded, on a per-state-machine executor.
+- Java component libraries through `include(...)`; an optional Spring starter.
 
 ---
 
@@ -88,7 +89,7 @@ Ordering between themes will depend on demand. None of these should require brea
   - [ ] Efficient change detection algorithms.
 
 ### Observability Integration
-- [ ] Micrometer 1.12.x integration (first-party `MetricsCollector` implementation).
+- [ ] Micrometer listeners: an optional module built on the transition and action listeners, the first 1.x addition. There is no `MetricsCollector` SPI.
 - [ ] OpenTelemetry 1.32.x tracing (span creation, context propagation, sampling).
 - [ ] Structured logging with MDC and correlation IDs.
 - [ ] Health-check framework (state machine, triggers, thread pools, dependencies).
@@ -99,6 +100,7 @@ Ordering between themes will depend on demand. None of these should require brea
 - [ ] **CDI / Weld SE 5.1.x** integration: `TransfluxExtension`, bean definitions, Jakarta EE compatibility.
 - [ ] **Dagger 2.48.x** integration: compile-time components, annotation processing, multibinding.
 - [ ] Framework-agnostic `DIContainer` abstraction with adapters.
+- [ ] **Bean autodiscovery** (possible; to be explored again): beans implementing `Step` or `Condition` registered on a state machine without being listed, and library beans attached to every machine of a matching entity type. Open ends: which machine a bean goes to, how its context type is declared, what its id is. 1.0 lists components explicitly, through the DSL, a YAML document or `include(...)`.
 - [ ] Specs for each integration; cross-framework benchmark / parity checks.
 
 ### Testing Framework (separate artifact)
@@ -120,6 +122,15 @@ Ordering between themes will depend on demand. None of these should require brea
 - [ ] Circuit breaker pattern.
 - [ ] Rate limiting.
 - [ ] Graceful degradation strategies.
+
+### Flow Control
+- [ ] **Async / await**: parallel sub-operations inside a flow, joined at the end of their block, with timeouts, error handling and rollbacks. 1.0 detaches work only as a transition's tail.
+- [ ] **Deferred tails on operations**: an operation contributes tail work which starts at the end of the transition, once it can't fail any more, so a reusable operation or a branch of a choice carries async work of its own. Not a form of parallelism.
+- [ ] **Concurrency rework**: configurable rejection policies, thread pools, one-off virtual threads. 1.0 has no policy: async work the executor can't take runs on the submitting thread.
+- [ ] **A `when:` guard**: run an operation (or any member) only if a condition holds, without a single-branch choice around it.
+
+### Self-Description
+- [ ] The machine describes itself: its states, transitions (with every state one may leave), triggers and action tree as one read-only model, for debugging, auditing, diagrams and startup checks. 1.0 has no catalog of any of them.
 
 ### Advanced DSL Features
 - [ ] YAML anchors / aliases support.
