@@ -724,7 +724,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     private void registerConditionExpression(String id, String expression) {
-        SpelConditionEvaluator.validate(expression);
+        SpelGate.validate(expression);
         ConditionRegistration<T> existing = conditionRegistrations.get(id);
         if (existing != null && existing.expression != null && existing.expression.equals(expression)) {
             return;
@@ -1991,7 +1991,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
         Loggers.BUILD_LIFECYCLE.debug("Populating registries and binding components");
         listenerBinder = new ListenerRegistrations<>(this);
-        conditionEvaluator = new SpelConditionEvaluator(effectiveClassLoader());
+        conditionEvaluator = SpelGate.evaluatorForBuild(effectiveClassLoader());
         visitActionDefs(actionDef -> {
             ((ActionDefImpl) actionDef).setListenerBinder(listenerBinder);
             ((ActionDefImpl) actionDef).setConditionEvaluator(conditionEvaluator);

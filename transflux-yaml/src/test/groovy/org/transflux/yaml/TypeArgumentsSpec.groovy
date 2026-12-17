@@ -35,14 +35,18 @@ class TypeArgumentsSpec extends Specification {
         TypeArguments.mismatch(type, Action, superOf(Order), exactly(Billing)) == problem
 
         where:
-        type              | verdict                                 || problem
-        DirectStep        | 'accepted'                              || null
-        InheritedStep     | 'accepted through its superclass'       || null
-        TraitStep         | 'accepted: its entity is a supertype'   || null
-        RawGenericStep    | 'left to the runtime check'             || null
-        SubtypeStep       | 'refused: its entity is a subtype'      || "class ${SubtypeStep.name} declares Action's T as ${SpecialOrder.name}, where this position needs ${Order.name} or a supertype of it"
-        WrongContextStep  | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
-        ObjectContextStep | 'refused: a context is invariant'       || "class ${ObjectContextStep.name} declares Action's C as java.lang.Object, where this position needs ${Billing.name}"
+        type               | verdict                                 || problem
+        DirectStep         | 'accepted'                              || null
+        InheritedStep      | 'accepted through its superclass'       || null
+        TraitStep          | 'accepted: its entity is a supertype'   || null
+        InterfaceStep      | 'accepted through an interface'         || null
+        DeepStep           | 'accepted through two generic levels'   || null
+        RawGenericStep     | 'left to the runtime check'             || null
+        SubtypeStep        | 'refused: its entity is a subtype'      || "class ${SubtypeStep.name} declares Action's T as ${SpecialOrder.name}, where this position needs ${Order.name} or a supertype of it"
+        WrongContextStep   | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        ObjectContextStep  | 'refused: a context is invariant'       || "class ${ObjectContextStep.name} declares Action's C as java.lang.Object, where this position needs ${Billing.name}"
+        WrongInterfaceStep | 'refused through an interface'          || "class ${WrongInterfaceStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        DeepWrongStep      | 'refused through two generic levels'    || "class ${DeepWrongStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
     }
 
     def 'a parameterized argument is checked by its raw class'() {
@@ -101,6 +105,35 @@ class TypeArgumentsSpec extends Specification {
 
     static class InheritedStep extends BaseStep<Billing> {
         void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        }
+    }
+
+    static interface BillingStep extends Action<Order, Billing> {
+    }
+
+    static class InterfaceStep implements BillingStep {
+        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        }
+    }
+
+    static interface ShippingStep extends Action<Order, Shipping> {
+    }
+
+    static class WrongInterfaceStep implements ShippingStep {
+        void execute(Order entity, Shipping context, ExecutingTransition<Order, Shipping> transition) {
+        }
+    }
+
+    static abstract class RenamingStep<X> extends BaseStep<X> {
+    }
+
+    static class DeepStep extends RenamingStep<Billing> {
+        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        }
+    }
+
+    static class DeepWrongStep extends RenamingStep<Shipping> {
+        void execute(Order entity, Shipping context, ExecutingTransition<Order, Shipping> transition) {
         }
     }
 

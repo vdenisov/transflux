@@ -19,7 +19,6 @@
 package org.transflux.core.impl;
 
 import org.slf4j.Logger;
-import org.springframework.expression.Expression;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.transition.Transition;
 
@@ -136,8 +135,6 @@ record BoundCondition<T, C>(String id, Condition<? super T, C> condition) {
      */
     static <T, C> BoundCondition<T, C> fromExpression(String id, String expression, SpelConditionEvaluator evaluator) {
         requireNotNull(evaluator, "Condition evaluator");
-        Expression parsed = SpelConditionEvaluator.parse(expression);
-        Condition<T, C> condition = (entity, ctx, transition) -> evaluator.evaluate(parsed, entity, ctx, transition);
-        return new BoundCondition<>(id, condition);
+        return new BoundCondition<>(id, evaluator.condition(expression));
     }
 }

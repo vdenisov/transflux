@@ -1547,7 +1547,7 @@ stateMachine:
 
 ### 3.9 Expression Language Support
 
-Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:` or `mapTo:`.
+Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:` or `mapTo:`, and wherever the Java DSL takes an expression string. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
 
 **In a condition, the entity is the evaluation root**, so its properties are written bare: `status == 'READY'`, not `entity.status`. Everything else is a named variable: `#context` (the firing context, possibly `null`), `#transition` (the read-only `Transition`), and `#entity` — the root again under a name, for the one thing a bare property cannot say, which is passing the whole entity to a method: `@validationService.validate(#entity)`. The other positions bind what their Java counterpart is handed, and nothing more:
 

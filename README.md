@@ -23,7 +23,7 @@ The project is in active design and the public API is unstable. **No releases ar
 - Coverage report, per module: `transflux-core/target/site/jacoco/index.html` and `transflux-yaml/target/site/jacoco/index.html`
 
 ## YAML Definitions
-The YAML DSL lives in its own module, `org.transflux:transflux-yaml`, which depends on `transflux-core` (nothing is published before 1.0, so for now it is built from this repository). The only dependency it adds on top of the core module's is SnakeYAML.
+The YAML DSL lives in its own module, `org.transflux:transflux-yaml`, which depends on `transflux-core` (nothing is published before 1.0, so for now it is built from this repository). It adds SnakeYAML, and `spring-expression`, which the core module declares optional: a Java host needs it only for a definition which writes an expression, and one which does without it is refused where the expression is declared.
 
 A loader reads a root document and everything it imports through a `DefinitionSource`, and returns a definition that is not built yet - the host can complete it in Java before `build()`:
 
@@ -59,7 +59,7 @@ The schema is for autocomplete and early feedback only; the loader is the valida
 - `org.transflux.core.logging` — the shipped logging listeners: `ExecutionLogging` configures and creates them, and `StateMachineDef.withExecutionLogging(...)` attaches all three.
 - `org.transflux.yaml` (module `transflux-yaml`) — the loader: `YamlDefinitionLoader` reads a YAML definition through a `DefinitionSource` into a `StateMachineDef`, and reports a document it refuses as a `DefinitionLoadException` naming the identifier, line, column and enclosing declarations.
 - `org.transflux.yaml.source` (module `transflux-yaml`) — where definition documents come from: the `DefinitionSource` SPI and its `DefinitionResource`, plus `ClasspathDefinitionSource`, `FileSystemDefinitionSource` (with its `SymlinkPolicy`) and `CompositeDefinitionSource`, which asks an ordered list of sources — only those declaring the identifier's prefix, or all of them when it has none.
-- `org.transflux.core.impl` — framework-internal implementations: every `*Impl` — including `StateMachineImpl`, the handle a host holds, and the `StateMachineSnapshot` it hands out per call, which is what `StateMachine.replaceDefinition(...)` swaps — the `Registry` / `Component` lookup machinery, the bound-record / action-ref / mapper-ref infrastructure, the SpEL evaluation utilities (`ConditionResolver`, `SpelConditionEvaluator`, `ExpressionIdDerivation`), the runtime-internal `ExecutingTransitionImpl` and `TransitionImpl`, the `Loggers` holder declaring the logger tree, and the shared utilities (`ValidationUtils`, `ThrowingUtils`). User code should not depend on this package directly.
+- `org.transflux.core.impl` — framework-internal implementations: every `*Impl` — including `StateMachineImpl`, the handle a host holds, and the `StateMachineSnapshot` it hands out per call, which is what `StateMachine.replaceDefinition(...)` swaps — the `Registry` / `Component` lookup machinery, the bound-record / action-ref / mapper-ref infrastructure, the SpEL evaluation utilities (`ConditionResolver`, `SpelGate`, `SpelConditionEvaluator`, `ExpressionIdDerivation`), the runtime-internal `ExecutingTransitionImpl` and `TransitionImpl`, the `Loggers` holder declaring the logger tree, and the shared utilities (`ValidationUtils`, `ThrowingUtils`). User code should not depend on this package directly.
 
 ## Logging
 

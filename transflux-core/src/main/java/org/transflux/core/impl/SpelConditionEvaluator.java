@@ -25,6 +25,7 @@ import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.expression.spel.support.StandardTypeLocator;
 import org.transflux.core.exception.TransfluxValidationException;
+import org.transflux.core.condition.Condition;
 import org.transflux.core.transition.Transition;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -57,6 +58,37 @@ final class SpelConditionEvaluator {
         prototype.getMethodResolvers();
         prototype.getIndexAccessors();
         prototype.getTypeConverter();
+    }
+
+    /**
+     * Parses a condition expression into a condition which evaluates it through this evaluator.
+     *
+     * @param expression the SpEL expression text
+     * @param <T> the entity type
+     * @param <C> the context type
+     *
+     * @return the condition
+     *
+     * @throws TransfluxValidationException if the expression is blank or cannot be parsed
+     */
+    <T, C> Condition<T, C> condition(String expression) {
+        Expression parsed = parse(expression);
+        return (entity, context, transition) -> evaluate(parsed, entity, context, transition);
+    }
+
+    /**
+     * Parses an event-filter expression into a filter which evaluates it through this evaluator.
+     *
+     * @param expression the SpEL expression text
+     * @param <T> the entity type
+     *
+     * @return the filter
+     *
+     * @throws TransfluxValidationException if the expression is blank or cannot be parsed
+     */
+    <T> EventFilter<T> eventFilter(String expression) {
+        Expression parsed = parse(expression);
+        return (eventData, entity, context) -> evaluateEventFilter(parsed, entity, eventData, context);
     }
 
     /**

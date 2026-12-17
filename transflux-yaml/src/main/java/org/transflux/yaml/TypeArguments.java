@@ -18,11 +18,12 @@
 
 package org.transflux.yaml;
 
-import org.apache.commons.lang3.reflect.TypeUtils;
-
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -69,7 +70,7 @@ final class TypeArguments {
             throw new IllegalArgumentException(position.getName() + " takes " + parameters.length
                 + " type arguments, " + expected.length + " expected");
         }
-        Map<TypeVariable<?>, Type> arguments = TypeUtils.getTypeArguments(type, position);
+        Map<TypeVariable<?>, Type> arguments = typeArguments(type, position, Map.of());
         for (int i = 0; i < parameters.length; i++) {
             if (expected[i] == null) {
                 continue;
@@ -106,6 +107,53 @@ final class TypeArguments {
     @SuppressWarnings("unchecked")
     static <X> X overObjects(Object typed) {
         return (X) typed;
+    }
+
+    /**
+     * Walks {@code current}'s supertypes up to {@code position}, substituting what each level binds.
+     *
+     * @param current the class, or a parameterized supertype, being walked
+     * @param position the generic interface whose type arguments are wanted
+     * @param bound what the level below bound {@code current}'s type variables to
+     *
+     * @return {@code position}'s type parameters mapped to what {@code current} binds them to - a
+     *         parameter left unbound is absent - or {@code null} when {@code current} does not reach it
+     */
+    private static Map<TypeVariable<?>, Type> typeArguments(Type current, Class<?> position,
+                                                            Map<TypeVariable<?>, Type> bound) {
+        Map<TypeVariable<?>, Type> here = new HashMap<>();
+        Class<?> raw;
+        if (current instanceof ParameterizedType parameterized) {
+            raw = (Class<?>) parameterized.getRawType();
+            TypeVariable<?>[] variables = raw.getTypeParameters();
+            Type[] arguments = parameterized.getActualTypeArguments();
+            for (int i = 0; i < variables.length; i++) {
+                Type argument = arguments[i];
+                here.put(variables[i], argument instanceof TypeVariable<?> variable && bound.containsKey(variable)
+                    ? bound.get(variable) : argument);
+            }
+        } else if (current instanceof Class<?> type) {
+            raw = type;
+        } else {
+            return null;
+        }
+        if (raw == position) {
+            return here;
+        }
+        if (!position.isAssignableFrom(raw)) {
+            return null;
+        }
+        List<Type> supertypes = new ArrayList<>(List.of(raw.getGenericInterfaces()));
+        if (raw.getGenericSuperclass() != null) {
+            supertypes.add(raw.getGenericSuperclass());
+        }
+        for (Type supertype : supertypes) {
+            Map<TypeVariable<?>, Type> found = typeArguments(supertype, position, here);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     private static Class<?> declaredClass(Type argument) {

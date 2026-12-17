@@ -564,7 +564,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | C7: remove `executeTransition`, no-arg `defineStateMachine()` / `forEntityType` | S | - | done |
-| 2 | A3: drop `commons-lang3`; `spring-expression` optional in core, with a no-Spring spec | M | - | ready |
+| 2 | A3: drop `commons-lang3`; `spring-expression` optional in core, with a no-Spring spec | M | - | done |
 | 3 | A2: `ConditionDescriptor` (and `Preconditions`, if possible) out of the public packages | S | - | ready |
 | 4 | C3: names and descriptions removed everywhere; schema and corpus follow | M | - | ready |
 | 6 | C6: definition sources trimmed | S | - | ready |
