@@ -49,7 +49,7 @@ class StateMachineSectionSpec extends Specification {
         sm.version == '1.0.0'
         result.success
         order.state == 'b'
-        TRAIL == ['state:EXIT:a', 'transition:COMPLETE']
+        TRAIL == ['transition:COMPLETE', 'state:EXIT:a']
 
         cleanup:
         sm?.close()
@@ -212,7 +212,7 @@ class StateMachineSectionSpec extends Specification {
         sm.entity(new Order()).transitionTo('b')
 
         then:
-        TRAIL == ['transition:START', 'state:EXIT:a', 'transition:COMPLETE', 'state:ENTRY:b']
+        TRAIL == ['transition:START', 'transition:COMPLETE', 'state:EXIT:a', 'state:ENTRY:b']
 
         cleanup:
         sm?.close()

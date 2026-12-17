@@ -62,10 +62,10 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         then:
         capture.messages() == [
             'Transition started, transitionId=t, source=s1, target=s2, firedBy=null',
-            'State exited, stateId=s1, transitionId=t',
             'Action started, path=work, kind=STEP',
             'Action completed, path=work',
             'Transition completed, transitionId=t, executedPath=[work]',
+            'State exited, stateId=s1, transitionId=t',
             'State entered, stateId=s2, transitionId=t'
         ]
     }

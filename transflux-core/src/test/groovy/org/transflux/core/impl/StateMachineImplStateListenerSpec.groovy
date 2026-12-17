@@ -63,7 +63,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         log == ['exit-s1', 'entry-s2']
     }
 
-    def 'the exit hook runs before the operation and the entry hook after it'() {
+    def 'both hooks run after the operation'() {
         given:
         def log = []
         def entity = new Entity('s1')
@@ -77,10 +77,10 @@ class StateMachineImplStateListenerSpec extends Specification {
         sm.entity(entity).transitionTo('s2')
 
         then:
-        log == ['exit', 'operation', 'entry']
+        log == ['operation', 'exit', 'entry']
     }
 
-    def 'the exit hook sees the pre-transition state and the entry hook the committed one'() {
+    def 'both hooks see the committed state'() {
         given:
         def seen = [:]
         def entity = new Entity('s1')
@@ -95,7 +95,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         sm.entity(entity).transitionTo('s2')
 
         then:
-        seen.exit == 's1'
+        seen.exit == 's2'
         seen.entry == 's2'
     }
 
@@ -162,7 +162,7 @@ class StateMachineImplStateListenerSpec extends Specification {
     }
 
     @Unroll
-    def 'a transition that fails at #stage leaves the exit hook fired and the entry hook silent'() {
+    def 'a transition that fails at #stage notifies neither hook'() {
         given:
         def log = []
         def entity = new Entity('s1')
@@ -177,7 +177,7 @@ class StateMachineImplStateListenerSpec extends Specification {
 
         then:
         !result.success
-        log == ['exit']
+        log.isEmpty()
         entity.state == 's1'
 
         where:
@@ -289,6 +289,26 @@ class StateMachineImplStateListenerSpec extends Specification {
         stepRuns.isEmpty()
         failures.size() == 1
         dispatchable == [false]
+    }
+
+    def 'a transition whose state applier throws notifies neither hook'() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
+           .withStateApplier({ e, s -> throw new IllegalStateException('boom') } as StateApplier<Entity>)
+           .state('s1', { st -> st.onExit('leave', recorder(log, 'exit')) })
+           .transition('t', 's1', 's2', {})
+           .state('s2', { st -> st.onEntry('enter', recorder(log, 'entry')) })
+        def sm = smd.build()
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
+
+        then:
+        !result.success
+        log.isEmpty()
     }
 
     def 'the entry hook fires even when no state applier is configured'() {

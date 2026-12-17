@@ -524,8 +524,8 @@ class StateMachineImplActionListenerSpec extends Specification {
         sm.entity(entity).transitionTo('s2')
 
         then:
-        log == ['transition-start', 'state-exit', 'action-start', 'body', 'action-complete',
-                'transition-complete', 'state-entry']
+        log == ['transition-start', 'action-start', 'body', 'action-complete',
+                'transition-complete', 'state-exit', 'state-entry']
     }
 
     def "an action listener id colliding with a state listener id is rejected at build"() {

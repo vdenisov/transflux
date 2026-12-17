@@ -25,7 +25,6 @@ import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.AsyncRejectionPolicy;
-import org.transflux.core.action.Compensation;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.action.Action;
@@ -615,19 +614,15 @@ class StateMachineSnapshot<T> {
         }
     }
 
-    private <C> void notifyStateExit(BoundTransition<T, C> transition, T entity, C context) {
+    private <C> void notifyStateChange(BoundTransition<T, C> transition, T entity, C context) {
         notifyStateListeners(transition.sourceStateId(), StatePhase.EXIT, transition, entity, context);
-    }
-
-    private <C> void notifyStateEntry(BoundTransition<T, C> transition, T entity, C context) {
         notifyStateListeners(transition.targetStateId(), StatePhase.ENTRY, transition, entity, context);
     }
 
     /**
      * Notifies one state's listeners, in order, isolating each from the others and from the
-     * transition. A listener that throws is logged and skipped: listeners observe, and neither
-     * hook is positioned where failing the transition would be honest — the exit hook runs before
-     * any step could be compensated, the entry hook after the state has been committed.
+     * transition. A listener that throws is logged and skipped: listeners observe, and both hooks
+     * run after the state has been committed, where failing the transition would not be honest.
      */
     private <C> void notifyStateListeners(String stateId, StatePhase phase,
                                           BoundTransition<T, C> transition, T entity, C context) {
@@ -1013,7 +1008,6 @@ class StateMachineSnapshot<T> {
 
             started = true;
             notifyTransitionListeners(transition, TransitionPhase.START, entity, context, firingTrigger, null);
-            notifyStateExit(transition, entity, context);
 
             BoundAction<T, C> body = transition.boundAction();
             if (body != null) {
@@ -1050,7 +1044,7 @@ class StateMachineSnapshot<T> {
 
             notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
                                       firingTrigger, succeeded);
-            notifyStateEntry(transition, entity, context);
+            notifyStateChange(transition, entity, context);
 
             return succeeded;
 

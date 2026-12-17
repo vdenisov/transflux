@@ -27,12 +27,11 @@ package org.transflux.core.state;
  * each hook the state's own listeners run first, in declaration order, followed by the global
  * listeners, also in declaration order.
  *
- * <p><b>When the hooks fire.</b> The exit hook fires on the source state once the transition's
- * pre-conditions have passed, before its operation runs. The entry hook fires on the target state
- * after the post-conditions have passed and the {@link StateApplier} has committed the new state.
- * Two consequences follow: a transition rejected by a pre-condition notifies neither hook, and an
- * exit notification does <b>not</b> mean the transition went on to succeed — a later failure
- * leaves the exit hook fired and the entry hook silent.
+ * <p><b>When the hooks fire.</b> Both fire once the transition has succeeded: after the
+ * {@link StateApplier} has committed the new state and the transition's complete hook has been
+ * notified, the exit hook on the source state, then the entry hook on the target state. A
+ * transition that is rejected or fails notifies neither. An exit listener therefore sees the
+ * entity as the applier left it; {@link StateChange#state()} names the state left.
  *
  * <p><b>Listeners observe; they do not gate.</b> An exception thrown out of
  * {@link #onState} is caught and logged, and never reaches the caller: it does not fail the

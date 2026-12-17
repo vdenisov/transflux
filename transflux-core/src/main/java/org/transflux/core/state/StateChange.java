@@ -31,9 +31,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * particular state — tell one notification from another.
  *
  * <p>The transition is the read-only {@link Transition} view rather than the dispatching handle an
- * action receives: a listener runs either before the operation has started or after the transition
- * has already been committed, so work it dispatched would produce side effects whose compensations
- * could never be executed.
+ * action receives: a listener runs after the transition has been committed, so work it dispatched
+ * would produce side effects whose compensations could never be executed.
  *
  * @param phase whether the state is being entered or left
  * @param state the state being entered or left

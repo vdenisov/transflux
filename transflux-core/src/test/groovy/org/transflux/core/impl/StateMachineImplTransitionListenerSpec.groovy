@@ -175,7 +175,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         sm.entity(entity).transitionTo('s2')
 
         then:
-        log == ['transition-start', 'state-exit', 'operation', 'transition-complete', 'state-entry']
+        log == ['transition-start', 'operation', 'transition-complete', 'state-exit', 'state-entry']
     }
 
     def 'the completion payload carries the very result the caller receives'() {

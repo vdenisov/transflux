@@ -490,10 +490,10 @@ class JavaDslSurfaceSpec extends Specification {
         expect: 'each attachment that fires delivered - a dropped one changes the sequence, not just its length'
         // The error hooks never fire on this success path; the build resolving their by-id references is their proof.
         JavaDslSurface.listenerRegistrationShapes() ==
-            ('START,typed-transition-cfg,any,EXIT,exit-audit,START,untyped-action,recording,COMPLETE,scoped-action-instance,'
+            ('START,typed-transition-cfg,any,START,untyped-action,recording,COMPLETE,scoped-action-instance,'
                 + 'typed-action-cfg,untyped-action,untyped-action,recording,typed-action-cfg,'
                 + 'typed-action-cfg,untyped-action,untyped-action,recording,typed-action-cfg,'
-                + 'COMPLETE,scoped-transition-instance,any,ENTRY')
+                + 'COMPLETE,scoped-transition-instance,any,EXIT,exit-audit,ENTRY')
     }
 
     def 'a component factory is a lambda, and may delegate to the reflective default'() {

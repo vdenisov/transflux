@@ -124,9 +124,9 @@ public interface StateDef<T> {
     /**
      * Attaches a listener notified when an entity leaves this state.
      *
-     * <p>Exit listeners fire once the transition's pre-conditions have passed and before its
-     * operation runs, so a notification does <b>not</b> imply the transition went on to succeed.
-     * They run in declaration order, ahead of any listener registered through
+     * <p>Exit listeners fire only for a transition that succeeded, once the new state is applied
+     * and just before the target state's entry listeners. They run in declaration order, ahead of
+     * any listener registered through
      * {@link org.transflux.core.StateMachineDef#onAnyStateExit(String, StateListener)}.
      *
      * @param listenerId the listener id, unique among all state listeners on this state machine

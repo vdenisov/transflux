@@ -30,6 +30,6 @@ public enum StatePhase {
     /** The entity is entering the state, and the transition has already been committed. */
     ENTRY,
 
-    /** The entity is leaving the state, and the transition has not yet run its operation. */
+    /** The entity is leaving the state, and the transition has already been committed. */
     EXIT
 }
