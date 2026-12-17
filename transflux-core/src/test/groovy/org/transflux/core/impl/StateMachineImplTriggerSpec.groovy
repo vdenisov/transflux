@@ -57,7 +57,7 @@ class StateMachineImplTriggerSpec extends Specification {
         def sm = build(op, applied, { t -> t.addManualTrigger('go') })
 
         when:
-        def result = sm.entity(new Entity('s1')).fire('go')
+        def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
         result.success
@@ -77,7 +77,7 @@ class StateMachineImplTriggerSpec extends Specification {
                 .preCondition('trig-pre', { e -> order.add('trig-pre'); true } as Predicate) }) })
 
         when:
-        def result = sm.entity(new Entity('s1')).fire('go')
+        def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
         result.success
@@ -93,7 +93,7 @@ class StateMachineImplTriggerSpec extends Specification {
             .preCondition('trig-fail', { e -> false } as Predicate) }) })
 
         when:
-        def result = sm.entity(new Entity('s1')).fire('go')
+        def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
         result.isFailure()
@@ -110,8 +110,8 @@ class StateMachineImplTriggerSpec extends Specification {
             .preCondition('trig-fail', { e -> false } as Predicate) }) })
 
         expect:
-        !sm.entity(new Entity('s1')).fire('go').success
-        sm.entity(new Entity('s1')).transitionTo('s2').success
+        !sm.entity(new Entity('s1')).fire('go', new TestContext()).success
+        sm.entity(new Entity('s1')).transitionTo('s2', new TestContext()).success
     }
 
     def 'firing from the wrong source state is rejected'() {
@@ -121,7 +121,7 @@ class StateMachineImplTriggerSpec extends Specification {
         def sm = build(op, applied, { t -> t.addManualTrigger('go') })
 
         when:
-        sm.entity(new Entity('s2')).fire('go')
+        sm.entity(new Entity('s2')).fire('go', new TestContext())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -168,8 +168,8 @@ class StateMachineImplTriggerSpec extends Specification {
 
         expect:
         sm.getTriggers().size() == 2
-        sm.entity(new Entity('s1')).fire('open').success
-        !sm.entity(new Entity('s1')).fire('gated').success
+        sm.entity(new Entity('s1')).fire('open', new TestContext()).success
+        !sm.entity(new Entity('s1')).fire('gated', new TestContext()).success
     }
 
     def 'a triggerless transition is absent from the catalog but still fireable via transitionTo'() {
@@ -180,7 +180,7 @@ class StateMachineImplTriggerSpec extends Specification {
 
         expect:
         sm.getTriggers().isEmpty()
-        sm.entity(new Entity('s1')).transitionTo('s2').success
+        sm.entity(new Entity('s1')).transitionTo('s2', new TestContext()).success
 
         when:
         sm.getTrigger('go')

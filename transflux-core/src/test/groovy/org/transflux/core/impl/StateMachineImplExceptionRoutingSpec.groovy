@@ -140,7 +140,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -159,7 +159,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['ran', '-runtime']
@@ -177,7 +177,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['ran', '-first']
@@ -197,7 +197,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['ran', '-retry']
@@ -217,7 +217,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['ran', '-blacklist']
@@ -236,7 +236,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         })
 
         when:
-        sm.entity(new Entity('s1')).transitionTo('s2')
+        sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
 
         then: 'reading a DeclinedException-only member proves the narrowing'
         seen == [true]
@@ -256,7 +256,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the transition still reports the failure that actually ended it'
         result.error instanceof TimeoutException
@@ -275,7 +275,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['ran', '-fallback']
@@ -293,7 +293,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'one action, one compensation - the path carries s1 once'
         result.compensatedPath*.toString() == ['s1']
@@ -312,7 +312,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the route still wins - withCompensation sets a property, it does not queue a hook'
         entity.trail == ['ran', '-timeout']
@@ -330,7 +330,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 's1 ran, so it is on the executed path, but nothing answered for this failure'
         result.executedPath*.toString() == ['op', 'op/s1', 'op/s2']
@@ -350,7 +350,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['dynamic', 'ran', '-routed']
@@ -368,7 +368,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'a route that did not match has said nothing, so it does not veto the class rollback'
         result.compensatedPath*.toString() == ['op/s1']
@@ -388,7 +388,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the fallback answers every failure, so the hook is never needed'
         entity.trail == ['dynamic', 'ran', '-fallback']
@@ -406,7 +406,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'nothing in the chain answers for this failure'
         result.compensatedPath.isEmpty()
@@ -425,7 +425,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 's1 threw nothing, yet routes against s2 failure'
         entity.trail == ['quiet', 'ran', '-s1-timeout']
@@ -445,7 +445,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        sm.entity(entity).transitionTo('s2')
+        sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         entity.trail == ['quiet', '-post']
@@ -485,7 +485,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'container compensation stays additive, and unwinds after its members'
         result.compensatedPath*.toString() == ['op/s1', 'op']

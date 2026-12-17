@@ -665,10 +665,10 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
     }
 
     /**
-     * Names a context by type for a trace line. {@code null} is a legitimate context - an
+     * Names a context by type for a trace line or message. {@code null} is a legitimate context - an
      * {@code Object.class} component dispatched from a {@code Void.class} caller receives one.
      */
-    private static String describeType(Object value) {
+    static String describeType(Object value) {
         return value == null ? "null" : value.getClass().getName();
     }
 

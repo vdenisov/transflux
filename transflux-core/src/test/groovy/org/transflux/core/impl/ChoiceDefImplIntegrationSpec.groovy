@@ -128,7 +128,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.priority = 12
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -162,7 +162,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.priority = 9
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -195,7 +195,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'VIP'
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -219,7 +219,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -243,7 +243,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -266,7 +266,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -290,7 +290,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -315,7 +315,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -344,7 +344,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -368,7 +368,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -431,7 +431,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -458,7 +458,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -597,7 +597,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'VIP'
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'each choice pushed its own id, so the leaf reports at full depth'
         result.success
@@ -629,7 +629,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'REGULAR'
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -657,7 +657,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
 
         when:
         def entity = new Entity('s1')
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the inline sibling is visible two choices deep'
         result.success
@@ -681,7 +681,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -724,7 +724,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -758,7 +758,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def second = smd.build()
 
         when: 'the first machine runs after a second was built from the same def'
-        def result = first.entity(new Entity('s1')).transitionTo('s2')
+        def result = first.entity(new Entity('s1')).transitionTo('s2', new TestContext())
 
         then: 'it dispatched the member from its own build, not from the later one'
         result.success
@@ -802,7 +802,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the choice is the root action, so no synthetic level appears on the path'
         result.success
@@ -824,7 +824,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -844,7 +844,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the choice is the root action, so its failure is the transition failure'
         !result.success
@@ -868,7 +868,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'a branch reaches its sibling branch, and still walks out to the root'
         result.success
@@ -891,7 +891,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the call site says nothing about which form it reached'
         result.success
@@ -911,7 +911,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success

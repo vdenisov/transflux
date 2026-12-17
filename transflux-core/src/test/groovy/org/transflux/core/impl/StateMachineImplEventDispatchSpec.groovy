@@ -185,7 +185,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         entity.state == 's1'
     }
 
-    def 'a context-incompatible trigger is skipped and a later compatible one still fires'() {
+    def 'a context-incompatible trigger is skipped and a later compatible one still fires: #context'() {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
@@ -195,15 +195,18 @@ class StateMachineImplEventDispatchSpec extends Specification {
             .state('s3') })
 
         when: 'a context the first trigger cannot accept is supplied'
-        def result = sm.entity(entity).processEvent('GO', null, 'not-a-context')
+        def result = sm.entity(entity).processEvent('GO', null, context)
 
         then: 'the first is passed over rather than aborting the scan'
         result.fired()
         result.firedTriggerId() == 'second'
         entity.state == 's3'
+
+        where:
+        context << ['not-a-context', null]
     }
 
-    def 'a context-incompatible trigger never reaches its filter'() {
+    def 'a context-incompatible trigger never reaches its filter: #context'() {
         given:
         def filterCalls = []
         def sm = build({ d -> d.state('s1')
@@ -213,25 +216,31 @@ class StateMachineImplEventDispatchSpec extends Specification {
             .state('s2') })
 
         when:
-        def result = sm.entity(new Entity('s1')).processEvent('GO', 'payload', 'not-a-context')
+        def result = sm.entity(new Entity('s1')).processEvent('GO', 'payload', context)
 
         then:
         !result.fired()
         filterCalls.isEmpty()
+
+        where:
+        context << ['not-a-context', null]
     }
 
-    def 'a targeted fire() still rejects the context the dispatch scan would skip'() {
+    def 'a targeted fire() still rejects the context the dispatch scan would skip: #context'() {
         given:
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.addManualTrigger('go') })
             .state('s2') })
 
         when:
-        sm.entity(new Entity('s1')).fire('go', 'not-a-context')
+        sm.entity(new Entity('s1')).fire('go', context)
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains('Context type mismatch')
+
+        where:
+        context << ['not-a-context', null]
     }
 
     def 'a filter that throws is attributed to its trigger and keeps the original cause'() {

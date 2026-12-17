@@ -117,8 +117,9 @@ public interface TransitionDef<T, C>
 
     /**
      * Returns the context class declared for this transition at
-     * {@code transition(id, source, target, Class, configurer)}. Defaults to {@code Object.class}
-     * (accepts any non-{@code null} firing context, and also accepts {@code null}).
+     * {@code transition(id, source, target, Class, configurer)}. Defaults to {@code Object.class},
+     * which accepts any firing context, {@code null} included; {@code Void.class} accepts only
+     * {@code null}, and any other class a non-null instance of itself.
      *
      * @return the declared context class; never {@code null}
      */

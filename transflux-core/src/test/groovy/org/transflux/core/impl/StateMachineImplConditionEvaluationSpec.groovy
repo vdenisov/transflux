@@ -83,7 +83,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isSuccess()
@@ -99,7 +99,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isFailure()
@@ -117,7 +117,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isSuccess()
@@ -133,7 +133,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isFailure()
@@ -157,7 +157,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isFailure()
@@ -187,7 +187,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.isSuccess()

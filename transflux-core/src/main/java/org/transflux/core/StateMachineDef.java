@@ -736,8 +736,9 @@ public interface StateMachineDef<T> {
      * Declares a transition carrying the supplied context type, as
      * {@link #transition(String, String, String, Consumer)} does.
      *
-     * <p>{@code Void.class} declares that the transition takes no context: a firing with a
-     * non-null context is rejected at the dispatch boundary.
+     * <p>A firing must supply a non-null instance of {@code contextType}. {@code Void.class} is the
+     * exception: it declares that the transition takes no context, so a firing with a non-null one
+     * is rejected instead.
      *
      * @param transitionId the transition ID; never {@code null} or blank
      * @param sourceStateId the state the transition leaves

@@ -1147,7 +1147,9 @@ class StateMachineSnapshot<T> {
     }
 
     /**
-     * Reports whether a firing context satisfies a transition's declared context type.
+     * Reports whether a firing context satisfies a transition's declared context type: {@code Object}
+     * accepts anything, {@code null} included, {@code Void} only {@code null}, and any other type a
+     * non-null instance of it.
      * <p>
      * Targeted entry points turn a {@code false} here into a rejection, while the dispatch entry
      * points treat it as ineligibility and keep scanning — so a trigger's filter or gate never sees
@@ -1163,7 +1165,7 @@ class StateMachineSnapshot<T> {
         if (expected == Void.class) {
             return firingContext == null;
         }
-        if (firingContext == null || expected == null || expected == Object.class) {
+        if (expected == null || expected == Object.class) {
             return true;
         }
         return expected.isInstance(firingContext);
@@ -1183,7 +1185,7 @@ class StateMachineSnapshot<T> {
             ? "Void"
             : transition.contextType().getName();
         return "context-incompatible(expects=" + expected
-            + ";got=" + firingContext.getClass().getName() + ")";
+            + ";got=" + ExecutingTransitionImpl.describeType(firingContext) + ")";
     }
 
     private static String contextMismatchMessage(BoundTransition<?, ?> transition, Object firingContext) {
@@ -1192,9 +1194,11 @@ class StateMachineSnapshot<T> {
                 + "' expects Void (no context) but received "
                 + firingContext.getClass().getName();
         }
+        String received = firingContext == null
+            ? ", but no context was supplied"
+            : " but received " + firingContext.getClass().getName();
         return "Context type mismatch: transition '" + transition.id()
-            + "' expects " + transition.contextType().getName()
-            + " but received " + firingContext.getClass().getName();
+            + "' expects " + transition.contextType().getName() + received;
     }
 
     /**

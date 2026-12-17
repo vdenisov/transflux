@@ -61,6 +61,29 @@ class StateMachineImplFireBoundarySpec extends Specification {
         e.message.contains('CtxB')
     }
 
+    def 'firing a typed transition with no context is rejected, naming what it expected'() {
+        given:
+        def sm = baseDef('t', CtxA).build()
+
+        when:
+        sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Context type mismatch: transition 't' expects ${CtxA.name}, but no context was supplied"
+    }
+
+    def 'firing an untyped transition with no context succeeds'() {
+        given:
+        def sm = baseDef('t', null).build()
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then:
+        result.success
+    }
+
     def 'firing a Void-context transition with no context succeeds'() {
         given:
         def smd = baseDef('t', Void)

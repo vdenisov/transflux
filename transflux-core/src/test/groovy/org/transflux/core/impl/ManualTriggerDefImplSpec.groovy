@@ -154,7 +154,7 @@ class ManualTriggerDefImplSpec extends Specification {
         def sm = smd.build()
 
         when:
-        def result = sm.entity(new Entity('s1')).fire('go')
+        def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
         result.success

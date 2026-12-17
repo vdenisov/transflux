@@ -232,31 +232,37 @@ public interface StateMachine<T> extends AutoCloseable {
     interface EntityBinding<T> {
         /**
          * Executes the unique transition from the entity's current state to {@code targetStateId}
-         * with no firing context.
+         * with no firing context, which only an untyped or {@code Void} transition accepts.
          *
          * @param targetStateId the ID of the target state
          *
          * @return the result of the transition execution
+         *
+         * @throws TransfluxValidationException if the transition declared a context type other than
+         *         {@code Object} or {@code Void}
          */
         TransitionResult<T> transitionTo(String targetStateId);
 
         /**
          * Executes the named transition from the entity's current state to {@code targetStateId}
-         * with no firing context.
+         * with no firing context, which only an untyped or {@code Void} transition accepts.
          *
          * @param targetStateId the ID of the target state
          * @param transitionId the ID of the specific transition to execute
          *
          * @return the result of the transition execution
+         *
+         * @throws TransfluxValidationException if the transition declared a context type other than
+         *         {@code Object} or {@code Void}
          */
         TransitionResult<T> transitionTo(String targetStateId, String transitionId);
 
         /**
          * Executes the unique transition from the entity's current state to {@code targetStateId},
-         * passing {@code context} through to the underlying operation. The framework verifies
-         * at the dispatch boundary that {@code context == null || transitionContextType.isInstance(context)}
-         * and throws {@link TransfluxValidationException} on mismatch. A transition declared with
-         * {@code Void.class} context rejects any non-null firing value.
+         * passing {@code context} through to the underlying operation. The transition must accept it:
+         * one declared with a context type needs a non-null instance of that type, an untyped one
+         * accepts anything, {@code null} included, and a {@code Void} one only {@code null}. A context
+         * the transition does not accept throws {@link TransfluxValidationException}.
          *
          * <p><b>A {@code String} context does not reach this overload.</b> An argument whose static
          * type is {@code String} selects {@link #transitionTo(String, String)} and is read as a
@@ -264,7 +270,7 @@ public interface StateMachine<T> extends AutoCloseable {
          * {@link #transitionTo(String, String, Object)}.
          *
          * @param targetStateId the ID of the target state
-         * @param context the fire-time context; may be {@code null}
+         * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the result of the transition execution
          */
@@ -272,21 +278,22 @@ public interface StateMachine<T> extends AutoCloseable {
 
         /**
          * Executes the named transition from the entity's current state to {@code targetStateId},
-         * passing {@code context} through to the underlying operation. The framework verifies
-         * at the dispatch boundary that {@code context == null || transitionContextType.isInstance(context)}
-         * and throws {@link TransfluxValidationException} on mismatch. A transition declared with
-         * {@code Void.class} context rejects any non-null firing value.
+         * passing {@code context} through to the underlying operation. The transition must accept it:
+         * one declared with a context type needs a non-null instance of that type, an untyped one
+         * accepts anything, {@code null} included, and a {@code Void} one only {@code null}. A context
+         * the transition does not accept throws {@link TransfluxValidationException}.
          *
          * @param targetStateId the ID of the target state
          * @param transitionId the ID of the specific transition to execute
-         * @param context the fire-time context; may be {@code null}
+         * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the result of the transition execution
          */
         TransitionResult<T> transitionTo(String targetStateId, String transitionId, Object context);
 
         /**
-         * Fires the manual trigger registered under {@code triggerId} with no firing context.
+         * Fires the manual trigger registered under {@code triggerId} with no firing context, which
+         * only an untyped or {@code Void} transition accepts.
          * <p>
          * The trigger determines its own transition, so no target state is supplied. The entity
          * must be in that transition's source state. The transition's own pre-conditions are
@@ -297,18 +304,19 @@ public interface StateMachine<T> extends AutoCloseable {
          * @return the result of the transition execution
          *
          * @throws TransfluxValidationException if {@code triggerId} is {@code null}/blank, no
-         *         trigger is registered under it, or the entity is not in the trigger's source state
+         *         trigger is registered under it, the entity is not in the trigger's source state,
+         *         or the trigger's transition declared a context type other than {@code Object} or
+         *         {@code Void}
          */
         TransitionResult<T> fire(String triggerId);
 
         /**
          * Fires the manual trigger registered under {@code triggerId}, passing {@code context}
-         * through to the underlying operation. The framework verifies at the dispatch boundary that
-         * {@code context == null || transitionContextType.isInstance(context)} and throws
-         * {@link TransfluxValidationException} on mismatch.
+         * through to the underlying operation. The transition must accept it, as for
+         * {@link #transitionTo(String, Object)}.
          *
          * @param triggerId the trigger id; never {@code null} or blank
-         * @param context the fire-time context; may be {@code null}
+         * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the result of the transition execution
          *
@@ -326,7 +334,8 @@ public interface StateMachine<T> extends AutoCloseable {
          * declared event id equals {@code eventId} are evaluated in declaration order; the first
          * whose filter holds fires its transition. {@code eventData} is the event payload — it is
          * exposed to filters (as {@code #event} in SpEL forms) but is <b>not</b> passed to the
-         * transition as its context.
+         * transition as its context. A trigger whose transition declared a context type other than
+         * {@code Object} or {@code Void} is passed over, since no context is supplied.
          *
          * @param eventId the published event id; never {@code null} or blank
          * @param eventData the event payload; may be {@code null}
@@ -339,17 +348,17 @@ public interface StateMachine<T> extends AutoCloseable {
 
         /**
          * Processes a host-published event against the entity's eligible event triggers, passing
-         * {@code context} through to the fired transition's operation. The framework verifies the
-         * context type against the fired transition at the dispatch boundary.
+         * {@code context} through to the fired transition's operation. A trigger whose transition
+         * would not accept {@code context} - see
+         * {@link #transitionTo(String, Object)} - is passed over, and the scan goes on.
          *
          * @param eventId the published event id; never {@code null} or blank
          * @param eventData the event payload; may be {@code null}
-         * @param context the fire-time context for the transition; may be {@code null}
+         * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
          *
-         * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank, or the
-         *         matched transition's context type does not accept {@code context}
+         * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank
          */
         ProcessResult<T> processEvent(String eventId, Object eventData, Object context);
 
@@ -359,7 +368,8 @@ public interface StateMachine<T> extends AutoCloseable {
          * Among the data triggers on transitions leaving the entity's current state, each gate is
          * evaluated in declaration order; the first whose gate holds fires its transition. The
          * library does not watch fields or evaluate in the background — re-evaluation happens only
-         * on this explicit call.
+         * on this explicit call. A trigger whose transition declared a context type other than
+         * {@code Object} or {@code Void} is passed over, since no context is supplied.
          *
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
          */
@@ -368,15 +378,12 @@ public interface StateMachine<T> extends AutoCloseable {
         /**
          * Re-evaluates the entity's eligible data triggers, passing {@code context} through to both
          * gate evaluation (as {@code #context} in SpEL forms) and the fired transition's operation.
-         * The framework verifies the context type against the fired transition at the dispatch
-         * boundary.
+         * A trigger whose transition would not accept {@code context} - see
+         * {@link #transitionTo(String, Object)} - is passed over, and the scan goes on.
          *
-         * @param context the fire-time context; may be {@code null}
+         * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
-         *
-         * @throws TransfluxValidationException if the matched transition's context type does not
-         *         accept {@code context}
          */
         ProcessResult<T> processDataChange(Object context);
     }

@@ -240,7 +240,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -262,7 +262,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -284,7 +284,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -307,7 +307,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -328,7 +328,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -349,7 +349,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -371,7 +371,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -395,7 +395,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -425,7 +425,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -449,7 +449,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the callee is authored as a step; the call site names it with the operation verb'
         !result.success
@@ -467,7 +467,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -496,7 +496,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -544,7 +544,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -562,7 +562,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.compensatedPath*.toString() == ['charge']
@@ -579,7 +579,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the container is pushed on entry, so it drains last'
         !result.success
@@ -597,7 +597,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'the container had done nothing of its own yet, and still compensates'
         result.compensatedPath*.toString() == ['op']
@@ -617,7 +617,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then: 'members-first at each level, and the nested container drains before the outer one'
         !result.success
@@ -639,7 +639,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -665,7 +665,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success

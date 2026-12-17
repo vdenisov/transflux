@@ -568,7 +568,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 3 | A2: `ConditionDescriptor` (and `Preconditions`, if possible) out of the public packages | S | - | done |
 | 4 | C3: names and descriptions removed everywhere; schema and corpus follow | M | - | done |
 | 6 | C6: definition sources trimmed | S | - | done |
-| 7 | G5: typed transition rejects a `null` context | S | - | ready |
+| 7 | G5: typed transition rejects a `null` context | S | - | done |
 | 8 | G4: state exit notified once the new state is applied | S | - | ready |
 | 9 | G1: `canFire` / `canTransitionTo` / `availableTransitions` | M | 7 | ready |
 | 10 | G3: the pattern documented in `requirements.md` §2.5 | S | - | ready |

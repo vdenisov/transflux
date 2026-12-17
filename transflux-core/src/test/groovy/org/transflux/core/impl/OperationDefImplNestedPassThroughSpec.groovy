@@ -109,7 +109,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -135,7 +135,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -162,7 +162,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success
@@ -187,7 +187,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         !result.success
@@ -210,7 +210,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.entity(entity).transitionTo('s2')
+        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
         result.success

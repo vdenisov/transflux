@@ -177,7 +177,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         e.cause === boom
     }
 
-    def 'a typed gate never sees a context its transition would reject'() {
+    def 'a typed gate never sees a context its transition would reject: #context'() {
         given:
         def gateCalls = []
         def sm = build({ d -> d.state('s1')
@@ -186,17 +186,20 @@ class StateMachineImplDataDispatchSpec extends Specification {
             .state('s2') })
         def entity = new Entity('s1')
 
-        when: 'a context of the wrong type is supplied'
-        def result = sm.entity(entity).processDataChange('not-a-context')
+        when: 'a context the transition refuses is supplied'
+        def result = sm.entity(entity).processDataChange(context)
 
         then: 'the gate is never invoked, so no ClassCastException escapes'
         noExceptionThrown()
         !result.fired()
         gateCalls.isEmpty()
         entity.state == 's1'
+
+        where:
+        context << ['not-a-context', null]
     }
 
-    def 'a context-incompatible data trigger is skipped and a later compatible one still fires'() {
+    def 'a context-incompatible data trigger is skipped and a later compatible one still fires: #context'() {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
@@ -208,12 +211,15 @@ class StateMachineImplDataDispatchSpec extends Specification {
             .state('s3') })
 
         when:
-        def result = sm.entity(entity).processDataChange('not-a-context')
+        def result = sm.entity(entity).processDataChange(context)
 
         then:
         result.fired()
         result.firedTriggerId() == 'second'
         entity.state == 's3'
+
+        where:
+        context << ['not-a-context', null]
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {

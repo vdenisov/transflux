@@ -1787,8 +1787,11 @@ ordering rules.
 
 A transition is declared on the state machine by its id, its source state and its target state,
 and configured inside its own configurer. The context type is pre-bound in `transition(...)` as
-shown; omitting it defaults the transition to `Object`, which accepts any firing context. Both
-states must be declared, in either order, by the time the state machine is built.
+shown, and a firing must supply a non-null instance of it: `transitionTo` and `fire` throw on a
+missing or mismatched context, while `processEvent` and `processDataChange` pass such a transition's
+trigger over and keep scanning. Omitting the type defaults the transition to `Object`, which accepts
+any firing context, `null` included; `Void` accepts `null` only. Both states must be declared, in
+either order, by the time the state machine is built.
 
 ```java
 .transition("trial-to-active", "trial", "active", SubscriptionContext.class, t -> t
@@ -2458,7 +2461,7 @@ shorthand-versus-configurer split the rest of the DSL already makes.
 #### 4.9.1 Manual Transition Execution
 
 ```java
-// Basic transition execution
+// Basic transition execution, for a transition declared without a context type
 TransitionResult<Subscription> result = stateMachine
     .entity(subscription)
     .transitionTo("active");
@@ -2476,14 +2479,14 @@ TransitionResult<Subscription> result = stateMachine
 // share source/target — e.g., different triggers)
 TransitionResult<Subscription> result = stateMachine
     .entity(subscription)
-    .transitionTo("active", "trial-to-active");
+    .transitionTo("active", "trial-to-active", context);
 ```
 
 #### 4.9.2 Event and Trigger Processing
 
 ```java
 // Process an event — eventData is the payload exposed to event-trigger filters;
-// the firing context (if any) is a separate, optional argument.
+// the firing context is a separate argument, needed when the transition declares a context type.
 ProcessResult<Subscription> outcome = stateMachine
     .entity(subscription)
     .processEvent("CHECKOUT_FULFILLED", eventData);
