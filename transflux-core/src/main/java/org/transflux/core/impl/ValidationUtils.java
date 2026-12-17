@@ -24,8 +24,8 @@ import org.slf4j.Logger;
  * Internal helpers that complement {@link org.transflux.core.Preconditions} with the
  * impl-only "last writer wins with a warning" setter pattern used across the {@code *DefImpl}
  * classes. Argument-precondition checks ({@code requireNotNull}, {@code requireNotBlank})
- * live on the public {@code Preconditions} class so they're reachable from public-API types
- * such as {@link org.transflux.core.condition.ConditionDescriptor}.
+ * live on the public {@code Preconditions} class because public-API records and the YAML
+ * module call them too.
  */
 final class ValidationUtils {
 

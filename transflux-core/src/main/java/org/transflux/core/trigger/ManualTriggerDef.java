@@ -109,7 +109,7 @@ public interface ManualTriggerDef<T, C> {
 
     /**
      * Appends an inline SpEL pre-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the descriptor's position. Use
+     * deterministically from the expression text and the condition's position. Use
      * {@link #preCondition(String, String)} when an explicit id is preferred.
      *
      * @param expression the SpEL expression text; never {@code null} or blank

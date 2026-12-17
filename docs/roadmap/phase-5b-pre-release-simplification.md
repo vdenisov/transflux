@@ -400,7 +400,7 @@ It stays one transition: one id, one body, one set of conditions and listeners. 
 | C6 | Definition sources are trimmed. | One symlink rule (a link is followed only when it stays under the root), `CompositeDefinitionSource` becomes first-found-wins without prefixes, `DefinitionResource` loses `lastModified` / `etag` until a reload watcher exists to read them. |
 | G7 | A bean resolver hook for `@name` in expressions. | 4.1. |
 | A1 | `ActionDef` becomes self-typed. | `StepDef`, `OperationDef` and `ChoiceDef` stop redeclaring about 18 methods each to narrow a return type. |
-| A2 | `ConditionDescriptor` moves to `core.impl`. | It appears in no public signature. `Preconditions` follows if the few public types using it can do without. |
+| A2 | `ConditionDescriptor` moves to `core.impl`. | It appears in no public signature. `Preconditions` stays in `core`: public records in `core.action`, `core.state`, `core.transition` and `core.logging`, and the `transflux-yaml` module, call it, so it would be public wherever it lived. |
 | A3 | `commons-lang3` is dropped; `spring-expression` becomes optional in the core module. | Core never uses `commons-lang3`, and `transflux-yaml` has one call (`TypeUtils.getTypeArguments` in `TypeArguments`). A definition which declares an expression with `spring-expression` absent is refused at the declaring call with a message naming the missing artifact. `transflux-yaml` keeps it as a normal dependency. Needs a spec which runs the core without Spring on the classpath, otherwise this will silently rot. |
 | S1 | Trivial consistency fixes. | `ActionKind` gains `CHOICE`; "composite" disappears from public JavaDoc and messages; `operation` / `choice` registrations get the untyped form `step` already has. |
 | S2 | API renames: bare trigger verbs on a transition, `execute(transitionId)`, `TransitionResult` as a record, `compensationRoutes:` in YAML. | 4.4. |
@@ -565,7 +565,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | --- | --- | --- | --- | --- |
 | 1 | C7: remove `executeTransition`, no-arg `defineStateMachine()` / `forEntityType` | S | - | done |
 | 2 | A3: drop `commons-lang3`; `spring-expression` optional in core, with a no-Spring spec | M | - | done |
-| 3 | A2: `ConditionDescriptor` (and `Preconditions`, if possible) out of the public packages | S | - | ready |
+| 3 | A2: `ConditionDescriptor` (and `Preconditions`, if possible) out of the public packages | S | - | done |
 | 4 | C3: names and descriptions removed everywhere; schema and corpus follow | M | - | ready |
 | 6 | C6: definition sources trimmed | S | - | ready |
 | 7 | G5: typed transition rejects a `null` context | S | - | ready |

@@ -21,13 +21,11 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
-import org.transflux.core.condition.ConditionDescriptor
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.BiPredicate
-import java.util.function.Predicate
 
 class ConditionResolverSpec extends Specification {
 
@@ -45,7 +43,7 @@ class ConditionResolverSpec extends Specification {
         Map<String, BoundCondition<Entity, TestContext>> registry = ['a': bound]
 
         when:
-        def resolved = ConditionResolver.resolve(ConditionDescriptor.ref('a'), registry, 'path', EVALUATOR)
+        def resolved = ConditionResolver.resolve(new ConditionDescriptor.Reference('a'), registry, 'path', EVALUATOR)
 
         then:
         resolved.is(bound)
@@ -53,25 +51,11 @@ class ConditionResolverSpec extends Specification {
 
     def "a reference to an unregistered id is a build that skipped its check, not a validation error"() {
         when:
-        ConditionResolver.resolve(ConditionDescriptor.ref('missing'), [:], 'path', EVALUATOR)
+        ConditionResolver.resolve(new ConditionDescriptor.Reference('missing'), [:], 'path', EVALUATOR)
 
         then:
         def e = thrown(IllegalStateException)
         e.message.contains("'missing'")
-    }
-
-    def "should adapt a PredicateBased descriptor built from a Predicate into an entity-only Condition"() {
-        given:
-        Predicate<Entity> p = { e -> e.value > 0 }
-
-        when:
-        def resolved = ConditionResolver.resolve(
-            ConditionDescriptor.predicate('a', p), [:], 'path', EVALUATOR)
-
-        then:
-        resolved.id == 'a'
-        resolved.condition.test(new Entity(value: 1), null, null)
-        !resolved.condition.test(new Entity(value: 0), null, null)
     }
 
     def "should adapt a PredicateBased descriptor built from a BiPredicate into a context-aware Condition"() {
@@ -80,7 +64,7 @@ class ConditionResolverSpec extends Specification {
 
         when:
         def resolved = ConditionResolver.resolve(
-            ConditionDescriptor.predicate('a', p), [:], 'path', EVALUATOR)
+            new ConditionDescriptor.PredicateBased('a', p), [:], 'path', EVALUATOR)
 
         then:
         resolved.id == 'a'
@@ -92,7 +76,7 @@ class ConditionResolverSpec extends Specification {
     def "should auto-derive id for an ExpressionBased descriptor with no explicit id"() {
         when:
         def resolved = ConditionResolver.resolve(
-            ConditionDescriptor.expression('value > 0'), [:],
+            new ConditionDescriptor.ExpressionBased(null, 'value > 0'), [:],
             'transition[t1]/preCondition[0]', EVALUATOR)
 
         then:
@@ -103,7 +87,7 @@ class ConditionResolverSpec extends Specification {
     def "should use explicit id for an ExpressionBased descriptor"() {
         when:
         def resolved = ConditionResolver.resolve(
-            ConditionDescriptor.expression('cond-a', 'value > 0'), [:], 'path', EVALUATOR)
+            new ConditionDescriptor.ExpressionBased('cond-a', 'value > 0'), [:], 'path', EVALUATOR)
 
         then:
         resolved.id == 'cond-a'

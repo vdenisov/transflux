@@ -98,7 +98,7 @@ This shapes the compensation contract too (see §2.2.11): a unified `Compensatio
 
 #### 2.2.1 Component Identification
 
-All components in Transflux (states, transitions, actions, conditions, triggers, and others) carry a stable identifier so they can be referenced, looked up, and reported in diagnostics. The identifier lives on the **definition** — the configuration object that declares how the component behaves (e.g., `StateDef`, `TransitionDef`, `StepDef`, `OperationDef`, the `step(id, ...)` and `condition(id, ...)` registrations on `StateMachineDef`, plus `ConditionDescriptor`). The runtime executables themselves (`Action<T, C>`, `Condition<T, C>`) are pure functional contracts and do **not** carry identity — the same class can be registered any number of times under different ids. At runtime the framework carries internal **bound records** (`BoundAction`, `BoundCondition`) that pair the pure executable with the framework-owned id; diagnostics and `executedPath` / `compensatedPath` pull from the bound side.
+All components in Transflux (states, transitions, actions, conditions, triggers, and others) carry a stable identifier so they can be referenced, looked up, and reported in diagnostics. The identifier lives on the **definition** — the configuration object that declares how the component behaves (e.g., `StateDef`, `TransitionDef`, `StepDef`, `OperationDef`, the `step(id, ...)` and `condition(id, ...)` registrations on `StateMachineDef`, plus a condition declared in place). The runtime executables themselves (`Action<T, C>`, `Condition<T, C>`) are pure functional contracts and do **not** carry identity — the same class can be registered any number of times under different ids. At runtime the framework carries internal **bound records** (`BoundAction`, `BoundCondition`) that pair the pure executable with the framework-owned id; diagnostics and `executedPath` / `compensatedPath` pull from the bound side.
 
 **Component ID:**
 - **Required property** on every component definition.
@@ -124,7 +124,7 @@ states:
     name: "Active Subscription State"
 ```
 
-There is one narrow exception: **inline expression-based condition descriptors** are not required to specify an `id`. If the `id` is missing on a `ConditionDescriptor.ExpressionBased`, the descriptor is automatically assigned a unique identifier derived from the expression contents plus the path from the root of the state machine definition to the descriptor. All other descriptor forms — `Reference`, `InstanceBased`, `PredicateBased`, explicit-id `ExpressionBased`, and YAML's `class:` — must declare an `id` explicitly.
+There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. If an expression condition declared in place omits its `id`, it is automatically assigned a unique identifier derived from the expression contents plus the path from the root of the state machine definition to the condition. Every other form — a reference, an instance, a predicate, and YAML's `class:` — must declare an `id` explicitly.
 
 #### 2.2.2 StateMachine
 
@@ -237,7 +237,7 @@ Manages the various mechanisms for initiating state transitions.
 
 #### 2.2.9 Condition System
 
-Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef` and `ContextScope`, and the `ConditionDescriptor` carried by every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, and a data trigger's gate.
+Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef` and `ContextScope`, and the in-place declarations at every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, and a data trigger's gate.
 
 **Types:**
 - **PreCondition** — validates transition eligibility before execution.

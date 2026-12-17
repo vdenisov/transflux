@@ -27,8 +27,8 @@ import org.transflux.core.transition.Transition;
  * A {@code Condition} is entity-aware: it receives the entity under transition along with the
  * host-supplied context and the {@link Transition} being evaluated. Conditions are
  * functional contracts only — they carry no identity. Identity belongs to the def side: a
- * condition is registered against a state machine (or authored inline through a
- * {@link ConditionDescriptor}) under a framework-owned id, and the runtime pairs the
+ * condition is registered against a state machine (or declared in place at a
+ * condition position) under a framework-owned id, and the runtime pairs the
  * condition with that id through a package-private bound record. The same {@code Condition}
  * class or instance can therefore be registered under multiple ids in the same state machine.
  *

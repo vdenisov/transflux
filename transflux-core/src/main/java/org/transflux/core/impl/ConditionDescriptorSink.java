@@ -20,7 +20,6 @@ package org.transflux.core.impl;
 
 import org.slf4j.Logger;
 import org.transflux.core.condition.Condition;
-import org.transflux.core.condition.ConditionDescriptor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -88,7 +87,7 @@ final class ConditionDescriptorSink<T, C, D> {
     D ref(String registeredConditionId) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(registeredConditionId, "Registered condition ID");
-        return store(ConditionDescriptor.ref(registeredConditionId));
+        return store(new ConditionDescriptor.Reference(registeredConditionId));
     }
 
     /**
@@ -104,28 +103,29 @@ final class ConditionDescriptorSink<T, C, D> {
         owner.requireConfigurerActive(dslMethod + "Expression");
         requireNotBlank(expression, "Expression");
         SpelGate.validate(expression);
-        return store(ConditionDescriptor.expression(expression));
+        return store(new ConditionDescriptor.ExpressionBased(null, expression));
     }
 
     D instanceBased(String id, Condition<? super T, C> condition) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
         requireNotNull(condition, "Condition");
-        return store(ConditionDescriptor.instanceBased(id, condition));
+        return store(new ConditionDescriptor.InstanceBased(id, condition));
     }
 
     D predicate(String id, BiPredicate<? super T, C> predicate) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
         requireNotNull(predicate, "Predicate");
-        return store(ConditionDescriptor.predicate(id, predicate));
+        return store(new ConditionDescriptor.PredicateBased(id, predicate));
     }
 
     D predicate(String id, Predicate<? super T> predicate) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
         requireNotNull(predicate, "Predicate");
-        return store(ConditionDescriptor.predicate(id, predicate));
+        BiPredicate<T, C> adapted = (entity, context) -> predicate.test(entity);
+        return store(new ConditionDescriptor.PredicateBased(id, adapted));
     }
 
     D expression(String id, String expression) {
@@ -133,7 +133,7 @@ final class ConditionDescriptorSink<T, C, D> {
         requireNotBlank(id, "Condition ID");
         requireNotBlank(expression, "Expression");
         SpelGate.validate(expression);
-        return store(ConditionDescriptor.expression(id, expression));
+        return store(new ConditionDescriptor.ExpressionBased(id, expression));
     }
 
     /**

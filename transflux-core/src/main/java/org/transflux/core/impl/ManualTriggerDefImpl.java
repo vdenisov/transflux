@@ -19,7 +19,6 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.condition.Condition;
-import org.transflux.core.condition.ConditionDescriptor;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.ManualTriggerDef;
 

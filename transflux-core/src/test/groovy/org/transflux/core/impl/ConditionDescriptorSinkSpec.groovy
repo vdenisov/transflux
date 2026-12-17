@@ -22,7 +22,6 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
-import org.transflux.core.condition.ConditionDescriptor
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -55,7 +54,7 @@ class ConditionDescriptorSinkSpec extends Specification {
         sink.ref('only')
 
         when:
-        sink.descriptors().add(ConditionDescriptor.ref('sneaky'))
+        sink.descriptors().add(new ConditionDescriptor.Reference('sneaky'))
 
         then:
         thrown(UnsupportedOperationException)
@@ -123,6 +122,20 @@ class ConditionDescriptorSinkSpec extends Specification {
         'Predicate'    | { s -> s.predicate('p', { e -> true } as Predicate) }       || ConditionDescriptor.PredicateBased
         'expression'   | { s -> s.expression('x', 'entity.value > 0') }              || ConditionDescriptor.ExpressionBased
         'auto-id expr' | { s -> s.expression('entity.value > 0') }                   || ConditionDescriptor.ExpressionBased
+    }
+
+    def 'the Predicate form adapts to a BiPredicate that ignores the context'() {
+        given:
+        def sink = new ConditionDescriptorSink<Entity, TestContext, String>(activeOwner(), 'self', 'preCondition')
+        def calls = []
+
+        when:
+        sink.predicate('p', { e -> calls << e; true } as Predicate)
+        def adapted = (sink.descriptors()[0] as ConditionDescriptor.PredicateBased).predicate() as BiPredicate
+
+        then:
+        adapted.test('entity-x', 'context-y')
+        calls == ['entity-x']
     }
 
     def 'the id-less expression form guards under the derived Expression method name'() {

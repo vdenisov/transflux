@@ -20,7 +20,6 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.BranchDef;
 import org.transflux.core.condition.Condition;
-import org.transflux.core.condition.ConditionDescriptor;
 
 import java.util.List;
 import java.util.function.BiPredicate;

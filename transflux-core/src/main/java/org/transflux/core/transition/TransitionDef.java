@@ -171,7 +171,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Appends an inline SpEL pre-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the descriptor's position within the
+     * deterministically from the expression text and the condition's position within the
      * enclosing state machine. Use {@link #preCondition(String, String)} when an explicit id is
      * preferred.
      *
@@ -250,7 +250,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Appends an inline SpEL post-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the descriptor's position within the
+     * deterministically from the expression text and the condition's position within the
      * enclosing state machine. Use {@link #postCondition(String, String)} when an explicit id is
      * preferred.
      *
