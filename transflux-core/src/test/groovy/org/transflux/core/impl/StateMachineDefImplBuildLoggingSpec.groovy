@@ -119,9 +119,8 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
     def 'a build that fails validation reports the phase it got to, and no completion line'() {
         given:
         capture = LogCapture.start('org.transflux.build')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> op -> op.run('does-not-exist') }) })
@@ -200,9 +199,8 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
     def "an attached container's inline members report the transition's context"() {
         given:
         capture = LogCapture.start('org.transflux.build.binding')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('attached', { op -> op.step('attached-member', new NoopStep()) }) })
@@ -242,9 +240,8 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
 
     /** One state machine shape reused across the features: two states, one transition, one trigger. */
     private static StateMachineDefImpl<Entity> defWith(Closure smConfig) {
-        def smd = new StateMachineDefImpl<Entity>()
-        def builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        def builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         smConfig.call(builder)
         builder

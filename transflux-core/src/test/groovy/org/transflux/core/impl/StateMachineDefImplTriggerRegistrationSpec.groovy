@@ -242,7 +242,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
 
     def 'a registration cannot reuse an id its own configurer registered meanwhile'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.manualTrigger('dup', { t -> smd.manualTrigger('dup', { inner -> }) })
@@ -367,9 +367,8 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         cfg.accept(builder)
         return smd.build()

@@ -48,7 +48,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
     @Unroll
     def "condition(...) should reject null or blank id (instance form, id='#id')"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.condition((String) id, new CondA())
@@ -63,7 +63,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
 
     def "condition(...) should reject null instance"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.condition('a', (Condition<TestEntity, TestContext>) null)
@@ -75,7 +75,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
 
     def "condition(...) should reject null predicate"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.condition('a', (Predicate<TestEntity>) null)
@@ -88,7 +88,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
     @Unroll
     def "condition(...) should reject null or blank SpEL expression (expr='#expr')"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.condition('a', (String) expr)
@@ -103,7 +103,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
 
     def "registering two different instances under the same id should fail"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .condition('shared', new CondA())
 
         when:
@@ -118,7 +118,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
     def "registering the same instance twice under the same id should be a no-op"() {
         given:
         def instance = new CondA()
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .condition('shared', instance)
             .condition('shared', instance)
 
@@ -134,8 +134,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
         given:
         def instance = new CondA()
         Predicate<TestEntity> pred = { e -> e.value > 5 }
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .condition('inst', instance)
             .condition('pred', pred)
             .condition('expr', 'value > 0')

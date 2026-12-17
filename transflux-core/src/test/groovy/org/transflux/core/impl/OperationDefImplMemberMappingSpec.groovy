@@ -212,9 +212,8 @@ class OperationDefImplMemberMappingSpec extends Specification {
 
     private static StateMachine<Entity> build(Consumer<StateMachineDefImpl<Entity>> smdRegistrations,
                                               Consumer<TransitionDef<Entity, OrderCtx>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         smdRegistrations.accept(smd)
         smd.state('s1')
             .transition('t', 's1', 's2', OrderCtx, transitionConfigurer)

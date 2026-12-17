@@ -63,9 +63,8 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
     private static StateMachine<Entity> build(FlaggingOperation operation,
                                               List<String> appliedStates,
                                               Consumer<TransitionDef<Entity, TestContext>> extraConfig) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> appliedStates.add(s); e.state = s } as StateApplier<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
@@ -84,7 +83,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isSuccess()
@@ -100,7 +99,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isFailure()
@@ -118,7 +117,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isSuccess()
@@ -134,7 +133,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isFailure()
@@ -158,7 +157,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 1)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isFailure()
@@ -171,9 +170,8 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         given:
         def operation = new FlaggingOperation()
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .condition('registered', { e -> e.value > 0 } as Predicate)
             .state('s1')
@@ -189,7 +187,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def entity = new Entity('s1', 5)
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.isSuccess()

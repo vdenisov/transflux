@@ -49,9 +49,8 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'a built machine keeps the mappers it was built with'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> 's1' } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> 's1' } as StateResolver<Entity>)
             .mapper('early', P, N, new PNMapper())
         smd.state('s1')
         def sm = ((StateMachineImpl<Entity>) smd.build()).snapshot()
@@ -66,7 +65,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'mapper(id, P, N, instance) registers a mapper retrievable by id'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         def mapper = new PNMapper()
 
         when:
@@ -81,7 +80,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'a lambda registers the read-only form, leaving mapFrom the default no-op'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         ContextMapper<P, N> fn = { P p ->
             def n = new N()
             n.value = p.value
@@ -109,7 +108,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'registering two mappers with the same id rejects'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.mapper('p-to-n', P, N, new PNMapper())
 
         when:
@@ -122,7 +121,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'null mapper instance is rejected'() {
         when:
-        new StateMachineDefImpl<Entity>().mapper('x', P, N, (ContextMapper<P, N>) null)
+        new StateMachineDefImpl<Entity>(Entity).mapper('x', P, N, (ContextMapper<P, N>) null)
 
         then:
         thrown(TransfluxValidationException)
@@ -130,7 +129,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'null mapper configurer is rejected'() {
         when:
-        new StateMachineDefImpl<Entity>().mapperDef('x', P, N, (Consumer) null)
+        new StateMachineDefImpl<Entity>(Entity).mapperDef('x', P, N, (Consumer) null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -139,7 +138,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'mapperDef registers through a configurer and carries the metadata'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         def instance = new PNMapper()
 
         when:
@@ -156,7 +155,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'a mapper def is inert once its configurer has returned'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         def captured = null
         smd.mapperDef('p-to-n', P, N, { MapperDef d ->
             captured = d
@@ -174,7 +173,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'mapperDef without using(...) fails at build with a message naming the fix'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.mapperDef('p-to-n', P, N, { MapperDef d -> d.withName('nameless') } as Consumer)
 
         when:

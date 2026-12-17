@@ -136,7 +136,7 @@ class ExecutionLoggingSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.events()*.level*.toString() == ['WARN']
@@ -150,7 +150,7 @@ class ExecutionLoggingSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace', LogbackLevel.INFO)
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.messages().isEmpty()

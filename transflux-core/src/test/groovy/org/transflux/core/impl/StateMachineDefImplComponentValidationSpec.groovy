@@ -103,9 +103,8 @@ class StateMachineDefImplComponentValidationSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> defWithComposites() {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .operation('sm-level', TestContext, { OperationDef<Entity, TestContext> c ->
                 c.step('sm-level-inline', new NoOpStep())
             })

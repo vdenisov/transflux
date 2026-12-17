@@ -58,9 +58,8 @@ class TraceFixture {
      * {@code body}.
      */
     static StateMachine<Order> machine(Closure smConfig, Closure body = {}) {
-        def smd = new StateMachineDefImpl<Order>()
-        StateMachineDef<Order> builder = smd.forEntityType(Order)
-            .withStateResolver({ o -> o.state } as StateResolver<Order>)
+        def smd = new StateMachineDefImpl<Order>(Order)
+        StateMachineDef<Order> builder = smd.withStateResolver({ o -> o.state } as StateResolver<Order>)
             .withStateApplier({ o, s -> o.state = s } as StateApplier<Order>)
         smConfig.call(builder)
         builder.state('s1')

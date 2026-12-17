@@ -143,9 +143,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'step(id, Class<C>, Action) tags componentContextTypes identically to forContext scope'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('viaExplicit', CtxA, new StepA())
             .forContext(CtxA, { scope -> scope.step('viaScope', new StepA()) })
 
@@ -156,9 +155,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'condition(id, Class<C>, Condition) tags componentContextTypes identically to forContext scope'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .condition('viaExplicit', CtxA, new CondA())
             .forContext(CtxA, { scope -> scope.condition('viaScope', new CondA()) })
 
@@ -169,9 +167,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'operation(id, Class<C>, configurer) tags componentContextTypes'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .operation('comp', CtxA, { c -> c.step('s', new StepA()) })
 
         expect:
@@ -180,9 +177,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'the typed predicate and expression conditions tag componentContextTypes'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .condition('predCond', CtxA, { e -> true })
             .condition('exprCond', CtxA, 'true')
 
@@ -193,9 +189,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'untyped step/condition registrations leave componentContextTypes unset'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('plain', new StepA())
             .condition('plainCond', new CondA())
 
@@ -206,9 +201,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'mixing explicit Class<C> with mismatched forContext on same id is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('mixed', CtxA, new StepA())
 
         when:
@@ -364,9 +358,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'a registered mapper named at a declaration maps at every position that holds a sequence'() {
         given: 'a transition body, a branch and a default branch, each declaring through the mapper'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .mapper('b-from-a', CtxA, CtxB, new BFromA())
             .state('s1')
             .state('s2')
@@ -508,9 +501,8 @@ class StateMachineDefImplContextSpec extends Specification {
         def leaf = { Entity e, Object ctx, ExecutingTransition<Entity, Object> tr ->
             seen << ctx.class.simpleName
         } as Action
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', CtxA, { t ->
                 t.operation('outer', { OperationDef<Entity, CtxA> c ->
@@ -617,9 +609,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'a duplicate inline id is reported as a duplicate, not as a context mismatch'() {
         given: 'the context pass runs before ids are claimed, so it must say nothing about a clash'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', {})
             .state('s2')
@@ -638,9 +629,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def 'legacy (untagged) registrations skip the context-compatibility check'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('legacy-step', new StepA())
             .state('s1')
             .transition('t', 's1', 's2', { t ->
@@ -658,9 +648,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def "a by-id member on a transition is context-checked like any other sequence member"() {
         given: 'the transition used to run its own attach-time check; now it is an ordinary member'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('narrow', CtxB, new StepB())
         smd.state('s1')
             .transition('t', 's1', 's2', CtxA, { t -> t.run('narrow') })
@@ -679,9 +668,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def "a mapper at a transition's call site bridges the boundary the slot could not"() {
         given: 'a transition attachment took no mapper at all, so this shape had no spelling'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('narrow', CtxB, new StepB())
         smd.state('s1')
             .transition('t', 's1', 's2', CtxA, { t -> t.run('narrow', aToB()) })
@@ -696,9 +684,8 @@ class StateMachineDefImplContextSpec extends Specification {
 
     def "a member declared on a transition against its own context runs pass-through"() {
         given: 'the declaration verbs carry their context shapes here too'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         smd.state('s1')
             .transition('t', 's1', 's2', CtxA, { t -> t
                 .step('widened', Object, new AnyCtxStep())
@@ -748,9 +735,8 @@ class StateMachineDefImplContextSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> baseDef() {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', {})
             .state('s2')

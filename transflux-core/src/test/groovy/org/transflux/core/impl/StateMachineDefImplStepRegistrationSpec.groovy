@@ -67,7 +67,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     @Unroll
     def "step(...) should reject null or blank id (instance form, id='#id')"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.step((String) id, new StepA())
@@ -82,7 +82,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "step(...) should reject null instance"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.step('a', (Action<TestEntity, TestContext>) null)
@@ -94,7 +94,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "registering two different instances under same id should fail"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .step('shared', new StepA())
 
         when:
@@ -109,7 +109,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "registering same instance twice under same id should be a no-op"() {
         given:
         def instance = new StepA()
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .step('shared', instance)
             .step('shared', instance)
 
@@ -125,7 +125,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "a step instance registered again may not re-type the first registration: #scenario"() {
         given:
         def instance = new StepA()
-        def smd = new StateMachineDefImpl<TestEntity>()
+        def smd = new StateMachineDefImpl<TestEntity>(TestEntity)
         first.call(smd, instance)
 
         when:
@@ -145,8 +145,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "inline instance reference inside a composite is lexically scoped to that composite and not visible at SM root"() {
         given:
         def stepInstance = new StepA()
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t ->
@@ -165,8 +164,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "explicit registration and matching inline instance under same id should coexist (idempotent)"() {
         given:
         def stepInstance = new StepA()
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('shared', stepInstance)
         smd.state(TRIAL.id)
@@ -186,8 +184,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "two composites inlining different instances under the same id should fail"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t ->
@@ -212,8 +209,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "two transitions declaring the same step id should fail"() {
         given: "a transition's members are claimed like any others - an attached step claimed none"
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.step('clash', new StepA()) })
@@ -231,8 +227,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "a step declared on a transition may not reuse a state-machine-level id"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('clash', new StepA())
         smd.state(TRIAL.id)
@@ -250,8 +245,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "an operation declared on a transition may not reuse a state-machine-level id"() {
         given: "the two used to coexist - a transition's action was the one registered nowhere"
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('leaf', new StepA())
         smd.operation('a', Object, { c -> c.run('leaf') })
@@ -271,8 +265,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "the same step instance declared on two transitions is idempotent"() {
         given: 'the same payload under one id is one declaration seen twice, not a clash'
         def shared = new StepA()
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.step('shared', shared) })
@@ -289,8 +282,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "two composites inlining the same instance under the same id are idempotent (each composite has its own scope entry)"() {
         given:
         def shared = new StepA()
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t ->
@@ -313,8 +305,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "by-id reference cannot resolve an inline registration declared in a sibling composite"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t-consumer', TRIAL.id, ACTIVE.id, { t ->
@@ -342,8 +333,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     @Unroll
     def "#referrer sharing an id with #holder cannot reach its inline actions, and is told where they are"() {
         given: 'transitions and actions are separate namespaces, so both may be called t'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
         declare.call(smd)
@@ -366,8 +356,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "the holder named for a nested container is not called a sibling"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t', TRIAL.id, ACTIVE.id, { t ->
@@ -392,8 +381,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "unknown action id error stays simple when nothing holds the id inline"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t-consumer', TRIAL.id, ACTIVE.id, { t ->
@@ -414,8 +402,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "getBoundAction should return null for unknown id"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
 
@@ -430,7 +417,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         given:
         def step = new StepA()
         def captured = null
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
         smd.step('a', TestContext, { d -> captured = d; d.withName('N').withDescription('D').using(step) })
 
         when:
@@ -449,9 +436,9 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "step(id, Class, Consumer) and the flat step(id, Class, Step) register identically"() {
         given:
         def instance = new StepA()
-        def viaLambda = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def viaLambda = Transflux.defineStateMachine(TestEntity)
         viaLambda.step('a', TestContext, { d -> d.using(instance) })
-        def viaFlat = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def viaFlat = Transflux.defineStateMachine(TestEntity)
         viaFlat.step('a', TestContext, instance)
 
         expect:
@@ -462,7 +449,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {
         given:
         def captured = null
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
         smd.step('a', TestContext, { d -> captured = d; d.using(new StepA()) })
 
         when:
@@ -476,7 +463,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "step(id, Class, Consumer) reusing an existing step id is rejected"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .step('a', new StepA())
 
         when:
@@ -491,7 +478,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         given:
         def step = new StepA()
         def captured = null
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
         smd.step('a', { d -> captured = d; d.withName('N').using(step) } as Consumer)
 
         when:
@@ -511,7 +498,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     @Unroll
     def "step(id, Consumer) rejects null or blank id (id='#id')"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.step((String) id, { d -> d.using(new StepA()) } as Consumer)
@@ -526,7 +513,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     def "step(id, Consumer) rejects a null configurer"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
         smd.step('a', (Consumer) null)
@@ -539,7 +526,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     def "step(id, Consumer) rejects post-configurer mutation of the captured def"() {
         given:
         def captured = null
-        def smd = Transflux.<TestEntity> defineStateMachine().forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
         smd.step('a', { d -> captured = d; d.using(new StepA()) } as Consumer)
 
         when:

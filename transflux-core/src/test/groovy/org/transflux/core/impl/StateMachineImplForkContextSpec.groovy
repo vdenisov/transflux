@@ -275,9 +275,8 @@ class StateMachineImplForkContextSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Class ctxType, Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)

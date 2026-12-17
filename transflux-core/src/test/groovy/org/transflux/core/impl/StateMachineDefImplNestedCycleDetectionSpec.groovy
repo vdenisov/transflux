@@ -293,9 +293,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
     def 'a cycle inside a transition-attached container is rejected'() {
         given: 'the roots are every node, not only the ones registered at SM level'
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', Ctx, { t ->
                 t.operation('attached', { OperationDef<Entity, Ctx> c ->
@@ -315,9 +314,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
     def 'a cycle closed by an operation declared on a transition is rejected'() {
         given: "its id resolves in the transition's scope, so a self-reference is a real edge"
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         smd.state('s1')
             .transition('t', 's1', 's2', Ctx, { t ->
                 t.operation('a', { OperationDef<Entity, Ctx> c -> c.run('a') })
@@ -334,9 +332,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> baseDef() {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', {})
             .state('s2')

@@ -98,7 +98,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         }, { op -> op.fork('inner') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
         Thread.sleep(200)
 
@@ -126,7 +126,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         }, { op -> op.run('sync').fork('forked').run('fails') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         branchDone.await(WAIT_SECONDS, TimeUnit.SECONDS)
         Thread.sleep(200)
 
@@ -156,7 +156,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         }, { op -> op.fork('routed') })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
         Thread.sleep(200)
 
@@ -182,7 +182,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         }, { op -> op.fork('routed') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
         Thread.sleep(200)
 
@@ -224,7 +224,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         branchDone.await(WAIT_SECONDS, TimeUnit.SECONDS)
         Thread.sleep(200)
 
@@ -238,9 +238,8 @@ class StateMachineImplForkCompensationSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)

@@ -314,9 +314,8 @@ class OperationDefImplForkValidationSpec extends Specification {
     }
 
     private static void build(Class ctxType, Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        def builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        def builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         builder.step('send', new NoopAction())
         registrations.call(builder)
         builder.state('s1')

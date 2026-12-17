@@ -47,8 +47,7 @@ class StateMachineImplHeterogeneousTransitionsSpec extends Specification {
     }
 
     private StateMachine<Offer> buildSm() {
-        StateMachineDef<Offer> smd = Transflux.<Offer> defineStateMachine()
-            .forEntityType(Offer)
+        StateMachineDef<Offer> smd = Transflux.defineStateMachine(Offer)
             .withStateResolver({ o -> o.state } as StateResolver<Offer>)
             .withStateApplier({ o, s -> o.state = s })
 

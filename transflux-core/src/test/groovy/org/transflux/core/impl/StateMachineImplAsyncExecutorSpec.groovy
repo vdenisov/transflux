@@ -67,7 +67,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                        { op -> op.run('plain') }, { smd -> })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         sm.close()
         sm.close()
 
@@ -145,7 +145,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
 
         when: 'the build line is the only INFO the async leaf ever emits'
         def atBuild = capture.messagesAtOrAbove(Level.INFO)
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -173,7 +173,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         }, { op -> op.fork('notify') }, { smd -> })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -209,7 +209,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -229,7 +229,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !result.success
@@ -254,7 +254,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         }
 
         and: 'the pool won, so the host executor was never used'
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
         !hostPool.isShutdown()
 
@@ -265,7 +265,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
 
     def 'an unusable pool size is rejected at declaration'() {
         when:
-        new StateMachineDefImpl<Entity>().withAsyncPool(0, 10)
+        new StateMachineDefImpl<Entity>(Entity).withAsyncPool(0, 10)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -286,7 +286,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                        }, { smd -> })
 
         when: 'without the descent there is no executor, and the branch fails at submission'
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -308,7 +308,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                        }, { smd -> })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -330,7 +330,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                        }, { smd -> })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -346,9 +346,8 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         given: 'the fork walk reaches an attached choice, which is not an operation'
         def done = new CountDownLatch(1)
         capture = LogCapture.start('org.transflux.execution.async')
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         builder.step('notify', { e, c, t -> done.countDown() } as Action)
         builder.state('s1')
@@ -363,7 +362,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         def sm = smd.build()
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -381,9 +380,8 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure members, Closure asyncConfig) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         asyncConfig.call(builder)
         registrations.call(builder)

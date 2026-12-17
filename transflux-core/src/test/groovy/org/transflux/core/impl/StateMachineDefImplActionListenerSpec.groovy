@@ -38,7 +38,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
     @Unroll
     def 'onAnyActionStart in the #form form registers a global start listener'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         declare.call(smd)
@@ -58,7 +58,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
     @Unroll
     def 'onAnyActionComplete in the #form form registers a global complete listener'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         declare.call(smd)
@@ -77,7 +77,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
     @Unroll
     def 'onAnyActionError in the #form form registers a global error listener'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         declare.call(smd)
@@ -95,7 +95,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'global action listeners are kept in declaration order'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyActionStart('first', new NoopListener())
@@ -109,7 +109,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'the configurer form carries metadata through to the bound listener'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyActionComplete('l1', { ActionListenerDef l ->
@@ -124,7 +124,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'an action listener id reused across the three hooks is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyActionStart('dup', new NoopListener())
 
         when:
@@ -137,7 +137,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'an action listener id colliding with a state listener id is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyStateEntry('dup', { e, ctx, change -> } as org.transflux.core.state.StateListener)
 
         when:
@@ -150,7 +150,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyActionStart('audit', { throw new IllegalStateException('bad configurer') } as Consumer)
@@ -169,7 +169,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
     @Unroll
     def '#hook rejects a blank listener id'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         action.call(smd)
@@ -190,7 +190,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     def 'a null configurer is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyActionStart('l1', (Consumer) null)

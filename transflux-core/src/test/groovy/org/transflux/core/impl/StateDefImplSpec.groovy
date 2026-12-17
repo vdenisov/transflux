@@ -37,12 +37,12 @@ class StateDefImplSpec extends Specification {
         where:
         scenario               | smd                                                   | stateId | expectedMessage
         'null StateMachineDef' | null                                                  | 'X'     | 'State machine definition cannot be null'
-        'blank state ID'       | Transflux.defineStateMachine() as StateMachineDefImpl | '  '    | 'State ID cannot be null or blank'
+        'blank state ID'       | Transflux.defineStateMachine(Object) as StateMachineDefImpl | '  '    | 'State ID cannot be null or blank'
     }
 
     def 'withName should override previous name value'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def s = new StateDefImpl<Object>(smd, 'S1')
         s.beginConfigurer()
 
@@ -55,7 +55,7 @@ class StateDefImplSpec extends Specification {
 
     def 'withDescription should override previous description value'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def s = new StateDefImpl<Object>(smd, 'S1')
         s.beginConfigurer()
 
@@ -68,7 +68,7 @@ class StateDefImplSpec extends Specification {
 
     def 'mutator should throw after configurer returns'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def s = new StateDefImpl<Object>(smd, 'S')
         s.beginConfigurer()
         s.endConfigurer()

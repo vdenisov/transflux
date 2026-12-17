@@ -139,8 +139,8 @@ class IdentifiedDefImplSpec extends Specification {
 
         where:
         subclass            | factory                                                                                                || expectedIdLabel
-        'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine() as StateMachineDefImpl, id) } as Function) || 'State ID'
-        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(), id, 'src', 'tgt', Object) } as Function)                                     || 'Transition ID'
+        'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine(Object) as StateMachineDefImpl, id) } as Function) || 'State ID'
+        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, 'src', 'tgt', Object) } as Function)                                     || 'Transition ID'
     }
 
     @Unroll
@@ -158,8 +158,8 @@ class IdentifiedDefImplSpec extends Specification {
 
         where:
         subclass            | factory                                                                                                || expectedKind
-        'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine() as StateMachineDefImpl, id) } as Function) || 'state'
-        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(), id, 'src', 'tgt', Object) } as Function)                                     || 'transition'
+        'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine(Object) as StateMachineDefImpl, id) } as Function) || 'state'
+        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, 'src', 'tgt', Object) } as Function)                                     || 'transition'
     }
 
     @Unroll
@@ -178,8 +178,8 @@ class IdentifiedDefImplSpec extends Specification {
 
         where:
         subclass                        | factory
-        'StateDefImpl'                  | ({ id -> new StateDefImpl(Transflux.defineStateMachine() as StateMachineDefImpl, id) } as Function)
-        'TransitionDefImpl'             | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(), id, 'src', 'tgt', Object) } as Function)
+        'StateDefImpl'                  | ({ id -> new StateDefImpl(Transflux.defineStateMachine(Object) as StateMachineDefImpl, id) } as Function)
+        'TransitionDefImpl'             | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, 'src', 'tgt', Object) } as Function)
         'ChoiceDefImpl'   | ({ id -> new ChoiceDefImpl(id) } as Function)
     }
 

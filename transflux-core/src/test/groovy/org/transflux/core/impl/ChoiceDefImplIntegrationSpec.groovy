@@ -128,7 +128,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.priority = 12
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -162,7 +162,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.priority = 9
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -195,7 +195,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'VIP'
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -219,7 +219,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -243,7 +243,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -266,7 +266,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -290,7 +290,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -315,7 +315,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -344,7 +344,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -368,7 +368,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -431,7 +431,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -458,7 +458,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -508,9 +508,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         given: 'the branch member crosses a context boundary the container member grammar allows'
         def applied = []
         def seen = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('child-step', ChildCtx, { Entity e, ChildCtx c, ExecutingTransition tr ->
                 seen << c.tag
@@ -544,9 +543,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         given:
         def applied = []
         def seen = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('child-step', ChildCtx, { Entity e, ChildCtx c, ExecutingTransition tr ->
                 seen << c.tag
@@ -599,7 +597,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'VIP'
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'each choice pushed its own id, so the leaf reports at full depth'
         result.success
@@ -631,7 +629,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.tier = 'REGULAR'
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -659,7 +657,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
 
         when:
         def entity = new Entity('s1')
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the inline sibling is visible two choices deep'
         result.success
@@ -683,7 +681,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -726,7 +724,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -737,9 +735,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
     def 'a machine keeps the choice scope it was built with when the def is built again'() {
         given: 'a choice whose branch member is reached by id from a sibling branch'
         Recorder.RAN.clear()
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         smd.state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
@@ -761,7 +758,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def second = smd.build()
 
         when: 'the first machine runs after a second was built from the same def'
-        def result = first.executeTransition(new Entity('s1'), 's2')
+        def result = first.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'it dispatched the member from its own build, not from the later one'
         result.success
@@ -805,7 +802,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the choice is the root action, so no synthetic level appears on the path'
         result.success
@@ -827,7 +824,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -847,7 +844,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the choice is the root action, so its failure is the transition failure'
         !result.success
@@ -871,7 +868,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'a branch reaches its sibling branch, and still walks out to the root'
         result.success
@@ -894,7 +891,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the call site says nothing about which form it reached'
         result.success
@@ -914,7 +911,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -969,9 +966,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
     private static StateMachine<Entity> build(List<String> applied,
                                               Consumer<StateMachineDefImpl<Entity>> smdRegistrations,
                                               Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
         smdRegistrations.accept(smd)
         smd.state('s1')

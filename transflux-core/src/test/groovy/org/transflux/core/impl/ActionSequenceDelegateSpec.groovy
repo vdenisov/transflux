@@ -134,6 +134,6 @@ class ActionSequenceDelegateSpec extends Specification {
         'an operation'     | { new OperationDefImpl<Object, Object>('op').tap { beginConfigurer() } }
         'a branch'         | { new BranchDefImpl<Object, Object>('b').tap { beginConfigurer() } }
         'a default branch' | { new DefaultBranchDefImpl<Object, Object>().tap { beginConfigurer() } }
-        'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(), 't', 'a', 'b', Object).tap { beginConfigurer() } }
+        'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't', 'a', 'b', Object).tap { beginConfigurer() } }
     }
 }

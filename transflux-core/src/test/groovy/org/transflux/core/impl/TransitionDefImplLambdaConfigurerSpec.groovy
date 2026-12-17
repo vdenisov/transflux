@@ -42,7 +42,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
     def 'untyped transition configurer defaults context to Object'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state(TRIAL.id)
@@ -56,7 +56,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
     def 'typed transition configurer carries the declared context type'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state(TRIAL.id)
@@ -68,7 +68,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
     def 'configurer accepts every mutator family'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state(TRIAL.id)
@@ -93,7 +93,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
     @Unroll
     def 'captured TransitionDef rejects #operation after configurer returns'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         TransitionDef<Object, Object> captured = null
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t -> captured = t })
@@ -121,7 +121,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
     def 'null configurer is rejected with a clear message'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state(TRIAL.id)

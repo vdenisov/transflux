@@ -53,8 +53,7 @@ class OperationDefImplSpec extends Specification {
 
     def "build should reject composite with no members"() {
         given:
-        def sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})
@@ -101,8 +100,7 @@ class OperationDefImplSpec extends Specification {
 
     def "build should iterate steps in declaration order"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('a-id', new AppendStep('a'))
             .step('b-id', new AppendStep('b'))
@@ -138,8 +136,7 @@ class OperationDefImplSpec extends Specification {
     def "declared compensation rides onto the bound container"() {
         given: 'a container has no Java body, so the def is its only channel for a compensation'
         def compensation = { e, c -> } as Compensation<TestEntity, TestContext>
-        def sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('a-id', new AppendStep('a'))
             .state(TRIAL.id)
@@ -159,8 +156,7 @@ class OperationDefImplSpec extends Specification {
 
     def "build should reject reference to unknown step id"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('known', new FooStep())
             .state(TRIAL.id)
@@ -185,8 +181,7 @@ class OperationDefImplSpec extends Specification {
 
     def "an SM-level container may reference one declared after it"() {
         given: 'members bind once every container is registered, not while each one builds'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.operation('first', TestContext, { OperationDef<TestEntity, TestContext> c -> c.run('second') })
         smd.operation('second', TestContext,
@@ -209,8 +204,7 @@ class OperationDefImplSpec extends Specification {
 
     def "an inline container reaches the enclosing container's inline ids"() {
         given: 'resolution walks the nested scope first, then the chain that encloses it'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
@@ -238,8 +232,7 @@ class OperationDefImplSpec extends Specification {
 
     def "a sibling cannot reach an inline container's own ids"() {
         given: 'the nested scope is private to its subtree, exactly as a container scope is'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
@@ -263,8 +256,7 @@ class OperationDefImplSpec extends Specification {
 
     def "a container declared inside a branch is reached by the scope walks too"() {
         given: 'nesting position must not decide whether a scope is seen by the build'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
@@ -343,9 +335,8 @@ class OperationDefImplSpec extends Specification {
 
     private static StateMachine<NestedFailEntity> buildNestedFail(Consumer<StateMachineDefImpl<NestedFailEntity>> smdRegistrations,
                                                                   Consumer<TransitionDef<NestedFailEntity, NestedFailParentCtx>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<NestedFailEntity>()
-        smd.forEntityType(NestedFailEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<NestedFailEntity>)
+        def smd = new StateMachineDefImpl<NestedFailEntity>(NestedFailEntity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<NestedFailEntity>)
         smdRegistrations.accept(smd)
         smd.state('s1')
             .transition('t', 's1', 's2', NestedFailParentCtx, transitionConfigurer)

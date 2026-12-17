@@ -98,7 +98,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the transition has returned while the listener is still held'
         result.success
@@ -126,7 +126,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -151,7 +151,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         }, { t -> t.run('work') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -180,7 +180,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -202,7 +202,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.listener')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -225,7 +225,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         }, { t -> t.fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -323,7 +323,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
@@ -346,7 +346,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -377,7 +377,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -399,7 +399,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -431,7 +431,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         }, { t -> t.fork('slow') })
 
         when: 'close waits for the running branch, which notifies against a closed pool'
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         sm.close()
 
         then: 'the branch check wins over the closed one: delivered in line, not lost'
@@ -455,7 +455,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         }, { t -> t.run('work').run('work').run('work') })
 
         when: 'the transition runs on its own thread, so the third notification can park'
-        def caller = new Thread({ sm.executeTransition(new Entity('s1'), 's2') })
+        def caller = new Thread({ sm.entity(new Entity('s1')).transitionTo('s2') })
         caller.start()
         caller.join(300)
 
@@ -488,7 +488,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when: 'one transition submits a notification per action start: 1001 of them'
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         release.countDown()
         sm.close()
 
@@ -499,9 +499,8 @@ class StateMachineImplAsyncListenerSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure smConfig, Closure body = {}, Closure s2Config = {}) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         smConfig.call(builder)
         builder.state('s1')

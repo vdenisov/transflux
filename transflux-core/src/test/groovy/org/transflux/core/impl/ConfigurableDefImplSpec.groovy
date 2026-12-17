@@ -184,7 +184,7 @@ class ConfigurableDefImplSpec extends Specification {
     }
 
     private static ContextScopeImpl<Object, Object> newScope() {
-        return new ContextScopeImpl<Object, Object>(new StateMachineDefImpl<Object>(), Object)
+        return new ContextScopeImpl<Object, Object>(new StateMachineDefImpl<Object>(Object), Object)
     }
 
     private static class IdLessDef extends ConfigurableDefImpl {

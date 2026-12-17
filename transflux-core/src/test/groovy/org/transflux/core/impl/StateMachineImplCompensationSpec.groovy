@@ -240,7 +240,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -262,7 +262,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -284,7 +284,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -307,7 +307,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -328,7 +328,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -349,7 +349,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -371,7 +371,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -395,7 +395,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -408,9 +408,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'transition.run("id") invocations also push compensation'() {
         given:
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('dynamic', new TrailStep('dyn'))
             .state('s1')
@@ -426,7 +425,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -439,9 +438,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'action dispatched in operation position compensates: transition root by-id reference'() {
         given:
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', new ThrowingWithCompStep('c'))
             .state('s1')
@@ -451,7 +449,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the callee is authored as a step; the call site names it with the operation verb'
         !result.success
@@ -469,7 +467,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -482,9 +480,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'action dispatched in operation position compensates: composite member, under the composite path'() {
         given:
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', TestContext, new ThrowingWithCompStep('c'))
             .state('s1')
@@ -499,7 +496,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -512,9 +509,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'mapped child operation captures its compensation against the child context'() {
         given:
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', ChildCtx, new ChildCtxThrowingStep())
             .mapper('child-from-parent', TestContext, ChildCtx, new ChildCtxMapper())
@@ -548,7 +544,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -566,7 +562,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.compensatedPath*.toString() == ['charge']
@@ -583,7 +579,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the container is pushed on entry, so it drains last'
         !result.success
@@ -601,7 +597,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'the container had done nothing of its own yet, and still compensates'
         result.compensatedPath*.toString() == ['op']
@@ -621,7 +617,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'members-first at each level, and the nested container drains before the outer one'
         !result.success
@@ -643,7 +639,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -669,7 +665,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -680,9 +676,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'declared compensation on a mapped child action receives the child context'() {
         given: 'the step is registered at SM level and reached by id through a mapper'
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', ChildCtx, { StepDef<Entity, ChildCtx> s -> s
                 .using(new PlainChildCtxThrowingStep())
@@ -712,9 +707,8 @@ class StateMachineImplCompensationSpec extends Specification {
     def 'declared compensation on a branch member receives the context its branch ran against'() {
         given: 'the choice sits inside a container reached by id through a mapper'
         def applied = []
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', ChildCtx, { StepDef<Entity, ChildCtx> s -> s
                 .using(new PlainChildCtxThrowingStep())
@@ -750,9 +744,8 @@ class StateMachineImplCompensationSpec extends Specification {
 
     private static StateMachine<Entity> build(List<String> applied,
                                               Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, transitionConfigurer)

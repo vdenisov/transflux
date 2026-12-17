@@ -102,9 +102,8 @@ class BoundConditionSpec extends Specification {
     def 'a data trigger gate reports under TRIGGER_GATE, on the trigger logger'() {
         given: 'the gate belongs to the dispatch scan it explains, not to condition evaluation'
         def triggerCapture = LogCapture.start('org.transflux.trigger')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.addDataTrigger('ready', { dt ->
@@ -200,9 +199,8 @@ class BoundConditionSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<Object> transitionConfig) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         builder.state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->

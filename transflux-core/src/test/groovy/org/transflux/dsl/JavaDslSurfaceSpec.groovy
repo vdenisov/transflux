@@ -384,8 +384,7 @@ class JavaDslSurfaceSpec extends Specification {
         def succeeded = 'true:s1>s2:t:1:0:true:true:true'
         outcomes.findAll { it.endsWith(succeeded) }*.takeBefore(':') ==
             ['transitionTo', 'transitionTo-id', 'transitionTo-ctx', 'transitionTo-id-ctx',
-             'executeTransition', 'executeTransition-id', 'fire', 'fire-ctx',
-             'processEvent', 'processDataChange']
+             'fire', 'fire-ctx', 'processEvent', 'processDataChange']
 
         and: 'the scanning entry points name the trigger that fired, or report that none did'
         outcomes.contains("processEvent:true:on-paid:$succeeded".toString())

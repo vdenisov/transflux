@@ -147,7 +147,7 @@ class StateDefImplListenerSpec extends Specification {
 
     def 'a listener id reused across two states is rejected where the second declares it'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         smd.state('active', { s -> s.onEntry('dup', new NoopListener()) })
 
         when:
@@ -161,7 +161,7 @@ class StateDefImplListenerSpec extends Specification {
 
     def 'a state-machine-wide listener colliding with a registered state listener names the state'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         smd.state('active', { s -> s.onEntry('dup', new NoopListener()) })
 
         when:
@@ -174,7 +174,7 @@ class StateDefImplListenerSpec extends Specification {
 
     def 'several colliding ids are reported in the order the state declared them'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state('active', { s ->
@@ -191,7 +191,7 @@ class StateDefImplListenerSpec extends Specification {
 
     def 'a state declares no listener id until it registers, so a configurer that throws leaves both ids free'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state('active', { s ->
@@ -212,7 +212,7 @@ class StateDefImplListenerSpec extends Specification {
 
     def 'a listener id claimed state-machine-wide from inside the configurer fails the state, claiming none of its ids'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.state('active', { s ->
@@ -276,7 +276,7 @@ class StateDefImplListenerSpec extends Specification {
     }
 
     private static StateDefImpl<Object> activeState() {
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def s = new StateDefImpl<Object>(smd, 'active')
         s.beginConfigurer()
         return s

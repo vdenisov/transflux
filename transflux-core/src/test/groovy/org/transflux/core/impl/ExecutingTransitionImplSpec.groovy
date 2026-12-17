@@ -59,8 +59,7 @@ class ExecutingTransitionImplSpec extends Specification {
     def "view.run(id) should run the bound step against the captured scope and record the id"() {
         given:
         def step = new TaggingStep('foo')
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('foo-id', step)
         smd.state(TRIAL.id)
@@ -83,8 +82,7 @@ class ExecutingTransitionImplSpec extends Specification {
 
     def "view.run(id) should throw for an unknown id"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})
@@ -137,8 +135,7 @@ class ExecutingTransitionImplSpec extends Specification {
 
     def "view.run(id) should reject null or blank id"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})
@@ -160,8 +157,7 @@ class ExecutingTransitionImplSpec extends Specification {
 
     def "a mapper that produces null is refused when the callee declares a context"() {
         given: 'a callee that says it needs a TestContext'
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('needs-context', TestContext, new TaggingStep('foo'))
         smd.state(TRIAL.id)
@@ -183,8 +179,7 @@ class ExecutingTransitionImplSpec extends Specification {
     }
 
     private static viewHostStateMachine() {
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})

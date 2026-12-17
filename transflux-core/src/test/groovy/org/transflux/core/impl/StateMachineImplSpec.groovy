@@ -67,8 +67,7 @@ class StateMachineImplSpec extends Specification {
 
     def "state machine should be constructed from definition"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withName("Test SM")
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
@@ -87,8 +86,7 @@ class StateMachineImplSpec extends Specification {
 
     def "a built machine keeps no reference to its definition or to an action's def"() {
         given: 'a step disabling a global listener, whose declaration a bound action has to carry'
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .onAnyActionStart('g', { e, c, x -> } as ActionListener)
             .step('s', { d -> d.using({ e, c, v -> } as Action).disableGlobalListener('g') } as Consumer)
@@ -108,8 +106,7 @@ class StateMachineImplSpec extends Specification {
 
     def "resolveCurrentState should return entity's current state"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .state(ACTIVE.id)
@@ -126,8 +123,7 @@ class StateMachineImplSpec extends Specification {
 
     def "resolveCurrentState should throw when entity is null"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .build()
@@ -142,8 +138,7 @@ class StateMachineImplSpec extends Specification {
 
     def "resolveCurrentState should throw when state resolver not configured"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .state(TRIAL.id)
             .build()
 
@@ -159,8 +154,7 @@ class StateMachineImplSpec extends Specification {
 
     def "resolveCurrentState should throw when resolver returns unknown state"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> "UNKNOWN" } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .build()
@@ -177,8 +171,7 @@ class StateMachineImplSpec extends Specification {
 
     def "resolveCurrentState should name the entity by type only, never by toString"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(LeakyEntity)
+        def sm = Transflux.defineStateMachine(LeakyEntity)
             .withStateResolver({ e -> resolved } as StateResolver<LeakyEntity>)
             .state(TRIAL.id)
             .build()
@@ -200,8 +193,7 @@ class StateMachineImplSpec extends Specification {
 
     def "getState should return state by ID"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .state(TRIAL.id, { s -> s.withName("Trial State") })
             .state(ACTIVE.id)
             .build()
@@ -267,8 +259,7 @@ class StateMachineImplSpec extends Specification {
 
     def "getState should throw when state does not exist"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .state(TRIAL.id)
             .build()
 
@@ -282,8 +273,7 @@ class StateMachineImplSpec extends Specification {
 
     def "getTransition should return transition by ID"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
             .state(ACTIVE.id)
@@ -301,8 +291,7 @@ class StateMachineImplSpec extends Specification {
 
     def "getTransition should throw when transition does not exist"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .state(TRIAL.id)
             .build()
 
@@ -314,13 +303,12 @@ class StateMachineImplSpec extends Specification {
         e.message == "Transition 'nonexistent' does not exist"
     }
 
-    def "executeTransition should invoke state applier with target state on success"() {
+    def "transitionTo should invoke state applier with target state on success"() {
         given:
         def applied = []
         def applier = { TestEntity e, String s -> applied << [e.id, s] } as StateApplier<TestEntity>
 
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier(applier)
             .state(TRIAL.id)
@@ -331,17 +319,16 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.executeTransition(entity, "ACTIVE")
+        def result = sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         result.success
         applied == [["e1", "ACTIVE"]]
     }
 
-    def "executeTransition should succeed without invoking applier when none configured"() {
+    def "transitionTo should succeed without invoking applier when none configured"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -351,20 +338,19 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.executeTransition(entity, "ACTIVE")
+        def result = sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         result.success
         result.targetStateId == "ACTIVE"
     }
 
-    def "executeTransition should not invoke applier when source state resolution fails"() {
+    def "transitionTo should not invoke applier when source state resolution fails"() {
         given:
         def applied = []
         def applier = { TestEntity e, String s -> applied << [e.id, s] } as StateApplier<TestEntity>
 
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> "UNKNOWN" } as StateResolver<TestEntity>)
             .withStateApplier(applier)
             .state(TRIAL.id)
@@ -374,17 +360,16 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        sm.executeTransition(entity, "ACTIVE")
+        sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         thrown(TransfluxValidationException)
         applied.isEmpty()
     }
 
-    def "executeTransition should populate startedAt and completedAt timestamps"() {
+    def "transitionTo should populate startedAt and completedAt timestamps"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -394,7 +379,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.executeTransition(entity, "ACTIVE")
+        def result = sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         result.startedAt != null
@@ -402,10 +387,9 @@ class StateMachineImplSpec extends Specification {
         !result.startedAt.isAfter(result.completedAt)
     }
 
-    def "executeTransition should successfully execute valid transition"() {
+    def "transitionTo should successfully execute valid transition"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -415,7 +399,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.executeTransition(entity, "ACTIVE")
+        def result = sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         result.success
@@ -426,10 +410,9 @@ class StateMachineImplSpec extends Specification {
         result.error == null
     }
 
-    def "executeTransition with transition ID should successfully execute"() {
+    def "transitionTo with transition ID should successfully execute"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -439,7 +422,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.executeTransition(entity, "ACTIVE", "trial-to-active")
+        def result = sm.entity(entity).transitionTo("ACTIVE", "trial-to-active")
 
         then:
         result.success
@@ -449,10 +432,9 @@ class StateMachineImplSpec extends Specification {
         result.transitionId == "trial-to-active"
     }
 
-    def "executeTransition should throw when no transition exists"() {
+    def "transitionTo should throw when no transition exists"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .state(ACTIVE.id)
@@ -461,17 +443,16 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        sm.executeTransition(entity, "ACTIVE")
+        sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message == "No transition exists from state 'TRIAL' to state 'ACTIVE'"
     }
 
-    def "executeTransition should throw when multiple transitions exist"() {
+    def "transitionTo should throw when multiple transitions exist"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active-1", TRIAL.id, ACTIVE.id, {})
@@ -482,7 +463,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        sm.executeTransition(entity, "ACTIVE")
+        sm.entity(entity).transitionTo("ACTIVE")
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -492,10 +473,9 @@ class StateMachineImplSpec extends Specification {
         e.message.contains("Please specify the transition ID explicitly.")
     }
 
-    def "executeTransition with ID should throw when entity not in correct source state"() {
+    def "transitionTo with transition ID should throw when entity not in correct source state"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -506,7 +486,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "EXPIRED")
 
         when:
-        sm.executeTransition(entity, "ACTIVE", "trial-to-active")
+        sm.entity(entity).transitionTo("ACTIVE", "trial-to-active")
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -515,10 +495,9 @@ class StateMachineImplSpec extends Specification {
     }
 
     @Unroll
-    def "executeTransition should validate parameters: #scenario"() {
+    def "transitionTo should validate parameters: #scenario"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("t1", TRIAL.id, ACTIVE.id, {})
@@ -526,7 +505,7 @@ class StateMachineImplSpec extends Specification {
             .build()
 
         when:
-        sm.executeTransition(entity, (String) targetStateId)
+        sm.entity(entity).transitionTo((String) targetStateId)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -541,8 +520,7 @@ class StateMachineImplSpec extends Specification {
 
     def "composite operation invoked directly should run a registered step against the captured scope"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('stamp', new ContextStampStep())
         smd.state(TRIAL.id)
@@ -629,8 +607,7 @@ class StateMachineImplSpec extends Specification {
     def "transitionTo should run the attached composite operation and populate executedPath in order"() {
         given:
         def appliedState = [:] as Map<TestEntity, String>
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
             .step('stamp', new ContextStampStep())
@@ -665,8 +642,7 @@ class StateMachineImplSpec extends Specification {
             ctx.tag = 'simple-ran'
         } as Action<TestEntity, TestContext>
 
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
         smd.state(TRIAL.id)
@@ -690,8 +666,7 @@ class StateMachineImplSpec extends Specification {
     @Unroll
     def "a registered #kind attaches to a transition by id and runs as its root action"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('stamp', new ContextStampStep())
         register.call(smd)
@@ -750,8 +725,7 @@ class StateMachineImplSpec extends Specification {
     def "a transition's members interleave the declaration forms as written"() {
         given: 'a reference, an inline body and a container, all at the same position'
         def trail = []
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('registered', TestContext, { e, c, v -> trail << 'registered' } as Action)
         smd.state(TRIAL.id)
@@ -773,8 +747,7 @@ class StateMachineImplSpec extends Specification {
     }
 
     private static StateMachine<TestEntity> smWith(Consumer<TransitionDef<TestEntity, TestContext>> configurer) {
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('trial-to-active', TRIAL.id, ACTIVE.id, TestContext, configurer)
@@ -785,8 +758,7 @@ class StateMachineImplSpec extends Specification {
     def "transitionTo should track step ids invoked from inside an action body via transition.run(id)"() {
         given:
         def appliedState = [:] as Map<TestEntity, String>
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
             .step('stamp', new ContextStampStep())
@@ -813,8 +785,7 @@ class StateMachineImplSpec extends Specification {
     def "transitionTo should report failure and skip the state applier when an operation throws"() {
         given:
         def applierInvocations = 0
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> applierInvocations++ } as StateApplier<TestEntity>)
             .step('stamp', new ContextStampStep())
@@ -843,8 +814,7 @@ class StateMachineImplSpec extends Specification {
 
     def "an action that throws is still recorded on the executed path"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('boom', new ThrowingStep())
         smd.state(TRIAL.id)
@@ -864,8 +834,7 @@ class StateMachineImplSpec extends Specification {
 
     def "an imperative action qualifies the actions it dispatches underneath itself"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('stamp', new ContextStampStep())
             .step('bump', new BumpCounterStep())
@@ -894,8 +863,7 @@ class StateMachineImplSpec extends Specification {
             ctx.tag = 'sm-op-ran'
         } as Action<TestEntity, TestContext>
 
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
             .step('sm-level-activate', TestContext, smOp)
@@ -921,8 +889,7 @@ class StateMachineImplSpec extends Specification {
 
     def "by-id operation reference rejects an unknown id at build time"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('trial-to-active', TRIAL.id, ACTIVE.id, { t -> t.run('nonexistent') })
@@ -940,8 +907,7 @@ class StateMachineImplSpec extends Specification {
 
     def "by-id reference on a transition resolves an action registered under either form"() {
         given:
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('registered-imperatively', new ContextStampStep())
         smd.state(TRIAL.id)
@@ -958,8 +924,7 @@ class StateMachineImplSpec extends Specification {
         // TestContext-typed transition (the SM-level op's required context is not assignable
         // from the transition's context).
         def narrowOp = { TestEntity e, IdCtx b, Transition tx -> } as Action<TestEntity, IdCtx>
-        def smd = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('narrow-op', IdCtx, narrowOp)
         smd.state(TRIAL.id)
@@ -980,8 +945,7 @@ class StateMachineImplSpec extends Specification {
     def "transitionTo without an attached operation should still apply state and return empty executedPath"() {
         given:
         def appliedState = [:] as Map<TestEntity, String>
-        def sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
             .state(TRIAL.id)

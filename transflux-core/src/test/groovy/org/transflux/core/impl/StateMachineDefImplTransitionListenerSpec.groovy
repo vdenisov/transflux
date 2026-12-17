@@ -46,7 +46,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
     @Unroll
     def '#hook in the #form form registers a global listener on that hook'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         declare.call(smd)
@@ -70,7 +70,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'global listeners are kept in declaration order'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyTransitionStart('first', new NoopListener())
@@ -84,7 +84,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'the configurer form carries metadata through to the bound listener'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyTransitionError('l1', { TransitionListenerDef l ->
@@ -99,7 +99,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'a global transition-listener id reused across two hooks is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyTransitionStart('dup', new NoopListener())
 
         when:
@@ -112,7 +112,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyTransitionStart('audit', { throw new IllegalStateException('bad configurer') } as Consumer)
@@ -130,7 +130,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'state and transition listeners share one id namespace'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyStateEntry('dup', new NoopStateListener())
 
         when:
@@ -144,7 +144,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
     @Unroll
     def '#hook rejects a blank listener id'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         action.call(smd)
@@ -165,7 +165,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
     def 'a null configurer is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Object>()
+        def smd = new StateMachineDefImpl<Object>(Object)
 
         when:
         smd.onAnyTransitionStart('l1', (Consumer) null)

@@ -44,7 +44,7 @@ import java.util.List;
  *
  * <p><b>Example usage:</b>
  * <pre>{@code
- * TransitionResult<Order> result = stateMachine.executeTransition(order, "processing");
+ * TransitionResult<Order> result = stateMachine.entity(order).transitionTo("processing");
  *
  * if (result.isSuccess()) {
  *     log.info("Transitioned {} -> {} in {} via {}",

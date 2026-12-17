@@ -81,7 +81,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * @param <T> the type of entity managed by the state machine being defined
  */
 public class StateMachineDefImpl<T> implements StateMachineDef<T> {
-    private Class<T> entityType;
+    private final Class<T> entityType;
     private String id;
     private String name;
     private String description;
@@ -178,15 +178,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     private final Map<String, String> listenerIds = new HashMap<>();
 
-    /** Creates an empty definition. */
-    public StateMachineDefImpl() {
-    }
-
-    @Override
-    public StateMachineDef<T> forEntityType(Class<T> entityType) {
+    /**
+     * Creates an empty definition for the given entity class.
+     *
+     * @param entityType the entity class; never {@code null}
+     *
+     * @throws TransfluxValidationException if {@code entityType} is {@code null}
+     */
+    public StateMachineDefImpl(Class<T> entityType) {
         requireNotNull(entityType, "Entity type");
         this.entityType = entityType;
-        return this;
     }
 
     @Override
@@ -1941,8 +1942,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public StateMachine<T> build() {
-        requireEntityType();
-
         StateMachineImpl<T> handle = new StateMachineImpl<>(entityType);
         handle.install(buildSnapshot(handle, 1L));
         return handle;
@@ -2655,22 +2654,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
         stack.pop();
         visited.add(id);
-    }
-
-    /**
-     * Refuses a definition that never named its entity class.
-     * <p>
-     * The entity type is what a built state machine is identified by when its definition is later
-     * replaced, so a definition that declares none cannot produce a handle.
-     *
-     * @throws TransfluxValidationException if no entity type was declared
-     */
-    private void requireEntityType() {
-        if (entityType == null) {
-            throw new TransfluxValidationException(
-                "No entity type declared: start from Transflux.defineStateMachine(EntityClass.class),"
-                    + " or call forEntityType(EntityClass.class) before build()");
-        }
     }
 
     /** @return the bound entity class */

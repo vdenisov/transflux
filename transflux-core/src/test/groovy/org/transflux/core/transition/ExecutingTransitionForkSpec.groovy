@@ -104,7 +104,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -175,7 +175,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the transition reports the body that dispatched it and nothing of the branch'
@@ -203,7 +203,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'it inherits the body position, not the transition root'
@@ -227,7 +227,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the container id is visible only inside it, and the branch inherited that scope'
@@ -250,7 +250,7 @@ class ExecutingTransitionForkSpec extends Specification {
         }, { t -> t.fork('outer') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -262,9 +262,8 @@ class ExecutingTransitionForkSpec extends Specification {
 
     def 'a fork the build could not see needs an executor the definition asked for'() {
         given: 'nothing in this definition declares a forked member, so nothing built a pool'
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         builder.step('notify', { e, c, t -> } as Action)
         builder.state('s1')
@@ -275,7 +274,7 @@ class ExecutingTransitionForkSpec extends Specification {
         sm = smd.build()
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the failure names the two ways to ask for one'
         !result.success
@@ -286,9 +285,8 @@ class ExecutingTransitionForkSpec extends Specification {
 
     def 'a fork refused for want of an executor never asks the context to copy itself'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         builder.step('notify', { e, c, t -> } as Action)
         builder.state('s1')
@@ -311,9 +309,8 @@ class ExecutingTransitionForkSpec extends Specification {
     def 'declaring a pool is enough to get one, though nothing declares a fork'() {
         given:
         def done = new CountDownLatch(1)
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncPool(1, 4)
         builder.step('notify', { e, c, t -> done.countDown() } as Action)
@@ -325,7 +322,7 @@ class ExecutingTransitionForkSpec extends Specification {
         sm = smd.build()
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -343,7 +340,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !result.success
@@ -369,7 +366,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'DROP at the call site loses the branch instead of failing the transition'
         result.success
@@ -389,7 +386,7 @@ class ExecutingTransitionForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the def said this work must not be lost, and the body said nothing'
         !result.success
@@ -437,9 +434,8 @@ class ExecutingTransitionForkSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure body) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)

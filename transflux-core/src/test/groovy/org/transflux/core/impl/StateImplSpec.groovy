@@ -28,7 +28,7 @@ class StateImplSpec extends Specification {
 
     def 'constructor should create DefaultState with valid StateDef'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, 'state1')
         stateDef.beginConfigurer()
         stateDef.withName('State Name')
@@ -56,7 +56,7 @@ class StateImplSpec extends Specification {
     @Unroll
     def 'getter #getter should return #expected'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, id)
         stateDef.beginConfigurer()
         if (name != null) {
@@ -85,7 +85,7 @@ class StateImplSpec extends Specification {
 
     def 'toString should include all fields'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, 'state1')
         stateDef.beginConfigurer()
         stateDef.withName('Test Name')
@@ -102,7 +102,7 @@ class StateImplSpec extends Specification {
 
     def 'equals should return true for states with same ID'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'same-id')
         stateDef1.beginConfigurer(); stateDef1.withName('Name1'); stateDef1.endConfigurer()
         def stateDef2 = new StateDefImpl<Object>(smd, 'same-id')
@@ -119,7 +119,7 @@ class StateImplSpec extends Specification {
 
     def 'equals should return false for states with different IDs'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'id1')
         def stateDef2 = new StateDefImpl<Object>(smd, 'id2')
         def state1 = new StateImpl(stateDef1)
@@ -135,7 +135,7 @@ class StateImplSpec extends Specification {
     @Unroll
     def 'equals should return false for #description'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, 'state1')
         def state = new StateImpl(stateDef)
 
@@ -153,7 +153,7 @@ class StateImplSpec extends Specification {
 
     def 'hashCode should return same value for states with same ID'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'same-id')
         stateDef1.beginConfigurer(); stateDef1.withName('Name1'); stateDef1.endConfigurer()
         def stateDef2 = new StateDefImpl<Object>(smd, 'same-id')
@@ -171,7 +171,7 @@ class StateImplSpec extends Specification {
 
     def 'hashCode should return different values for states with different IDs'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'id1')
         def stateDef2 = new StateDefImpl<Object>(smd, 'id2')
         def state1 = new StateImpl(stateDef1)

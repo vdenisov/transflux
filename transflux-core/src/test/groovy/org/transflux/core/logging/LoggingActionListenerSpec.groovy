@@ -45,7 +45,7 @@ class LoggingActionListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace.action')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.messages()[0] == 'Action started, path=work, kind=STEP'
@@ -63,7 +63,7 @@ class LoggingActionListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace.action')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.messages() == ['Action completed, path=outer/inner', 'Action completed, path=outer']
@@ -79,7 +79,7 @@ class LoggingActionListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace.action')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.messages() == ['Action failed, path=work, errorType=java.lang.IllegalStateException']

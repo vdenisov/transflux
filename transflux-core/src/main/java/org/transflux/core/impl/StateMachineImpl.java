@@ -234,16 +234,6 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     @Override
-    public TransitionResult<T> executeTransition(T entity, String targetStateId) {
-        return entity(entity).transitionTo(targetStateId);
-    }
-
-    @Override
-    public TransitionResult<T> executeTransition(T entity, String targetStateId, String transitionId) {
-        return entity(entity).transitionTo(targetStateId, transitionId);
-    }
-
-    @Override
     public String resolveCurrentState(T entity) {
         return snapshot.resolveCurrentState(entity);
     }

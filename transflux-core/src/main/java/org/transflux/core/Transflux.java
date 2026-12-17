@@ -66,24 +66,8 @@ public final class Transflux {
     private Transflux() { }
 
     /**
-     * Creates a new state machine definition builder.
-     * <p>
-     * This static factory method is the entry point for defining state machines using
-     * Transflux's declarative fluent API. Bind the concrete entity class on the returned
-     * builder with {@link StateMachineDef#forEntityType(Class)}, then configure states,
-     * transitions, and other properties before calling {@code build()}.
-     *
-     * @param <T> the type of entity that will be managed by the state machine
-     *
-     * @return a new {@link StateMachineDef} instance for building the state machine definition
-     */
-    public static <T> StateMachineDef<T> defineStateMachine() {
-        return new StateMachineDefImpl<>();
-    }
-
-    /**
-     * Creates a new state machine definition builder bound to the given entity class - the form
-     * that needs no type witness, since {@code T} is inferred from the argument.
+     * Creates a new state machine definition builder for the given entity class. The entity type
+     * is what the built state machine is identified by when its definition is later replaced.
      *
      * @param entityType the entity class; never {@code null}
      * @param <T> the type of entity that will be managed by the state machine
@@ -93,6 +77,6 @@ public final class Transflux {
      * @throws TransfluxValidationException if {@code entityType} is {@code null}
      */
     public static <T> StateMachineDef<T> defineStateMachine(Class<T> entityType) {
-        return Transflux.<T>defineStateMachine().forEntityType(entityType);
+        return new StateMachineDefImpl<>(entityType);
     }
 }

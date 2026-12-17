@@ -86,7 +86,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         handle.set(sm)
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -96,7 +96,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         where:
         entry               || call
         'transitionTo'      || { machine, e -> machine.entity(new Entity('s1')).transitionTo('s2') }
-        'executeTransition' || { machine, e -> machine.executeTransition(new Entity('s1'), 's2') }
+        'executeTransition' || { machine, e -> machine.entity(new Entity('s1')).transitionTo('s2') }
         'fire'              || { machine, e -> machine.entity(new Entity('s1')).fire('trigger') }
         'processEvent'      || { machine, e -> machine.entity(new Entity('s1')).processEvent('evt', null) }
         'processDataChange' || { machine, e -> machine.entity(new Entity('s1')).processDataChange() }
@@ -111,7 +111,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         sm = build({ smd ->
             smd.step('reentrant', { e, c, t ->
                 try {
-                    handle.get().executeTransition(new Entity('s1'), 's2')
+                    handle.get().entity(new Entity('s1')).transitionTo('s2')
                 } catch (Throwable thrown) {
                     caught.set(thrown)
                 } finally {
@@ -122,7 +122,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         handle.set(sm)
 
         when: 'the entity under transition and the one the branch drives are different objects'
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -138,7 +138,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         sm = build({ smd ->
             smd.step('drives-other', { e, c, t ->
                 try {
-                    outcome.set(handle.get().executeTransition(new Entity('s1'), 's2').success)
+                    outcome.set(handle.get().entity(new Entity('s1')).transitionTo('s2').success)
                 } finally {
                     done.countDown()
                 }
@@ -148,7 +148,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         handle.set(other)
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'only the machine that forked the branch is closed to it'
@@ -163,18 +163,17 @@ class StateMachineImplForkReentrancySpec extends Specification {
         }, { op -> op.fork('quiet') })
 
         when: 'the same pool thread is reused for an ordinary host call afterwards'
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         branchDone.await(WAIT_SECONDS, TimeUnit.SECONDS)
-        def later = executor.submit({ -> sm.executeTransition(new Entity('s1'), 's2') } as java.util.concurrent.Callable)
+        def later = executor.submit({ -> sm.entity(new Entity('s1')).transitionTo('s2') } as java.util.concurrent.Callable)
 
         then:
         later.get(WAIT_SECONDS, TimeUnit.SECONDS).success
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)

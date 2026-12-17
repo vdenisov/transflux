@@ -201,9 +201,8 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     def 'an inline container id colliding with an SM-level step is rejected'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         smd.step('clash', new NoOpStep())
         smd.state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
@@ -224,9 +223,8 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> baseDef(Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, transitionConfigurer)
             .state('s2')
@@ -235,9 +233,8 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     private static StateMachineDefImpl<Entity> multiTransitionDef(Consumer<TransitionDef<Entity, TestContext>> t1Config,
                                                                   Consumer<TransitionDef<Entity, TestContext>> t2Config) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t1', 's1', 's2', TestContext, t1Config)
             .state('s2')

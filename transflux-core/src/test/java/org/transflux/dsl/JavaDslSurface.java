@@ -1167,8 +1167,7 @@ public final class JavaDslSurface {
      */
     public static StateMachine<Order> registrationShapes() {
         // the no-argument entry point needs the witness: T is not inferable at the receiver
-        return Transflux.<Order>defineStateMachine()
-            .forEntityType(Order.class)
+        return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
             .step("notify", NotifyCtx.class, new NotifyAction())
@@ -1219,8 +1218,6 @@ public final class JavaDslSurface {
             outcomes.add("transitionTo-ctx:" + reset(order, sm.entity(order).transitionTo("s2", ctx)));
             outcomes.add("transitionTo-id-ctx:"
                              + reset(order, sm.entity(order).transitionTo("s2", "t", ctx)));
-            outcomes.add("executeTransition:" + reset(order, sm.executeTransition(order, "s2")));
-            outcomes.add("executeTransition-id:" + reset(order, sm.executeTransition(order, "s2", "t")));
             outcomes.add("fire:" + reset(order, sm.entity(order).fire("pay-now")));
             outcomes.add("fire-ctx:" + reset(order, sm.entity(order).fire("pay-checked", ctx)));
 

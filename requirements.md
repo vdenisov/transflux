@@ -464,7 +464,7 @@ The loader parses each resource exactly once per load. It does **not** cache par
 
 #### 2.7.1 Snapshot Semantics
 
-- **Every external entry point** (`entity(...)`, `executeTransition(...)`, `resolveCurrentState(...)`, the trigger catalog's `getTriggers(...)` / `getTrigger(...)`, and the metadata getters) captures the current snapshot at the top of the call and runs against that snapshot for the duration of the call. The `EntityBinding` that `entity(...)` returns is such a capture: its `transitionTo(...)`, `fire(...)`, `processEvent(...)` and `processDataChange(...)` run against the snapshot `entity(...)` captured. A swap mid-call does not affect the in-flight call.
+- **Every external entry point** (`entity(...)`, `resolveCurrentState(...)`, the trigger catalog's `getTriggers(...)` / `getTrigger(...)`, and the metadata getters) captures the current snapshot at the top of the call and runs against that snapshot for the duration of the call. The `EntityBinding` that `entity(...)` returns is such a capture: its `transitionTo(...)`, `fire(...)`, `processEvent(...)` and `processDataChange(...)` run against the snapshot `entity(...)` captured. A swap mid-call does not affect the in-flight call.
 - **The executing transition** holds the snapshot it was constructed with; every callback into it — `run(...)` dispatch, compensation drains, condition evaluations — resolves against that snapshot. An execution that started before the swap finishes against the pre-swap topology.
 - **New invocations** after the swap see the new snapshot.
 
@@ -481,7 +481,7 @@ public interface StateMachine<T> {
 `replaceDefinition(newDef)`:
 
 1. **Validates the new def in full.** All build-time checks (state graph coherence, condition resolution, composite refs, context compatibility, cycle detection, id uniqueness) run before any snapshot is constructed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
-2. **Enforces entity-type compatibility.** The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition must declare its entity type**: `Transflux.defineStateMachine(Class)` does it for you, `forEntityType(...)` does it on the no-argument form, and `build()` refuses a definition that did neither.
+2. **Enforces entity-type compatibility.** The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition declares its entity type**: `Transflux.defineStateMachine(Class)` takes it as a required argument.
 3. **Builds a new `StateMachineSnapshot<T>`** from the validated def.
 4. **CAS-swaps** the snapshot reference. The previous snapshot's in-flight executions retain their reference and continue uninterrupted.
 5. **Increments `generation()`** and returns the new generation number for the caller's diagnostics, audit logs, and metrics.

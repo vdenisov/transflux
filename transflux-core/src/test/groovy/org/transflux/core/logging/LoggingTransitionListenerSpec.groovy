@@ -45,7 +45,7 @@ class LoggingTransitionListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace.transition')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         capture.messages() == [
@@ -64,7 +64,7 @@ class LoggingTransitionListenerSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace.transition')
 
         when:
-        sm.executeTransition(new Order('o-1', 's1'), 's2')
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
         def line = capture.messages().first()

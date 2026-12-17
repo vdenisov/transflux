@@ -130,9 +130,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
     def 'a missing applier is reported rather than passed over silently'() {
         given: 'the commit point either way, so its absence is worth a line'
         capture = LogCapture.start('org.transflux.execution.transition')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.step('act', new NoopStep()) })
             .state('s2')
@@ -166,9 +165,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
     def 'a mapped call site reports the boundary and the child type, never the child value'() {
         given:
         capture = LogCapture.start('org.transflux.execution.action')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .step('child', ChildCtx, { Entity e, ChildCtx c, ExecutingTransition tr -> } as Action)
             .state('s1')
@@ -207,9 +205,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
     def 'an imperative dispatch reports which scope claimed the id'() {
         given: 'only a dispatch from inside a body resolves at runtime - container members are bound at build'
         capture = LogCapture.start('org.transflux.execution.action')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .step('sm-level', TestContext, new NoopStep())
             .state('s1')
@@ -233,9 +230,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
     def 'a dispatch from a transition-attached step resolves against the root scope'() {
         given: 'an imperative action owns no scope, so nothing was pushed'
         capture = LogCapture.start('org.transflux.execution.action')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .step('sm-level', TestContext, new NoopStep())
             .state('s1')
@@ -291,9 +287,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<Object> transitionConfig) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         builder.state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->

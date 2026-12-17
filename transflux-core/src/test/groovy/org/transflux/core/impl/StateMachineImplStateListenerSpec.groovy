@@ -297,9 +297,8 @@ class StateMachineImplStateListenerSpec extends Specification {
         given:
         def log = []
         def entity = new Entity('s1')
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-           .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
            .state('s1')
            .transition('t', 's1', 's2', {})
            .state('s2', { st -> st.onEntry('enter', recorder(log, 'entry')) })
@@ -416,9 +415,8 @@ class StateMachineImplStateListenerSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         cfg.accept(builder)
         return smd.build()

@@ -41,7 +41,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "getTransition by id should return correct transition definition"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
         smd.state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
         smd.state(ACTIVE.id)
@@ -55,7 +55,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "getTransition by id should error when transition not found"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
         smd.state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
         smd.state(ACTIVE.id)
@@ -70,7 +70,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "transition id must be unique"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
         smd.state(TRIAL.id)
             .transition("DUP", TRIAL.id, ACTIVE.id, {})
 
@@ -86,7 +86,7 @@ class StateMachineDefImplSpec extends Specification {
     @Unroll
     def "a #kind whose configurer throws is not registered, so a corrected retry under its id succeeds"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         declare.call(smd, { throw new IllegalStateException('bad configurer') })
@@ -110,7 +110,7 @@ class StateMachineDefImplSpec extends Specification {
     @Unroll
     def "a #kind declared again from inside its own configurer is refused"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         declare.call(smd, { declare.call(smd, { }) })
@@ -128,7 +128,7 @@ class StateMachineDefImplSpec extends Specification {
     @Unroll
     def "#method should override previous value"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
 
         when:
         smd."$method"(firstValue)."$method"(secondValue)
@@ -146,7 +146,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "withStateResolver should reject null"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
 
         when:
         smd.withStateResolver(null)
@@ -158,7 +158,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "withStateResolver should override previous state resolver"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def r1 = { o -> 'A' } as StateResolver<Object>
         def r2 = { o -> 'B' } as StateResolver<Object>
 
@@ -171,7 +171,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "withStateApplier should reject null"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
 
         when:
         smd.withStateApplier(null)
@@ -183,7 +183,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "withStateApplier should override previous state applier"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def captured = []
         def a1 = { e, s -> captured << ('a1:' + s) } as StateApplier<Object>
         def a2 = { e, s -> captured << ('a2:' + s) } as StateApplier<Object>
@@ -223,7 +223,7 @@ class StateMachineDefImplSpec extends Specification {
 
     def "state should reject duplicate state ID"() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
         smd.state('S1')
 
         when:
@@ -246,22 +246,9 @@ class StateMachineDefImplSpec extends Specification {
         machine != null
     }
 
-    def "build should reject a definition that never declared an entity type"() {
-        given:
-        def smd = Transflux.defineStateMachine()
-        smd.state('S1')
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.startsWith('No entity type declared')
-    }
-
     def "getters should return correct values"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         smd.withName('N').withDescription('D').withVersion('1')
         smd.state('S1')
 
@@ -276,7 +263,7 @@ class StateMachineDefImplSpec extends Specification {
     @Unroll
     def "newTransition should validate arguments: #scenario"() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
         smd.newTransition(sourceStateId, targetStateId, transitionId, Object)
@@ -292,12 +279,9 @@ class StateMachineDefImplSpec extends Specification {
         'null transition ID'   | 'S'           | 'T'           | null         | 'Transition ID cannot be null or blank'
     }
 
-    def "forEntityType should reject null"() {
-        given:
-        def smd = Transflux.defineStateMachine()
-
+    def "defineStateMachine should reject a null entity type"() {
         when:
-        smd.forEntityType(null)
+        Transflux.defineStateMachine(null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -308,8 +292,7 @@ class StateMachineDefImplSpec extends Specification {
         given:
         def ran = []
         def captured = null
-        def smd = Transflux.<Object> defineStateMachine()
-            .forEntityType(Object)
+        def smd = Transflux.defineStateMachine(Object)
             .withStateResolver({ e -> TRIAL.id } as StateResolver<Object>)
         smd.step('op', Object, { d ->
             captured = d
@@ -338,7 +321,7 @@ class StateMachineDefImplSpec extends Specification {
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {
         given:
         def captured = null
-        def smd = Transflux.<Object> defineStateMachine().forEntityType(Object)
+        def smd = Transflux.defineStateMachine(Object)
         smd.step('op', Object, { d -> captured = d; d.using({ e, c, t -> } as Action) })
 
         when:

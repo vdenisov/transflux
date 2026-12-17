@@ -63,7 +63,7 @@ class StateMachineImplReentrancySpec extends Specification {
                 return
             }
             fired = true
-            targetSm.executeTransition(targetEntity, targetState)
+            targetSm.entity(targetEntity).transitionTo(targetState)
         }
     }
 
@@ -79,7 +79,7 @@ class StateMachineImplReentrancySpec extends Specification {
         step.targetState = 's2'
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -96,14 +96,14 @@ class StateMachineImplReentrancySpec extends Specification {
         StateMachineImpl<Entity> sm = null
         Entity entity = null
         def op = { Entity e, TestContext c, Transition t ->
-            sm.executeTransition(entity, 's2')
+            sm.entity(entity).transitionTo('s2')
         } as Action<Entity, TestContext>
 
         sm = build([], { t -> t.step('op', op) }) as StateMachineImpl<Entity>
         entity = new Entity('e1', 's1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -115,7 +115,7 @@ class StateMachineImplReentrancySpec extends Specification {
         StateMachineImpl<Entity> sm = null
         Entity entity = null
         def cond = { Entity e, TestContext c, Transition t ->
-            sm.executeTransition(entity, 's2')
+            sm.entity(entity).transitionTo('s2')
             return true
         } as Condition<Entity, TestContext>
 
@@ -123,7 +123,7 @@ class StateMachineImplReentrancySpec extends Specification {
         entity = new Entity('e1', 's1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -144,7 +144,7 @@ class StateMachineImplReentrancySpec extends Specification {
         step.targetState = 's2'
 
         when:
-        def result = sm.executeTransition(outer, 's2')
+        def result = sm.entity(outer).transitionTo('s2')
 
         then:
         result.success
@@ -171,7 +171,7 @@ class StateMachineImplReentrancySpec extends Specification {
         step.targetState = 's2'
 
         when:
-        def result = outerSm.executeTransition(entity, 's2')
+        def result = outerSm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -186,14 +186,14 @@ class StateMachineImplReentrancySpec extends Specification {
         def entity = new Entity('e1', 's1')
 
         when:
-        def first = sm.executeTransition(entity, 's2')
+        def first = sm.entity(entity).transitionTo('s2')
 
         then:
         first.success
 
         when:
         entity.state = 's1'
-        def second = sm.executeTransition(entity, 's2')
+        def second = sm.entity(entity).transitionTo('s2')
 
         then:
         second.success
@@ -209,14 +209,14 @@ class StateMachineImplReentrancySpec extends Specification {
         def entity = new Entity('e1', 's1')
 
         when:
-        def first = sm.executeTransition(entity, 's2')
+        def first = sm.entity(entity).transitionTo('s2')
 
         then:
         !first.success
         first.error.message == 'boom'
 
         when: 'a second top-level transition runs after the failure'
-        def second = sm.executeTransition(entity, 's2')
+        def second = sm.entity(entity).transitionTo('s2')
 
         then: 'the guard was cleared in the finally block, so the call is not seen as reentrant'
         !second.success
@@ -225,9 +225,8 @@ class StateMachineImplReentrancySpec extends Specification {
 
     private static StateMachine<Entity> build(List<String> applied,
                                               Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, transitionConfigurer)

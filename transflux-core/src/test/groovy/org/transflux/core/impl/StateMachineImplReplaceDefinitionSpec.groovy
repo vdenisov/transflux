@@ -70,6 +70,10 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         final CountDownLatch building = new CountDownLatch(1)
         final CountDownLatch release = new CountDownLatch(1)
 
+        ParkingDef() {
+            super(Entity)
+        }
+
         @Override
         StateMachineSnapshot<Entity> buildSnapshot(StateMachineImpl<Entity> handle, long generation) {
             building.countDown()
@@ -115,7 +119,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         sm = definition('v1', trail).build()
 
         and: 'a definition that cannot build - a member naming an action nothing declares'
-        def broken = new StateMachineDefImpl<Entity>()
+        def broken = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = accessors(broken)
         builder.state('s1')
             .transition('t', 's1', 's2', { t -> t.run('nothing-declares-this') } as Consumer)
@@ -159,7 +163,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         sm = definition('v1', trail).build()
 
         when: 'the replacement routes s1 somewhere else entirely'
-        def rerouted = new StateMachineDefImpl<Entity>()
+        def rerouted = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = accessors(rerouted)
         builder.state('s1')
             .transition('t-other', 's1', 's3', {} as Consumer)
@@ -290,7 +294,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         def rejected = new ConcurrentLinkedQueue()
         def swapped = new CountDownLatch(1)
         def done = new CountDownLatch(1)
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = accessors(smd)
         builder.withAsyncPool(1, 4)
         builder.state('s1')
@@ -406,7 +410,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         given:
         hostExecutor = Executors.newSingleThreadExecutor()
         sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
-        def replacement = new StateMachineDefImpl<Entity>()
+        def replacement = new StateMachineDefImpl<Entity>(Entity)
         accessors(replacement)
             .state('s1')
             .transition('t', 's1', 's2', { t ->
@@ -526,7 +530,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     // --- helpers ------------------------------------------------------------
 
     private static StateMachineDefImpl<Entity> definition(String tag, List trail, Closure body = null) {
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = accessors(smd)
         builder.withVersion(tag)
         builder.state('s1')
@@ -553,7 +557,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> forking(
-        CountDownLatch done, Closure asyncConfig, StateMachineDefImpl<Entity> smd = new StateMachineDefImpl<>()) {
+        CountDownLatch done, Closure asyncConfig, StateMachineDefImpl<Entity> smd = new StateMachineDefImpl<>(Entity)) {
         StateMachineDef<Entity> builder = accessors(smd)
         asyncConfig.call(builder)
         builder.state('s1')
@@ -572,16 +576,14 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     }
 
     private static StateMachineDefImpl typed(Class entityType) {
-        def smd = new StateMachineDefImpl()
-        smd.forEntityType(entityType)
-           .withStateResolver({ e -> 's1' } as StateResolver)
+        def smd = new StateMachineDefImpl(entityType)
+        smd.withStateResolver({ e -> 's1' } as StateResolver)
            .state('s1')
         return smd
     }
 
     private static StateMachineDef<Entity> accessors(StateMachineDefImpl<Entity> smd) {
-        return smd.forEntityType(Entity)
-                  .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        return smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
                   .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
     }
 }

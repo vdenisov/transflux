@@ -57,7 +57,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace')
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         capture.messages() == [
@@ -78,7 +78,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         capture = LogCapture.start('org.transflux.trace')
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !capture.events().isEmpty()
@@ -134,9 +134,8 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> definition() {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .step('work', { e, c, t -> } as Action)
         builder.state('s1')

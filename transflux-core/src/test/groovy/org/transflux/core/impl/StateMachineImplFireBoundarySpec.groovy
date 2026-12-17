@@ -98,9 +98,8 @@ class StateMachineImplFireBoundarySpec extends Specification {
     }
 
     private static StateMachineDefImpl<Entity> baseDef(String transitionId, Class<?> ctx) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .state('s2')
         if (ctx != null) {

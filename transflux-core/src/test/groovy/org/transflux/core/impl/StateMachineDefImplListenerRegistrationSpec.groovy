@@ -300,9 +300,8 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
 
     def 'a registration whose configurer throws leaves its id free for the retry'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        def builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        def builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
 
         when: 'the first attempt fails inside the configurer'
         builder.stateListener('audit', { l -> throw new IllegalStateException('typo') })
@@ -410,7 +409,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
 
     def "a transition's in-place listener ids stay free when its configurer throws"() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
 
         when:
         smd.transition('t', 's1', 's2', { t ->
@@ -441,9 +440,8 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         cfg.accept(builder)
         return smd.build()

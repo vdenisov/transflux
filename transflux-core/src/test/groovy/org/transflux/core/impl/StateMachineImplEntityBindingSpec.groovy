@@ -41,13 +41,12 @@ class StateMachineImplEntityBindingSpec extends Specification {
         }
     }
 
-    def "entity(e).transitionTo(target) should behave equivalently to executeTransition(e, target)"() {
+    def "entity(e).transitionTo(target) should apply the target state"() {
         given:
         def applied = []
         def applier = { TestEntity e, String s -> applied << [e.id, s] } as StateApplier<TestEntity>
 
-        StateMachine<TestEntity> sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        StateMachine<TestEntity> sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ TestEntity e -> e.state } as StateResolver<TestEntity>)
             .withStateApplier(applier)
             .state(TRIAL.id)
@@ -68,8 +67,7 @@ class StateMachineImplEntityBindingSpec extends Specification {
 
     def "entity(e).transitionTo(target, c) should succeed and not lose the context"() {
         given:
-        StateMachine<TestEntity> sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        StateMachine<TestEntity> sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ TestEntity e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("t1", TRIAL.id, ACTIVE.id, {})
@@ -90,8 +88,7 @@ class StateMachineImplEntityBindingSpec extends Specification {
 
     def "entity(null) should throw"() {
         given:
-        def sm = Transflux.defineStateMachine()
-            .forEntityType(Object)
+        def sm = Transflux.defineStateMachine(Object)
             .state("a")
             .build()
 
@@ -105,8 +102,7 @@ class StateMachineImplEntityBindingSpec extends Specification {
 
     def "entity(e).transitionTo with explicit transitionId should validate the transition matches"() {
         given:
-        StateMachine<TestEntity> sm = Transflux.<TestEntity> defineStateMachine()
-            .forEntityType(TestEntity)
+        StateMachine<TestEntity> sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ TestEntity e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("t1", TRIAL.id, ACTIVE.id, {})

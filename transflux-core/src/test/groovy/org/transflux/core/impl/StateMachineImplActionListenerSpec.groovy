@@ -530,9 +530,8 @@ class StateMachineImplActionListenerSpec extends Specification {
 
     def "an action listener id colliding with a state listener id is rejected at build"() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         builder.onAnyStateEntry('dup', { e, ctx, change -> } as StateListener)
                .state('s1')
                .transition('t', 's1', 's2', { t ->
@@ -552,9 +551,8 @@ class StateMachineImplActionListenerSpec extends Specification {
 
     def 'a duplicate id across two actions is rejected at build'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
                 t.operation('outer', { OperationDef op ->
@@ -576,9 +574,8 @@ class StateMachineImplActionListenerSpec extends Specification {
 
     def 'building the same definition twice does not report its own action listeners as duplicates'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
                 t.step('act', { StepDef s ->
@@ -642,9 +639,8 @@ class StateMachineImplActionListenerSpec extends Specification {
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         cfg.accept(builder)
         return smd.build()

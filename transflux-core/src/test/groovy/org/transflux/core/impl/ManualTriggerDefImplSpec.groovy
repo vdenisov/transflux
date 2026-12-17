@@ -80,10 +80,9 @@ class ManualTriggerDefImplSpec extends Specification {
 
     def 'captured ManualTriggerDef rejects mutation after the configurer returns'() {
         given:
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
         ManualTriggerDef<Entity, TestContext> captured = null
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.addManualTrigger('mt', { mt -> captured = mt })
@@ -134,11 +133,10 @@ class ManualTriggerDefImplSpec extends Specification {
     def 'contextType is read back through the transition rather than snapshotted'() {
         given:
         ManualTriggerDef<Entity, ?> captured = null
-        def smd = new StateMachineDefImpl<Entity>()
+        def smd = new StateMachineDefImpl<Entity>(Entity)
 
         when: 'the trigger is declared inside a transition that pre-bound its context'
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
                 .addManualTrigger('mt', { mt -> captured = mt }) })
@@ -155,9 +153,8 @@ class ManualTriggerDefImplSpec extends Specification {
         BiPredicate<Entity, TestContext> biTrue = { e, c -> true } as BiPredicate
         Predicate<Entity> predTrue = { e -> true } as Predicate
 
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .condition('registered', { e -> true } as Predicate)
             .state('s1')
@@ -181,9 +178,8 @@ class ManualTriggerDefImplSpec extends Specification {
     }
 
     private static StateMachine<Entity> buildSm(Consumer<TransitionDef<Entity, TestContext>> cfg) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> cfg.accept(t) })

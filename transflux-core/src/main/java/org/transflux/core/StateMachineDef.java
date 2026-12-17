@@ -67,20 +67,6 @@ import java.util.function.Predicate;
 public interface StateMachineDef<T> {
 
     /**
-     * Binds the entity type this state machine operates on. Required: {@link #build()} refuses a
-     * definition that never named one, since the entity type is what the built state machine is
-     * identified by when its definition is replaced.
-     * <p>
-     * {@link Transflux#defineStateMachine(Class)} calls this for you; the
-     * no-argument entry point leaves it to the caller.
-     *
-     * @param entityType the entity class; never {@code null}
-     *
-     * @return this state machine def for chaining
-     */
-    StateMachineDef<T> forEntityType(Class<T> entityType);
-
-    /**
      * Opens a context-typed registration scope. The configurer registers reusable components
      * (steps, conditions, operations) tagged with {@code contextType}; the framework
      * verifies context compatibility at build time when a by-id reference resolves against them.

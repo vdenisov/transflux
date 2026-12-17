@@ -32,7 +32,7 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
 
     def 'StateDef captured outside the configurer is inert'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         StateDef<Object> captured = null
         smd.state(TRIAL.id, { s -> captured = s })
 
@@ -48,7 +48,7 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
     @Unroll
     def 'captured StateDef rejects #operation after configurer returns'() {
         given:
-        def smd = Transflux.defineStateMachine() as StateMachineDefImpl
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         StateDef<Object> captured = null
         smd.state(TRIAL.id, { s -> captured = s })
 
@@ -71,7 +71,7 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
 
     def 'null configurer is rejected'() {
         given:
-        def smd = Transflux.defineStateMachine()
+        def smd = Transflux.defineStateMachine(Object)
 
         when:
         smd.state(TRIAL.id, (Consumer<StateDef<Object>>) null)

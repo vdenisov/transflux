@@ -109,7 +109,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -135,7 +135,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -162,7 +162,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -187,7 +187,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         !result.success
@@ -210,7 +210,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def entity = new Entity('s1')
 
         when:
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
         result.success
@@ -241,9 +241,8 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
     private static StateMachine<Entity> build(List<String> applied,
                                               Consumer<StateMachineDefImpl<Entity>> smdRegistrations,
                                               Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
         smdRegistrations.accept(smd)
         smd.state('s1')

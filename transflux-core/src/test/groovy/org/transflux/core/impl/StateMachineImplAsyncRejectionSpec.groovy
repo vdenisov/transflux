@@ -88,7 +88,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
 
         when: 'the transition runs on a thread of its own, so the third fork can park'
         def result = new ConcurrentLinkedQueue()
-        def caller = new Thread({ result.add(sm.executeTransition(new Entity('s1'), 's2')) })
+        def caller = new Thread({ result.add(sm.entity(new Entity('s1')).transitionTo('s2')) })
         caller.start()
 
         then: 'it is still parked on the third submission while the worker is held'
@@ -116,7 +116,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         sm.close()
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'a queue nothing will drain is a refusal, not something to wait on'
         !result.success
@@ -136,7 +136,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         when:
         def outcome = new ConcurrentLinkedQueue()
         def caller = new Thread({
-            def r = sm.executeTransition(new Entity('s1'), 's2')
+            def r = sm.entity(new Entity('s1')).transitionTo('s2')
             outcome.add([r, Thread.currentThread().isInterrupted()])
         })
         caller.start()
@@ -174,7 +174,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the second nested fork completes instead of parking a worker on its own pool'
         result.success
@@ -264,7 +264,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when: 'the first occupies the worker and the second takes the empty queue slot'
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         release.countDown()
 
         then: 'neither is refused - the executor decides admission, and nothing shadows it'
@@ -288,7 +288,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -308,7 +308,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'fire-and-forget holds even when "forget" happened on the caller thread'
         result.success
@@ -335,7 +335,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         }, { op -> op.fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the ban travels with the task, not with the thread it was expected to run on'
         result.success
@@ -360,7 +360,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         }, { op -> op.fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success == succeeds
@@ -392,7 +392,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         }, { op -> op.fork('notify', atPosition) })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the position is the most specific statement, and it wins'
         result.success == succeeds
@@ -420,7 +420,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         }, members)
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !result.success
@@ -464,7 +464,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         }, { op -> op.fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !result.success
@@ -498,7 +498,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         def entity = new Entity('s1')
 
         when: 'the first transition fails on the way out'
-        def failed = sm.executeTransition(entity, 's2')
+        def failed = sm.entity(entity).transitionTo('s2')
 
         then: 'a refusal is a policy question; anything else is a broken executor, and propagates'
         !failed.success
@@ -506,7 +506,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
 
         when: 'a second transition submits to the same executor'
         entity.state = 's1'
-        def result = sm.executeTransition(entity, 's2')
+        def result = sm.entity(entity).transitionTo('s2')
 
         then: 'nothing was left behind by the failed submission'
         result.success
@@ -517,9 +517,8 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure smConfig, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
         smConfig.call(builder)
         builder.state('s1')

@@ -76,7 +76,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -96,7 +96,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('slow') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then: 'the caller already has its result while the branch is still blocked'
         result.success
@@ -120,7 +120,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('slow').run('after') })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         order.toList() == ['after']
@@ -138,7 +138,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.run('sync').fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the transition reports what it ran, and the branch is not part of that'
@@ -161,7 +161,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('boom') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -178,7 +178,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('notify').run('fails') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         !result.success
@@ -200,7 +200,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { op -> op.fork('notify') })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -222,7 +222,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the inline member is visible only inside the container, and the branch is inside it'
@@ -247,7 +247,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -279,7 +279,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        sm.executeTransition(new Entity('s1'), 's2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the choice pushed its own id, so the member qualifies beneath it'
@@ -298,7 +298,7 @@ class StateMachineImplForkSpec extends Specification {
         }, { t -> t.step('commit', { e, c, tr -> } as Action).fork('notify') })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the transition committed without waiting, and the branch is on neither path'
@@ -312,9 +312,8 @@ class StateMachineImplForkSpec extends Specification {
     def 'a definition whose only fork sits on a transition still gets an executor'() {
         given: "definitionForks walks the transition's body, which is where the member now lives"
         def done = new CountDownLatch(1)
-        def smd = new StateMachineDefImpl<Entity>()
-        smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .step('notify', { e, c, t -> done.countDown() } as Action)
         smd.state('s1')
@@ -323,7 +322,7 @@ class StateMachineImplForkSpec extends Specification {
 
         when: 'no executor is supplied, so the framework must have built a pool of its own'
         def sm = smd.build()
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
@@ -346,7 +345,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -368,7 +367,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then: 'the group left the transition whole, and kept its declaration order once there'
@@ -398,7 +397,7 @@ class StateMachineImplForkSpec extends Specification {
         })
 
         when:
-        def result = sm.executeTransition(new Entity('s1'), 's2')
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
         then:
@@ -408,9 +407,8 @@ class StateMachineImplForkSpec extends Specification {
     }
 
     private StateMachine<Entity> buildOnTransition(Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)
@@ -421,9 +419,8 @@ class StateMachineImplForkSpec extends Specification {
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure members) {
-        def smd = new StateMachineDefImpl<Entity>()
-        StateMachineDef<Entity> builder = smd.forEntityType(Entity)
-            .withStateResolver({ e -> e.state } as StateResolver<Entity>)
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .withAsyncExecutor(executor)
         registrations.call(builder)
