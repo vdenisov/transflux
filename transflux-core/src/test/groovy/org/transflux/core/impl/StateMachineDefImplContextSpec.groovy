@@ -62,7 +62,7 @@ class StateMachineDefImplContextSpec extends Specification {
         smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
             scope.step('s-a', { d ->
                 captured = d
-                d.withName('N').using(new StepA())
+                d.using(new StepA())
             } as Consumer)
         })
 
@@ -72,8 +72,7 @@ class StateMachineDefImplContextSpec extends Specification {
         then:
         smd.getComponentContextType('s-a') == CtxA
 
-        and: 'the def carries the scope context and the metadata set inside the configurer'
-        captured.getName() == 'N'
+        and: 'the def carries the scope context'
         captured.getContextType() == CtxA
     }
 

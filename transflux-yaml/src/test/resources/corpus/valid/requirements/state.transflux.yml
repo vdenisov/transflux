@@ -5,8 +5,6 @@ stateMachine:
   entityType: com.example.Subscription
   states:
     - id: active
-      name: "Active State"
-      description: "Active subscription state"
       # State entry/exit listeners (see §3.7)
       listeners:
         onEntry:

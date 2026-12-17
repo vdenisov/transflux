@@ -30,18 +30,12 @@ class StateImplSpec extends Specification {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, 'state1')
-        stateDef.beginConfigurer()
-        stateDef.withName('State Name')
-            .withDescription('State Description')
-        stateDef.endConfigurer()
 
         when:
         def state = new StateImpl(stateDef)
 
         then:
         state.id == 'state1'
-        state.name == 'State Name'
-        state.description == 'State Description'
     }
 
     def 'constructor should validate null StateDef'() {
@@ -53,60 +47,24 @@ class StateImplSpec extends Specification {
         e.message == 'State definition cannot be null'
     }
 
-    @Unroll
-    def 'getter #getter should return #expected'() {
-        given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def stateDef = new StateDefImpl<Object>(smd, id)
-        stateDef.beginConfigurer()
-        if (name != null) {
-            stateDef = stateDef.withName(name)
-        }
-        if (description != null) {
-            stateDef = stateDef.withDescription(description)
-        }
-        stateDef.endConfigurer()
-        def state = new StateImpl(stateDef)
-
-        when:
-        def result = state."$getter"()
-
-        then:
-        result == expected
-
-        where:
-        getter           | id              | name              | description              | expected
-        'getId'          | 'test-state-id' | null              | null                     | 'test-state-id'
-        'getName'        | 'state1'        | 'Test State Name' | null                     | 'Test State Name'
-        'getName'        | 'state1'        | null              | null                     | null
-        'getDescription' | 'state1'        | null              | 'Test State Description' | 'Test State Description'
-        'getDescription' | 'state1'        | null              | null                     | null
-    }
-
-    def 'toString should include all fields'() {
+    def 'toString should include the id'() {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef = new StateDefImpl<Object>(smd, 'state1')
-        stateDef.beginConfigurer()
-        stateDef.withName('Test Name')
-            .withDescription('Test Description')
-        stateDef.endConfigurer()
         def state = new StateImpl(stateDef)
 
         when:
         def result = state.toString()
 
         then:
-        result == "StateImpl{id='state1', name='Test Name', description='Test Description'}"
+        result == "StateImpl{id='state1'}"
     }
 
     def 'equals should return true for states with same ID'() {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'same-id')
-        stateDef1.beginConfigurer(); stateDef1.withName('Name1'); stateDef1.endConfigurer()
         def stateDef2 = new StateDefImpl<Object>(smd, 'same-id')
-        stateDef2.beginConfigurer(); stateDef2.withName('Name2'); stateDef2.endConfigurer()
         def state1 = new StateImpl(stateDef1)
         def state2 = new StateImpl(stateDef2)
 
@@ -155,9 +113,7 @@ class StateImplSpec extends Specification {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
         def stateDef1 = new StateDefImpl<Object>(smd, 'same-id')
-        stateDef1.beginConfigurer(); stateDef1.withName('Name1'); stateDef1.endConfigurer()
         def stateDef2 = new StateDefImpl<Object>(smd, 'same-id')
-        stateDef2.beginConfigurer(); stateDef2.withName('Name2'); stateDef2.endConfigurer()
         def state1 = new StateImpl(stateDef1)
         def state2 = new StateImpl(stateDef2)
 

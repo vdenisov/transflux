@@ -28,7 +28,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Default {@link StateListenerDef} implementation.
  * <p>
  * Holds the {@link StateListener} instance, last-write-wins. {@link #buildBoundListener()}
- * produces a {@link BoundStateListener} paired with this def's id and metadata.
+ * produces a {@link BoundStateListener} paired with this def's id.
  *
  * @param <T> the entity type the surrounding state machine manages
  */
@@ -63,7 +63,7 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
 
     /**
      * Resolves this def into a {@link BoundStateListener} pairing the listener executable with
-     * this def's id, name, and description.
+     * this def's id.
      *
      * @return the bound listener
      *
@@ -74,7 +74,7 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
             throw new TransfluxValidationException(
                 "State listener '" + getId() + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundStateListener<>(getId(), getName(), getDescription(), getAsync(),
+        return new BoundStateListener<>(getId(), getAsync(),
                                         source.resolve("State listener"));
     }
 }

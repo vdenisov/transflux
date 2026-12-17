@@ -38,14 +38,14 @@ class YamlDefinitionLoaderParitySpec extends Specification {
 
     /** One delivery per listener and hook the machine declares, as the listeners record them. */
     static final List<String> LISTENED = [
-        'state:ENTRY:active:Active:Billed and notified',
-        'state:ENTRY:closed:null:null',
-        'exit:draft:Draft:activate',
-        'exit:suspended:null:reactivate',
-        'transition:START:activate:Activate:manual-activate',
-        'transition:COMPLETE:activate:Activate:manual-activate',
-        'transition:START:terminate:null:null',
-        'transition:ERROR:terminate:null:null',
+        'state:ENTRY:active',
+        'state:ENTRY:closed',
+        'exit:draft:activate',
+        'exit:suspended:reactivate',
+        'transition:START:activate:manual-activate',
+        'transition:COMPLETE:activate:manual-activate',
+        'transition:START:terminate:null',
+        'transition:ERROR:terminate:null',
         'action:START:charge:STEP',
         'action:COMPLETE:notification-flow:OPERATION',
         'action:ERROR:explode:STEP',
@@ -121,13 +121,9 @@ class YamlDefinitionLoaderParitySpec extends Specification {
             }
 
             catalog = [id         : sm.id,
-                       name       : sm.name,
-                       description: sm.description,
                        version    : sm.version,
                        triggers   : sm.triggers.collect { trigger ->
                            [id         : trigger.id,
-                            name       : trigger.name,
-                            description: trigger.description,
                             kind       : kind(trigger),
                             event      : trigger instanceof EventTrigger ? trigger.eventId : null,
                             transitions: trigger.transitionIds]

@@ -27,11 +27,10 @@ import java.util.function.Predicate;
 /**
  * Definition builder for a manual trigger attached to a transition.
  * <p>
- * A manual trigger is an optional named handle on a transition. Beyond a discoverable id, it
- * carries its own metadata — name, description — and its own pre-conditions, distinct from the
- * transition's defaults. When the trigger is invoked through {@code entity(e).fire(triggerId)},
- * the transition's own pre-conditions are evaluated first, then the trigger's, in declaration
- * order; the first failure aborts the transition.
+ * A manual trigger is an optional handle on a transition. Beyond a discoverable id, it carries
+ * its own pre-conditions, distinct from the transition's defaults. When the trigger is invoked
+ * through {@code entity(e).fire(triggerId)}, the transition's own pre-conditions are evaluated
+ * first, then the trigger's, in declaration order; the first failure aborts the transition.
  *
  * <p>Manual triggers are declared inside a transition's configurer through
  * {@code TransitionDef.addManualTrigger(id, configurer)}. The configurer grants temporary write
@@ -57,43 +56,11 @@ public interface ManualTriggerDef<T, C> {
     String getId();
 
     /**
-     * Returns the human-readable name of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger name
-     */
-    String getName();
-
-    /**
-     * Returns the description of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger description
-     */
-    String getDescription();
-
-    /**
      * Returns the context class carried by the enclosing transition.
      *
      * @return the context class; never {@code null}
      */
     Class<C> getContextType();
-
-    /**
-     * Sets the human-readable name of this trigger.
-     *
-     * @param name the name; may be {@code null} to clear
-     *
-     * @return this trigger def for chaining
-     */
-    ManualTriggerDef<T, C> withName(String name);
-
-    /**
-     * Sets the description of this trigger.
-     *
-     * @param description the description; may be {@code null} to clear
-     *
-     * @return this trigger def for chaining
-     */
-    ManualTriggerDef<T, C> withDescription(String description);
 
     /**
      * Appends a pre-condition that references a condition already registered on the enclosing

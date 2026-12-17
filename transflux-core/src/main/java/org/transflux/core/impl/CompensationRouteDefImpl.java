@@ -28,7 +28,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * Implementation of {@link CompensationRouteDef}.
  * <p>
- * Deliberately not a {@link ConfigurableDefImpl}: a route has no id, no name, no description and no
+ * Deliberately not a {@link ConfigurableDefImpl}: a route has no id and no
  * children, so the only thing it needs from that base is the configurer guard - which it borrows
  * from the def it was opened on rather than carrying a second copy of. That is what makes the
  * continuation shape cheaper than a configurer-based handler def would have been, and it is the

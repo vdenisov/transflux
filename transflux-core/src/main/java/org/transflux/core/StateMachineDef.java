@@ -53,7 +53,7 @@ import java.util.function.Predicate;
  * <p>
  * {@code StateMachineDef} provides the main fluent API entry point for creating state machine
  * definitions in Transflux. It manages the configuration of entity types, metadata
- * (name, description, version), state resolvers, states, and transitions, providing
+ * (id, version), state resolvers, states, and transitions, providing
  * a declarative DSL for building complex state machines in a readable and maintainable way.
  *
  * <p>The state machine is not parameterized by a single context type. Each transition declares
@@ -96,24 +96,6 @@ public interface StateMachineDef<T> {
      * @return this state machine def for chaining
      */
     StateMachineDef<T> withId(String id);
-
-    /**
-     * Sets the optional state machine name. Used for diagnostics only.
-     *
-     * @param name human-readable name
-     *
-     * @return this state machine def for chaining
-     */
-    StateMachineDef<T> withName(String name);
-
-    /**
-     * Sets the optional state machine description. Used for diagnostics only.
-     *
-     * @param description human-readable description
-     *
-     * @return this state machine def for chaining
-     */
-    StateMachineDef<T> withDescription(String description);
 
     /**
      * Sets the optional state machine version. Used for diagnostics only.
@@ -268,8 +250,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Registers a step against this state machine via a lambda configurer, without a declared
-     * context type. Inside the configurer the caller wires the step source with
-     * {@code using(...)}, may set optional {@code withName} / {@code withDescription} metadata,
+     * context type. Inside the configurer the caller wires the step source with {@code using(...)}
      * and may attach action listeners. The def is typed against {@link Object}, matching the
      * treatment the other untyped registrations receive at the registry level. The configurer is
      * the only place the {@link StepDef} may be mutated; once it returns the reference is inert.
@@ -300,11 +281,10 @@ public interface StateMachineDef<T> {
     <C> StateMachineDef<T> step(String id, Class<C> contextType, Action<? super T, C> step);
 
     /**
-     * Registers a step against this state machine via a lambda configurer, tagged with the
-     * supplied context class. Inside the configurer the caller wires the step source with
-     * {@code using(Step|Class)} and may set optional {@code withName} / {@code withDescription}
-     * metadata. The configurer is the only place the {@link StepDef} may be mutated; once it
-     * returns the reference is inert.
+     * Registers a step against this state machine via a lambda configurer, tagged with the supplied
+     * context class. Inside the configurer the caller wires the step source with {@code using(...)}
+     * and may attach action listeners. The configurer is the only place the {@link StepDef} may be
+     * mutated; once it returns the reference is inert.
      *
      * @param id the step id
      * @param contextType the step's declared context class
@@ -688,9 +668,9 @@ public interface StateMachineDef<T> {
                                      ContextMapper<P, N> mapper);
 
     /**
-     * Registers a mapper under {@code id} through a lambda configurer, for the cases that also
-     * want a name or description. Inside the configurer the caller wires the source with
-     * {@code using(...)}; once it returns the def is inert and any further mutation throws.
+     * Registers a mapper under {@code id} through a lambda configurer. Inside the configurer the
+     * caller wires the source with {@code using(...)}; once it returns the def is inert and any
+     * further mutation throws.
      *
      * @param id the mapper id; never {@code null} or blank
      * @param parentType the parent context class
@@ -831,7 +811,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global entry listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all state listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -875,7 +855,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global exit listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all state listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -921,7 +901,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global start listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -964,7 +944,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global completion listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -1007,7 +987,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global error listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -1055,7 +1035,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Attaches a global action-start listener declared through a configurer, for the cases where
-     * the listener carries a name or description as well as a body.
+     * the listener runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}

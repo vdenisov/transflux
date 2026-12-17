@@ -22,8 +22,8 @@ package org.transflux.core.action;
 import java.util.function.Consumer;
 
 /**
- * Def-side anchor for an action, carrying the framework-owned identity, metadata, and listeners
- * that pure {@link Action} executables do not.
+ * Def-side anchor for an action, carrying the framework-owned identity and the listeners that pure
+ * {@link Action} executables do not.
  * <p>
  * Two concrete sub-types exist, one per authoring form: {@link StepDef} declares an imperative
  * action (a Java body, supplied as an instance), and {@link OperationDef} declares a
@@ -31,8 +31,7 @@ import java.util.function.Consumer;
  * {@link ChoiceDef} is a declarative variant whose ordering rule is "first matching
  * branch" rather than "all, in order".
  *
- * <p>The {@code id} is mandatory and must be unique across the state machine. {@code name} and
- * {@code description} are optional metadata for diagnostics and tooling.
+ * <p>The {@code id} is mandatory and must be unique across the state machine.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -45,20 +44,6 @@ public interface ActionDef<T, C> {
      * @return the action id; never {@code null} or blank
      */
     String getId();
-
-    /**
-     * Returns the human-readable name of this action, or {@code null} when unset.
-     *
-     * @return the optional action name
-     */
-    String getName();
-
-    /**
-     * Returns the description of this action, or {@code null} when unset.
-     *
-     * @return the optional action description
-     */
-    String getDescription();
 
     /**
      * Returns the context class this action requires.
@@ -74,24 +59,6 @@ public interface ActionDef<T, C> {
     default Class<C> getContextType() {
         return (Class<C>) Object.class;
     }
-
-    /**
-     * Sets the human-readable name of this action.
-     *
-     * @param name the name; may be {@code null} to clear
-     *
-     * @return this def for chaining
-     */
-    ActionDef<T, C> withName(String name);
-
-    /**
-     * Sets the description of this action.
-     *
-     * @param description the description; may be {@code null} to clear
-     *
-     * @return this def for chaining
-     */
-    ActionDef<T, C> withDescription(String description);
 
     /**
      * Declares the {@link Compensation} that rolls this action's effects back, whatever the failure.
@@ -244,8 +211,8 @@ public interface ActionDef<T, C> {
     ActionDef<T, C> onStart(String listenerId, ActionListener<? super T, C> listener);
 
     /**
-     * Configurer form of {@link #onStart(String, ActionListener)}, for a listener that also wants a
-     * name or description.
+     * Configurer form of {@link #onStart(String, ActionListener)}, for a listener that also runs
+     * async.
      *
      * @param listenerId the listener id
      * @param configurer receives the listener def; must call {@code using(...)}

@@ -238,8 +238,8 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     SELF step(String id, Action<? super T, C> action);
 
     /**
-     * Configurer form of the inline declaration, for a member that also wants a name, a
-     * description, or listeners. The configurer must call {@code using(...)} to supply the body.
+     * Configurer form of the inline declaration, for a member that also wants listeners or
+     * a compensation. The configurer must call {@code using(...)} to supply the body.
      *
      * @param id the action id; must be unique across the state machine
      * @param configurer callback that configures the member
@@ -311,8 +311,8 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     SELF forkStep(String id, Action<? super T, C> action);
 
     /**
-     * Configurer form of {@link #forkStep(String, Action)}, for a member that also wants a name, a
-     * description, or listeners. The configurer must call {@code using(...)} to supply the body.
+     * Configurer form of {@link #forkStep(String, Action)}, for a member that also wants listeners
+     * or a compensation. The configurer must call {@code using(...)} to supply the body.
      *
      * @param id the action id; must be unique across the state machine
      * @param configurer callback that configures the member
@@ -395,8 +395,8 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Action<? super T, N> action);
 
     /**
-     * Configurer form of {@link #step(String, Class, Action)}, for a member that also wants a
-     * name, a description, or listeners. The configurer must call {@code using(...)} to supply the
+     * Configurer form of {@link #step(String, Class, Action)}, for a member that also wants
+     * listeners or a compensation. The configurer must call {@code using(...)} to supply the
      * body.
      *
      * @param id the action id; must be unique across the state machine
@@ -607,8 +607,8 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
                       Action<? super T, N> action);
 
     /**
-     * Configurer form of {@link #forkStep(String, Class, Action)}, for a member that also wants a
-     * name, a description, or listeners. The configurer must call {@code using(...)} to supply the
+     * Configurer form of {@link #forkStep(String, Class, Action)}, for a member that also wants
+     * listeners or a compensation. The configurer must call {@code using(...)} to supply the
      * body.
      *
      * @param id the action id; must be unique across the state machine

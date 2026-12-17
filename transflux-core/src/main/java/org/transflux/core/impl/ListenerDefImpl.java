@@ -30,7 +30,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  *
  * @param <SELF> the concrete subclass type, used for covariant fluent returns
  */
-abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends IdentifiedDefImpl<SELF> {
+abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends IdentifiedDefImpl {
 
     private final Class<?> contextType;
     private AsyncRejectionPolicy async;
@@ -118,5 +118,10 @@ abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends Ident
      */
     final AsyncRejectionPolicy getAsync() {
         return async;
+    }
+
+    @SuppressWarnings("unchecked")
+    protected final SELF self() {
+        return (SELF) this;
     }
 }

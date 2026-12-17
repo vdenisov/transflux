@@ -76,12 +76,12 @@ class YamlDefinitionLoaderSpec extends Specification {
         'a missing entityType'   | 'apiVersion: transflux/v1\nstateMachine:\n  other: 1\n'                             || "root.yml:3:3: state machine: 'entityType' is required"
         'an unloadable entity'   | 'apiVersion: transflux/v1\nstateMachine:\n  entityType: com.nope.Order\n'           || 'root.yml:3:15: state machine: class com.nope.Order cannot be loaded'
         'another entity'         | "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${String.name}\n"           || "root.yml:3:15: state machine: entityType is java.lang.String, but ${Order.name} was asked for"
-        'an unknown key inside'  | "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  extra: {}\n" || "root.yml:4:3: state machine: unknown key 'extra'; expected one of entityType, name, description, id, version, stateResolver, stateApplier, listeners, config, states, transitions"
+        'an unknown key inside'  | "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  extra: {}\n" || "root.yml:4:3: state machine: unknown key 'extra'; expected one of entityType, id, version, stateResolver, stateApplier, listeners, config, states, transitions"
     }
 
     def 'a document is read as #encoding'() {
         given:
-        def text = "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  name: Café\n"
+        def text = "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  id: Café\n"
         def bytes = (bom + text.getBytes(charset).toList()) as byte[]
         def source = { String id -> Optional.of(new DefinitionResource(id, new ByteArrayInputStream(bytes))) }
             as DefinitionSource
@@ -91,7 +91,7 @@ class YamlDefinitionLoaderSpec extends Specification {
             .withStateResolver { 'a' }.state('a').build()
 
         then:
-        sm.name == 'Café'
+        sm.id == 'Café'
 
         cleanup:
         sm?.close()
@@ -106,7 +106,7 @@ class YamlDefinitionLoaderSpec extends Specification {
 
     def 'a document in another encoding is refused rather than misread'() {
         given:
-        def text = "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  name: Café\n"
+        def text = "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n  id: Café\n"
         def source = { String id -> Optional.of(new DefinitionResource(id, new ByteArrayInputStream(text.getBytes('windows-1252')))) }
             as DefinitionSource
 

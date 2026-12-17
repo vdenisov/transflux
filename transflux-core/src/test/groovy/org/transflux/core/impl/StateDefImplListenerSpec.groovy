@@ -87,21 +87,6 @@ class StateDefImplListenerSpec extends Specification {
         s.getEntryListeners()*.id() == ['first', 'second', 'third']
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def s = activeState()
-
-        when:
-        s.onEntry('l1', { StateListenerDef l ->
-            l.withName('Audit').withDescription('records entries').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = s.getEntryListeners().first().declared().buildBoundListener()
-        bound.name() == 'Audit'
-        bound.description() == 'records entries'
-    }
-
     def 'a listener id reused on the same hook is rejected'() {
         given:
         def s = activeState()

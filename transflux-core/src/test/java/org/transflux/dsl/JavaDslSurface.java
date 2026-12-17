@@ -291,8 +291,7 @@ public final class JavaDslSurface {
                             .run("notify", parent -> new NotifyCtx(parent.orderId))
                             .step("branch-instance", (order, ctx, view) -> order.trail.add("branch-inline"))
                             .step("branch-configured", step -> step
-                                .using(new RecordingAction())
-                                .withName("In a branch"))
+                                .using(new RecordingAction()))
                             .fork("record")
                             .fork("notify", "notify-from-order")
                             .fork("notify", parent -> new NotifyCtx(parent.orderId))
@@ -314,8 +313,7 @@ public final class JavaDslSurface {
                             .run("notify", parent -> new NotifyCtx(parent.orderId))
                             .step("default-instance", (order, ctx, view) -> order.trail.add("default-inline"))
                             .step("default-configured", step -> step
-                                .using(new RecordingAction())
-                                .withName("In the default branch"))
+                                .using(new RecordingAction()))
                             .fork("record")
                             .forkStep("default-forked",
                                       (order, ctx, view) -> order.trail.add("default-forked"))
@@ -484,7 +482,7 @@ public final class JavaDslSurface {
                     .step("pt-instance", HasOrderId.class,
                           (order, ctx, view) -> order.trail.add("pt:" + ctx.orderId()))
                     .step("pt-configured", HasOrderId.class,
-                          st -> st.using(new IgnoresContext()).withName("Widened"))
+                          st -> st.using(new IgnoresContext()))
                     .operation("pt-op", HasOrderId.class, inner -> inner
                         .step("pt-op-step",
                               (order, ctx, view) -> order.trail.add("pt-op:" + ctx.orderId())))
@@ -498,7 +496,7 @@ public final class JavaDslSurface {
                     .step("mapped-instance", NotifyCtx.class, new NotifyFromOrder(),
                           new NotifyAction())
                     .step("mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                          st -> st.using(new NotifyAction()).withName("Mapped"))
+                          st -> st.using(new NotifyAction()))
                     .operation("mapped-op", NotifyCtx.class, new NotifyFromOrder(), inner -> inner
                         .step("mapped-op-step", (order, ctx, view) -> {
                             order.trail.add("mapped-op:" + ctx.orderId);
@@ -516,7 +514,7 @@ public final class JavaDslSurface {
                           parent -> new NotifyCtx(parent.orderId), new NotifyAction())
                     .step("lambda-configured", NotifyCtx.class,
                           parent -> new NotifyCtx(parent.orderId),
-                          st -> st.using(new NotifyAction()).withName("Lambda-mapped"))
+                          st -> st.using(new NotifyAction()))
                     .operation("lambda-op", NotifyCtx.class,
                                parent -> new NotifyCtx(parent.orderId), inner -> inner
                         .step("lambda-op-step",
@@ -532,7 +530,7 @@ public final class JavaDslSurface {
                     // the same four, through a mapper registered on the state machine
                     .step("registered-instance", NotifyCtx.class, "notify-from-order", new NotifyAction())
                     .step("registered-configured", NotifyCtx.class, "notify-from-order",
-                          st -> st.using(new NotifyAction()).withName("Registered-mapped"))
+                          st -> st.using(new NotifyAction()))
                     .operation("registered-op", NotifyCtx.class, "notify-from-order", inner -> inner
                         .step("registered-op-step", (order, ctx, view) -> {
                             order.trail.add("registered-op:" + ctx.orderId);
@@ -577,7 +575,7 @@ public final class JavaDslSurface {
 
     /**
      * The declaration shapes: inline steps in each form, a choice with branches, and the
-     * configurer forms that carry metadata, listeners and compensation.
+     * configurer forms that carry listeners and compensation.
      *
      * @return the built state machine
      */
@@ -591,8 +589,6 @@ public final class JavaDslSurface {
                     .step("inline-instance", (order, ctx, view) -> order.trail.add("inline"))
                     .step("inline-configured", step -> step
                         .using(new RecordingAction())
-                        .withName("Configured")
-                        .withDescription("Declared through a configurer")
                         .withCompensation(new RollbackCompensation())
                         .onStart("watch-start", (order, ctx, execution) -> { })
                         .onComplete("watch-done", (order, ctx, execution) -> { })
@@ -817,7 +813,7 @@ public final class JavaDslSurface {
 
                 // declarations, inheriting the transition's context
                 .step("inline", (order, ctx, view) -> order.trail.add("inline:" + ctx.orderId))
-                .step("configured", st -> st.using(new RecordingAction()).withName("Configured"))
+                .step("configured", st -> st.using(new RecordingAction()))
                 .operation("group", c -> c.step("grouped", new RecordingAction()))
                 .choice("route", choice -> choice
                     .branch("taken", b -> b
@@ -869,8 +865,7 @@ public final class JavaDslSurface {
                     // inheriting the enclosing context
                     .forkStep("f-instance", (order, ctx, view) -> order.trail.add("f-instance"))
                     .forkStep("f-configured", st -> st
-                        .using(new RecordingAction())
-                        .withName("Forked"))
+                        .using(new RecordingAction()))
                     .forkOperation("f-group", g -> g.run("record"))
                     .forkChoice("f-route", choice -> choice
                         .branch("f-taken", b -> b
@@ -881,7 +876,7 @@ public final class JavaDslSurface {
                     .forkStep("f-pt-instance", HasOrderId.class,
                               (order, ctx, view) -> order.trail.add("f-pt:" + ctx.orderId()))
                     .forkStep("f-pt-configured", HasOrderId.class,
-                              st -> st.using(new IgnoresContext()).withName("Widened fork"))
+                              st -> st.using(new IgnoresContext()))
                     .forkOperation("f-pt-group", HasOrderId.class, g -> g
                         .step("f-pt-member",
                               (order, ctx, view) -> order.trail.add("f-pt-member")))
@@ -894,7 +889,7 @@ public final class JavaDslSurface {
                     .forkStep("f-mapped-instance", NotifyCtx.class,
                               parent -> new NotifyCtx(parent.orderId), new NotifyAction())
                     .forkStep("f-mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                              st -> st.using(new NotifyAction()).withName("Mapped fork"))
+                              st -> st.using(new NotifyAction()))
                     .forkOperation("f-mapped-group", NotifyCtx.class,
                                    parent -> new NotifyCtx(parent.orderId), g -> g
                         .step("f-mapped-member",
@@ -909,7 +904,7 @@ public final class JavaDslSurface {
                     .forkStep("f-registered-instance", NotifyCtx.class, "notify-from-order",
                               new NotifyAction())
                     .forkStep("f-registered-configured", NotifyCtx.class, "notify-from-order",
-                              st -> st.using(new NotifyAction()).withName("Registered fork"))
+                              st -> st.using(new NotifyAction()))
                     .forkOperation("f-registered-group", NotifyCtx.class, "notify-from-order", g -> g
                         .step("f-registered-member",
                               (order, ctx, view) -> order.trail.add("f-registered:" + ctx.orderId)))
@@ -1047,17 +1042,12 @@ public final class JavaDslSurface {
      */
     public static StateMachine<Order> conditionAndTriggerShapes() {
         return Transflux.defineStateMachine(Order.class)
-            .withName("Orders")
             .withVersion("1.0.0")
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
             .condition("registered-open", o -> "s1".equals(o.state))
-            .state("s1", s -> s
-                .withName("Open")
-                .withDescription("An order nobody has paid for"))
+            .state("s1")
             .transition("t", "s1", "s2", t -> t
-                .withName("Pay")
-                .withDescription("Takes payment")
                 .preCondition("registered-open")
                 .preCondition("pre-instance", new OrderIsOpen())
                 .preCondition("pre-bi", (order, ctx) -> order.label() != null)
@@ -1075,7 +1065,6 @@ public final class JavaDslSurface {
 
                 .addManualTrigger("pay-now")
                 .addManualTrigger("pay-checked", mt -> mt
-                    .withDescription("A manual trigger with pre-conditions of its own")
                     .preCondition("registered-open")
                     .preCondition("mt-lambda", order -> true)
                     .preConditionExpression("state == 's1'"))
@@ -1135,12 +1124,11 @@ public final class JavaDslSurface {
                 .onComplete("a-complete", new ActionAudit())
                 .onError("a-error", (order, ctx, execution) -> order.trail.add("a-error"))
                 .onError("a-error-cfg", l -> l
-                    .withDescription("Audits a failed charge")
                     .using(new ActionAudit())))
             .state("s1", s -> s
                 .onEntry("s-entry", new StateAudit())
                 .onEntry("s-entry-lambda", (order, ctx, change) -> order.trail.add("s-entry-lambda"))
-                .onEntry("s-entry-cfg", l -> l.withName("Entry audit").using(new StateAudit()))
+                .onEntry("s-entry-cfg", l -> l.using(new StateAudit()))
                 .onExit("s-exit", (order, ctx, change) -> order.trail.add("s-exit")))
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .onStart("t-start", new TransitionAudit())
@@ -1149,7 +1137,6 @@ public final class JavaDslSurface {
                 .onComplete("t-complete-cfg", l -> l.using(new TransitionAudit()))
                 .onError("t-error", new TransitionAudit())
                 .onError("t-error-cfg", l -> l
-                    .withDescription("Audits a failed transition")
                     .using(new TransitionAudit()))
                 .disableAllGlobalListeners()
                 .run("record"))
@@ -1174,13 +1161,11 @@ public final class JavaDslSurface {
             .mapper("notify-instance", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
             .mapper("notify-method-ref", OrderCtx.class, NotifyCtx.class, OrderCtx::asNotify)
             .mapperDef("notify-def", OrderCtx.class, NotifyCtx.class, m -> m
-                .withName("Notification from order")
                 .using(new NotifyFromOrder()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .step("self-compensating", new SelfCompensatingAction())
                 .operation("guarded", op -> op
-                    .withDescription("A container with routes and a fallback")
                     .forException(IllegalStateException.class)
                         .matching(JavaDslSurface::hasMessage)
                         .withCompensation((order, ctx) -> order.trail.add("-illegal"))
@@ -1289,13 +1274,11 @@ public final class JavaDslSurface {
      * machine, alongside an expression that passes the entity whole through {@code #entity} - the
      * root has no other spelling a method call can use.
      *
-     * @return the four accessors and the transition's outcome, joined
+     * @return the two accessors and the transition's outcome, joined
      */
     public static String stateMachineMetadata() {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
             .withId("orders")
-            .withName("Orders")
-            .withDescription("What an order does")
             .withVersion("3")
             .withClassLoader(JavaDslSurface.class.getClassLoader())
             .withStateResolver(o -> o.state)
@@ -1307,8 +1290,7 @@ public final class JavaDslSurface {
             .build()) {
 
             boolean fired = sm.entity(new Order()).transitionTo("s2").isSuccess();
-            return sm.getId() + ":" + sm.getName() + ":" + sm.getDescription()
-                + ":" + sm.getVersion() + ":" + fired;
+            return sm.getId() + ":" + sm.getVersion() + ":" + fired;
         }
     }
 
@@ -1350,7 +1332,7 @@ public final class JavaDslSurface {
             .withStateResolver(o -> o.state)
             .withStateApplier((o, next) -> o.state = next)
             // untyped: registered against Object, so it attaches to any transition
-            .manualTrigger("cancel", t -> t.withName("Cancel"))
+            .manualTrigger("cancel", t -> { })
             // typed: the build checks this context against every transition attaching it
             .eventTrigger("settled", OrderCtx.class, t -> t
                 .onEvent("SETTLED")
@@ -1360,7 +1342,7 @@ public final class JavaDslSurface {
             .dataTrigger("typed-data", OrderCtx.class, t -> t.conditionExpression("state == 's1'"))
             // and the same three under a forContext block
             .forContext(OrderCtx.class, scope -> scope
-                .manualTrigger("scoped-manual", t -> t.withDescription("Scoped"))
+                .manualTrigger("scoped-manual", t -> { })
                 .eventTrigger("scoped-event", t -> t.onEvent("SCOPED"))
                 .dataTrigger("scoped-data", t -> t.conditionExpression("state != null")))
             .state("s1")
@@ -1400,7 +1382,7 @@ public final class JavaDslSurface {
             .step("record", new RecordingAction())
             // instance and configurer forms, untyped and typed
             .stateListener("state-audit", new StateAudit())
-            .stateListener("state-configured", l -> l.using(new StateAudit()).withName("Configured"))
+            .stateListener("state-configured", l -> l.using(new StateAudit()))
             .transitionListener("any-transition", new AnyTransitionAudit())
             .transitionListener("typed-transition", OrderCtx.class, new TransitionAudit())
             .transitionListener("configured-transition", l -> l.using(new AnyTransitionAudit()))

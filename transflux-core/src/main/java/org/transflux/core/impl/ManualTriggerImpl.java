@@ -39,9 +39,9 @@ final class ManualTriggerImpl<T, C> extends TriggerImpl implements ManualTrigger
 
     private final List<BoundCondition<T, C>> preConditions;
 
-    ManualTriggerImpl(String id, String name, String description, List<String> transitionIds,
+    ManualTriggerImpl(String id, List<String> transitionIds,
                       List<BoundCondition<T, C>> preConditions) {
-        super(id, name, description, transitionIds);
+        super(id, transitionIds);
         requireNotNull(preConditions, "Trigger pre-conditions");
         this.preConditions = List.copyOf(preConditions);
     }

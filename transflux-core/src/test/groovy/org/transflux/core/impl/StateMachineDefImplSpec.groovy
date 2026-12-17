@@ -139,8 +139,6 @@ class StateMachineDefImplSpec extends Specification {
         where:
         method            | getter           | firstValue | secondValue | expectedValue
         'withId'          | 'getId'          | 'i1'       | 'i2'        | 'i2'
-        'withName'        | 'getName'        | 'n1'       | 'n2'        | 'n2'
-        'withDescription' | 'getDescription' | 'd1'       | 'd2'        | 'd2'
         'withVersion'     | 'getVersion'     | 'v1'       | 'v2'        | 'v2'
     }
 
@@ -249,14 +247,12 @@ class StateMachineDefImplSpec extends Specification {
     def "getters should return correct values"() {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        smd.withName('N').withDescription('D').withVersion('1')
+        smd.withVersion('1')
         smd.state('S1')
 
         expect:
         smd.getStates().keySet() == ['S1'] as Set
         smd.getTransitionsById().isEmpty()
-        smd.getName() == 'N'
-        smd.getDescription() == 'D'
         smd.getVersion() == '1'
     }
 
@@ -288,7 +284,7 @@ class StateMachineDefImplSpec extends Specification {
         e.message == 'Entity type cannot be null'
     }
 
-    def "step(id, Class, Consumer) registers an SM-level operation invokable by id, with metadata on the def"() {
+    def "step(id, Class, Consumer) registers an SM-level operation invokable by id"() {
         given:
         def ran = []
         def captured = null
@@ -296,7 +292,7 @@ class StateMachineDefImplSpec extends Specification {
             .withStateResolver({ e -> TRIAL.id } as StateResolver<Object>)
         smd.step('op', Object, { d ->
             captured = d
-            d.withName('N').withDescription('D').using({ e, c, t -> ran << 'op' } as Action)
+            d.using({ e, c, t -> ran << 'op' } as Action)
         })
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t ->
@@ -312,10 +308,8 @@ class StateMachineDefImplSpec extends Specification {
         result.success
         ran == ['op']
 
-        and: 'metadata + context type live on the def'
+        and: 'the id lives on the def'
         captured.getId() == 'op'
-        captured.getName() == 'N'
-        captured.getDescription() == 'D'
     }
 
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {

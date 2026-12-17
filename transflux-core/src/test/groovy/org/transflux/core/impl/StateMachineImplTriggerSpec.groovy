@@ -193,11 +193,10 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go', { mt -> mt.withName('Go') }) })
+        def sm = build(op, applied, { t -> t.addManualTrigger('go', { mt -> }) })
 
         expect:
         sm.getTriggers()*.id == ['go']
-        sm.getTrigger('go').name == 'Go'
     }
 
     def 'null and blank arguments are rejected'() {

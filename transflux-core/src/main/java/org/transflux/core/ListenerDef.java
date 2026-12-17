@@ -42,13 +42,6 @@ public interface ListenerDef<L, SELF extends ListenerDef<L, SELF>> {
     String getId();
 
     /**
-     * Returns this listener's optional human-readable name.
-     *
-     * @return the name, or {@code null} if none was set
-     */
-    String getName();
-
-    /**
      * Returns the context class this listener was written against.
      * <p>
      * A listener is a class, so it cannot handle an arbitrary context; one that does not care
@@ -60,31 +53,6 @@ public interface ListenerDef<L, SELF extends ListenerDef<L, SELF>> {
      * @return the context type; never {@code null}
      */
     Class<?> getContextType();
-
-    /**
-     * Returns this listener's optional description.
-     *
-     * @return the description, or {@code null} if none was set
-     */
-    String getDescription();
-
-    /**
-     * Sets the human-readable name for this listener.
-     *
-     * @param name the human-readable name
-     *
-     * @return this listener def for chaining
-     */
-    SELF withName(String name);
-
-    /**
-     * Sets the description for this listener.
-     *
-     * @param description the description
-     *
-     * @return this listener def for chaining
-     */
-    SELF withDescription(String description);
 
     /**
      * Attaches a pre-built listener instance; re-declaring replaces the previous one.

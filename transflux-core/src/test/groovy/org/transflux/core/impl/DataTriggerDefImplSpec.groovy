@@ -93,7 +93,7 @@ class DataTriggerDefImplSpec extends Specification {
         when:
         build({ StateMachineDef d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.withName('No gate') }) })
+            .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> }) })
             .state('s2') })
 
         then:

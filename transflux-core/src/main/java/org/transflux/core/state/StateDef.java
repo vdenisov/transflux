@@ -26,10 +26,10 @@ import java.util.function.Consumer;
  * Builder interface for defining states within a state machine definition.
  * <p>
  * {@code StateDef} is configured through a lambda-configurer passed to
- * {@link org.transflux.core.StateMachineDef#state(String, Consumer)}. Inside the configurer
- * body, the user may set metadata ({@link #withName} / {@link #withDescription}), attach entry
- * and exit listeners ({@link #onEntry(String, StateListener)} / {@link #onExit(String, StateListener)}
- * and overloads). Transitions are declared on the state machine, not on a state.
+ * {@link org.transflux.core.StateMachineDef#state(String, Consumer)}. Inside the configurer body,
+ * the user may attach entry and exit listeners ({@link #onEntry(String, StateListener)} /
+ * {@link #onExit(String, StateListener)} and overloads). Transitions are declared on the state
+ * machine, not on a state.
  *
  * <p>Once the configurer returns, the {@code StateDef} reference becomes inert: any subsequent
  * mutating call throws {@link TransfluxValidationException}. To declare another state or to
@@ -40,10 +40,8 @@ import java.util.function.Consumer;
  * <pre>{@code
  * StateMachine<Order> orderSM = Transflux.defineStateMachine(Order.class)
  *     .withStateResolver(order -> order.getStatus().name())
- *     .state("pending", s -> s
- *         .withName("Pending Order")
- *         .withDescription("Order has been placed but not yet processed"))
- *     .state("processing", s -> s.withName("Processing Order"))
+ *     .state("pending")
+ *     .state("processing")
  *     .state("shipped")
  *     .state("cancelled")
  *     .transition("start-processing", "pending", "processing", OrderContext.class, t -> {})
@@ -62,38 +60,6 @@ public interface StateDef<T> {
      * @return the state ID
      */
     String getId();
-
-    /**
-     * Returns the state's human-readable name.
-     *
-     * @return the name, or {@code null} if none was set
-     */
-    String getName();
-
-    /**
-     * Returns the state's description.
-     *
-     * @return the description, or {@code null} if none was set
-     */
-    String getDescription();
-
-    /**
-     * Sets the human-readable name for this state.
-     *
-     * @param name the human-readable name for this state
-     *
-     * @return this StateDef instance for chaining inside the configurer body
-     */
-    StateDef<T> withName(String name);
-
-    /**
-     * Sets the description for this state.
-     *
-     * @param description the description for this state
-     *
-     * @return this StateDef instance for chaining inside the configurer body
-     */
-    StateDef<T> withDescription(String description);
 
     /**
      * Attaches a listener declared elsewhere to this state's onEntry hook.
@@ -128,7 +94,7 @@ public interface StateDef<T> {
 
     /**
      * Attaches an entry listener declared through a configurer, for the cases where the listener
-     * carries a name or description as well as a body.
+     * runs async.
      *
      * @param listenerId the listener id, unique among all state listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -175,7 +141,7 @@ public interface StateDef<T> {
 
     /**
      * Attaches an exit listener declared through a configurer, for the cases where the listener
-     * carries a name or description as well as a body.
+     * runs async.
      *
      * @param listenerId the listener id, unique among all state listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}

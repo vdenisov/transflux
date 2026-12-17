@@ -4,4 +4,4 @@ apiVersion: transflux/v1
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   states:
-    - name: A
+    - {}

@@ -1,4 +1,4 @@
-# error: state-unknown-key.transflux.yml:8:7: state machine > state 'a': unknown key 'transitions'; expected one of id, name, description, listeners, disableGlobalListeners
+# error: state-unknown-key.transflux.yml:8:7: state machine > state 'a': unknown key 'transitions'; expected one of id, listeners, disableGlobalListeners
 # schema: /stateMachine/states/0/transitions
 apiVersion: transflux/v1
 stateMachine:

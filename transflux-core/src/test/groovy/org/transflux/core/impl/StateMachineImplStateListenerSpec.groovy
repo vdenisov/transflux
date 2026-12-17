@@ -234,8 +234,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         def changes = []
         def entity = new Entity('s1')
         def sm = build({ d -> d
-            .state('s1', { st -> st
-                .withName('First') })
+            .state('s1')
             .transition('t', 's1', 's2', {})
             .state('s2')
             .onAnyStateExit('capture-exit', { e, ctx, ch -> changes << ch } as StateListener)
@@ -251,7 +250,6 @@ class StateMachineImplStateListenerSpec extends Specification {
         StateChange exit = changes[0]
         exit.phase() == StatePhase.EXIT
         exit.state().id == 's1'
-        exit.state().name == 'First'
         exit.transition().id == 't'
         exit.transition().sourceStateId == 's1'
         exit.transition().targetStateId == 's2'

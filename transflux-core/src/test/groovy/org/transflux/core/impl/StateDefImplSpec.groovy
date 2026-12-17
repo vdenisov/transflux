@@ -20,6 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
+import org.transflux.core.state.StateListener
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -40,32 +41,6 @@ class StateDefImplSpec extends Specification {
         'blank state ID'       | Transflux.defineStateMachine(Object) as StateMachineDefImpl | '  '    | 'State ID cannot be null or blank'
     }
 
-    def 'withName should override previous name value'() {
-        given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def s = new StateDefImpl<Object>(smd, 'S1')
-        s.beginConfigurer()
-
-        when:
-        s.withName('name1').withName('name2')
-
-        then:
-        s.name == 'name2'
-    }
-
-    def 'withDescription should override previous description value'() {
-        given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def s = new StateDefImpl<Object>(smd, 'S1')
-        s.beginConfigurer()
-
-        when:
-        s.withDescription('desc1').withDescription('desc2')
-
-        then:
-        s.description == 'desc2'
-    }
-
     def 'mutator should throw after configurer returns'() {
         given:
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
@@ -74,11 +49,11 @@ class StateDefImplSpec extends Specification {
         s.endConfigurer()
 
         when:
-        s.withName('x')
+        s.onEntry('late', { e, c, ch -> } as StateListener)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("'withName'")
+        e.message.contains("'onEntry'")
         e.message.contains("'S'")
     }
 }

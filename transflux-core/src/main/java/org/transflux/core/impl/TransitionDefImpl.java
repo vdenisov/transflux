@@ -54,7 +54,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type managed by the enclosing state machine
  * @param <C> the host-supplied context type carried through transition execution
  */
-class TransitionDefImpl<T, C> extends IdentifiedDefImpl<TransitionDefImpl<T, C>>
+class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     implements TransitionDef<T, C>, ActionSequenceDelegate<T, C, TransitionDef<T, C>> {
     private final String sourceStateId;
     private final String targetStateId;
@@ -234,8 +234,8 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl<TransitionDefImpl<T, C>>
      *
      * @return the trigger defs
      */
-    List<TriggerDefImpl<T, C, ?>> getDeclaredTriggers() {
-        List<TriggerDefImpl<T, C, ?>> declared = new ArrayList<>(manualTriggers);
+    List<TriggerDefImpl<T, C>> getDeclaredTriggers() {
+        List<TriggerDefImpl<T, C>> declared = new ArrayList<>(manualTriggers);
         declared.addAll(eventTriggers);
         declared.addAll(dataTriggers);
         return declared;

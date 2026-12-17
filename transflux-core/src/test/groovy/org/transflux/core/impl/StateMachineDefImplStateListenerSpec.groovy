@@ -87,21 +87,6 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         smd.getGlobalExitListeners()*.id() == ['third']
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def smd = new StateMachineDefImpl<Object>(Object)
-
-        when:
-        smd.onAnyStateExit('l1', { StateListenerDef l ->
-            l.withName('Audit').withDescription('records every exit').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = smd.getGlobalExitListeners().first().declared().buildBoundListener()
-        bound.name() == 'Audit'
-        bound.description() == 'records every exit'
-    }
-
     def 'a global listener id reused across the two hooks is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)

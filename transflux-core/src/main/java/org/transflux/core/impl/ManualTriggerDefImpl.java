@@ -41,7 +41,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, ManualTriggerDefImpl<T, C>>
+final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     implements ManualTriggerDef<T, C> {
 
     private final ConditionDescriptorSink<T, C, ManualTriggerDef<T, C>> preConditions =
@@ -125,6 +125,6 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, ManualTrigge
             String path = "trigger:" + getId() + ":pre[" + i + "]";
             bound.add(ConditionResolver.resolve(descriptors.get(i), registry, path, evaluator));
         }
-        return new ManualTriggerImpl<>(getId(), getName(), getDescription(), transitionIds, bound);
+        return new ManualTriggerImpl<>(getId(), transitionIds, bound);
     }
 }

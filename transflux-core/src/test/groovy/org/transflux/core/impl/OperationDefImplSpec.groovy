@@ -86,18 +86,6 @@ class OperationDefImplSpec extends Specification {
         composite.actionRefs[2] instanceof ActionRef.InlineDef
     }
 
-    def "name and description should be optional and round-trip with covariant return"() {
-        given:
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1')
-        composite.beginConfigurer()
-        composite.withName('My Op').withDescription('does stuff').step('s1', new FooStep())
-
-        expect:
-        composite.id == 'op1'
-        composite.name == 'My Op'
-        composite.description == 'does stuff'
-    }
-
     def "build should iterate steps in declaration order"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)

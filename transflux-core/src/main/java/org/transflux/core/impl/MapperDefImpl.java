@@ -34,7 +34,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <P> the parent context type
  * @param <N> the child context type
  */
-final class MapperDefImpl<P, N> extends IdentifiedDefImpl<MapperDefImpl<P, N>>
+final class MapperDefImpl<P, N> extends IdentifiedDefImpl
         implements MapperDef<P, N> {
 
     private final Class<P> parentType;

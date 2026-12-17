@@ -35,10 +35,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
- * @param <SELF> the concrete def type, for the self-typed builder methods
  */
-sealed abstract class TriggerDefImpl<T, C, SELF extends TriggerDefImpl<T, C, SELF>>
-    extends IdentifiedDefImpl<SELF>
+sealed abstract class TriggerDefImpl<T, C>
+    extends IdentifiedDefImpl
     permits ManualTriggerDefImpl, EventTriggerDefImpl, DataTriggerDefImpl {
 
     private final TransitionDefImpl<T, C> owner;

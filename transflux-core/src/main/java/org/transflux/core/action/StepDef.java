@@ -26,9 +26,9 @@ import java.util.function.Consumer;
  * Def-side anchor for an <em>imperative</em> action - one authored as a Java body, supplied as an
  * {@link Action} instance.
  * <p>
- * Pure {@code Action} executables carry no identity; identity, context type and metadata live
- * here. At build time the framework pairs the executable with this def's id so the runtime can
- * report which action ran without {@code Action} itself having to carry identity.
+ * Pure {@code Action} executables carry no identity; identity and context type live here. At
+ * build time the framework pairs the executable with this def's id so the runtime can report which
+ * action ran without {@code Action} itself having to carry identity.
  *
  * <p>This is the counterpart to {@link OperationDef}, which declares the other authoring form:
  * an ordered list of members rather than a body. A step and an operation are the same thing at
@@ -53,12 +53,6 @@ public interface StepDef<T, C> extends ActionDef<T, C> {
      * @throws TransfluxValidationException if {@code action} is {@code null}
      */
     StepDef<T, C> using(Action<? super T, C> action);
-
-    @Override
-    StepDef<T, C> withName(String name);
-
-    @Override
-    StepDef<T, C> withDescription(String description);
 
     @Override
     StepDef<T, C> withCompensation(Compensation<? super T, C> compensation);

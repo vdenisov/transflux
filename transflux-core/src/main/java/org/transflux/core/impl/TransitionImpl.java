@@ -36,13 +36,10 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * takes away. Only what this record declares is reachable.
  *
  * @param id the transition id
- * @param name the optional name
- * @param description the optional description
  * @param sourceStateId the source state id
  * @param targetStateId the target state id
  */
-record TransitionImpl(String id, String name, String description, String sourceStateId,
-                      String targetStateId)
+record TransitionImpl(String id, String sourceStateId, String targetStateId)
     implements Transition {
 
     /**
@@ -54,23 +51,12 @@ record TransitionImpl(String id, String name, String description, String sourceS
      */
     static Transition of(BoundTransition<?, ?> bound) {
         requireNotNull(bound, "Bound transition");
-        return new TransitionImpl(bound.id(), bound.name(), bound.description(), bound.sourceStateId(),
-                                  bound.targetStateId());
+        return new TransitionImpl(bound.id(), bound.sourceStateId(), bound.targetStateId());
     }
 
     @Override
     public String getId() {
         return id;
-    }
-
-    @Override
-    public String getName() {
-        return name;
-    }
-
-    @Override
-    public String getDescription() {
-        return description;
     }
 
     @Override

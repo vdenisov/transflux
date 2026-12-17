@@ -44,20 +44,6 @@ public interface Trigger {
     String getId();
 
     /**
-     * Returns the human-readable name of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger name
-     */
-    String getName();
-
-    /**
-     * Returns the description of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger description
-     */
-    String getDescription();
-
-    /**
      * Returns the transitions this trigger is attached to, in the order they declared it.
      * <p>
      * A trigger declared in place on a transition reports that one. A registered trigger reports

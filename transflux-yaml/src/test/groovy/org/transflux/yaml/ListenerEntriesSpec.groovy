@@ -83,8 +83,6 @@ class ListenerEntriesSpec extends Specification {
         def definition = load("""\
             listeners:
               - id: typed
-                name: Typed
-                description: Sees the context
                 class: ${CtxTransitionAudit.name}
                 context: ${Ctx.name}
             """)

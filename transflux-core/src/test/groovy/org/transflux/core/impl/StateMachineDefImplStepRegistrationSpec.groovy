@@ -413,12 +413,12 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         sm.getBoundAction('nothing') == null
     }
 
-    def "step(id, Class, Consumer) captures metadata on the def and resolves to a bound step (instance form)"() {
+    def "step(id, Class, Consumer) captures the context on the def and resolves to a bound step (instance form)"() {
         given:
         def step = new StepA()
         def captured = null
         def smd = Transflux.defineStateMachine(TestEntity)
-        smd.step('a', TestContext, { d -> captured = d; d.withName('N').withDescription('D').using(step) })
+        smd.step('a', TestContext, { d -> captured = d; d.using(step) })
 
         when:
         def map = ((StateMachineDefImpl) smd).buildBoundActions()
@@ -426,10 +426,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.is(step)
 
-        and: 'metadata + context type live on the def'
+        and: 'the id and context type live on the def'
         captured.getId() == 'a'
-        captured.getName() == 'N'
-        captured.getDescription() == 'D'
         captured.getContextType() == TestContext
     }
 
@@ -479,7 +477,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         def step = new StepA()
         def captured = null
         def smd = Transflux.defineStateMachine(TestEntity)
-        smd.step('a', { d -> captured = d; d.withName('N').using(step) } as Consumer)
+        smd.step('a', { d -> captured = d; d.using(step) } as Consumer)
 
         when:
         def map = ((StateMachineDefImpl) smd).buildBoundActions()
@@ -487,8 +485,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.is(step)
 
-        and: 'metadata lives on the def, whose context type is the permissive default'
-        captured.getName() == 'N'
+        and: 'the def carries the permissive default context type'
         captured.getContextType() == Object
 
         and: 'the untyped form tags no context, exactly like step(id, Action)'

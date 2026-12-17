@@ -125,7 +125,6 @@ final class TriggerEntries {
         switch (type) {
             case "manual" -> {
                 Consumer<ManualTriggerDef<Object, Object>> configurer = trigger -> {
-                    ComponentSections.metadata(within, trigger::withName, trigger::withDescription);
                     conditions.list(within, "preConditions", context, ConditionDescriptors.Target.of(
                         trigger::preCondition, trigger::preConditionExpression, trigger::preCondition,
                         trigger::preCondition, trigger::preCondition, trigger::preCondition));
@@ -135,7 +134,6 @@ final class TriggerEntries {
             }
             case "event" -> {
                 Consumer<EventTriggerDef<Object, Object>> configurer = trigger -> {
-                    ComponentSections.metadata(within, trigger::withName, trigger::withDescription);
                     String event = within.requiredString("event");
                     within.at(within.requiredNode("event"), () -> trigger.onEvent(event));
                     filter(within, trigger);
@@ -145,7 +143,6 @@ final class TriggerEntries {
             }
             case "data" -> {
                 Consumer<DataTriggerDef<Object, Object>> configurer = trigger -> {
-                    ComponentSections.metadata(within, trigger::withName, trigger::withDescription);
                     conditions.descriptor(within, within.requiredNode("condition"), context,
                         ConditionDescriptors.Target.of(trigger::condition, trigger::conditionExpression,
                             trigger::condition, trigger::condition, trigger::condition, trigger::condition));

@@ -86,7 +86,7 @@ Business outcomes (failed conditions, failed actions, post-condition violations)
 
 #### 2.1.5 Action Result Mapping
 
-`Action<T, C>.execute(entity, context, transition)` returns `void`. Any data an action produces flows back to the caller through the user-provided context (which the host populated before invocation and reads after the transition completes). `TransitionResult<T>` carries only execution metadata, not domain output. `Action<T, C>` is a pure functional contract — identity (id, name, description) lives on its corresponding def (see §2.2.5).
+`Action<T, C>.execute(entity, context, transition)` returns `void`. Any data an action produces flows back to the caller through the user-provided context (which the host populated before invocation and reads after the transition completes). `TransitionResult<T>` carries only execution metadata, not domain output. `Action<T, C>` is a pure functional contract — identity lives on its corresponding def (see §2.2.5).
 
 #### 2.1.6 Action Entity-Awareness
 
@@ -106,22 +106,14 @@ All components in Transflux (states, transitions, actions, conditions, triggers,
 - Used for internal referencing, component lookup, and programmatic access.
 - Opaque strings; the library does not mandate a casing convention. Examples in this document use **kebab-case** for readability.
 
-**Component Name and Description:**
-- **Optional properties** on every component definition except a condition's, which carries neither (below).
-- The name is a human-readable display name; the description says what the component is for.
-- Used for documentation, user interfaces, and logging.
-- Can contain spaces, special characters, and be more descriptive than IDs.
-
-**Conditions carry an id and nothing else.** A condition has no name and no description in either DSL: nothing at runtime represents a condition beyond its id — there is no condition catalog and no payload carrying one — so there is nowhere for either to be read from. A rejection is identified by the ids on `TransfluxConditionException`.
+**No names or descriptions.** A component carries its id and nothing else that describes it, in either DSL. A Java definition is documented with comments, a YAML document with `#` comments. A display name can be added later without breaking anything; removing one after 1.0 could not.
 
 **Example:**
 <!-- corpus: identification -->
 ```yaml
 states:
   - id: trial
-    name: "Trial Subscription State"
   - id: active
-    name: "Active Subscription State"
 ```
 
 There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. If an expression condition declared in place omits its `id`, it is automatically assigned a unique identifier derived from the expression contents plus the path from the root of the state machine definition to the condition. Every other form — a reference, an instance, a predicate, and YAML's `class:` — must declare an `id` explicitly.
@@ -139,11 +131,11 @@ The central orchestrator that manages entity state transitions and coordinates a
 - Manage operation contexts and data flow.
 - Invoke the configured `StateApplier<T>` to commit successful transitions.
 
-**Metadata.** A state machine carries an optional id, name, description and version, set on the definition and reported by the built `StateMachine` (`null` where none was given). The version is an opaque string the framework never parses or compares; it is there for a host that loads definitions from an external source (§2.6) and needs to know which one a machine is running. All four belong to the definition rather than to the handle: after a replacement (§2.7) the machine reports the new definition's, and replacing does not compare ids — the entity type is the handle's only identity contract. The framework logs id and version when a definition is built and when one is swapped in.
+**Metadata.** A state machine carries an optional id and version, set on the definition and reported by the built `StateMachine` (`null` where none was given). The version is an opaque string the framework never parses or compares; it is there for a host that loads definitions from an external source (§2.6) and needs to know which one a machine is running. Both belong to the definition rather than to the handle: after a replacement (§2.7) the machine reports the new definition's, and replacing does not compare ids — the entity type is the handle's only identity contract. The framework logs id and version when a definition is built and when one is swapped in.
 
 #### 2.2.3 State
 
-Represents individual states in the state machine with associated metadata and behavior.
+Represents individual states in the state machine and their behavior.
 
 States are characterized by their transition patterns rather than explicit types:
 - **Initial states** have no incoming transitions and serve as entry points where entities begin their lifecycle.
@@ -153,7 +145,7 @@ States are characterized by their transition patterns rather than explicit types
 The host is responsible for placing entities into an initial state through its own model. The library trusts whatever value the configured `StateResolver<T>` returns; it does not provide an API to force an entity into an arbitrary state (this is a 1.0 non-goal — see §1.3).
 
 **Properties:**
-- State identifier and metadata.
+- State identifier.
 - Optional entry/exit listeners (see §2.2.10).
 
 A state does not own its transitions: a transition names the states it leaves and enters (§2.2.4).
@@ -178,7 +170,7 @@ The split is the enforcement mechanism for a rule that runs through the rest of 
 
 #### 2.2.5 Action
 
-The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id, name, and description. The third parameter is the `ExecutingTransition<T, C>` of §2.2.4 — an action's body is the only place the framework hands out the dispatching type.
+The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the `ExecutingTransition<T, C>` of §2.2.4 — an action's body is the only place the framework hands out the dispatching type.
 
 **Two authoring forms, mutually exclusive:**
 - **`StepDef`** — *imperative*: a Java body, supplied as an `Action<T, C>` instance. It binds no children, though it may dispatch other actions by id while it runs.
@@ -227,13 +219,13 @@ Manages the various mechanisms for initiating state transitions.
 
 **Trigger Types:**
 
-- **ManualTrigger** — names an explicit invocation point. A manual trigger is more than syntactic noise: it provides a named handle that carries per-trigger metadata (descriptions, trigger-specific pre-conditions) which may differ from the transition's defaults. Useful for cases like "cancellation cron" — the cron itself runs in the host's scheduler, but the in-library `cancellation-cron` handle anchors the metadata and lets the catalog API discover it. Reacting to a specific trigger does not require binding listeners to it: a transition listener reads the firing trigger off its payload (see §2.2.10).
+- **ManualTrigger** — names an explicit invocation point. A manual trigger is more than syntactic noise: it provides a handle that carries trigger-specific pre-conditions, which may differ from the transition's defaults. Useful for cases like "cancellation cron" — the cron itself runs in the host's scheduler, but the in-library `cancellation-cron` handle anchors its pre-conditions and lets the catalog API discover it. Reacting to a specific trigger does not require binding listeners to it: a transition listener reads the firing trigger off its payload (see §2.2.10).
 
 - **EventTrigger** — transitions initiated by host-published events. The host pushes events into the state machine via `processEvent(...)`; the framework matches them against registered triggers.
 
 - **DataTrigger** — transitions initiated by the host calling `entity(e).processDataChange()`. The framework re-evaluates the data triggers on transitions leaving the entity's current state, in declaration order, and fires the first whose gate holds. **Transflux does not watch entity fields, hook into ORM change tracking, or run background evaluations** — data triggers are host-driven re-evaluation only in 1.0. Background watching is a Post-1.0 theme (see §7.2).
 
-**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, its metadata, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. It stays **one trigger**: the catalog lists it once, reporting every transition it is attached to, and a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and the catalog reports it with no transitions. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide like any other and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
+**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. It stays **one trigger**: the catalog lists it once, reporting every transition it is attached to, and a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and the catalog reports it with no transitions. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide like any other and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
 
 #### 2.2.9 Condition System
 
@@ -570,8 +562,6 @@ apiVersion: transflux/v1
 
 steps:
   - id: prepare-notifications
-    name: "Prepare Notifications"
-    description: "Prepare notification messages"
     class: com.example.steps.PrepareNotificationsStep
 
   - id: send-notifications
@@ -586,14 +576,12 @@ steps:
         - charge-audit
 
   - id: validate-prerequisites
-    name: "Validate Prerequisites"
     class: com.example.steps.ValidatePrerequisitesStep
     compensation: com.example.compensations.ValidationCompensation
 
 # Declarative containers; members run in declaration order (§3.4.2)
 operations:
   - id: notification-flow
-    name: "Notification Flow"
     actions:
       - run: prepare-notifications
       - run: send-notifications
@@ -609,7 +597,6 @@ choices:
           - run: notification-flow
     onNoMatch: SILENT
 
-# A condition carries an id and nothing else — no name, no description (§2.2.1)
 conditions:
   - id: payment-method-valid
     class: com.example.conditions.PaymentMethodValidCondition
@@ -628,7 +615,6 @@ mappers:
 
 triggers:
   - id: manual-cancel
-    name: "Manual Cancellation"
     type: manual
     preConditions:
       - support-user-authorized
@@ -648,7 +634,6 @@ triggers:
 # implements; `type: state | transition | action` is required only when it implements several.
 listeners:
   - id: audit-start
-    name: "Audit Start Listener"
     class: com.example.listeners.TransitionStartListener
 
   - id: charge-audit
@@ -780,7 +765,6 @@ imports:
 
 stateMachine:
   id: subscription-state-machine
-  name: "Subscription State Machine"
   entityType: com.example.Subscription
 
   transitions:
@@ -830,8 +814,6 @@ imports:
 stateMachine:
   # All four are optional, and are what the built StateMachine reports
   id: subscription-state-machine
-  name: "Subscription State Machine"
-  description: "State machine for subscription lifecycle management"
   version: 1.0.0
 
   entityType: com.example.Subscription    # required; must be the class the host loads the document for
@@ -851,24 +833,17 @@ stateMachine:
 
   states:
     - id: trial
-      name: "Trial State"
-      description: "Initial trial state"
 
     - id: active
-      description: "Active subscription state"
 
     - id: suspended
-      description: "Suspended subscription state"
 
     - id: cancelled
-      description: "Cancelled subscription state"
 
     - id: expired
-      description: "Expired subscription state"
 
   transitions:
     - id: trial-to-active
-      name: "Trial to Active Transition"
       from: trial
       to: active
       actions:
@@ -878,7 +853,6 @@ stateMachine:
       triggers:
         - id: end-of-trial-cron
           type: manual
-          description: "Invoked manually by an external cron job"
 
     - id: active-to-suspended
       from: active
@@ -909,7 +883,6 @@ stateMachine:
       to: cancelled
       actions:
         - step: cancel-subscription
-          description: "Cancel subscription with compensation"
           class: com.example.actions.CancelSubscriptionStep
           compensation: com.example.compensations.RefundPartialFeesCompensation
       preConditions:
@@ -928,7 +901,7 @@ stateMachine:
       to: expired
 ```
 
-**Metadata.** `id`, `name`, `description` and `version` are optional and land on the runtime `StateMachine`, which reports `null` for whichever was not given. `version` is an opaque string the framework never parses or compares — a semantic version, a commit hash and a timestamp are all fine. It exists for the host that loads definitions from an external source (§2.6) and needs to know which one a machine is running: all four belong to the *definition*, so after a replacement (§2.7) the machine reports the new definition's, and the framework logs id and version when a definition is built or swapped in.
+**Metadata.** `id` and `version` are optional and land on the runtime `StateMachine`, which reports `null` for whichever was not given. `version` is an opaque string the framework never parses or compares — a semantic version, a commit hash and a timestamp are all fine. It exists for the host that loads definitions from an external source (§2.6) and needs to know which one a machine is running: both belong to the *definition*, so after a replacement (§2.7) the machine reports the new definition's, and the framework logs id and version when a definition is built or swapped in.
 
 **Resolver and applier expressions** are YAML's stand-in for the two lambdas a Java host writes (§2.2.12). Both evaluate against the entity as root. The resolver's result is the state id — an enum contributes its `name()`, anything else its `toString()`. The applier's expression is an assignment *target*: the framework assigns the new state id through it, and SpEL's standard conversion turns the string into an enum-typed property. Anything computed, or any pairing the two expressions cannot say, is a class.
 
@@ -938,8 +911,6 @@ stateMachine:
 ```yaml
 states:
   - id: active
-    name: "Active State"
-    description: "Active subscription state"
     # State entry/exit listeners (see §3.7)
     listeners:
       onEntry:
@@ -958,8 +929,6 @@ states:
 ```yaml
 transitions:
   - id: trial-to-active
-    name: "Trial to Active Transition"
-    description: "Activate trial subscription"
     from: trial
     to: active
 
@@ -999,14 +968,13 @@ A transition declares no compensation of its own (§2.2.11): rolling the body ba
 
 #### 3.3.2 Manual Triggers
 
-A `type: manual` trigger names an explicit invocation point. Even when a transition could be invoked through the bare `stateMachine.transitionTo(...)` API, defining a named manual trigger carries value: per-trigger metadata, descriptions, and trigger-specific pre-conditions can be attached to the named handle and discovered via the catalog API, and a transition listener can single the trigger out by reading it off its payload (§2.2.10). The trigger's name does **not** imply the library schedules anything — for example, `end-of-trial-cron` indicates that an external cron job invokes this trigger; the library does no scheduling itself (see §1.3 Non-Goals).
+A `type: manual` trigger names an explicit invocation point. Even when a transition could be invoked through the bare `stateMachine.transitionTo(...)` API, defining a manual trigger carries value: trigger-specific pre-conditions can be attached to it, it is discovered via the catalog API, and a transition listener can single the trigger out by reading it off its payload (§2.2.10). The trigger's id does **not** imply the library schedules anything — for example, `end-of-trial-cron` indicates that an external cron job invokes this trigger; the library does no scheduling itself (see §1.3 Non-Goals).
 
 <!-- corpus: manual-trigger -->
 ```yaml
 triggers:
   - id: manual-cancel
     type: manual
-    description: "User-initiated cancellation through the support portal"
     preConditions:
       - support-user-authorized
 ```
@@ -1073,7 +1041,7 @@ There is one runtime concept — an action — declared in one of two forms (§2
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
-Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `name`, `description`, `context` (§3.5.1), `compensation` and `errorHandling` (§3.4.2), `listeners` and `disableGlobalListeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
+Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `errorHandling` (§3.4.2), `listeners` and `disableGlobalListeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
 
 #### 3.4.1 Steps
 
@@ -1083,8 +1051,6 @@ A step is declared under `steps:` and names a class. It binds no children, thoug
 ```yaml
 steps:
   - id: activate-subscription
-    name: "Activate Subscription"
-    description: "Activate a trial subscription"
     class: com.example.actions.ActivateSubscriptionStep
     context: com.example.contexts.ActivationContext
 
@@ -1102,7 +1068,6 @@ A reference says nothing about the form of the thing it names: `run: notificatio
 ```yaml
 operations:
   - id: complex-activation
-    description: "Complex activation with several actions"
     context: com.example.contexts.ComplexActivationContext
 
     actions:
@@ -1116,7 +1081,6 @@ operations:
       # Declared in place; the `step:` verb makes this one imperative
       - step: lock-resources
         class: com.example.actions.LockResourcesStep
-        description: "Lock resources for activation"
         listeners:
           onError:
             - lock-failure-audit
@@ -1213,7 +1177,6 @@ A choice allows for complex decision-making with multiple conditions and a defau
 ```yaml
 operations:
   - id: priority-based-routing
-    description: "Route processing based on multiple priority conditions"
 
     actions:
       - choice: multi-priority-routing
@@ -1297,7 +1260,6 @@ A mapper turns the context at a call site into the one the callee runs against (
 mappers:
   # Class-based — a ContextMapper<P, N>, for a mapping that needs logic
   - id: billing-from-activation
-    name: "Billing from Activation"
     parentType: com.example.contexts.ActivationContext
     childType: com.example.contexts.BillingContext
     class: com.example.mappers.BillingFromActivationMapper
@@ -1395,7 +1357,6 @@ preConditions:
 - A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
 - An inline declaration carries an `id`, which it claims in the namespace actions and mappers share (§2.2.1); only the expression form may omit it, and is then given one derived from the expression and its position.
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger) the key's value is one.
-- A condition carries **no `name:` or `description:`**, registered or inline — both keys are errors. Nothing at runtime represents a condition beyond its id, so there would be nowhere for them to go; a condition is documented with a comment.
 
 **Form comparison:**
 - A **`Condition<T, C>` instance** (form 5, Java DSL only) is the right choice when the host already has a configured `Condition` (DI-wired, holds runtime state) and wants to attach it to a single site without re-routing through the `StateMachineDef.condition(id, ...)` registry.
@@ -1492,7 +1453,7 @@ stateMachine:
         - run: charge-card                # charge-audit fires here, and at every other call site
 ```
 
-**A listener entry** declared in place carries `id`, `class`, optional `name` / `description`, and the two async keys: `async: true`, and `onRejection:` — `DROP` (the default), `BLOCK` or `CALLER_RUNS`; `FAIL` is refused (§2.2.10), and `onRejection:` without `async: true` is an error. Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
+**A listener entry** declared in place carries `id`, `class`, and the two async keys: `async: true`, and `onRejection:` — `DROP` (the default), `BLOCK` or `CALLER_RUNS`; `FAIL` is refused (§2.2.10), and `onRejection:` without `async: true` is an error. Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
 
 **The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. A listener declared in place is visible to its owner's other hooks and to nothing else, which is what `activation-audit` and `transition-audit` do above; one class serving several hooks tells them apart by the phase in its payload.
 
@@ -1624,7 +1585,7 @@ A component is declared once on the state-machine definition and referenced by i
 ```java
 StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.class)
 
-    // Steps — an instance, or a configurer when the step wants metadata, compensation or listeners
+    // Steps — an instance, or a configurer when the step wants compensation or listeners
     .step("prepare-notifications", new PrepareNotificationsStep())
     .step("send-notifications", new SendNotificationsStep())
     .step("charge-card", BillingContext.class, s -> s
@@ -1653,7 +1614,6 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
 
     // Triggers — one verb per kind, each a configurer over that kind's def
     .manualTrigger("manual-cancel", t -> t
-        .withName("Manual Cancellation")
         .preCondition("support-user-authorized"))
     .eventTrigger("payment-method-validated-event", t -> t
         .onEvent("PAYMENT_METHOD_VALIDATED")
@@ -1661,7 +1621,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .dataTrigger("data-priority-change", t -> t
         .conditionExpression("status == 'READY_FOR_ACTIVATION' && priority > 5"))
 
-    // Listeners — one verb per category; an instance, or a configurer for metadata and withAsync
+    // Listeners — one verb per category; an instance, or a configurer for withAsync
     .stateListener("subscription-activated", l -> l
         .using(new SubscriptionActivatedListener())
         .withAsync(AsyncRejectionPolicy.CALLER_RUNS))
@@ -1765,8 +1725,7 @@ final class SubTransition {
 
 StateMachine<Subscription> subscriptionStateMachine = Transflux.defineStateMachine(Subscription.class)
     .withId("subscription-state-machine")
-    .withName("Subscription State Machine")
-    .withVersion("1.0.0")             // all three optional, and reported by the built StateMachine
+    .withVersion("1.0.0")             // both optional, and reported by the built StateMachine
 
     // State resolver — read the current state
     .withStateResolver(entity -> entity.getStatus().name())
@@ -1779,9 +1738,9 @@ StateMachine<Subscription> subscriptionStateMachine = Transflux.defineStateMachi
     //   .withStateApplier(new SubscriptionStateApplier())
 
     // Define states.
-    .state(SubState.TRIAL, s -> s.withDescription("Initial trial state"))
-    .state(SubState.ACTIVE, s -> s.withDescription("Active subscription state"))
-    .state(SubState.SUSPENDED, s -> s.withDescription("Suspended subscription state"))
+    .state(SubState.TRIAL)
+    .state(SubState.ACTIVE)
+    .state(SubState.SUSPENDED)
     .state(SubState.CANCELLED)
     .state(SubState.EXPIRED)
 
@@ -1818,16 +1777,13 @@ Two lines, honest about where the bidirectional binding lives. The framework int
 StateMachine<Subscription> stateMachine = Transflux.defineStateMachine(Subscription.class)
     
     .state("active", s -> s
-        .withName("Active")
-        .withDescription("Active subscription state")
 
         // State entry/exit listeners. Every listener carries an id (§2.2.1); the body is
-        // supplied as an instance, or through a configurer that also sets metadata.
+        // supplied as an instance, or through a configurer that can also declare withAsync.
         .onEntry("audit-activated", new SubscriptionActivatedListener())
         .onEntry("notify-activated", (subscription, context, change) ->
             notifier.send(subscription, "subscription-activated"))
         .onExit("audit-deactivated", l -> l
-            .withDescription("Records departures from the active state")
             .using(new SubscriptionDeactivatedListener())))
 
     .build();
@@ -1847,8 +1803,6 @@ states must be declared, in either order, by the time the state machine is built
 
 ```java
 .transition("trial-to-active", "trial", "active", SubscriptionContext.class, t -> t
-    .withName("trial-to-active")
-    .withDescription("Activate trial subscription")
 
     // Operation
     .step("activate", new ActivateSubscriptionAction())
@@ -1872,7 +1826,6 @@ states must be declared, in either order, by the time the state machine is built
     .onStart("audit-start", new TransitionStartListener())
     .onComplete("audit-complete", new TransitionCompleteListener())
     .onError("audit-failure", el -> el
-        .withDescription("Records activation failures and what was rolled back")
         .using(new TransitionErrorListener())))
 ```
 
@@ -1925,7 +1878,6 @@ public class ActivateSubscriptionAction
 ```java
 // t is the TransitionDef inside its transition(...) configurer (§4.3)
 t.operation("complex-subscription-activation", c -> c
-    .withDescription("Complex subscription activation with several members")
 
     // Reference an action registered elsewhere...
     .run("prepare-billing-actor")
@@ -2079,11 +2031,11 @@ public interface ContextMapper<P, N> {
 sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class, new OrderToPaymentMapper());
 sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class,
     order -> new PaymentCtx(order.total(), order.currency()));   // read-only: mapFrom stays no-op
-sm.mapperDef("payment-from-order", OrderCtx.class, PaymentCtx.class, m ->   // + name / description
-    m.withName("Payment from order").using(new OrderToPaymentMapper()));
+sm.mapperDef("payment-from-order", OrderCtx.class, PaymentCtx.class, m ->   // configurer form
+    m.using(new OrderToPaymentMapper()));
 ```
 
-There is one source form — an instance — plus a lambda-configurer registration for the cases that also want a name or a description. A registration must declare its source: a `mapperDef(...)` whose configurer never called `using(...)` fails the build, referenced or not, the same way an empty listener registration does. `ContextMapper` has a single abstract method, so a lambda *is* the instance form: it supplies `mapTo` and leaves `mapFrom` the default no-op, which is exactly the read-only case. There is no separate `Function<P, N>` registration overload; one would be indistinguishable from the instance form at the call site while meaning the same thing.
+There is one source form — an instance — plus `mapperDef(...)`, which declares the same source inside a lambda configurer. A registration must declare its source: a `mapperDef(...)` whose configurer never called `using(...)` fails the build, referenced or not, the same way an empty listener registration does. `ContextMapper` has a single abstract method, so a lambda *is* the instance form: it supplies `mapTo` and leaves `mapFrom` the default no-op, which is exactly the read-only case. There is no separate `Function<P, N>` registration overload; one would be indistinguishable from the instance form at the call site while meaning the same thing.
 
 The mandatory `Class<P>` / `Class<N>` tokens let the build pipeline verify that the mapper's parent type is assignable from the caller's context and the mapper's child type matches the called member's required context. An inline `ContextMapper` at the call site cannot be reliably introspected at build time (generic erasure); its alignment is checked at each dispatch: a mapper producing `null` or the wrong type for a callee that declared a context fails the enclosing transition with `TransfluxContextException`, before the child starts. The same check runs for a registered mapper's result.
 
@@ -2503,14 +2455,14 @@ stateMachineDef
 Each hook accepts a listener instance or a
 configurer (`Consumer<StateListenerDef<T>>` /
 `Consumer<TransitionListenerDef<T, C>>` / `Consumer<ActionListenerDef<T, C>>`) for the cases that
-also want a name or description. Listener ids are unique across the state machine, and all three
+also run async. Listener ids are unique across the state machine, and all three
 categories share one namespace.
 
 Note the asymmetry the action category forces on the shorthand registrations: an action declared
 through `step(id, Action)` has no def behind it to hold an attachment, so a
 listener needs the configurer form. That holds at every position — the state-machine registry, a
 transition, a container member, and a choice's branch member — and is the same
-shorthand-versus-configurer split the rest of the DSL already makes for names and descriptions.
+shorthand-versus-configurer split the rest of the DSL already makes.
 
 ### 4.9 Execution and Usage
 

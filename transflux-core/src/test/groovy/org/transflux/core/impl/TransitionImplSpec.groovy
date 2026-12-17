@@ -44,14 +44,6 @@ class TransitionImplSpec extends Specification {
         view.targetStateId == 's2'
     }
 
-    def 'the metadata accessors answer from the declaration, and are null when nothing was declared'() {
-        expect:
-        topologyView().name == 'Go'
-        topologyView().description == 'Moves on'
-        topologyView({ t -> }).name == null
-        topologyView({ t -> }).description == null
-    }
-
     def 'the view carries no dispatch surface at all'() {
         given:
         def view = topologyView()
@@ -148,8 +140,7 @@ class TransitionImplSpec extends Specification {
         entity.state == 's1'
     }
 
-    private static Transition topologyView(
-        Consumer cfg = { t -> t.withName('Go').withDescription('Moves on') }) {
+    private static Transition topologyView(Consumer cfg = { t -> }) {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')

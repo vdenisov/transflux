@@ -20,7 +20,6 @@ package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ContextMapper;
-import org.transflux.core.action.MapperDef;
 import org.transflux.core.condition.Condition;
 import org.transflux.yaml.DeclarationSites.Namespace;
 import org.transflux.yaml.TypeArguments.Expected;
@@ -29,7 +28,6 @@ import org.yaml.snakeyaml.nodes.Node;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -143,39 +141,9 @@ final class ComponentSections {
         Class<Object> childType = TypeArguments.overObjects(classes.requiredClass(within, "childType", null));
         ContextMapper<Object, Object> mapper = TypeArguments.overObjects(
             actions.mapper(within, Expected.exactly(parentType), Expected.exactly(childType)));
-        Consumer<MapperDef<Object, Object>> configurer = mapperDef -> {
-            metadata(within, mapperDef::withName, mapperDef::withDescription);
-            mapperDef.using(mapper);
-        };
         sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
-            () -> machine.mapperDef(id, parentType, childType, configurer));
+            () -> machine.mapper(id, parentType, childType, mapper));
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Mapper registered, id={}, parentType={}", id, parentType.getName());
-    }
-
-    /**
-     * Applies {@code name} and {@code description}, where present.
-     *
-     * @param map the declaration
-     * @param name the def's name setter
-     * @param description the def's description setter
-     *
-     * @throws DefinitionLoadException when either is not a string
-     */
-    static void metadata(NodeMap map, Consumer<String> name, Consumer<String> description) {
-        String nameValue = map.optionalString("name");
-        if (nameValue != null) {
-            map.at(map.requiredNode("name"), () -> {
-                name.accept(nameValue);
-                return null;
-            });
-        }
-        String descriptionValue = map.optionalString("description");
-        if (descriptionValue != null) {
-            map.at(map.requiredNode("description"), () -> {
-                description.accept(descriptionValue);
-                return null;
-            });
-        }
     }
 }

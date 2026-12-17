@@ -36,8 +36,6 @@ class ComponentSectionsSpec extends Specification {
         def sm = machine(load("""\
             steps:
               - id: record
-                name: Record
-                description: Records that it ran
                 class: ${RecordingStep.name}
             """)) { it.run('record') }
 
@@ -122,7 +120,6 @@ class ComponentSectionsSpec extends Specification {
                 class: ${ChildStep.name}
             mappers:
               - id: child-from-parent
-                name: Child from parent
                 parentType: ${Ctx.name}
                 childType: ${ChildCtx.name}
                 class: ${ChildMapper.name}
@@ -176,8 +173,6 @@ class ComponentSectionsSpec extends Specification {
             triggers:
               - id: go
                 type: manual
-                name: Go
-                description: Moves the order on
                 preConditions:
                   - expression: 'priority > 5'
                   - id: urgent-too
@@ -186,7 +181,6 @@ class ComponentSectionsSpec extends Specification {
 
         expect:
         sm.getTrigger('go') instanceof ManualTrigger
-        sm.getTrigger('go').name == 'Go'
         !sm.entity(new Order(priority: 1)).fire('go').success
         sm.entity(new Order(priority: 9)).fire('go').success
 
@@ -298,7 +292,7 @@ class ComponentSectionsSpec extends Specification {
         'an entry that is not a map'    | 'steps:\n  - record\n'                                                                || 'root.yml:5:5: a step must be a mapping'
         'a step without an id'          | "steps:\n  - class: ${RecordingStep.name}\n"                                          || "root.yml:5:5: step: 'id' is required"
         'a step without a class'        | 'steps:\n  - id: s\n'                                                                 || "root.yml:5:5: step 's': 'class' is required"
-        'an unknown step key'           | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    extra: 1\n"               || "root.yml:7:5: step 's': unknown key 'extra'; expected one of id, context, class, name, description, onRejection, compensation, errorHandling, listeners, disableGlobalListeners"
+        'an unknown step key'           | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    extra: 1\n"               || "root.yml:7:5: step 's': unknown key 'extra'; expected one of id, context, class, onRejection, compensation, errorHandling, listeners, disableGlobalListeners"
         'a class that is not an action' | "steps:\n  - id: s\n    class: ${Undo.name}\n"                                        || "root.yml:6:12: step 's': class ${Undo.name} is not a subtype of org.transflux.core.action.Action"
         'another context argument'      | "steps:\n  - id: s\n    context: ${ChildCtx.name}\n    class: ${CtxStep.name}\n"    || "root.yml:7:12: step 's': class ${CtxStep.name} declares Action's C as ${Ctx.name}, where this position needs ${ChildCtx.name}"
         'an id claimed twice'           | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n  - id: s\n    class: ${RecordingStep.name}\n" || "root.yml:7:9: step 's': Step id 's' is already registered by another step. Ids are unique across the state machine wherever they are declared, so give one of them another id, or declare it once and reference it by id. 's' was first declared at root.yml:5:9"
@@ -311,7 +305,7 @@ class ComponentSectionsSpec extends Specification {
         'a mapper of other types'       | "mappers:\n  - id: m\n    parentType: ${ChildCtx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}\n" || "root.yml:8:12: mapper 'm': class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs ${ChildCtx.name}"
         'an unparsable mapTo'           | "mappers:\n  - id: m\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    mapTo: 'new ('\n" || "root.yml:8:12: mapper 'm': Invalid SpEL expression 'new (': Expression [new (] @4: EL1043E: Unexpected token. Expected 'qualified ID' but was 'lparen(()'"
         'an unknown trigger type'       | 'triggers:\n  - id: t\n    type: cron\n'                                             || "root.yml:6:11: trigger 't': 'type' must be one of manual, event, data, not 'cron'"
-        'another kind\'s key'           | 'triggers:\n  - id: t\n    type: manual\n    event: E\n'                            || "root.yml:7:5: trigger 't': unknown key 'event'; expected one of id, type, context, name, description, preConditions"
+        'another kind\'s key'           | 'triggers:\n  - id: t\n    type: manual\n    event: E\n'                            || "root.yml:7:5: trigger 't': unknown key 'event'; expected one of id, type, context, preConditions"
         'an event trigger with no event'| 'triggers:\n  - id: t\n    type: event\n'                                            || "root.yml:5:5: trigger 't': 'event' is required"
         'a data trigger with no gate'   | 'triggers:\n  - id: t\n    type: data\n'                                             || "root.yml:5:5: trigger 't': 'condition' is required"
         'a filter implementing both'    | "triggers:\n  - id: t\n    type: event\n    event: E\n    filter:\n      class: ${BothPredicates.name}\n" || "root.yml:9:14: trigger 't' > filter: class ${BothPredicates.name} implements both BiPredicate and Predicate; implement one"

@@ -64,8 +64,6 @@ public final class ParityMachine {
     public static StateMachineDef<Account> definition() {
         return Transflux.defineStateMachine(Account.class)
             .withId("accounts")
-            .withName("Accounts")
-            .withDescription("An account from draft to closed")
             .withVersion("1")
             .withStateResolver(new AccountResolver())
             .withStateApplier(new AccountApplier())
@@ -92,9 +90,7 @@ public final class ParityMachine {
                     .defaultBranch(fallback -> fallback
                         .step("basic-notice", new BasicNotice()))))
 
-            .manualTrigger("manual-activate", Activation.class, trigger -> trigger
-                .withName("Manual activation")
-                .withDescription("An operator activates the account"))
+            .manualTrigger("manual-activate", Activation.class, trigger -> { })
             .stateListener("state-audit", new StateAudit())
             .transitionListener("transition-audit", new TransitionAudit())
             .onAnyStateExit("exit-audit", new ExitAudit())
@@ -102,16 +98,13 @@ public final class ParityMachine {
             .onAnyActionComplete("action-audit")
             .onAnyActionError("action-audit")
 
-            .state("draft", state -> state.withName("Draft"))
+            .state("draft")
             .state("active", state -> state
-                .withName("Active")
-                .withDescription("Billed and notified")
                 .onEntry("state-audit"))
             .state("suspended")
             .state("closed", state -> state.onEntry("state-audit"))
 
             .transition("activate", "draft", "active", Activation.class, transition -> transition
-                .withName("Activate")
                 .addTrigger("manual-activate")
                 .onStart("transition-audit")
                 .onComplete("transition-audit")
@@ -121,7 +114,6 @@ public final class ParityMachine {
                 .fork("audit"))
             .transition("suspend", "active", "suspended", transition -> transition
                 .addEventTrigger("overdue", trigger -> trigger
-                    .withName("Payment overdue")
                     .onEvent("OVERDUE")
                     .filterExpression("#event == 'LATE'")))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
@@ -339,16 +331,14 @@ public final class ParityMachine {
     public static final class StateAudit implements StateListener<Account> {
         @Override
         public void onState(Account entity, Object context, StateChange change) {
-            record("state:" + change.phase() + ":" + change.state().getId() + ":" + change.state().getName()
-                + ":" + change.state().getDescription());
+            record("state:" + change.phase() + ":" + change.state().getId());
         }
     }
 
     public static final class ExitAudit implements StateListener<Account> {
         @Override
         public void onState(Account entity, Object context, StateChange change) {
-            record("exit:" + change.state().getId() + ":" + change.state().getName() + ":"
-                + change.transition().getId());
+            record("exit:" + change.state().getId() + ":" + change.transition().getId());
         }
     }
 
@@ -356,7 +346,6 @@ public final class ParityMachine {
         @Override
         public void onTransition(Account entity, Object context, TransitionExecution<Account> execution) {
             record("transition:" + execution.phase() + ":" + execution.transition().getId() + ":"
-                + execution.transition().getName() + ":"
                 + (execution.firedBy() == null ? null : execution.firedBy().getId()));
         }
     }

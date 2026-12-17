@@ -107,21 +107,6 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         smd.getGlobalActionErrorListeners()*.id() == ['third']
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def smd = new StateMachineDefImpl<Object>(Object)
-
-        when:
-        smd.onAnyActionComplete('l1', { ActionListenerDef l ->
-            l.withName('Audit').withDescription('records every action').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = smd.getGlobalActionCompleteListeners().first().declared().buildBoundListener()
-        bound.name() == 'Audit'
-        bound.description() == 'records every action'
-    }
-
     def 'an action listener id reused across the three hooks is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)

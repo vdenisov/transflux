@@ -27,9 +27,6 @@ package org.transflux.core.state;
  * <li><b>Terminal states</b> have no outgoing transitions and represent final states in the entity lifecycle</li>
  * <li><b>Intermediate states</b> can have both incoming and outgoing transitions</li>
  * </ul>
- * 
- * <p>States contain metadata such as human-readable names and descriptions to support
- * documentation, user interfaces, and logging.
  */
 public interface State {
 
@@ -39,25 +36,4 @@ public interface State {
      * @return the id; never {@code null} or blank
      */
     String getId();
-
-    /**
-     * Returns the human-readable name of this state.
-     * <p>
-     * The name provides a human-readable description or display name that can be
-     * used for documentation, user interfaces, and logging. Unlike the ID, names
-     * can contain spaces, special characters, and be more descriptive.
-     * 
-     * @return the human-readable name of the state, may be {@code null}
-     */
-    String getName();
-    
-    /**
-     * Returns the description of this state.
-     * <p>
-     * The description provides additional details about the state's purpose,
-     * behavior, or business meaning within the entity's lifecycle.
-     * 
-     * @return the description of the state, may be {@code null}
-     */
-    String getDescription();
 }

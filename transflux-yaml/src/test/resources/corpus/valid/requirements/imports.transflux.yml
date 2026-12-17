@@ -8,7 +8,6 @@ imports:
 
 stateMachine:
   id: subscription-state-machine
-  name: "Subscription State Machine"
   entityType: com.example.Subscription
 
   transitions:

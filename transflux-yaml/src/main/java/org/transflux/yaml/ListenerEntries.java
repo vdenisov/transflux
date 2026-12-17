@@ -229,8 +229,6 @@ final class ListenerEntries {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void configure(NodeMap map, ListenerDef listener, Class<?> type, Category category, Class<?> context) {
-        ComponentSections.metadata(map, listener::withName, listener::withDescription);
-
         Object instance = category == Category.STATE
             ? classes.instantiate(map, "class", type, category.type, Expected.superOf(entityType))
             : classes.instantiate(map, "class", type, category.type,

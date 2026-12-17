@@ -43,12 +43,6 @@ public interface OperationDef<T, C> extends ActionDef<T, C>,
                                           ActionSequence<T, C, OperationDef<T, C>> {
 
     @Override
-    OperationDef<T, C> withName(String name);
-
-    @Override
-    OperationDef<T, C> withDescription(String description);
-
-    @Override
     OperationDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
     @Override

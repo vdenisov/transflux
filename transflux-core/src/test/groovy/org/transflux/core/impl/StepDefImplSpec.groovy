@@ -70,17 +70,15 @@ class StepDefImplSpec extends Specification {
         e.message == 'Step context type cannot be null'
     }
 
-    def 'id, contextType, and metadata round-trip'() {
+    def 'id and contextType round-trip'() {
         given:
         def def_ = new StepDefImpl<Object, Object>('s1', Object)
         def_.beginConfigurer()
-        def_.withName('My Step').withDescription('does stuff').using(new NoopStep())
+        def_.using(new NoopStep())
 
         expect:
         def_.getId() == 's1'
         def_.getContextType() == Object
-        def_.getName() == 'My Step'
-        def_.getDescription() == 'does stuff'
     }
 
     def 'using(instance) resolves to a BoundAction pointing at the instance'() {
@@ -230,7 +228,6 @@ class StepDefImplSpec extends Specification {
         where:
         mutator             | action
         'using'             | { it.using(new NoopStep()) }
-        'withName'          | { it.withName('n') }
         'withCompensation'  | { it.withCompensation(new NoopCompensation()) }
         'withAsyncRejectionPolicy' | { it.withAsyncRejectionPolicy(AsyncRejectionPolicy.DROP) }
     }

@@ -136,20 +136,18 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
         e.message == 'Mapper configurer cannot be null'
     }
 
-    def 'mapperDef registers through a configurer and carries the metadata'() {
+    def 'mapperDef registers through a configurer'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         def instance = new PNMapper()
 
         when:
         smd.mapperDef('p-to-n', P, N, { MapperDef d ->
-            d.withName('P to N').withDescription('projects value').using(instance)
+            d.using(instance)
         } as Consumer)
 
         then:
         def mapperDef = smd.getMapperDef('p-to-n')
-        mapperDef.getName() == 'P to N'
-        mapperDef.getDescription() == 'projects value'
         ((MapperDefImpl) mapperDef).buildMapper().is(instance)
     }
 
@@ -163,7 +161,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
         } as Consumer)
 
         when:
-        captured.withName('too late')
+        captured.using(new PNMapper())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -174,7 +172,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
     def 'mapperDef without using(...) fails at build with a message naming the fix'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.mapperDef('p-to-n', P, N, { MapperDef d -> d.withName('nameless') } as Consumer)
+        smd.mapperDef('p-to-n', P, N, { MapperDef d -> } as Consumer)
 
         when:
         ((MapperDefImpl) smd.getMapperDef('p-to-n')).buildMapper()

@@ -39,8 +39,6 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * type directly.
  *
  * @param id the transition id; never {@code null} or blank
- * @param name the optional human-readable name
- * @param description the optional description
  * @param sourceStateId the source state id; never {@code null} or blank
  * @param targetStateId the target state id; never {@code null} or blank
  * @param contextType the declared firing-context type; never {@code null}
@@ -54,8 +52,6 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 record BoundTransition<T, C>(String id,
-                             String name,
-                             String description,
                              String sourceStateId,
                              String targetStateId,
                              Class<C> contextType,
@@ -99,8 +95,6 @@ record BoundTransition<T, C>(String id,
         requireNotNull(conditionRegistry, "Condition registry");
         return new BoundTransition<>(
             def.getId(),
-            def.getName(),
-            def.getDescription(),
             def.getSourceStateId(),
             def.getTargetStateId(),
             def.getContextType(),

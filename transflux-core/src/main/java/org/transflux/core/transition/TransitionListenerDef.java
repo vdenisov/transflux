@@ -24,7 +24,7 @@ import org.transflux.core.exception.TransfluxValidationException;
 /**
  * Definition builder for a transition listener.
  * <p>
- * The def carries the listener's identity and optional metadata; the {@link TransitionListener}
+ * The def carries the listener's identity and async declaration; the {@link TransitionListener}
  * itself is a pure functional contract with no identity of its own, so the same implementation can
  * be attached any number of times under different ids. A listener is <b>required</b> — its absence
  * is reported when the state machine is built.

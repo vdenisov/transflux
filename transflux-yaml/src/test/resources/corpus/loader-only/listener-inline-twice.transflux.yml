@@ -24,4 +24,4 @@ stateMachine:
       listeners:
         onStart:
           - id: l
-            class: org.transflux.yaml.LoaderFixtures$TransitionNameAudit
+            class: org.transflux.yaml.LoaderFixtures$TransitionAudit

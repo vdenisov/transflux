@@ -51,10 +51,10 @@ import java.util.Collection;
  * <pre>{@code
  * StateMachine<Subscription> subscriptionSM = Transflux.defineStateMachine(Subscription.class)
  *     .withStateResolver(subscription -> subscription.getStatus().name())
- *     .state("trial", s -> s.withName("Trial Period"))
- *     .state("active", s -> s.withName("Active Subscription"))
- *     .state("expired", s -> s.withName("Expired Subscription"))
- *     .state("cancelled", s -> s.withName("Cancelled Subscription"))
+ *     .state("trial")
+ *     .state("active")
+ *     .state("expired")
+ *     .state("cancelled")
  *     .transition("upgrade-transition", "trial", "active", t -> {})
  *     .transition("expire-transition", "trial", "expired", t -> {})
  *     .transition("cancel-transition", "active", "cancelled", t -> {})
@@ -114,8 +114,8 @@ public interface StateMachine<T> extends AutoCloseable {
      *
      * <p>The new definition must declare the same entity class - a subtype and a supertype are both
      * refused, since every call site already holding this state machine was compiled against one
-     * entity type. Nothing else has to agree: id, name, description, version, states and
-     * transitions are all free to differ.
+     * entity type. Nothing else has to agree: id, version, states and transitions are all free to
+     * differ.
      *
      * <p><b>What a replacement does not do.</b> It does not migrate entities sitting in states the
      * new definition removed or renamed - that is a host concern, exactly as it would be without
@@ -149,20 +149,6 @@ public interface StateMachine<T> extends AutoCloseable {
      * @return the id, or {@code null} if the definition declared none
      */
     String getId();
-
-    /**
-     * Returns the name this state machine's definition declared, if any.
-     *
-     * @return the name, or {@code null} if the definition declared none
-     */
-    String getName();
-
-    /**
-     * Returns the description this state machine's definition declared, if any.
-     *
-     * @return the description, or {@code null} if the definition declared none
-     */
-    String getDescription();
 
     /**
      * Returns the version this state machine's definition declared, if any.

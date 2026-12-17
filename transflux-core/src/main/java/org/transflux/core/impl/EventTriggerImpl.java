@@ -39,9 +39,9 @@ final class EventTriggerImpl<T> extends TriggerImpl implements EventTrigger {
     private final String eventId;
     private final EventFilter<T> filter;
 
-    EventTriggerImpl(String id, String name, String description, List<String> transitionIds,
+    EventTriggerImpl(String id, List<String> transitionIds,
                      String eventId, EventFilter<T> filter) {
-        super(id, name, description, transitionIds);
+        super(id, transitionIds);
         requireNotBlank(eventId, "Trigger event ID");
         requireNotNull(filter, "Trigger filter");
         this.eventId = eventId;

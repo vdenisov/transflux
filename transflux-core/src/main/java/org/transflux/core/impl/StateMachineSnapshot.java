@@ -139,8 +139,6 @@ class StateMachineSnapshot<T> {
      * definition builds any number of machines, and each answers with what it was built from.
      */
     private final String id;
-    private final String name;
-    private final String description;
     private final String version;
 
     private final AsyncRejectionPolicy asyncRejectionPolicy;
@@ -149,8 +147,6 @@ class StateMachineSnapshot<T> {
     StateMachineSnapshot(StateMachineDefImpl<T> def, StateMachineImpl<T> handle) {
         this.handle = handle;
         this.id = def.getId();
-        this.name = def.getName();
-        this.description = def.getDescription();
         this.version = def.getVersion();
         this.stateResolver = def.getStateResolver();
         this.stateApplier = def.getStateApplier();
@@ -342,16 +338,6 @@ class StateMachineSnapshot<T> {
         return id;
     }
 
-    /** @return the name the definition declared, or {@code null} */
-    String getName() {
-        return name;
-    }
-
-    /** @return the description the definition declared, or {@code null} */
-    String getDescription() {
-        return description;
-    }
-
     /** @return the version the definition declared, or {@code null} */
     String getVersion() {
         return version;
@@ -465,10 +451,10 @@ class StateMachineSnapshot<T> {
                                   Map<String, BoundCondition<T, ?>> conditionRegistry,
                                   SpelConditionEvaluator evaluator) {
         Map<String, List<TransitionDefImpl<T, ?>>> attachments = new LinkedHashMap<>();
-        Map<String, TriggerDefImpl<T, ?, ?>> defsById = new LinkedHashMap<>();
+        Map<String, TriggerDefImpl<T, ?>> defsById = new LinkedHashMap<>();
 
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
-            for (TriggerDefImpl<T, ?, ?> declared : td.getDeclaredTriggers()) {
+            for (TriggerDefImpl<T, ?> declared : td.getDeclaredTriggers()) {
                 claimTriggerId(defsById, declared);
                 attachments.computeIfAbsent(declared.getId(), k -> new ArrayList<>()).add(td);
             }
@@ -480,11 +466,11 @@ class StateMachineSnapshot<T> {
 
         // A registration nothing attached is still a trigger the catalog reports, with no
         // transitions - a component library may register one a later definition attaches.
-        for (TriggerDefImpl<T, ?, ?> registered : def.getTriggerRegistrations().values()) {
+        for (TriggerDefImpl<T, ?> registered : def.getTriggerRegistrations().values()) {
             claimTriggerId(defsById, registered);
         }
 
-        for (Map.Entry<String, TriggerDefImpl<T, ?, ?>> entry : defsById.entrySet()) {
+        for (Map.Entry<String, TriggerDefImpl<T, ?>> entry : defsById.entrySet()) {
             List<String> transitionIds = attachments.getOrDefault(entry.getKey(), List.of())
                                                     .stream()
                                                     .map(TransitionDefImpl::getId)
@@ -497,7 +483,7 @@ class StateMachineSnapshot<T> {
         // attached by an earlier transition must not drag a later one's attachment up with it.
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
             BoundTransition<T, ?> transition = getTransition(td.getId());
-            for (TriggerDefImpl<T, ?, ?> declared : td.getDeclaredTriggers()) {
+            for (TriggerDefImpl<T, ?> declared : td.getDeclaredTriggers()) {
                 indexAttachment(triggers.get(declared.getId()), transition);
             }
             for (String ref : td.getTriggerRefs()) {
@@ -516,9 +502,9 @@ class StateMachineSnapshot<T> {
      *
      * @throws TransfluxValidationException if another def claimed the id
      */
-    private void claimTriggerId(Map<String, TriggerDefImpl<T, ?, ?>> defsById, TriggerDefImpl<T, ?, ?> triggerDef) {
+    private void claimTriggerId(Map<String, TriggerDefImpl<T, ?>> defsById, TriggerDefImpl<T, ?> triggerDef) {
         String id = triggerDef.getId();
-        TriggerDefImpl<T, ?, ?> prior = defsById.putIfAbsent(id, triggerDef);
+        TriggerDefImpl<T, ?> prior = defsById.putIfAbsent(id, triggerDef);
         if (prior == null || prior == triggerDef) {
             return;
         }
@@ -545,7 +531,7 @@ class StateMachineSnapshot<T> {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?, ?> triggerDef, List<String> transitionIds,
+    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef, List<String> transitionIds,
                                      Map<String, BoundCondition<T, ?>> conditionRegistry,
                                      SpelConditionEvaluator evaluator) {
         return triggerDef.buildBound((Map) conditionRegistry, transitionIds, evaluator);

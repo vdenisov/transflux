@@ -34,7 +34,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * @param <T> the type of entity managed by the state machine
  */
-class StateDefImpl<T> extends IdentifiedDefImpl<StateDefImpl<T>> implements StateDef<T> {
+class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
 
     private final StateMachineDefImpl<T> stateMachineDef;
 
@@ -172,8 +172,6 @@ class StateDefImpl<T> extends IdentifiedDefImpl<StateDefImpl<T>> implements Stat
     public String toString() {
         return "StateDef{" +
             "id='" + getId() + '\'' +
-            ", name='" + getName() + '\'' +
-            ", description='" + getDescription() + '\'' +
             ", stateMachineDef=" + stateMachineDef +
             '}';
     }

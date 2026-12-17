@@ -73,21 +73,6 @@ class TransitionDefImplListenerSpec extends Specification {
         td.getStartListeners()*.id() == ['first', 'second', 'third']
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def td = transition()
-
-        when:
-        td.onComplete('l1', { TransitionListenerDef l ->
-            l.withName('Audit').withDescription('records completions').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = td.getCompleteListeners().first().declared().buildBoundListener()
-        bound.name() == 'Audit'
-        bound.description() == 'records completions'
-    }
-
     @Unroll
     def '#hook rejects a blank listener id'() {
         given:

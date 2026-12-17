@@ -136,7 +136,7 @@ class StateMachineDefImplTransitionSpec extends Specification {
         def smd = machine().state('s1')
 
         expect:
-        (smd as StateMachineDefImpl).getStates()['s1'].with { id == 's1' && name == null }
+        (smd as StateMachineDefImpl).getStates()['s1'].id == 's1'
     }
 
     def 'state(id) rejects an id already declared'() {

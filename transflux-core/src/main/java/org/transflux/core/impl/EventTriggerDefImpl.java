@@ -44,7 +44,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, EventTriggerDefImpl<T, C>>
+final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     implements EventTriggerDef<T, C> {
 
     private String eventId;
@@ -122,7 +122,7 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, EventTriggerD
                 "Event trigger '" + getId() + "' declares no event id; call onEvent(...) in its configurer");
         }
         EventFilter<T> resolved = resolveFilter(evaluator);
-        return new EventTriggerImpl<>(getId(), getName(), getDescription(), transitionIds, eventId, resolved);
+        return new EventTriggerImpl<>(getId(), transitionIds, eventId, resolved);
     }
 
     /**

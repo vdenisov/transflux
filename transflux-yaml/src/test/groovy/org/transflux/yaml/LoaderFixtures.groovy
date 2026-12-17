@@ -302,20 +302,6 @@ class LoaderFixtures {
         }
     }
 
-    static class StateNameAudit implements StateListener<Order> {
-        @Override
-        void onState(Order entity, Object context, StateChange change) {
-            TRAIL << "state-name:${change.state().name}".toString()
-        }
-    }
-
-    static class TransitionNameAudit implements TransitionListener<Order, Object> {
-        @Override
-        void onTransition(Order entity, Object context, TransitionExecution<Order> execution) {
-            TRAIL << "transition-name:${execution.transition().name}".toString()
-        }
-    }
-
     static class TransitionAudit implements TransitionListener<Order, Object> {
         @Override
         void onTransition(Order entity, Object context, TransitionExecution<Order> execution) {

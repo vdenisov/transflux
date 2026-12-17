@@ -3,7 +3,6 @@ apiVersion: transflux/v1
 
 operations:
   - id: priority-based-routing
-    description: "Route processing based on multiple priority conditions"
 
     actions:
       - choice: multi-priority-routing

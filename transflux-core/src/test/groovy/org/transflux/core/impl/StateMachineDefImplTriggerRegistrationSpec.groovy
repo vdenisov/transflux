@@ -48,7 +48,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'one registered manual trigger serves two transitions and is listed once'() {
         given:
         def sm = build({ d -> d
-            .manualTrigger('cancel', { t -> t.withName('Cancel') })
+            .manualTrigger('cancel', { t -> })
             .state('active')
             .transition('cancel-active', 'active', 'cancelled', { t -> t.addTrigger('cancel') })
             .state('suspended')
@@ -57,7 +57,6 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
 
         expect: 'one trigger, reporting both transitions'
         sm.getTriggers().size() == 1
-        sm.getTrigger('cancel').name == 'Cancel'
         sm.getTrigger('cancel').transitionIds == ['cancel-active', 'cancel-suspended']
     }
 

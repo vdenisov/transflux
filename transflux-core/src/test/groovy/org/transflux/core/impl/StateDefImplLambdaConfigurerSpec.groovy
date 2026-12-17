@@ -21,6 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateDef
+import org.transflux.core.state.StateListener
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -37,11 +38,11 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
         smd.state(TRIAL.id, { s -> captured = s })
 
         when:
-        captured.withName('late')
+        captured.onEntry('late', { e, c, ch -> } as StateListener)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("'withName'")
+        e.message.contains("'onEntry'")
         e.message.contains("'${TRIAL.id}'")
     }
 
@@ -62,8 +63,6 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
 
         where:
         operation         || action
-        'withName'        || { StateDef s -> s.withName('x') }
-        'withDescription' || { StateDef s -> s.withDescription('x') }
         'disableGlobalListener'     || { StateDef s -> s.disableGlobalListener('g') }
         'disableGlobalListeners'    || { StateDef s -> s.disableGlobalListeners('g', 'h') }
         'disableAllGlobalListeners' || { StateDef s -> s.disableAllGlobalListeners() }

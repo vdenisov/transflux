@@ -120,22 +120,6 @@ class ActionDefImplListenerSpec extends Specification {
         }
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def def_ = step()
-        def_.using({ e, ctx, tr -> } as Action)
-
-        when:
-        def_.onError('l1', { ActionListenerDef l ->
-            l.withName('Audit').withDescription('captures the failure').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = def_.buildBoundAction().listeners().onError().first()
-        bound.name() == 'Audit'
-        bound.description() == 'captures the failure'
-    }
-
     @Unroll
     def 'post-configurer #hook throws naming the def'() {
         given:

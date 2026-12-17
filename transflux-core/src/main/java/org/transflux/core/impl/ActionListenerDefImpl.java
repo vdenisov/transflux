@@ -28,7 +28,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Default {@link ActionListenerDef} implementation.
  * <p>
  * Holds the {@link ActionListener} instance, last-write-wins. {@link #buildBoundListener()}
- * produces a {@link BoundActionListener} paired with this def's id and metadata.
+ * produces a {@link BoundActionListener} paired with this def's id.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the observed action runs against
@@ -68,7 +68,7 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
 
     /**
      * Resolves this def into a {@link BoundActionListener} pairing the listener executable with
-     * this def's id, name, and description.
+     * this def's id.
      *
      * @return the bound listener
      *
@@ -79,7 +79,7 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
             throw new TransfluxValidationException(
                 "Action listener '" + getId() + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundActionListener<>(getId(), getName(), getDescription(), getAsync(),
+        return new BoundActionListener<>(getId(), getAsync(),
                                          source.resolve("Action listener"));
     }
 }

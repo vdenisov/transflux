@@ -239,7 +239,7 @@ sealed interface ActionRef<T, C>
 
     /**
      * An inline declaration made through a configurer, which - unlike the bare instance form -
-     * has a def behind it and can therefore carry a name, a description, and listeners.
+     * has a def behind it and can therefore carry listeners and a compensation.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
     record InlineDef<T, C>(String id, StepDefImpl<T, C> def, MapperRef mapperRef)

@@ -67,10 +67,9 @@ public interface ContextScope<T, C> {
 
     /**
      * Registers a step under {@code id} via a lambda configurer, tagged with this scope's context
-     * class. Inside the configurer the caller wires the step source with {@code using(...)}, may
-     * set optional {@code withName} / {@code withDescription} metadata, and may attach action
-     * listeners. The configurer is the only place the {@link StepDef} may be mutated; once it
-     * returns the reference is inert.
+     * class. Inside the configurer the caller wires the step source with {@code using(...)}, and
+     * may attach action listeners. The configurer is the only place the {@link StepDef} may be
+     * mutated; once it returns the reference is inert.
      *
      * @param id the step id
      * @param configurer the configurer that wires the step def; never {@code null}

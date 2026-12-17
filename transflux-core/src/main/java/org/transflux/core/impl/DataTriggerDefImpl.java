@@ -43,7 +43,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, DataTriggerDefImpl<T, C>>
+final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     implements DataTriggerDef<T, C> {
 
     private final ConditionDescriptorSink<T, C, DataTriggerDef<T, C>> gate =
@@ -130,6 +130,6 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C, DataTriggerDef
         }
         String path = "trigger:" + getId() + ":gate";
         BoundCondition<T, C> bound = ConditionResolver.resolve(descriptor, registry, path, evaluator);
-        return new DataTriggerImpl<>(getId(), getName(), getDescription(), transitionIds, bound);
+        return new DataTriggerImpl<>(getId(), transitionIds, bound);
     }
 }

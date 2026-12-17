@@ -44,60 +44,6 @@ class TransitionDefImplSpec extends Specification {
         transitionDef.id == 't1'
         transitionDef.sourceStateId == 'source'
         transitionDef.targetStateId == 'target'
-        transitionDef.name == null
-        transitionDef.description == null
-    }
-
-    def 'withName stores the supplied name and returns the def for chaining'() {
-        given:
-        def td = new TransitionDefImpl<Object, TestContext>(new StateMachineDefImpl(UsingCtxEntity), 't1', 's1', 's2', Object)
-        td.beginConfigurer()
-
-        when:
-        def result = td.withName('My Transition')
-
-        then:
-        result.is(td)
-        td.name == 'My Transition'
-    }
-
-    def 'withDescription stores the supplied description and returns the def for chaining'() {
-        given:
-        def td = new TransitionDefImpl<Object, TestContext>(new StateMachineDefImpl(UsingCtxEntity), 't1', 's1', 's2', Object)
-        td.beginConfigurer()
-
-        when:
-        def result = td.withDescription('Performs the X step of Y')
-
-        then:
-        result.is(td)
-        td.description == 'Performs the X step of Y'
-    }
-
-    def 'withName overrides a previously stored name'() {
-        given:
-        def td = new TransitionDefImpl<Object, TestContext>(new StateMachineDefImpl(UsingCtxEntity), 't1', 's1', 's2', Object)
-        td.beginConfigurer()
-        td.withName('first')
-
-        when:
-        td.withName('second')
-
-        then:
-        td.name == 'second'
-    }
-
-    def 'withDescription overrides a previously stored description'() {
-        given:
-        def td = new TransitionDefImpl<Object, TestContext>(new StateMachineDefImpl(UsingCtxEntity), 't1', 's1', 's2', Object)
-        td.beginConfigurer()
-        td.withDescription('first')
-
-        when:
-        td.withDescription('second')
-
-        then:
-        td.description == 'second'
     }
 
     @Unroll
@@ -159,9 +105,11 @@ class TransitionDefImplSpec extends Specification {
         def transitionDef = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(UsingCtxEntity), 't1', 'source', 'target', Object)
         transitionDef.beginConfigurer()
 
+        def body = new FooOperation()
+
         when:
         def returned = transitionDef.step('op1', { StepDef<Object, Object> op ->
-            op.withName('Foo').withDescription('Foo desc').using(new FooOperation())
+            op.using(body)
         })
 
         then:
@@ -169,9 +117,7 @@ class TransitionDefImplSpec extends Specification {
         memberIds(transitionDef) == ['op1']
 
         and: 'the configurer reached the member def, not the body'
-        def def0 = transitionDef.actionDef.getMembers()[0].ref().def()
-        def0.name == 'Foo'
-        def0.description == 'Foo desc'
+        transitionDef.actionDef.getMembers()[0].ref().def().buildBoundAction().action().is(body)
     }
 
     def 'step(id, Consumer) should reject null configurer'() {

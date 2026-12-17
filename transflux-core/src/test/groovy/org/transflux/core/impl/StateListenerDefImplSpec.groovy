@@ -53,11 +53,11 @@ class StateListenerDefImplSpec extends Specification {
         id << ['', '  ']
     }
 
-    def 'id and metadata round-trip into the bound listener'() {
+    def 'the id round-trips into the bound listener'() {
         given:
         def def_ = new StateListenerDefImpl<Object>('l1')
         def_.beginConfigurer()
-        def_.withName('Audit').withDescription('records entries').using(new NoopListener())
+        def_.using(new NoopListener())
 
         when:
         def bound = def_.buildBoundListener()
@@ -65,8 +65,6 @@ class StateListenerDefImplSpec extends Specification {
         then:
         def_.getId() == 'l1'
         bound.id() == 'l1'
-        bound.name() == 'Audit'
-        bound.description() == 'records entries'
     }
 
     def 'using(instance) resolves to a BoundStateListener pointing at the instance'() {
@@ -125,7 +123,5 @@ class StateListenerDefImplSpec extends Specification {
         where:
         mutator           | action
         'using'           | { it.using(new NoopListener()) }
-        'withName'        | { it.withName('n') }
-        'withDescription' | { it.withDescription('d') }
     }
 }

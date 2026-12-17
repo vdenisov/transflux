@@ -82,21 +82,6 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         smd.getGlobalErrorListeners()*.id() == ['third']
     }
 
-    def 'the configurer form carries metadata through to the bound listener'() {
-        given:
-        def smd = new StateMachineDefImpl<Object>(Object)
-
-        when:
-        smd.onAnyTransitionError('l1', { TransitionListenerDef l ->
-            l.withName('Audit').withDescription('records every failure').using(new NoopListener())
-        } as Consumer)
-
-        then:
-        def bound = smd.getGlobalErrorListeners().first().declared().buildBoundListener()
-        bound.name() == 'Audit'
-        bound.description() == 'records every failure'
-    }
-
     def 'a global transition-listener id reused across two hooks is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)

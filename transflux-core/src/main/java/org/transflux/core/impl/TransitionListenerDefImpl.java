@@ -28,8 +28,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Default {@link TransitionListenerDef} implementation.
  * <p>
  * Holds the {@link TransitionListener} instance, last-write-wins. {@link #buildBoundListener()}
- * produces a {@link BoundTransitionListener} paired with this def's id and
- * metadata.
+ * produces a {@link BoundTransitionListener} paired with this def's id.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -69,7 +68,7 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
 
     /**
      * Resolves this def into a {@link BoundTransitionListener} pairing the listener executable
-     * with this def's id, name, and description.
+     * with this def's id.
      *
      * @return the bound listener
      *
@@ -81,7 +80,7 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
                 "Transition listener '" + getId()
                     + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundTransitionListener<>(getId(), getName(), getDescription(), getAsync(),
+        return new BoundTransitionListener<>(getId(), getAsync(),
                                              source.resolve("Transition listener"));
     }
 }

@@ -82,8 +82,6 @@
     "actionKeys": {
       "description": "The keys every action declaration accepts, whatever its form.",
       "properties": {
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "onRejection": {
           "description": "What a refused submission does when this action is reached through a fork.",
           "$ref": "#/$defs/rejectionPolicy"
@@ -325,8 +323,6 @@
       "type": "object",
       "properties": {
         "id": {"description": "The mapper's id.", "$ref": "#/$defs/text"},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "parentType": {"description": "The context class mapped from.", "$ref": "#/$defs/className"},
         "childType": {"description": "The context class mapped to.", "$ref": "#/$defs/className"}
       },
@@ -375,7 +371,7 @@
       "unevaluatedProperties": false
     },
     "conditionRegistration": {
-      "description": "A registered condition; it carries an id and nothing else, no name or description.",
+      "description": "A registered condition.",
       "type": "object",
       "properties": {
         "id": {"description": "The condition's id.", "$ref": "#/$defs/text"},
@@ -391,8 +387,6 @@
       "properties": {
         "id": {"description": "The trigger's id.", "$ref": "#/$defs/text"},
         "type": {"description": "The trigger kind.", "enum": ["manual", "event", "data"]},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "preConditions": {"description": "Manual: conditions the trigger requires.", "$ref": "#/$defs/conditions"},
         "event": {"description": "Event: the event id it fires on.", "$ref": "#/$defs/optionalText"},
         "filter": {
@@ -446,8 +440,6 @@
       "properties": {
         "id": {"description": "The listener's id.", "$ref": "#/$defs/text"},
         "class": {"description": "The listener class.", "$ref": "#/$defs/className"},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "async": {"description": "Deliver on the state machine's executor rather than in line.", "$ref": "#/$defs/flag"},
         "onRejection": {
           "description": "What a refused async delivery does; needs async: true.",
@@ -521,8 +513,6 @@
       "type": "object",
       "properties": {
         "id": {"description": "Reported by the built StateMachine.", "$ref": "#/$defs/optionalText"},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "version": {"description": "An opaque version reported by the built StateMachine.", "$ref": "#/$defs/optionalText"},
         "entityType": {"description": "The entity class; must be the class the host loads the document for.", "$ref": "#/$defs/className"},
         "stateResolver": {
@@ -585,8 +575,6 @@
       "type": "object",
       "properties": {
         "id": {"description": "The state's id.", "$ref": "#/$defs/text"},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "listeners": {"description": "State listeners, by hook.", "anyOf": [{"$ref": "#/$defs/stateHooks"}, {"type": "null"}]},
         "disableGlobalListeners": {"description": "State-machine-wide state listeners to suppress here.", "$ref": "#/$defs/disables"}
       },
@@ -600,8 +588,6 @@
         "id": {"description": "The transition's id.", "$ref": "#/$defs/text"},
         "from": {"description": "The source state's id.", "$ref": "#/$defs/text"},
         "to": {"description": "The target state's id.", "$ref": "#/$defs/text"},
-        "name": {"description": "A display name.", "$ref": "#/$defs/optionalText"},
-        "description": {"description": "A description.", "$ref": "#/$defs/optionalText"},
         "context": {
           "description": "The context class a firing must supply; java.lang.Void rejects any.",
           "$ref": "#/$defs/optionalClassName"

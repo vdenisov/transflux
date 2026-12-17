@@ -45,12 +45,11 @@ import org.transflux.core.impl.StateMachineDefImpl;
  * <pre>{@code
  * // Create a state machine for subscription entities
  * StateMachine<Subscription> subscriptionSM = Transflux.defineStateMachine(Subscription.class)
- *     .withName("Subscription Lifecycle")
  *     .withStateResolver(subscription -> subscription.getStatus().name())
- *     .state("trial", s -> s.withName("Trial Period"))
- *     .state("active", s -> s.withName("Active Subscription"))
- *     .state("expired", s -> s.withName("Expired Subscription"))
- *     .state("cancelled", s -> s.withName("Cancelled Subscription"))
+ *     .state("trial")
+ *     .state("active")
+ *     .state("expired")
+ *     .state("cancelled")
  *     .transition("upgrade", "trial", "active", t -> {})
  *     .transition("expire", "trial", "expired", t -> {})
  *     .transition("cancel", "active", "cancelled", t -> {})

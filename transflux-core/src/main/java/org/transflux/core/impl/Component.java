@@ -27,8 +27,7 @@ import java.util.Locale;
  * <p>
  * The two permitted variants each wrap one of the framework's bound payloads -
  * {@link BoundAction} or {@link BoundCondition} - and pair it with the framework-owned id and
- * the declared context type the component runs against. Descriptive metadata ({@code name} /
- * {@code description}) lives on the def side, not here.
+ * the declared context type the component runs against.
  *
  * <p>Actions are one variant regardless of the form they were authored in; the form travels on
  * the bound payload as an {@code ActionKind} rather than splitting the registry.

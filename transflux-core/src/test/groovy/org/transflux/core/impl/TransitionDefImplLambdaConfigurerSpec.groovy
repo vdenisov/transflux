@@ -46,12 +46,11 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
         when:
         smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.withName('plain') })
+            .transition('t1', TRIAL.id, ACTIVE.id, { t -> })
 
         then:
         def td = smd.getTransition('t1')
         td.contextType == Object
-        td.name == 'plain'
     }
 
     def 'typed transition configurer carries the declared context type'() {
@@ -73,7 +72,6 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
         when:
         smd.state(TRIAL.id)
             .transition('t-simple', TRIAL.id, ACTIVE.id, { t ->
-                t.withName('n').withDescription('d')
                 t.step('op', new NoopOp())
                 t.preCondition('pre', { e -> true })
                 t.postCondition('post', { e -> true })
@@ -82,8 +80,6 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
         then:
         def simple = smd.getTransition('t-simple')
-        simple.name == 'n'
-        simple.description == 'd'
         simple.actionDef != null
         simple.preConditionDescriptors.size() == 1
         simple.postConditionDescriptors.size() == 1
@@ -108,8 +104,6 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
         where:
         operation            || action
-        'withName'           || { TransitionDef t -> t.withName('x') }
-        'withDescription'    || { TransitionDef t -> t.withDescription('x') }
         'step'               || { TransitionDef t -> t.step('op', new NoopOp()) }
         'operation'          || { TransitionDef t -> t.operation('co', { c -> }) }
         'preCondition'       || { TransitionDef t -> t.preCondition('p', { ent -> true }) }

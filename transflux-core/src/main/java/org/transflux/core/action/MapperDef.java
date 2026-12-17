@@ -49,20 +49,6 @@ public interface MapperDef<P, N> {
     String getId();
 
     /**
-     * Returns the human-readable name of this mapper, or {@code null} when unset.
-     *
-     * @return the optional mapper name
-     */
-    String getName();
-
-    /**
-     * Returns the description of this mapper, or {@code null} when unset.
-     *
-     * @return the optional mapper description
-     */
-    String getDescription();
-
-    /**
      * Returns the parent context class this mapper consumes.
      *
      * @return the parent class; never {@code null}
@@ -90,22 +76,4 @@ public interface MapperDef<P, N> {
      * @throws TransfluxValidationException if {@code mapper} is {@code null}
      */
     MapperDef<P, N> using(ContextMapper<P, N> mapper);
-
-    /**
-     * Sets the human-readable name of this mapper.
-     *
-     * @param name the name; may be {@code null} to clear
-     *
-     * @return this def for chaining
-     */
-    MapperDef<P, N> withName(String name);
-
-    /**
-     * Sets the description of this mapper.
-     *
-     * @param description the description; may be {@code null} to clear
-     *
-     * @return this def for chaining
-     */
-    MapperDef<P, N> withDescription(String description);
 }

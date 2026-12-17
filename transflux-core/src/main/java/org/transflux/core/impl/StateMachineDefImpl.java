@@ -82,8 +82,6 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private final Class<T> entityType;
     private String id;
-    private String name;
-    private String description;
     private String version;
 
     private StateResolver<? super T> stateResolver;
@@ -123,7 +121,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private final Map<String, ActionListenerDefImpl<T, ?>> actionListenerRegistrations = new LinkedHashMap<>();
 
     /** Registered triggers, in their own state-machine-wide namespace. */
-    private final Map<String, TriggerDefImpl<T, ?, ?>> triggerRegistrations = new LinkedHashMap<>();
+    private final Map<String, TriggerDefImpl<T, ?>> triggerRegistrations = new LinkedHashMap<>();
 
     private final Map<String, MapperDefImpl<?, ?>> mapperRegistrations = new LinkedHashMap<>();
 
@@ -194,22 +192,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         warnIfSet(this.id, id, "Id", Loggers.BUILD_VALIDATION);
 
         this.id = id;
-        return this;
-    }
-
-    @Override
-    public StateMachineDef<T> withName(String name) {
-        warnIfSet(this.name, name, "Name", Loggers.BUILD_VALIDATION);
-
-        this.name = name;
-        return this;
-    }
-
-    @Override
-    public StateMachineDef<T> withDescription(String description) {
-        warnIfSet(this.description, description, "Description", Loggers.BUILD_VALIDATION);
-
-        this.description = description;
         return this;
     }
 
@@ -474,7 +456,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param canonical the per-build id table
      */
     private void claimRegisteredTriggerConditions(Map<String, CanonicalClaim> canonical) {
-        for (TriggerDefImpl<T, ?, ?> registered : triggerRegistrations.values()) {
+        for (TriggerDefImpl<T, ?> registered : triggerRegistrations.values()) {
             registered.conditionDescriptors().forEach(descriptor -> claimInlineCondition(canonical, descriptor));
         }
     }
@@ -495,7 +477,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         for (ConditionDescriptor descriptor : td.getPostConditionDescriptors()) {
             claimInlineCondition(canonical, descriptor);
         }
-        for (TriggerDefImpl<T, ?, ?> trigger : td.getDeclaredTriggers()) {
+        for (TriggerDefImpl<T, ?> trigger : td.getDeclaredTriggers()) {
             trigger.conditionDescriptors().forEach(descriptor -> claimInlineCondition(canonical, descriptor));
         }
     }
@@ -1170,14 +1152,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param <D> the def type this kind exposes
      */
     <C, D> void registerTrigger(String id, Class<C> contextType, Consumer<D> configurer,
-                                BiFunction<String, Class<C>, TriggerDefImpl<T, C, ?>> factory,
+                                BiFunction<String, Class<C>, TriggerDefImpl<T, C>> factory,
                                 String kind) {
         requireNotBlank(id, "Trigger ID");
         requireNotNull(contextType, "Trigger context type");
         requireNotNull(configurer, "Trigger configurer");
 
         requireTriggerIdFree(id);
-        TriggerDefImpl<T, C, ?> def = factory.apply(id, contextType);
+        TriggerDefImpl<T, C> def = factory.apply(id, contextType);
         ConfigurableDefImpl.runConfigurer(def, (Consumer) configurer);
         requireTriggerIdFree(id);
         triggerRegistrations.put(id, def);
@@ -1186,7 +1168,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     private void requireTriggerIdFree(String id) {
-        TriggerDefImpl<T, ?, ?> existing = triggerRegistrations.get(id);
+        TriggerDefImpl<T, ?> existing = triggerRegistrations.get(id);
         if (existing != null) {
             throw new TransfluxValidationException(
                 "Trigger id '" + id + "' is already registered as a " + existing.defLabel()
@@ -1199,7 +1181,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      *
      * @return the trigger registrations; never {@code null}
      */
-    Map<String, TriggerDefImpl<T, ?, ?>> getTriggerRegistrations() {
+    Map<String, TriggerDefImpl<T, ?>> getTriggerRegistrations() {
         return triggerRegistrations;
     }
 
@@ -2427,7 +2409,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                             + "' more than once; attaching is not additive");
                 }
 
-                TriggerDefImpl<T, ?, ?> registered = triggerRegistrations.get(ref);
+                TriggerDefImpl<T, ?> registered = triggerRegistrations.get(ref);
                 if (registered == null) {
                     String owner = declaredInline.get(ref);
                     throw new TransfluxValidationException(owner == null
@@ -2462,7 +2444,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param registered the trigger registration
      * @param td the transition attaching it
      */
-    private void checkTriggerContext(TriggerDefImpl<T, ?, ?> registered, TransitionDefImpl<T, ?> td) {
+    private void checkTriggerContext(TriggerDefImpl<T, ?> registered, TransitionDefImpl<T, ?> td) {
         Class<?> declared = registered.getContextType();
         Class<?> transitionContext = td.getContextType();
         if (declared == Object.class || declared.isAssignableFrom(transitionContext)) {
@@ -2493,7 +2475,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkConditionRefs(td.getPreConditionDescriptors(), context, label, "pre-condition");
         checkConditionRefs(td.getPostConditionDescriptors(), context, label, "post-condition");
 
-        for (TriggerDefImpl<T, ?, ?> trigger : td.getDeclaredTriggers()) {
+        for (TriggerDefImpl<T, ?> trigger : td.getDeclaredTriggers()) {
             checkConditionRefs(trigger.conditionDescriptors(), context, label + " > " + trigger.defLabel(),
                                trigger.conditionRole());
         }
@@ -2511,7 +2493,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      *         declares an incompatible context type
      */
     private void checkRegisteredTriggerConditionRefs() {
-        for (TriggerDefImpl<T, ?, ?> registered : triggerRegistrations.values()) {
+        for (TriggerDefImpl<T, ?> registered : triggerRegistrations.values()) {
             checkConditionRefs(registered.conditionDescriptors(), registered.getContextType(),
                                registered.defLabel(), registered.conditionRole());
         }
@@ -2663,16 +2645,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** @return the state machine id, or {@code null} if unset */
     public String getId() {
         return id;
-    }
-
-    /** @return the state machine name, or {@code null} if unset */
-    public String getName() {
-        return name;
-    }
-
-    /** @return the state machine description, or {@code null} if unset */
-    public String getDescription() {
-        return description;
     }
 
     /** @return the state machine version, or {@code null} if unset */

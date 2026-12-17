@@ -50,7 +50,7 @@ class ManualTriggerDefImplSpec extends Specification {
         }
     }
 
-    def 'explicit id registers the trigger under that id with no metadata'() {
+    def 'explicit id registers the trigger under that id'() {
         when:
         def sm = buildSm({ t -> t.addManualTrigger('manual-cancel') })
 
@@ -59,23 +59,6 @@ class ManualTriggerDefImplSpec extends Specification {
         def trigger = sm.getTrigger('manual-cancel')
         trigger.id == 'manual-cancel'
         trigger.transitionIds == ['t']
-        trigger.name == null
-        trigger.description == null
-    }
-
-    def 'configurer captures name, description, and pre-conditions'() {
-        when:
-        def sm = buildSm({ t ->
-            t.addManualTrigger('manual-cancel', { mt -> mt
-                .withName('Cancel')
-                .withDescription('User-initiated cancellation')
-                .preCondition('authorized', { e -> true } as Predicate) })
-        })
-
-        then:
-        def trigger = sm.getTrigger('manual-cancel')
-        trigger.name == 'Cancel'
-        trigger.description == 'User-initiated cancellation'
     }
 
     def 'captured ManualTriggerDef rejects mutation after the configurer returns'() {

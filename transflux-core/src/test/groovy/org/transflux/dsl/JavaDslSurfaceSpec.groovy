@@ -478,7 +478,7 @@ class JavaDslSurfaceSpec extends Specification {
 
     def 'the state machine reports its own metadata, and an expression can pass the entity whole'() {
         expect:
-        JavaDslSurface.stateMachineMetadata() == 'orders:Orders:What an order does:3:true'
+        JavaDslSurface.stateMachineMetadata() == 'orders:3:true'
     }
 
     def 'one registered trigger sits on two transitions and fires from either state'() {

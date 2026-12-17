@@ -108,7 +108,7 @@ class ConfigurableDefImplSpec extends Specification {
         def def_ = new TestIdDef("bar")
 
         when:
-        def_.withName("name")
+        def_.requireConfigurerActive('probe')
 
         then:
         def ex = thrown(TransfluxValidationException)
@@ -150,14 +150,12 @@ class ConfigurableDefImplSpec extends Specification {
         'composite operation' | 'choice'        | { new OperationDefImpl<Object, Object>('op1') } | { it.choice('cc', {}) }              | "operation 'op1'"
         'composite operation' | 'step(ctx)'          | { new OperationDefImpl<Object, Object>('op1') } | { it.step('s', Object, NOOP_OP) }         | "operation 'op1'"
         'composite operation' | 'operation(ctx,map)' | { new OperationDefImpl<Object, Object>('op1') } | { it.operation('o', Object, IDENTITY, {}) } | "operation 'op1'"
-        'composite operation' | 'withName'           | { new OperationDefImpl<Object, Object>('op1') } | { it.withName('n') }                      | "operation 'op1'"
         'composite operation' | 'withCompensation'   | { new OperationDefImpl<Object, Object>('op1') } | { it.withCompensation(NOOP_COMP) }        | "operation 'op1'"
         'composite operation' | 'forException'       | { new OperationDefImpl<Object, Object>('op1') } | { it.forException(RuntimeException) }     | "operation 'op1'"
         'composite operation' | 'disableGlobalListener' | { new OperationDefImpl<Object, Object>('op1') } | { it.disableGlobalListener('g') }      | "operation 'op1'"
         'composite operation' | 'disableGlobalListeners' | { new OperationDefImpl<Object, Object>('op1') } | { it.disableGlobalListeners('g', 'h') } | "operation 'op1'"
         'composite operation' | 'disableAllGlobalListeners' | { new OperationDefImpl<Object, Object>('op1') } | { it.disableAllGlobalListeners() } | "operation 'op1'"
         'step'                | 'using'              | { new StepDefImpl<Object, Object>('op1') }    | { it.using(NOOP_OP) }                     | "step 'op1'"
-        'step'                | 'withName'           | { new StepDefImpl<Object, Object>('op1') }    | { it.withName('n') }                      | "step 'op1'"
         'step'                | 'withCompensation'   | { new StepDefImpl<Object, Object>('op1') }    | { it.withCompensation(NOOP_COMP) }        | "step 'op1'"
         'step'                | 'forException'       | { new StepDefImpl<Object, Object>('op1') }    | { it.forException(RuntimeException) }     | "step 'op1'"
         'step'                | 'disableGlobalListener' | { new StepDefImpl<Object, Object>('op1') }  | { it.disableGlobalListener('g') }         | "step 'op1'"
@@ -165,7 +163,6 @@ class ConfigurableDefImplSpec extends Specification {
         'choice'    | 'branch'             | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.branch('b', {}) }                    | "choice 'c1'"
         'choice'    | 'defaultBranch'      | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.defaultBranch({}) }                  | "choice 'c1'"
         'choice'    | 'onNoMatch'          | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.onNoMatch(NoMatchBehavior.SILENT) }  | "choice 'c1'"
-        'choice'    | 'withName'           | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.withName('n') }                      | "choice 'c1'"
         'choice'    | 'withCompensation'   | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.withCompensation(NOOP_COMP) }        | "choice 'c1'"
         'choice'    | 'forException'       | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.forException(RuntimeException) }     | "choice 'c1'"
         'choice'    | 'disableGlobalListeners' | { new ChoiceDefImpl<Object, Object>('c1') } | { it.disableGlobalListeners('g', 'h') } | "choice 'c1'"
@@ -213,7 +210,7 @@ class ConfigurableDefImplSpec extends Specification {
         }
     }
 
-    private static class TestIdDef extends IdentifiedDefImpl<TestIdDef> {
+    private static class TestIdDef extends IdentifiedDefImpl {
         TestIdDef(String id) {
             super(id, "test", "Test ID")
         }

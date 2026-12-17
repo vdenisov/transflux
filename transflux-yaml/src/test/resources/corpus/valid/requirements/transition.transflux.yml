@@ -5,8 +5,6 @@ stateMachine:
   entityType: com.example.Subscription
   transitions:
     - id: trial-to-active
-      name: "Trial to Active Transition"
-      description: "Activate trial subscription"
       from: trial
       to: active
 

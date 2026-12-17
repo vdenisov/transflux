@@ -4,7 +4,6 @@ apiVersion: transflux/v1
 mappers:
   # Class-based — a ContextMapper<P, N>, for a mapping that needs logic
   - id: billing-from-activation
-    name: "Billing from Activation"
     parentType: com.example.contexts.ActivationContext
     childType: com.example.contexts.BillingContext
     class: com.example.mappers.BillingFromActivationMapper

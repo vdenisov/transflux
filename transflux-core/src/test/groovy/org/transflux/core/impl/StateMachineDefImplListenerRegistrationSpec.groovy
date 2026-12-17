@@ -317,9 +317,9 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
     }
 
     def 'a registration that declares no listener is rejected where it is registered'() {
-        when: 'the configurer sets metadata but never calls using(...)'
+        when: 'the configurer never calls using(...)'
         build({ d -> d
-            .stateListener('audit', { l -> l.withName('Audit') })
+            .stateListener('audit', { l -> })
             .state('s1') })
 
         then: 'reported here rather than when something eventually attaches it - or never'

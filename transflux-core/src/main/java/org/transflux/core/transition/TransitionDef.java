@@ -102,20 +102,6 @@ public interface TransitionDef<T, C>
     String getId();
 
     /**
-     * Returns the transition's human-readable name.
-     *
-     * @return the name, or {@code null} if none was set
-     */
-    String getName();
-
-    /**
-     * Returns the transition's description.
-     *
-     * @return the description, or {@code null} if none was set
-     */
-    String getDescription();
-
-    /**
      * Returns the ID of the source state for this transition.
      *
      * @return the source state ID
@@ -137,24 +123,6 @@ public interface TransitionDef<T, C>
      * @return the declared context class; never {@code null}
      */
     Class<C> getContextType();
-
-    /**
-     * Sets the human-readable name of this transition.
-     *
-     * @param name the human-readable name; may be {@code null}
-     *
-     * @return this transition def for chaining
-     */
-    TransitionDef<T, C> withName(String name);
-
-    /**
-     * Sets the description of this transition.
-     *
-     * @param description the description; may be {@code null}
-     *
-     * @return this transition def for chaining
-     */
-    TransitionDef<T, C> withDescription(String description);
 
     /**
      * Appends a pre-condition that references a condition already registered on the enclosing
@@ -347,7 +315,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches a manual trigger built through a fluent configurer. Use this form to set the
-     * trigger's name, description, and trigger-specific pre-conditions.
+     * trigger's own pre-conditions.
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed
      * {@link ManualTriggerDef} carrying the supplied {@code id}. The def is not exposed to the
@@ -395,7 +363,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches an event trigger built through a fluent configurer. Use this form to declare the
-     * event id, an optional payload filter, and the trigger's name / description.
+     * event id and an optional payload filter.
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed {@link EventTriggerDef}
      * carrying the supplied {@code id}; the def is not exposed to the caller after the lambda
@@ -414,8 +382,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches a data trigger built through a fluent configurer. The configurer must declare the
-     * trigger's gate condition through {@code condition(...)}; it may also set the trigger's name
-     * and description.
+     * trigger's gate condition through {@code condition(...)}.
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed {@link DataTriggerDef}
      * carrying the supplied {@code id}; the def is not exposed to the caller after the lambda
@@ -467,7 +434,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches a start listener declared through a configurer, for the cases where the listener
-     * carries a name or description as well as a body.
+     * runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -513,7 +480,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches a completion listener declared through a configurer, for the cases where the
-     * listener carries a name or description as well as a body.
+     * listener runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}
@@ -559,7 +526,7 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches an error listener declared through a configurer, for the cases where the listener
-     * carries a name or description as well as a body.
+     * runs async.
      *
      * @param listenerId the listener id, unique among all listeners on this state machine
      * @param configurer callback that configures the listener; never {@code null}

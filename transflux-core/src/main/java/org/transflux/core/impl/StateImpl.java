@@ -28,10 +28,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * Default implementation of the {@link State} interface.
  * <p>
- * This implementation provides a straightforward concrete state that can be constructed
- * from a {@link StateDef} definition. It stores the state's identifier, name, and
- * description as immutable properties and provides standard implementations for
- * equality and hash code based on the state identifier.
+ * This implementation provides a straightforward concrete state that can be constructed from a
+ * {@link StateDef} definition. It stores the state's identifier as an immutable property and
+ * provides standard implementations for equality and hash code based on the state identifier.
  * 
  * <p>StateImpl instances are typically created internally by the framework during
  * state machine construction and should not be instantiated directly by client code.
@@ -39,8 +38,6 @@ import static org.transflux.core.Preconditions.requireNotNull;
  */
 class StateImpl implements State {
     private final String id;
-    private final String name;
-    private final String description;
 
     /**
      * Constructs a new {@code StateImpl} from the provided state definition.
@@ -56,8 +53,6 @@ class StateImpl implements State {
     StateImpl(StateDefImpl<?> stateDef) {
         validateStateDef(stateDef);
         this.id = stateDef.getId();
-        this.name = stateDef.getName();
-        this.description = stateDef.getDescription();
     }
 
     /**
@@ -79,26 +74,10 @@ class StateImpl implements State {
         return id;
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public String getDescription() {
-        return description;
-    }
-
     @Override
     public String toString() {
         return "StateImpl{" +
             "id='" + id + '\'' +
-            ", name='" + name + '\'' +
-            ", description='" + description + '\'' +
             '}';
     }
 

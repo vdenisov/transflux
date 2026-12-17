@@ -5,6 +5,4 @@ stateMachine:
   entityType: com.example.Subscription
   states:
     - id: trial
-      name: "Trial Subscription State"
     - id: active
-      name: "Active Subscription State"

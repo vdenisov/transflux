@@ -44,13 +44,10 @@ class EventTriggerDefImplSpec extends Specification {
     }
 
 
-    def 'a configured event trigger surfaces its id, metadata, event id and transition in the catalog'() {
+    def 'a configured event trigger surfaces its id, event id and transition in the catalog'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et
-                .onEvent('PAYMENT')
-                .withName('Payment received')
-                .withDescription('Fires on a confirmed payment') }) })
+            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
             .state('s2') })
 
         when:
@@ -58,8 +55,6 @@ class EventTriggerDefImplSpec extends Specification {
 
         then:
         trigger.id == 'paid'
-        trigger.name == 'Payment received'
-        trigger.description == 'Fires on a confirmed payment'
         trigger.eventId == 'PAYMENT'
         trigger.transitionIds == ['t']
     }
@@ -101,7 +96,7 @@ class EventTriggerDefImplSpec extends Specification {
     def 'an event trigger declaring no event id is rejected at build'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et.withName('No event') }) })
+            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> }) })
             .state('s2') })
 
         then:

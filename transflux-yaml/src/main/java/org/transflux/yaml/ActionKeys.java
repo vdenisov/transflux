@@ -60,7 +60,6 @@ final class ActionKeys {
     void apply(NodeMap map, ActionDef<Object, Object> def, Class<?> declared) {
         // What is declared on an action is typed against its def's context, which is Object when none was declared.
         Class<?> context = declared == null ? Object.class : declared;
-        ComponentSections.metadata(map, def::withName, def::withDescription);
         AsyncRejectionPolicy policy = map.optionalEnum("onRejection", AsyncRejectionPolicy.class);
         if (policy != null) {
             map.at(map.requiredNode("onRejection"), () -> def.withAsyncRejectionPolicy(policy));

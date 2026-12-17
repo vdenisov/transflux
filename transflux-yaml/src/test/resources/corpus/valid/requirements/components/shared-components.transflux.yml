@@ -4,8 +4,6 @@ apiVersion: transflux/v1
 
 steps:
   - id: prepare-notifications
-    name: "Prepare Notifications"
-    description: "Prepare notification messages"
     class: com.example.steps.PrepareNotificationsStep
 
   - id: send-notifications
@@ -20,14 +18,12 @@ steps:
         - charge-audit
 
   - id: validate-prerequisites
-    name: "Validate Prerequisites"
     class: com.example.steps.ValidatePrerequisitesStep
     compensation: com.example.compensations.ValidationCompensation
 
 # Declarative containers; members run in declaration order (§3.4.2)
 operations:
   - id: notification-flow
-    name: "Notification Flow"
     actions:
       - run: prepare-notifications
       - run: send-notifications
@@ -43,7 +39,6 @@ choices:
           - run: notification-flow
     onNoMatch: SILENT
 
-# A condition carries an id and nothing else — no name, no description (§2.2.1)
 conditions:
   - id: payment-method-valid
     class: com.example.conditions.PaymentMethodValidCondition
@@ -62,7 +57,6 @@ mappers:
 
 triggers:
   - id: manual-cancel
-    name: "Manual Cancellation"
     type: manual
     preConditions:
       - support-user-authorized
@@ -82,7 +76,6 @@ triggers:
 # implements; `type: state | transition | action` is required only when it implements several.
 listeners:
   - id: audit-start
-    name: "Audit Start Listener"
     class: com.example.listeners.TransitionStartListener
 
   - id: charge-audit

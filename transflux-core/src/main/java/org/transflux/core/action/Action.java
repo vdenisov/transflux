@@ -25,9 +25,9 @@ import org.transflux.core.transition.ExecutingTransition;
  * <p>
  * An {@code Action} is entity-aware: it receives the entity under transition along with the
  * host-supplied context and the {@link ExecutingTransition} it runs inside. Actions are functional
- * contracts only - they carry no identity. Identity, declared context type, and metadata live on
- * the def side, which pairs the executable with a framework-owned id. The same {@code Action}
- * class or instance can therefore be registered under multiple ids in the same state machine.
+ * contracts only - they carry no identity. Identity and declared context type live on the def side,
+ * which pairs the executable with a framework-owned id. The same {@code Action} class or instance
+ * can therefore be registered under multiple ids in the same state machine.
  *
  * <p>An action is authored in one of two forms, and the form is a property of the declaration
  * rather than of this interface. A <em>step</em> is imperative: a Java body, which is what

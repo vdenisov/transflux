@@ -41,10 +41,8 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 /**
  * Sealed base for concrete {@link ActionDef} implementations.
  * <p>
- * The shared metadata ({@code id}, {@code name}, {@code description}) and the fluent
- * {@code withName} / {@code withDescription} setters live on {@link IdentifiedDefImpl}; the
- * {@code SELF} type parameter threads each concrete subclass back into the base so those setters
- * return the precise subclass type covariantly.
+ * The {@code SELF} type parameter threads each concrete subclass back into the base so the shared
+ * setters return the precise subclass type covariantly.
  *
  * <p>The abstract dispatch methods ({@link #buildBound}, {@link #checkRefs},
  * {@link #bindMembers}, {@link #bindScope}, {@link #visitScopeOwners}, {@link #declaresFork},
@@ -62,7 +60,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * @param <SELF> the concrete subclass type, used for covariant fluent returns
  */
 sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>>
-    extends IdentifiedDefImpl<SELF> implements ActionDef<T, C>
+    extends IdentifiedDefImpl implements ActionDef<T, C>
     permits StepDefImpl, OperationDefImpl, ChoiceDefImpl {
 
     /**
@@ -643,4 +641,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
      */
     abstract void collectNestedCycleNodes(BiConsumer<String, List<String>> sink);
 
+    @SuppressWarnings("unchecked")
+    protected final SELF self() {
+        return (SELF) this;
+    }
 }

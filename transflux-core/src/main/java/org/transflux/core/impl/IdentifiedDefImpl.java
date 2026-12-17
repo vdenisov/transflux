@@ -19,33 +19,15 @@
 package org.transflux.core.impl;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
-import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 
 /**
- * Abstract base for id-bearing definition impls. Adds {@code id}, {@code name}, and
- * {@code description} on top of {@link ConfigurableDefImpl}, along with the standard
- * {@code withName} / {@code withDescription} setters that follow the "last-writer-wins with a
- * warning" pattern.
- *
- * <p>The {@code kind} constant passed through the super-constructor (e.g. {@code "state"},
- * {@code "transition"}) feeds the inherited {@link #defLabel()} so guard error messages embed
- * the appropriate phrase. The {@code idLabel} constant (e.g. {@code "State ID"}) is the label
- * used by the constructor's blank-id validation.
- *
- * <p>The {@code SELF} type parameter gives covariant return on {@code withName} and
- * {@code withDescription} so subclasses do not need to override either method just to narrow
- * the return type. This is framework-internal infrastructure; user code should not invoke it
- * directly.
- *
- * @param <SELF> the concrete subclass type, used for covariant fluent returns
+ * Abstract base for id-bearing definition impls: adds the {@code id} to {@link ConfigurableDefImpl}
+ * and a {@code kind} that {@link #defLabel()} names the def by in guard messages.
  */
-abstract class IdentifiedDefImpl<SELF extends IdentifiedDefImpl<SELF>> extends ConfigurableDefImpl {
+abstract class IdentifiedDefImpl extends ConfigurableDefImpl {
 
     private final String id;
     private final String kind;
-
-    private String name;
-    private String description;
 
     /**
      * Constructs the base with the supplied id, kind, and id-label. The id is validated against
@@ -71,61 +53,8 @@ abstract class IdentifiedDefImpl<SELF extends IdentifiedDefImpl<SELF>> extends C
         return id;
     }
 
-    /**
-     * Returns this def's optional human-readable name.
-     *
-     * @return the name, or {@code null} if none was set
-     */
-    public final String getName() {
-        return name;
-    }
-
-    /**
-     * Returns this def's optional description.
-     *
-     * @return the description, or {@code null} if none was set
-     */
-    public final String getDescription() {
-        return description;
-    }
-
     @Override
     protected final String defLabel() {
         return kind + " '" + id + "'";
-    }
-
-    @SuppressWarnings("unchecked")
-    protected final SELF self() {
-        return (SELF) this;
-    }
-
-    /**
-     * Sets this def's optional name. Last-writer-wins; logs a warning when overwriting a
-     * previously-set value.
-     *
-     * @param name the new name; {@code null} is permitted to clear
-     *
-     * @return this def, for chaining
-     */
-    public SELF withName(String name) {
-        requireConfigurerActive("withName");
-        warnIfSet(this.name, name, "Name", Loggers.BUILD_VALIDATION);
-        this.name = name;
-        return self();
-    }
-
-    /**
-     * Sets this def's optional description. Last-writer-wins; logs a warning when overwriting a
-     * previously-set value.
-     *
-     * @param description the new description; {@code null} is permitted to clear
-     *
-     * @return this def, for chaining
-     */
-    public SELF withDescription(String description) {
-        requireConfigurerActive("withDescription");
-        warnIfSet(this.description, description, "Description", Loggers.BUILD_VALIDATION);
-        this.description = description;
-        return self();
     }
 }

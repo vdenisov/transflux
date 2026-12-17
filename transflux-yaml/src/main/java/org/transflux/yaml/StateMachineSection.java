@@ -91,7 +91,6 @@ final class StateMachineSection {
     }
 
     private void metadata(NodeMap section) {
-        ComponentSections.metadata(section, machine::withName, machine::withDescription);
         apply(section, "id", machine::withId);
         apply(section, "version", machine::withVersion);
     }
@@ -265,7 +264,6 @@ final class StateMachineSection {
         String id = entry.requiredId("state");
         NodeMap within = entry.within("state '" + id + "'");
         Consumer<StateDef<Object>> configurer = state -> {
-            ComponentSections.metadata(within, state::withName, state::withDescription);
             // A state listener is handed whichever context the transition carries, so it has none of its own.
             listeners.hooks(within, null, List.of(
                 new Hook("onEntry", Category.STATE, state::onEntry, (lid, cfg) -> state.onEntry(lid, cfg::accept)),
@@ -287,7 +285,6 @@ final class StateMachineSection {
         Class<?> context = declared == null ? Object.class : declared;
 
         Consumer<TransitionDef<Object, Object>> configurer = transition -> {
-            ComponentSections.metadata(within, transition::withName, transition::withDescription);
             actions.list(within, transition, context);
             conditions.list(within, "preConditions", context, Target.of(
                 transition::preCondition, transition::preConditionExpression, transition::preCondition,

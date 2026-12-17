@@ -77,22 +77,6 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
         'a default-branch member' | OperationDefImplMemberConfigurerSpec.&defaultBranchMember || ['outer', 'outer/pick', 'outer/pick/member']
     }
 
-    def 'the configurer form carries metadata onto the member def'() {
-        given:
-        def def_ = new OperationDefImpl<Entity, Object>('outer')
-        def_.beginConfigurer()
-
-        when:
-        def_.step('member', { StepDef s ->
-            s.withName('Member').withDescription('declared inline').using({ e, ctx, tr -> } as Action)
-        } as Consumer)
-
-        then:
-        def ref = def_.getActionRefs().first() as ActionRef.InlineDef
-        ref.def().getName() == 'Member'
-        ref.def().getDescription() == 'declared inline'
-    }
-
     @Unroll
     def '#position rejects a blank id'() {
         given:

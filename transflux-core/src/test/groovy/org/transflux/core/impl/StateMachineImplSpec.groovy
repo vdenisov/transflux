@@ -68,7 +68,6 @@ class StateMachineImplSpec extends Specification {
     def "state machine should be constructed from definition"() {
         given:
         def sm = Transflux.defineStateMachine(TestEntity)
-            .withName("Test SM")
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .state(TRIAL.id)
             .transition("trial-to-active", TRIAL.id, ACTIVE.id, {})
@@ -77,7 +76,6 @@ class StateMachineImplSpec extends Specification {
 
         expect: 'the machine answers from what it was built with'
         sm != null
-        sm.getName() == "Test SM"
         ((StateMachineImpl) sm).entityType == TestEntity
         ((StateMachineImpl) sm).snapshot().stateCount() == 2
         ((StateMachineImpl) sm).snapshot().transitionCount() == 1
@@ -194,7 +192,7 @@ class StateMachineImplSpec extends Specification {
     def "getState should return state by ID"() {
         given:
         def sm = Transflux.defineStateMachine(TestEntity)
-            .state(TRIAL.id, { s -> s.withName("Trial State") })
+            .state(TRIAL.id, { s -> })
             .state(ACTIVE.id)
             .build()
 
@@ -204,15 +202,12 @@ class StateMachineImplSpec extends Specification {
         then:
         state != null
         state.id == "TRIAL"
-        state.name == "Trial State"
     }
 
     def "should report the metadata its definition declared, and null for what it did not"() {
         given:
         def declared = Transflux.defineStateMachine(TestEntity)
             .withId('orders')
-            .withName('Orders')
-            .withDescription('The order lifecycle')
             .withVersion('3')
             .state(TRIAL.id)
             .build()
@@ -222,14 +217,10 @@ class StateMachineImplSpec extends Specification {
 
         expect:
         declared.id == 'orders'
-        declared.name == 'Orders'
-        declared.description == 'The order lifecycle'
         declared.version == '3'
 
-        and: 'all four are optional, so a definition that declared none reports null'
+        and: 'both are optional, so a definition that declared neither reports null'
         bare.id == null
-        bare.name == null
-        bare.description == null
         bare.version == null
 
         cleanup:

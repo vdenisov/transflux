@@ -46,14 +46,10 @@ class StateMachineSectionSpec extends Specification {
 
         then:
         sm.id == 'orders'
-        sm.name == 'Order Lifecycle'
-        sm.description == 'What an order does'
         sm.version == '1.0.0'
         result.success
         order.state == 'b'
-        // The runtime machine publishes no state or transition catalog, so the metadata each carries
-        // is read off the payloads the listeners are handed.
-        TRAIL == ['state-name:Start', 'transition-name:Start to end']
+        TRAIL == ['state:EXIT:a', 'transition:COMPLETE']
 
         cleanup:
         sm?.close()
@@ -326,7 +322,7 @@ class StateMachineSectionSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, name, description, listeners, disableGlobalListeners"
+        e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, listeners, disableGlobalListeners"
     }
 
     def 'config.async asks for a pool, sized or at the default, even when nothing forks'() {

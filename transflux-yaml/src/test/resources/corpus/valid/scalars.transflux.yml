@@ -6,8 +6,6 @@ imports:
 steps:
   - id: 42
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
-    name:
-    description: ~
     onRejection: Null
     listeners:
       onStart:
@@ -21,6 +19,7 @@ conditions:
     expression: "priority > 0"
 
 stateMachine:
+  id: ~
   version: 2
   entityType: org.transflux.yaml.LoaderFixtures$Order
   config:

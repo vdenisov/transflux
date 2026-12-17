@@ -212,16 +212,6 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     @Override
-    public String getName() {
-        return snapshot.getName();
-    }
-
-    @Override
-    public String getDescription() {
-        return snapshot.getDescription();
-    }
-
-    @Override
     public String getVersion() {
         return snapshot.getVersion();
     }

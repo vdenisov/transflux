@@ -57,43 +57,11 @@ public interface DataTriggerDef<T, C> {
     String getId();
 
     /**
-     * Returns the human-readable name of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger name
-     */
-    String getName();
-
-    /**
-     * Returns the description of this trigger, or {@code null} when unset.
-     *
-     * @return the optional trigger description
-     */
-    String getDescription();
-
-    /**
      * Returns the context class carried by the enclosing transition.
      *
      * @return the context class; never {@code null}
      */
     Class<C> getContextType();
-
-    /**
-     * Sets the human-readable name of this trigger.
-     *
-     * @param name the name; may be {@code null} to clear
-     *
-     * @return this trigger def for chaining
-     */
-    DataTriggerDef<T, C> withName(String name);
-
-    /**
-     * Sets the description of this trigger.
-     *
-     * @param description the description; may be {@code null} to clear
-     *
-     * @return this trigger def for chaining
-     */
-    DataTriggerDef<T, C> withDescription(String description);
 
     /**
      * Sets the gate to a reference to a condition already registered on the enclosing state machine

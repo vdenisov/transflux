@@ -52,24 +52,6 @@ import java.util.function.Consumer;
  */
 public interface ChoiceDef<T, C> extends ActionDef<T, C> {
 
-    /**
-     * Sets the optional human-readable name for this choice.
-     *
-     * @param name the human-readable name
-     *
-     * @return this choice def for chaining
-     */
-    ChoiceDef<T, C> withName(String name);
-
-    /**
-     * Sets the optional description for this choice.
-     *
-     * @param description the description
-     *
-     * @return this choice def for chaining
-     */
-    ChoiceDef<T, C> withDescription(String description);
-
     @Override
     ChoiceDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
