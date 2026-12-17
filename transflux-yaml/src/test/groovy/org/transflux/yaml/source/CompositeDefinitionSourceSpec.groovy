@@ -24,7 +24,6 @@ import spock.lang.TempDir
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Instant
 
 class CompositeDefinitionSourceSpec extends Specification {
 
@@ -34,15 +33,15 @@ class CompositeDefinitionSourceSpec extends Specification {
     /** Every identifier the fake sources were asked for, in order, as "source:identifier". */
     List<String> asked = []
 
-    def 'an unprefixed identifier is asked of every source in order, and the first to find it wins'() {
+    def 'an identifier is asked of every source in order, verbatim, and the first to find it wins'() {
         given: 'classpath, a config directory, the home directory and a database'
         def config = directory('config', ['definition.yaml': 'from config'])
         def home = directory('home', ['definition.yaml': 'from home', 'personal.yaml': 'from home'])
         def source = CompositeDefinitionSource.of(
             new ClasspathDefinitionSource(),
-            new FileSystemDefinitionSource(config).withPrefixes('config:', 'file:'),
-            new FileSystemDefinitionSource(home).withPrefixes('home:', 'file:'),
-            fake('db', ['db:'], ['definition.yaml', 'only-in-db.yaml']))
+            new FileSystemDefinitionSource(config),
+            new FileSystemDefinitionSource(home),
+            fake('db', ['definition.yaml', 'only-in-db.yaml']))
 
         expect:
         read(source, 'definitions/sample.transflux.yml') == 'apiVersion: transflux/v1\n'
@@ -52,78 +51,31 @@ class CompositeDefinitionSourceSpec extends Specification {
         source.open('nowhere.yaml').empty
     }
 
-    def 'a prefixed identifier is asked of the sources declaring the prefix, in order, with the prefix stripped'() {
+    def 'the sources after the one that answered are not asked'() {
         given:
-        def source = CompositeDefinitionSource.of(
-            fake('classpath', ['cp:'], ['definition.yaml']),
-            fake('config', ['config:', 'file:'], ['definition.yaml']),
-            fake('home', ['home:', 'file:'], ['definition.yaml', 'personal.yaml']))
+        def source = CompositeDefinitionSource.of(fake('first', []), fake('second', ['x']), fake('third', ['x']))
 
         expect:
-        read(source, 'file:definition.yaml') == 'config:definition.yaml'
-        read(source, 'file:personal.yaml') == 'home:personal.yaml'
-        read(source, 'home:definition.yaml') == 'home:definition.yaml'
-        asked == ['config:definition.yaml', 'config:personal.yaml', 'home:personal.yaml', 'home:definition.yaml']
+        read(source, 'x') == 'second:x'
+        asked == ['first:x', 'second:x']
     }
 
-    def 'a matched prefix whose sources all miss is a miss, the other sources unasked'() {
+    def "the resource is the answering source's, location included"() {
         given:
-        def source = CompositeDefinitionSource.of(
-            fake('classpath', ['cp:'], ['definition.yaml']),
-            fake('db', ['db:'], []))
-
-        expect:
-        source.open('db:definition.yaml').empty
-        asked == ['db:definition.yaml']
-    }
-
-    def 'an identifier starting with no declared prefix goes to every source verbatim'() {
-        given:
-        def source = CompositeDefinitionSource.of(
-            fake('classpath', ['cp:'], []),
-            fake('db', [], ['urn:x']))
-
-        expect:
-        read(source, 'urn:x') == 'db:urn:x'
-        asked == ['classpath:urn:x', 'db:urn:x']
-    }
-
-    def 'each source strips the longest of its own prefixes'() {
-        given:
-        def source = CompositeDefinitionSource.of(
-            fake('short', ['db:'], []),
-            fake('long', ['db:', 'db://'], ['x']))
-
-        expect:
-        read(source, 'db://x') == 'long:x'
-        asked == ['short://x', 'long:x']
-    }
-
-    def "the resource reports the whole identifier, and the answering source's location and metadata"() {
-        given:
-        def modified = Instant.parse('2026-01-01T00:00:00Z')
-        DefinitionSource db = new DefinitionSource() {
-            Optional<DefinitionResource> open(String id) {
-                Optional.of(new DefinitionResource(id, stream('db'), 'workflows#' + id, modified, 'v7'))
-            }
-
-            Set<String> prefixes() { ['db://'] as Set }
-        }
+        DefinitionSource db = { id -> Optional.of(new DefinitionResource(id, stream('db'), 'workflows#' + id)) }
 
         when:
         def resource = CompositeDefinitionSource.of(db).open('db://subscription').get()
 
         then:
         resource.identifier() == 'db://subscription'
-        resource.location() == 'workflows#subscription'
-        resource.lastModified() == modified
-        resource.etag() == 'v7'
+        resource.location() == 'workflows#db://subscription'
     }
 
     def 'a failing source ends the search: a failure is not a miss'() {
         given:
         DefinitionSource failing = { id -> throw new UncheckedIOException(new IOException('down')) }
-        def after = fake('after', [], ['x'])
+        def after = fake('after', ['x'])
 
         when:
         CompositeDefinitionSource.of(failing, after).open('x')
@@ -131,17 +83,6 @@ class CompositeDefinitionSourceSpec extends Specification {
         then:
         thrown(UncheckedIOException)
         asked == []
-    }
-
-    def 'a lambda source declares no prefix and is reached by an unprefixed identifier only'() {
-        given:
-        DefinitionSource lambda = { id -> Optional.of(new DefinitionResource(id, stream('lambda'))) }
-        def source = CompositeDefinitionSource.of(fake('cp', ['cp:'], []), lambda)
-
-        expect:
-        lambda.prefixes().empty
-        read(source, 'x') == 'lambda'
-        source.open('cp:x').empty
     }
 
     def 'rejects a malformed configuration'() {
@@ -155,17 +96,8 @@ class CompositeDefinitionSourceSpec extends Specification {
         factory << [
             { -> CompositeDefinitionSource.of() },
             { -> CompositeDefinitionSource.of((DefinitionSource[]) null) },
-            { -> CompositeDefinitionSource.of(new ClasspathDefinitionSource(), null) },
-            { -> CompositeDefinitionSource.of(new ClasspathDefinitionSource().withPrefixes('cp:', '')) }
+            { -> CompositeDefinitionSource.of(new ClasspathDefinitionSource(), null) }
         ]
-    }
-
-    def 'rejects a source declaring a blank prefix'() {
-        when:
-        CompositeDefinitionSource.of(fake('blank', [' '], []))
-
-        then:
-        thrown(TransfluxValidationException)
     }
 
     def 'rejects a blank identifier'() {
@@ -176,19 +108,15 @@ class CompositeDefinitionSourceSpec extends Specification {
         thrown(TransfluxValidationException)
     }
 
-    /** A source declaring {@code prefixes} that holds exactly {@code documents}, each reading "name:identifier". */
-    private DefinitionSource fake(String name, List<String> prefixes, List<String> documents) {
+    /** A source that holds exactly {@code documents}, each reading "name:identifier". */
+    private DefinitionSource fake(String name, List<String> documents) {
         def log = asked
-        return new DefinitionSource() {
-            Optional<DefinitionResource> open(String id) {
-                log << "$name:$id".toString()
-                return documents.contains(id)
-                    ? Optional.of(new DefinitionResource(id, stream("$name:$id")))
-                    : Optional.<DefinitionResource> empty()
-            }
-
-            Set<String> prefixes() { prefixes as Set }
-        }
+        return { String id ->
+            log << "$name:$id".toString()
+            return documents.contains(id)
+                ? Optional.of(new DefinitionResource(id, stream("$name:$id")))
+                : Optional.<DefinitionResource> empty()
+        } as DefinitionSource
     }
 
     private Path directory(String name, Map<String, String> files) {

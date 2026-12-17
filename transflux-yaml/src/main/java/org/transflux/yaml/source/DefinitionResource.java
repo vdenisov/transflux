@@ -24,22 +24,19 @@ import static org.transflux.core.Preconditions.requireNotNull;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.time.Instant;
 
 /**
- * One opened definition document: its identifier, its bytes, where it was found, and the optional
- * change metadata a reload watcher would compare. Closing it closes the stream.
+ * One opened definition document: its identifier, its bytes, and where it was found. Closing it
+ * closes the stream.
  */
 public final class DefinitionResource implements AutoCloseable {
 
     private final String identifier;
     private final InputStream bytes;
     private final String location;
-    private final Instant lastModified;
-    private final String etag;
 
     /**
-     * Creates a resource with no location and no change metadata.
+     * Creates a resource with no location.
      *
      * @param identifier the identifier error messages name this document by
      * @param bytes the raw document, owned by this resource from here on
@@ -48,7 +45,7 @@ public final class DefinitionResource implements AutoCloseable {
      *         or the identifier is blank
      */
     public DefinitionResource(String identifier, InputStream bytes) {
-        this(identifier, bytes, null, null, null);
+        this(identifier, bytes, null);
     }
 
     /**
@@ -57,19 +54,14 @@ public final class DefinitionResource implements AutoCloseable {
      * @param identifier the identifier error messages name this document by
      * @param bytes the raw document, owned by this resource from here on
      * @param location where the source found the document, for people reading an error; or {@code null}
-     * @param lastModified when the document last changed, or {@code null} if the source cannot tell
-     * @param etag an opaque version tag, or {@code null} if the source has none
      *
      * @throws org.transflux.core.exception.TransfluxValidationException if the identifier or the
      *         stream is {@code null}, or the identifier is blank
      */
-    public DefinitionResource(String identifier, InputStream bytes, String location, Instant lastModified,
-            String etag) {
+    public DefinitionResource(String identifier, InputStream bytes, String location) {
         this.identifier = requireNotBlank(identifier, "identifier");
         this.bytes = requireNotNull(bytes, "bytes");
         this.location = location;
-        this.lastModified = lastModified;
-        this.etag = etag;
     }
 
     /**
@@ -93,20 +85,6 @@ public final class DefinitionResource implements AutoCloseable {
      */
     public String location() {
         return location;
-    }
-
-    /**
-     * @return when the document last changed, or {@code null} if the source cannot tell
-     */
-    public Instant lastModified() {
-        return lastModified;
-    }
-
-    /**
-     * @return the source's version tag for the document, or {@code null} if it has none
-     */
-    public String etag() {
-        return etag;
     }
 
     /**

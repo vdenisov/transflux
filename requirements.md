@@ -392,19 +392,15 @@ The YAML DSL needs bytes; Transflux does not impose where those bytes live. The 
 @FunctionalInterface
 public interface DefinitionSource {
     Optional<DefinitionResource> open(String identifier);
-    default Set<String> prefixes() { return Set.of(); }   // what it answers to in a composite
 }
 
 public final class DefinitionResource implements AutoCloseable {
     public DefinitionResource(String identifier, InputStream bytes);
-    public DefinitionResource(String identifier, InputStream bytes,
-                              String location, Instant lastModified, String etag);
+    public DefinitionResource(String identifier, InputStream bytes, String location);
 
     String identifier();                // what error messages name the document by
     InputStream bytes();                // the raw YAML, read once
     String location();                  // nullable; where the answering source found it, for people reading an error
-    Instant lastModified();             // nullable; for Post-1.0 reload watchers
-    String etag();                      // nullable; for Post-1.0 reload watchers
     @Override void close();             // closes the stream
 }
 ```
@@ -419,20 +415,13 @@ Hosts can therefore choose URI-like schemes (`db://workflows/subscription`, `git
 
 #### 2.6.3 Ships-With Implementations
 
-- **`ClasspathDefinitionSource`** — the identifier is a classpath resource name, looked up through the thread context class loader current at construction, or a class loader the host passes. The default when a host wires no other source. Prefix `cp:`; location is the resource URL; no change metadata.
-- **`FileSystemDefinitionSource(Path root[, SymlinkPolicy])`** — the identifier is a path relative to `root`. One that is absolute, drive-rooted, or carries a `..` segment anywhere is refused with a `TransfluxValidationException` rather than reported missing; one the platform cannot spell as a path at all - `db://x` on Windows - names no file and is a miss, so a composite goes on to its next source. Symbolic links beneath the root follow `SymlinkPolicy`: `WITHIN_ROOT` (the default) follows a link only when its target stays under the root, `FOLLOW` follows every link, `REJECT` refuses any path passing through one, a Windows junction included, or through any other special entry such as another reparse point. The root itself may be a link under every policy. Prefix `file:`; location is the file's path; reports its modification time.
-- **`CompositeDefinitionSource.of(sources...)`** — an ordered list of sources, routed by the prefixes each declares.
+- **`ClasspathDefinitionSource`** — the identifier is a classpath resource name, looked up through the thread context class loader current at construction, or a class loader the host passes. The default when a host wires no other source. Location is the resource URL.
+- **`FileSystemDefinitionSource(Path root)`** — the identifier is a path relative to `root`. One that is absolute, drive-rooted, or carries a `..` segment anywhere is refused with a `TransfluxValidationException` rather than reported missing; one the platform cannot spell as a path at all - `db://x` on Windows - names no file and is a miss, so a composite goes on to its next source. A symbolic link beneath the root, a Windows junction included, is followed only when its target stays under the root; one leading out of it is refused. The root itself may be a link. Location is the file's path.
+- **`CompositeDefinitionSource.of(sources...)`** — an ordered list of sources, each asked for the identifier as given; the first to find the document wins.
 
 Hosts implement their own for database / Git / remote sources.
 
-**Composite routing.** The shipped sources declare the prefixes above and take others through `withPrefixes(...)` — none at all included — so two filesystem sources can share `file:` while one also answers to `config:` and the other to `home:`. A host's own source declares its prefixes by overriding `prefixes()`; one written as a lambda declares none.
-
-| Identifier | Asked of | Each receives |
-| --- | --- | --- |
-| starts with a prefix some source declares | the sources declaring it, in list order | the identifier with its own longest matching prefix stripped |
-| anything else | every source, in list order | the identifier verbatim |
-
-The first resource found wins, and reports the whole identifier with the answering source's location. A matched prefix whose sources all miss is a miss — the rest are not asked, or `db:x` could quietly be served from elsewhere. A source that throws ends the search. Prefixes are literal strings, not parsed schemes: `C:x` or `urn:x` is unprefixed unless some source declared `C:` or `urn:`. A source that needs its scheme gets it through the identifier — `http:https://example.com` reaches an `http:` source as `https://example.com`. A composite declares no prefixes of its own, so a nested one takes part in the unprefixed scan only.
+**Composite lookup.** A source that throws ends the search, since a failure is not a miss. A host that wants a scheme — `db:` for one source, files for the rest — writes a source that recognises it and returns empty for anything else, and lists it ahead of a `FileSystemDefinitionSource`, which refuses an absolute identifier or one with a `..` segment rather than missing it.
 
 **The order is a trust decision.** An earlier source shadows a later one, so a writable directory listed ahead of the classpath overrides what the application ships. A definition is code (§3.9); the framework accepts that the host sources definitions only from places it trusts and orders them accordingly.
 
@@ -752,7 +741,7 @@ stateMachine:
 
 #### 3.1.4 Library Imports
 
-Each entry is an **opaque identifier** handed verbatim to the configured `DefinitionSource` (§2.6). The framework does not interpret it as a filesystem path, classpath resource, or URI — that's the source's job. A filesystem-style example reads naturally and is the most common default (`ClasspathDefinitionSource` interprets such strings as classpath resources, `FileSystemDefinitionSource` interprets them as paths under a configured root), but any string the configured source understands is valid: `cp:components/shared.transflux.yml`, `db://workflows/subscription/imports/payment`, `git://main/operations.transflux.yml`, and so on.
+Each entry is an **opaque identifier** handed verbatim to the configured `DefinitionSource` (§2.6). The framework does not interpret it as a filesystem path, classpath resource, or URI — that's the source's job. A filesystem-style example reads naturally and is the most common default (`ClasspathDefinitionSource` interprets such strings as classpath resources, `FileSystemDefinitionSource` interprets them as paths under a configured root), but any string the configured source understands is valid: `db://workflows/subscription/imports/payment`, `git://main/operations.transflux.yml`, and so on.
 
 <!-- corpus: imports -->
 ```yaml

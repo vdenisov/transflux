@@ -27,76 +27,32 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.time.Instant;
 import java.util.Optional;
-import java.util.Set;
 import org.transflux.core.exception.TransfluxValidationException;
 
 /**
  * Reads definitions as files under a root directory, the identifier being a relative path
  * ({@code components/shared.yml}). An identifier that would leave the root - absolute, drive-rooted,
- * or carrying a {@code ..} segment - is refused rather than treated as missing, and so is one whose
- * path breaks the configured {@link SymlinkPolicy}. Answers to {@code file:} in a composite unless
- * given other prefixes. Reports the file's path as its location, and its modification time.
+ * or carrying a {@code ..} segment - is refused rather than treated as missing, and so is one that
+ * resolves through a symbolic link to a file outside the root. The root itself may be a link.
+ * Reports the file's path as its location.
  */
 public final class FileSystemDefinitionSource implements DefinitionSource {
 
-    private static final Set<String> DEFAULT_PREFIXES = Set.of("file:");
-
     private final Path root;
-    private final SymlinkPolicy symlinkPolicy;
-    private final Set<String> prefixes;
 
     /**
-     * Creates a source under {@code root} following only links that stay under it.
+     * Creates a source under {@code root}.
      *
      * @param root the directory identifiers are resolved against
      *
      * @throws TransfluxValidationException if {@code root} is {@code null}
      */
     public FileSystemDefinitionSource(Path root) {
-        this(root, SymlinkPolicy.WITHIN_ROOT);
-    }
-
-    /**
-     * Creates a source under {@code root}.
-     *
-     * @param root the directory identifiers are resolved against
-     * @param symlinkPolicy how links beneath the root are treated
-     *
-     * @throws TransfluxValidationException if either argument is {@code null}
-     */
-    public FileSystemDefinitionSource(Path root, SymlinkPolicy symlinkPolicy) {
-        this(requireNotNull(root, "root").toAbsolutePath().normalize(),
-            requireNotNull(symlinkPolicy, "symlinkPolicy"), DEFAULT_PREFIXES);
-    }
-
-    private FileSystemDefinitionSource(Path root, SymlinkPolicy symlinkPolicy, Set<String> prefixes) {
-        this.root = root;
-        this.symlinkPolicy = symlinkPolicy;
-        this.prefixes = prefixes;
-    }
-
-    /**
-     * Returns a copy of this source answering to the given prefixes in place of its current ones.
-     *
-     * @param prefixes the prefixes; none leaves the source reachable by an unprefixed identifier only
-     *
-     * @return the copy
-     *
-     * @throws TransfluxValidationException if a prefix is {@code null} or blank
-     */
-    public FileSystemDefinitionSource withPrefixes(String... prefixes) {
-        return new FileSystemDefinitionSource(root, symlinkPolicy, CompositeDefinitionSource.checkedPrefixes(prefixes));
-    }
-
-    @Override
-    public Set<String> prefixes() {
-        return prefixes;
+        this.root = requireNotNull(root, "root").toAbsolutePath().normalize();
     }
 
     /**
@@ -108,7 +64,7 @@ public final class FileSystemDefinitionSource implements DefinitionSource {
      *         identifier is no path this platform can spell
      *
      * @throws TransfluxValidationException if the identifier is blank, is not a relative path
-     *         staying under the root, or breaks the symlink policy
+     *         staying under the root, or resolves through a link to outside it
      * @throws UncheckedIOException if the path cannot be examined - a name too long for the
      *         filesystem included - or the file cannot be read
      */
@@ -123,27 +79,16 @@ public final class FileSystemDefinitionSource implements DefinitionSource {
         }
         Path resolved = root.resolve(relative).normalize();
         try {
-            // ponytail: checked, then opened - a link swapped in between slips past; the filesystem is the host's
-            // trust boundary, and closing the window needs a NOFOLLOW_LINKS open per path element
-            if (symlinkPolicy == SymlinkPolicy.REJECT) {
-                requireNoLinks(identifier, relative);
-            }
-            Path target = resolved;
-            LinkOption[] linkOptions = symlinkPolicy == SymlinkPolicy.REJECT
-                ? new LinkOption[] {LinkOption.NOFOLLOW_LINKS}
-                : new LinkOption[0];
-            BasicFileAttributes attributes = attributesOrNull(target, linkOptions);
+            BasicFileAttributes attributes = attributesOrNull(resolved);
             if (attributes == null || !attributes.isRegularFile()) {
                 Loggers.YAML_SOURCE.debug("File definition not found, identifier={}, path={}, reason={}",
                     identifier, resolved, attributes == null ? "missing" : "not a regular file");
                 return Optional.empty();
             }
-            if (symlinkPolicy == SymlinkPolicy.WITHIN_ROOT) {
-                target = requireWithinRoot(identifier, resolved);
-            }
-            Instant lastModified = attributes.lastModifiedTime().toInstant();
-            return Optional.of(new DefinitionResource(identifier, Files.newInputStream(target, linkOptions),
-                target.toString(), lastModified, null));
+            // ponytail: checked, then opened - a link swapped in between slips past; the filesystem is the host's
+            // trust boundary, and closing the window needs a NOFOLLOW_LINKS open per path element
+            Path target = requireWithinRoot(identifier, resolved);
+            return Optional.of(new DefinitionResource(identifier, Files.newInputStream(target), target.toString()));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to read definition '" + identifier + "' at " + resolved, e);
         }
@@ -153,15 +98,14 @@ public final class FileSystemDefinitionSource implements DefinitionSource {
      * Reads a path's attributes, telling a path that names nothing from one that cannot be examined.
      *
      * @param target the path
-     * @param linkOptions how links are followed
      *
      * @return the attributes, or {@code null} when nothing exists at the path
      *
      * @throws IOException when the path exists, or may exist, but cannot be examined
      */
-    private BasicFileAttributes attributesOrNull(Path target, LinkOption... linkOptions) throws IOException {
+    private BasicFileAttributes attributesOrNull(Path target) throws IOException {
         try {
-            return Files.readAttributes(target, BasicFileAttributes.class, linkOptions);
+            return Files.readAttributes(target, BasicFileAttributes.class);
         } catch (NoSuchFileException e) {
             return null;
         } catch (AccessDeniedException e) {
@@ -214,21 +158,5 @@ public final class FileSystemDefinitionSource implements DefinitionSource {
                 "Definition identifier '" + identifier + "' resolves through a symbolic link outside the source root");
         }
         return real;
-    }
-
-    private void requireNoLinks(String identifier, Path relative) throws IOException {
-        Path current = root;
-        for (Path element : relative.normalize()) {
-            current = current.resolve(element);
-            BasicFileAttributes attributes = attributesOrNull(current, LinkOption.NOFOLLOW_LINKS);
-            if (attributes == null) {
-                break;
-            }
-            // A junction, like any other reparse point or special file, reads as "other".
-            if (attributes.isSymbolicLink() || attributes.isOther()) {
-                throw new TransfluxValidationException("Definition identifier '" + identifier
-                    + "' passes through a symbolic link, junction or other special entry, which this source rejects");
-            }
-        }
     }
 }

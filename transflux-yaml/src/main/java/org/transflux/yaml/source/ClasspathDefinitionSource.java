@@ -25,26 +25,21 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Reads definitions as classpath resources, the identifier being the resource name
- * ({@code components/shared.yml}, no leading slash). Answers to {@code cp:} in a composite unless
- * given other prefixes. Reports the resource's URL as its location, and no change metadata.
+ * ({@code components/shared.yml}, no leading slash). Reports the resource's URL as its location.
  */
 public final class ClasspathDefinitionSource implements DefinitionSource {
 
-    private static final Set<String> DEFAULT_PREFIXES = Set.of("cp:");
-
     private final ClassLoader classLoader;
-    private final Set<String> prefixes;
 
     /**
      * Creates a source reading through the thread context class loader current at construction, or
      * through this class's own loader when there is none.
      */
     public ClasspathDefinitionSource() {
-        this(contextOrOwnLoader(), DEFAULT_PREFIXES);
+        this.classLoader = contextOrOwnLoader();
     }
 
     /**
@@ -55,30 +50,7 @@ public final class ClasspathDefinitionSource implements DefinitionSource {
      * @throws org.transflux.core.exception.TransfluxValidationException if {@code classLoader} is {@code null}
      */
     public ClasspathDefinitionSource(ClassLoader classLoader) {
-        this(requireNotNull(classLoader, "classLoader"), DEFAULT_PREFIXES);
-    }
-
-    private ClasspathDefinitionSource(ClassLoader classLoader, Set<String> prefixes) {
-        this.classLoader = classLoader;
-        this.prefixes = prefixes;
-    }
-
-    /**
-     * Returns a copy of this source answering to the given prefixes in place of its current ones.
-     *
-     * @param prefixes the prefixes; none leaves the source reachable by an unprefixed identifier only
-     *
-     * @return the copy
-     *
-     * @throws org.transflux.core.exception.TransfluxValidationException if a prefix is {@code null} or blank
-     */
-    public ClasspathDefinitionSource withPrefixes(String... prefixes) {
-        return new ClasspathDefinitionSource(classLoader, CompositeDefinitionSource.checkedPrefixes(prefixes));
-    }
-
-    @Override
-    public Set<String> prefixes() {
-        return prefixes;
+        this.classLoader = requireNotNull(classLoader, "classLoader");
     }
 
     /**
@@ -101,7 +73,7 @@ public final class ClasspathDefinitionSource implements DefinitionSource {
             return Optional.empty();
         }
         try {
-            return Optional.of(new DefinitionResource(identifier, url.openStream(), url.toString(), null, null));
+            return Optional.of(new DefinitionResource(identifier, url.openStream(), url.toString()));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to read definition '" + identifier + "' at " + url, e);
         }

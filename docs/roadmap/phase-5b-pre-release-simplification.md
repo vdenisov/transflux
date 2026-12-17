@@ -567,7 +567,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 2 | A3: drop `commons-lang3`; `spring-expression` optional in core, with a no-Spring spec | M | - | done |
 | 3 | A2: `ConditionDescriptor` (and `Preconditions`, if possible) out of the public packages | S | - | done |
 | 4 | C3: names and descriptions removed everywhere; schema and corpus follow | M | - | done |
-| 6 | C6: definition sources trimmed | S | - | ready |
+| 6 | C6: definition sources trimmed | S | - | done |
 | 7 | G5: typed transition rejects a `null` context | S | - | ready |
 | 8 | G4: state exit notified once the new state is applied | S | - | ready |
 | 9 | G1: `canFire` / `canTransitionTo` / `availableTransitions` | M | 7 | ready |

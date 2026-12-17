@@ -21,102 +21,66 @@ package org.transflux.yaml.source;
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.transflux.core.exception.TransfluxValidationException;
 
 /**
- * An ordered list of sources, each answering to the {@link DefinitionSource#prefixes() prefixes} it
- * declares. An identifier starting with a declared prefix is asked of the sources declaring it, with
- * the prefix stripped; any other identifier is asked of every source, verbatim. Either way the sources
- * are asked in list order and the first to find the document wins.
+ * An ordered list of sources, each asked for the identifier as given; the first to find the document
+ * wins.
  *
  * <p>The order is a trust decision: an earlier source shadows a later one, so a writable directory
  * listed ahead of the classpath overrides what the application ships.
  */
 public final class CompositeDefinitionSource implements DefinitionSource {
 
-    private final List<Entry> entries;
+    private final List<DefinitionSource> sources;
 
-    private CompositeDefinitionSource(List<Entry> entries) {
-        this.entries = entries;
+    private CompositeDefinitionSource(List<DefinitionSource> sources) {
+        this.sources = sources;
     }
 
     /**
-     * Combines sources in the order they are asked. Each source's prefixes are read once, here.
+     * Combines sources in the order they are asked.
      *
      * @param sources the sources, in the order they are asked
      *
      * @return the combined source
      *
-     * @throws TransfluxValidationException if no source is given, one is {@code null}, or one declares
-     *         a {@code null} or blank prefix
+     * @throws TransfluxValidationException if no source is given, or one is {@code null}
      */
     public static CompositeDefinitionSource of(DefinitionSource... sources) {
         if (requireNotNull(sources, "sources").length == 0) {
             throw new TransfluxValidationException("A composite definition source needs at least one source");
         }
-        List<Entry> entries = new ArrayList<>();
         for (DefinitionSource source : sources) {
             requireNotNull(source, "source");
-            entries.add(new Entry(source, checkedPrefixes(source.prefixes().toArray(String[]::new))));
         }
-        return new CompositeDefinitionSource(List.copyOf(entries));
+        return new CompositeDefinitionSource(List.of(sources));
     }
 
     /**
-     * Opens the identifier through the sources its prefix selects, or through every source when it
-     * carries no declared prefix. A matched prefix whose sources all miss is a miss: the other sources
-     * are not asked. A source that throws ends the search, since a failure is not a miss.
+     * Opens the identifier through each source in turn. A source that throws ends the search, since a
+     * failure is not a miss.
      *
-     * @param identifier the identifier, prefix included
+     * @param identifier the identifier
      *
-     * @return the first resource found, reporting {@code identifier} and the answering source's location
+     * @return the first resource found, with the answering source's location
      *
      * @throws TransfluxValidationException if {@code identifier} is blank
      */
     @Override
     public Optional<DefinitionResource> open(String identifier) {
         requireNotBlank(identifier, "identifier");
-        boolean prefixed = entries.stream().anyMatch(entry -> entry.longestMatch(identifier) != null);
-        for (Entry entry : entries) {
-            String prefix = entry.longestMatch(identifier);
-            if (prefixed && prefix == null) {
-                continue;
-            }
-            String delegated = prefixed ? identifier.substring(prefix.length()) : identifier;
-            Optional<DefinitionResource> resource = entry.source().open(delegated);
+        for (DefinitionSource source : sources) {
+            Optional<DefinitionResource> resource = source.open(identifier);
             if (resource.isPresent()) {
-                DefinitionResource found = resource.get();
-                Loggers.YAML_SOURCE.debug("Definition found, identifier={}, location={}", identifier, found.location());
-                return Optional.of(new DefinitionResource(identifier, found.bytes(), found.location(),
-                    found.lastModified(), found.etag()));
+                Loggers.YAML_SOURCE.debug("Definition found, identifier={}, location={}", identifier,
+                    resource.get().location());
+                return resource;
             }
         }
-        Loggers.YAML_SOURCE.debug("Definition not found in any source, identifier={}, prefixed={}", identifier, prefixed);
+        Loggers.YAML_SOURCE.debug("Definition not found in any source, identifier={}", identifier);
         return Optional.empty();
-    }
-
-    static Set<String> checkedPrefixes(String... prefixes) {
-        for (String prefix : requireNotNull(prefixes, "prefixes")) {
-            requireNotBlank(prefix, "prefix");
-        }
-        return Set.copyOf(List.of(prefixes));
-    }
-
-    private record Entry(DefinitionSource source, Set<String> prefixes) {
-
-        /** The longest of this source's prefixes the identifier starts with, or {@code null}. */
-        String longestMatch(String identifier) {
-            String longest = null;
-            for (String prefix : prefixes) {
-                if (identifier.startsWith(prefix) && (longest == null || prefix.length() > longest.length())) {
-                    longest = prefix;
-                }
-            }
-            return longest;
-        }
     }
 }

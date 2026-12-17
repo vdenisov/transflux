@@ -32,18 +32,6 @@ class ClasspathDefinitionSourceSpec extends Specification {
         resource.get().identifier() == 'definitions/sample.transflux.yml'
         resource.get().withCloseable { it.bytes().text } == 'apiVersion: transflux/v1\n'
         resource.get().location().endsWith('definitions/sample.transflux.yml')
-        resource.get().lastModified() == null
-    }
-
-    def "answers to 'cp:' unless given other prefixes"() {
-        given:
-        def source = new ClasspathDefinitionSource()
-
-        expect:
-        source.prefixes() == ['cp:'] as Set
-        source.withPrefixes('classpath:', 'cp:').prefixes() == ['classpath:', 'cp:'] as Set
-        source.withPrefixes().prefixes().empty
-        source.withPrefixes('lib:').open('definitions/sample.transflux.yml').present
     }
 
     def 'a missing resource is empty'() {
@@ -83,12 +71,6 @@ class ClasspathDefinitionSourceSpec extends Specification {
 
         when:
         new ClasspathDefinitionSource(null)
-
-        then:
-        thrown(TransfluxValidationException)
-
-        when:
-        new ClasspathDefinitionSource().withPrefixes('cp:', ' ')
 
         then:
         thrown(TransfluxValidationException)

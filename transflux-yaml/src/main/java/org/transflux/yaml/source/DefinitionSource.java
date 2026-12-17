@@ -19,7 +19,6 @@
 package org.transflux.yaml.source;
 
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Where definition documents come from. The framework parses and validates; a source only retrieves
@@ -42,16 +41,4 @@ public interface DefinitionSource {
      *         this source refuses - a failure, never a miss
      */
     Optional<DefinitionResource> open(String identifier);
-
-    /**
-     * The identifier prefixes this source answers to inside a {@link CompositeDefinitionSource},
-     * which strips the one it matched before calling {@link #open(String)}. Used on its own, a source
-     * receives identifiers exactly as given, prefix included.
-     *
-     * @return the prefixes, such as {@code "cp:"}; empty by default, which leaves the source reachable
-     *         by an identifier that carries no known prefix only
-     */
-    default Set<String> prefixes() {
-        return Set.of();
-    }
 }

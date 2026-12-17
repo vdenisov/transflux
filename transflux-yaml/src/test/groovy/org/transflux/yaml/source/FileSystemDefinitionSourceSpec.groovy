@@ -30,8 +30,6 @@ import java.nio.file.attribute.AclEntry
 import java.nio.file.attribute.AclEntryPermission
 import java.nio.file.attribute.AclEntryType
 import java.nio.file.attribute.AclFileAttributeView
-import java.nio.file.attribute.FileTime
-import java.time.Instant
 
 class FileSystemDefinitionSourceSpec extends Specification {
 
@@ -47,11 +45,7 @@ class FileSystemDefinitionSourceSpec extends Specification {
         write(dir.resolve('elsewhere/outside.yml'), 'outside')
     }
 
-    def 'opens a file under the root, reporting its modification time'() {
-        given:
-        def modified = Instant.parse('2026-01-01T00:00:00Z')
-        Files.setLastModifiedTime(root.resolve('components/shared.yml'), FileTime.from(modified))
-
+    def 'opens a file under the root'() {
         when:
         def resource = new FileSystemDefinitionSource(root).open('components/shared.yml')
 
@@ -59,30 +53,14 @@ class FileSystemDefinitionSourceSpec extends Specification {
         resource.get().identifier() == 'components/shared.yml'
         resource.get().withCloseable { it.bytes().text } == 'shared'
         resource.get().location() == root.resolve('components/shared.yml').toRealPath().toString()
-        resource.get().lastModified() == modified
-        resource.get().etag() == null
     }
 
-    def "answers to 'file:' unless given other prefixes, keeping its root and policy"() {
-        given:
-        def source = new FileSystemDefinitionSource(root, SymlinkPolicy.REJECT)
-
+    def "a path naming no regular file is empty: '#identifier'"() {
         expect:
-        source.prefixes() == ['file:'] as Set
-        source.withPrefixes('home:', 'file:').prefixes() == ['home:', 'file:'] as Set
-        source.withPrefixes().prefixes().empty
-        read(source.withPrefixes('home:'), 'components/shared.yml') == 'shared'
-    }
-
-    def "a path naming no regular file is empty under every policy: '#identifier', #policy"() {
-        expect:
-        new FileSystemDefinitionSource(root, policy).open(identifier).empty
+        new FileSystemDefinitionSource(root).open(identifier).empty
 
         where:
-        [identifier, policy] << [
-            ['components/missing.yml', 'components', 'nowhere/missing.yml', 'components/shared.yml/nested.yml'],
-            SymlinkPolicy.values()
-        ].combinations()
+        identifier << ['components/missing.yml', 'components', 'nowhere/missing.yml', 'components/shared.yml/nested.yml']
     }
 
     def "a path with a '..' segment is refused, not treated as missing, even one landing back under the root"() {
@@ -124,7 +102,7 @@ class FileSystemDefinitionSourceSpec extends Specification {
         ]
     }
 
-    def 'rejects a blank identifier and null arguments'() {
+    def 'rejects a blank identifier and a null root'() {
         when:
         new FileSystemDefinitionSource(root).open(' ')
 
@@ -136,16 +114,10 @@ class FileSystemDefinitionSourceSpec extends Specification {
 
         then:
         thrown(TransfluxValidationException)
-
-        when:
-        new FileSystemDefinitionSource(root, null)
-
-        then:
-        thrown(TransfluxValidationException)
     }
 
     @Requires({ symlinksSupported() })
-    def 'a link staying under the root is followed, except under REJECT'() {
+    def 'a link staying under the root is followed'() {
         given:
         Files.createSymbolicLink(root.resolve('alias.yml'), root.resolve('components/shared.yml'))
         Files.createSymbolicLink(root.resolve('linked'), root.resolve('components'))
@@ -153,77 +125,47 @@ class FileSystemDefinitionSourceSpec extends Specification {
         expect:
         read(new FileSystemDefinitionSource(root), 'alias.yml') == 'shared'
         read(new FileSystemDefinitionSource(root), 'linked/shared.yml') == 'shared'
-        read(new FileSystemDefinitionSource(root, SymlinkPolicy.FOLLOW), 'linked/shared.yml') == 'shared'
-
-        when:
-        new FileSystemDefinitionSource(root, SymlinkPolicy.REJECT).open(identifier)
-
-        then:
-        thrown(TransfluxValidationException)
-
-        where:
-        identifier << [
-            'alias.yml',
-            'linked/shared.yml'
-        ]
     }
 
     @Requires({ symlinksSupported() })
-    def 'a link leading out of the root is refused unless the policy is FOLLOW'() {
+    def 'a link leading out of the root is refused: #identifier'() {
         given:
         Files.createSymbolicLink(root.resolve('escape.yml'), dir.resolve('outside.yml'))
         Files.createSymbolicLink(root.resolve('escape'), dir.resolve('elsewhere'))
 
-        expect:
-        read(new FileSystemDefinitionSource(root, SymlinkPolicy.FOLLOW), identifier) == 'outside'
-
         when:
-        new FileSystemDefinitionSource(root, policy).open(identifier)
+        new FileSystemDefinitionSource(root).open(identifier)
 
         then:
         thrown(TransfluxValidationException)
 
         where:
-        identifier           | policy
-        'escape.yml'         | SymlinkPolicy.WITHIN_ROOT
-        'escape/outside.yml' | SymlinkPolicy.WITHIN_ROOT
-        'escape.yml'         | SymlinkPolicy.REJECT
-        'escape/outside.yml' | SymlinkPolicy.REJECT
+        identifier << ['escape.yml', 'escape/outside.yml']
     }
 
     @Requires({ symlinksSupported() })
-    def 'the root itself may be a link, under every policy'() {
+    def 'the root itself may be a link'() {
         given:
         def linkedRoot = Files.createSymbolicLink(dir.resolve('root-link'), root)
 
         expect:
-        read(new FileSystemDefinitionSource(linkedRoot, policy), 'components/shared.yml') == 'shared'
-
-        where:
-        policy << SymlinkPolicy.values()
+        read(new FileSystemDefinitionSource(linkedRoot), 'components/shared.yml') == 'shared'
     }
 
     @Requires({ junctionsSupported() })
-    def 'a Windows junction is refused under REJECT, and under WITHIN_ROOT when it leads out of the root'() {
+    def 'a Windows junction is followed under the root and refused when it leads out of it'() {
         given:
         junction(root.resolve('inside'), root.resolve('components'))
         junction(root.resolve('escape'), dir.resolve('elsewhere'))
 
         expect:
         read(new FileSystemDefinitionSource(root), 'inside/shared.yml') == 'shared'
-        read(new FileSystemDefinitionSource(root, SymlinkPolicy.FOLLOW), 'escape/outside.yml') == 'outside'
 
         when:
-        new FileSystemDefinitionSource(root, policy).open(identifier)
+        new FileSystemDefinitionSource(root).open('escape/outside.yml')
 
         then:
         thrown(TransfluxValidationException)
-
-        where:
-        identifier           | policy
-        'inside/shared.yml'  | SymlinkPolicy.REJECT
-        'escape/outside.yml' | SymlinkPolicy.REJECT
-        'escape/outside.yml' | SymlinkPolicy.WITHIN_ROOT
     }
 
     def 'an identifier no path on any platform can spell is a miss'() {
@@ -245,28 +187,7 @@ class FileSystemDefinitionSourceSpec extends Specification {
     }
 
     @Requires({ System.getProperty('os.name').startsWith('Windows') })
-    def 'another spelling of a plain path is no link to REJECT: #spelling'() {
-        expect:
-        read(new FileSystemDefinitionSource(root, SymlinkPolicy.REJECT), spelling) == 'shared'
-
-        where:
-        spelling << ['components/shared.yml.', 'components./shared.yml']
-    }
-
-    @Requires({ shortNamesSupported() })
-    def 'an 8.3 short name is no link to REJECT'() {
-        given:
-        def directory = Files.createDirectories(root.resolve('components-library'))
-        write(directory.resolve('shared.transflux.yml'), 'library')
-        def spelling = shortName(directory) + '/' + shortName(directory.resolve('shared.transflux.yml'))
-
-        expect: 'the short spelling really differs from the long one'
-        spelling != 'components-library/shared.transflux.yml'
-        read(new FileSystemDefinitionSource(root, SymlinkPolicy.REJECT), spelling) == 'library'
-    }
-
-    @Requires({ System.getProperty('os.name').startsWith('Windows') })
-    def 'a file the source may not examine is a failure, not a miss, under #policy'() {
+    def 'a file the source may not examine is a failure, not a miss'() {
         given: 'a deny entry on the file and its directory, so its attributes cannot be read'
         def file = root.resolve('components/shared.yml')
         def restore = []
@@ -274,36 +195,30 @@ class FileSystemDefinitionSourceSpec extends Specification {
         restore << denyRead(file.parent)
 
         when:
-        new FileSystemDefinitionSource(root, policy).open('components/shared.yml')
+        new FileSystemDefinitionSource(root).open('components/shared.yml')
 
         then: 'a composite would otherwise serve a later source in its place'
         thrown(UncheckedIOException)
 
         cleanup:
         restore.reverse().each { it.run() }
-
-        where:
-        policy << SymlinkPolicy.values()
     }
 
     @Requires({ !System.getProperty('os.name').startsWith('Windows') && System.getProperty('user.name') != 'root' })
-    def 'a file under a directory the source may not search is a failure, not a miss, under #policy'() {
+    def 'a file under a directory the source may not search is a failure, not a miss'() {
         given:
         def directory = root.resolve('components')
         def permissions = Files.getPosixFilePermissions(directory)
         Files.setPosixFilePermissions(directory, [] as Set)
 
         when:
-        new FileSystemDefinitionSource(root, policy).open('components/shared.yml')
+        new FileSystemDefinitionSource(root).open('components/shared.yml')
 
         then:
         thrown(UncheckedIOException)
 
         cleanup:
         Files.setPosixFilePermissions(directory, permissions)
-
-        where:
-        policy << SymlinkPolicy.values()
     }
 
     /** Creating a link needs a privilege Windows grants only in developer mode or to administrators. */
@@ -335,36 +250,6 @@ class FileSystemDefinitionSourceSpec extends Specification {
             Files.deleteIfExists(probeDir.resolve('link'))
             Files.delete(probeDir)
         }
-    }
-
-    /** 8.3 names exist on Windows only, and only on volumes that generate them. */
-    static boolean shortNamesSupported() {
-        if (!System.getProperty('os.name').startsWith('Windows')) {
-            return false
-        }
-        def probeDir = Files.createTempDirectory('transflux-short-name-probe')
-        def longName = Files.createDirectory(probeDir.resolve('long-directory-name'))
-        try {
-            return shortName(longName) != 'long-directory-name'
-        } catch (IOException ignored) {
-            return false
-        } finally {
-            Files.delete(longName)
-            Files.delete(probeDir)
-        }
-    }
-
-    private static String shortName(Path path) {
-        def quoted = path.toString().replace("'", "''")
-        def command = "\$f = New-Object -ComObject Scripting.FileSystemObject; " +
-            (Files.isDirectory(path) ? "\$f.GetFolder('$quoted').ShortName" : "\$f.GetFile('$quoted').ShortName")
-        def process = new ProcessBuilder('powershell', '-NoProfile', '-NonInteractive', '-Command', command)
-            .redirectErrorStream(true).start()
-        def name = process.inputStream.text.trim()
-        if (process.waitFor() != 0 || !name) {
-            throw new IOException("no short name for $path: $name")
-        }
-        return name
     }
 
     private static void junction(Path link, Path target) {

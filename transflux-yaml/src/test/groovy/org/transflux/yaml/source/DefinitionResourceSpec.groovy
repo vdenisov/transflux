@@ -21,34 +21,27 @@ package org.transflux.yaml.source
 import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 
-import java.time.Instant
-
 class DefinitionResourceSpec extends Specification {
 
     def 'reports what it was created with'() {
         given:
         def stream = new ByteArrayInputStream('x'.bytes)
-        def modified = Instant.parse('2026-01-01T00:00:00Z')
 
         when:
-        def resource = new DefinitionResource('a.yml', stream, '/defs/a.yml', modified, 'v1')
+        def resource = new DefinitionResource('a.yml', stream, '/defs/a.yml')
 
         then:
         resource.identifier() == 'a.yml'
         resource.bytes().is(stream)
         resource.location() == '/defs/a.yml'
-        resource.lastModified() == modified
-        resource.etag() == 'v1'
     }
 
-    def 'location and change metadata are optional'() {
+    def 'the location is optional'() {
         when:
         def resource = new DefinitionResource('a.yml', new ByteArrayInputStream(new byte[0]))
 
         then:
         resource.location() == null
-        resource.lastModified() == null
-        resource.etag() == null
     }
 
     def 'rejects a missing identifier or stream'() {
