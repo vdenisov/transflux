@@ -370,7 +370,8 @@ public final class JavaDslSurface {
 
     /**
      * A choice registered at state-machine level, in both registration forms, and reached by
-     * id - which says nothing about the form it was authored in.
+     * id - which says nothing about the form it was authored in; beside it an untyped operation
+     * and choice, registered against {@code Object}.
      *
      * @return the built state machine
      */
@@ -390,11 +391,19 @@ public final class JavaDslSurface {
                         .step("unreached", (order, ctx, view) -> order.trail.add("unreached")))
                     .defaultBranch(d -> d
                         .step("fallback", (order, ctx, view) -> order.trail.add("fallback")))))
+            .operation("untyped-op", op -> op
+                .step("untyped-op-member", (order, ctx, view) -> order.trail.add("untyped-op")))
+            .choice("untyped-choice", choice -> choice
+                .branch("untyped-always", b -> b
+                    .condition("untyped-yes", order -> true)
+                    .step("untyped-choice-member", (order, ctx, view) -> order.trail.add("untyped-choice"))))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
                     .run("flat")
-                    .run("scoped")))
+                    .run("scoped")
+                    .run("untyped-op")
+                    .run("untyped-choice")))
             .state("s2")
             .build();
     }

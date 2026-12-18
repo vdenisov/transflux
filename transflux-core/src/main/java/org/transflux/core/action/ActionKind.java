@@ -21,9 +21,9 @@ package org.transflux.core.action;
 /**
  * The form an {@link Action} was authored in.
  * <p>
- * There is one runtime type for a unit of work; this records which of the two authoring forms
- * produced it, so diagnostics can name the thing the way its author wrote it rather than
- * flattening everything to "action". The kind is metadata: it does not select an execution path,
+ * There is one runtime type for a unit of work; this records which authoring form produced it,
+ * so diagnostics can name the thing the way its author wrote it rather than flattening everything
+ * to "action". The kind is metadata: it does not select an execution path,
  * and two actions of different kinds at the same position behave identically.
  */
 public enum ActionKind {
@@ -35,10 +35,14 @@ public enum ActionKind {
     STEP,
 
     /**
-     * A declarative action - an ordered child list, declared through an {@code operation(...)}
-     * or {@code choice(...)} form. Declaration order is execution order (or, for the
-     * choice variant, the order in which branch conditions are evaluated). There is no
-     * Java body; the framework synthesizes the executable that walks the children.
+     * A declarative action - an ordered member list, declared through an {@code operation(...)}
+     * form. Declaration order is execution order.
      */
-    OPERATION
+    OPERATION,
+
+    /**
+     * A declarative action - branches whose conditions are evaluated in declaration order, the
+     * first that holds running its members - declared through a {@code choice(...)} form.
+     */
+    CHOICE
 }

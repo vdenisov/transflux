@@ -611,18 +611,39 @@ public interface StateMachineDef<T> {
     <C> StateMachineDef<T> dataTrigger(String id, Class<C> contextType, Consumer<DataTriggerDef<T, C>> configurer);
 
     /**
-     * Registers a composite operation against this state machine under the given id, tagged
-     * with the supplied context class. The configurer is invoked synchronously against a
-     * freshly-constructed composite def.
+     * Registers an operation against this state machine under the given id, without a declared
+     * context type. The def is typed against {@link Object}, which accepts any context.
      *
      * @param id the operation id
-     * @param contextType the composite's declared context class; never {@code null}
-     * @param configurer callback that declares the composite's members; never {@code null}
-     * @param <C> the composite's context type
+     * @param configurer callback that declares the operation's members; never {@code null}
+     *
+     * @return this state machine def for chaining
+     */
+    StateMachineDef<T> operation(String id, Consumer<OperationDef<T, Object>> configurer);
+
+    /**
+     * Registers an operation against this state machine under the given id, tagged with the
+     * supplied context class. The configurer is invoked synchronously against a fresh def.
+     *
+     * @param id the operation id
+     * @param contextType the operation's declared context class; never {@code null}
+     * @param configurer callback that declares the operation's members; never {@code null}
+     * @param <C> the operation's context type
      *
      * @return this state machine def for chaining
      */
     <C> StateMachineDef<T> operation(String id, Class<C> contextType, Consumer<OperationDef<T, C>> configurer);
+
+    /**
+     * Registers a choice against this state machine under the given id, without a declared
+     * context type. The def is typed against {@link Object}, which accepts any context.
+     *
+     * @param id the choice's id
+     * @param configurer callback that declares the branches; never {@code null}
+     *
+     * @return this state machine def for chaining
+     */
+    StateMachineDef<T> choice(String id, Consumer<ChoiceDef<T, Object>> configurer);
 
     /**
      * Registers a choice against this state machine under the given id, tagged with
@@ -643,8 +664,8 @@ public interface StateMachineDef<T> {
     /**
      * Registers a {@link ContextMapper} instance against this state machine under the given id,
      * with explicit parent and child type tokens. The registered mapper can be referenced by id
-     * from any call site (composite member, imperative dispatch from inside a running transition,
-     * {@code async} block) where its parent type is assignable from the call site's context and
+     * from any call site (an operation's member, a dispatch from inside a running action's body,
+     * a forked member) where its parent type is assignable from the call site's context and
      * its child type matches the called step or operation's required context.
      *
      * <p>A lambda is the read-only form: {@link ContextMapper#mapFrom(Object, Object) mapFrom}

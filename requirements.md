@@ -172,11 +172,12 @@ The split is the enforcement mechanism for a rule that runs through the rest of 
 
 The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the `ExecutingTransition<T, C>` of §2.2.4 — an action's body is the only place the framework hands out the dispatching type.
 
-**Two authoring forms, mutually exclusive:**
+**Three authoring forms, mutually exclusive:**
 - **`StepDef`** — *imperative*: a Java body, supplied as an `Action<T, C>` instance. It binds no children, though it may dispatch other actions by id while it runs.
-- **`OperationDef`** — *declarative*: an ordered list of members, where declaration order **is** execution order. There is no Java body; at build time the framework synthesizes the `Action<T, C>` that walks the members. `ChoiceDef` is a variant whose ordering rule is "first matching branch" rather than "all, in order".
+- **`OperationDef`** — *declarative*: an ordered list of members, where declaration order **is** execution order. There is no Java body; at build time the framework synthesizes the `Action<T, C>` that walks the members.
+- **`ChoiceDef`** — *declarative*: branches whose conditions are evaluated in declaration order, the first that holds running its members. Like an operation, it has no Java body.
 
-**Vocabulary:** a *step* is an imperative action, an *operation* is a declarative one. The distinction is what the author wrote, not what the runtime does — both forms execute through one path (§2.4) and are dispatched identically. The authored form travels with the action as an `ActionKind` and surfaces in diagnostics so a message can name the thing the way its author wrote it.
+**Vocabulary:** a *step* is an imperative action, an *operation* is a declarative one, and a *choice* is a declarative one that runs the first of its branches whose condition holds. The distinction is what the author wrote, not what the runtime does — every form executes through one path (§2.4) and is dispatched identically. The authored form travels with the action as an `ActionKind` and surfaces in diagnostics so a message can name the thing the way its author wrote it.
 
 **A transition's body is an ordered list of actions**, in either form and in any mix — the same member grammar a declarative container and a choice's branch carry (§2.2.5.1). There is no elevation mechanism and no need for a single-member wrapper, and no wrapper either when a transition does several things: the members sit directly on it, in the order written. What the transition carries beyond that list — states, conditions, triggers, the commit — is around the list rather than in it, so the transition is not itself an action: it holds no id in the action namespace, no compensation of its own and no action listeners. Rolling the body back as a unit is a matter of declaring it as one.
 
@@ -211,7 +212,7 @@ Manages shared state during transition execution.
 
 Context access in concurrent execution paths is governed by the rules in §4.5.3 — by default a forked member shares the enclosing context reference; isolation is opt-in, either by implementing `ForkableContext` or by mapping at the fork's call site.
 
-**Null context for Object-typed components from Void callers.** A transition declared with `Void.class` context (see §4.5.2.8) rejects any non-null firing value at the dispatch boundary. A composite member or imperative `view.run` call inside that transition may still pass through to an `Object.class`-typed reusable component — the build-time pass-through check admits this unconditionally, since `Object.class` components are by definition context-agnostic. At runtime, the component's context parameter receives `null`. Component bodies registered under `Object.class` are expected to tolerate a `null` context; the canonical reason to register under `Object.class` is "this component ignores the context," which the null-tolerance follows from.
+**Null context for Object-typed components from Void callers.** A transition declared with `Void.class` context (see §4.5.2.8) rejects any non-null firing value at the dispatch boundary. A member or an imperative `view.run` call inside that transition may still pass through to an `Object.class`-typed reusable component — the build-time pass-through check admits this unconditionally, since `Object.class` components are by definition context-agnostic. At runtime, the component's context parameter receives `null`. Component bodies registered under `Object.class` are expected to tolerate a `null` context; the canonical reason to register under `Object.class` is "this component ignores the context," which the null-tolerance follows from.
 
 #### 2.2.8 Trigger System
 
@@ -472,7 +473,7 @@ public interface StateMachine<T> {
 
 `replaceDefinition(newDef)`:
 
-1. **Validates the new def in full.** All build-time checks (state graph coherence, condition resolution, composite refs, context compatibility, cycle detection, id uniqueness) run before any snapshot is constructed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
+1. **Validates the new def in full.** All build-time checks (state graph coherence, condition resolution, member references, context compatibility, cycle detection, id uniqueness) run before any snapshot is constructed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
 2. **Enforces entity-type compatibility.** The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition declares its entity type**: `Transflux.defineStateMachine(Class)` takes it as a required argument.
 3. **Builds a new `StateMachineSnapshot<T>`** from the validated def.
 4. **CAS-swaps** the snapshot reference. The previous snapshot's in-flight executions retain their reference and continue uninterrupted.
@@ -1037,7 +1038,7 @@ triggers:
 
 ### 3.4 Action Definitions
 
-There is one runtime concept — an action — declared in one of two forms (§2.2.5). A **step** is imperative: a Java class implementing `Action`, with no bound children. An **operation** is declarative: an ordered `actions:` list, where declaration order *is* execution order and the framework synthesizes the executable that walks it. A **choice** is the declarative variant whose ordering rule is "first matching branch" rather than "all, in order".
+There is one runtime concept — an action — declared in one of three forms (§2.2.5). A **step** is imperative: a Java class implementing `Action`, with no bound children. An **operation** is declarative: an ordered `actions:` list, where declaration order *is* execution order and the framework synthesizes the executable that walks it. A **choice** is the declarative variant whose ordering rule is "first matching branch" rather than "all, in order".
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
@@ -1629,7 +1630,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .actionListener("charge-audit", BillingContext.class, new ChargeAuditListener());
 ```
 
-Every kind has a typed form taking the context class the component was written against, and the same registrations are available grouped under `forContext(Class<C>, scope -> ...)` (§4.2). A trigger or listener registered without one is registered against `Object` and attaches anywhere.
+Every kind has a typed form taking the context class the component was written against, and the same registrations are available grouped under `forContext(Class<C>, scope -> ...)` (§4.2). A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
 
 **Every position that accepts a host executable is contravariant in the entity type.** An `Action`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. The context type stays invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
 
@@ -1954,7 +1955,7 @@ t.operation("complex-subscription-activation", c -> c
 
 Branches are evaluated in declaration order; the first branch whose condition matches is executed. If no branch matches and a `defaultBranch()` is defined, it runs; otherwise the choice's behavior is controlled by `.onNoMatch(NoMatchBehavior)` — `WARN` (default; log + complete without dispatching inner actions), `SILENT` (complete without logging, suiting the guard pattern), or `ERROR` (fail the transition). See §3.4.3 for full semantics — the Java API mirrors them exactly.
 
-**A choice is an action, so it occupies every position an action can.** It is a member of any sequence — a container's list, a transition's body, and a branch or default branch of another choice — and it registers at state-machine level under `choice(id, Class<C>, cfg)`, or inside a `forContext(...)` block, sharing one id namespace with steps, operations and conditions. A registered choice is reached by `run(...)` like any other action, since a reference says nothing about the form of what it names.
+**A choice is an action, so it occupies every position an action can.** It is a member of any sequence — a container's list, a transition's body, and a branch or default branch of another choice — and it registers at state-machine level under `choice(id, [Class<C>,] cfg)`, or inside a `forContext(...)` block, sharing one id namespace with steps, operations and conditions. A registered choice is reached by `run(...)` like any other action, since a reference says nothing about the form of what it names.
 
 **A choice owns the scope its branches bind against.** Anything a branch declares inline is visible from every branch of that choice — so a step several of them need is declared once — and from nowhere outside it. The choice's own bound action goes into the enclosing scope, so naming it by id works from either side.
 
@@ -2392,7 +2393,7 @@ public class ChargeAuditListener
         auditService.record(subscription,
                             execution.phase(),
                             execution.path(),          // e.g. activate/charge-card
-                            execution.kind(),          // STEP or OPERATION
+                            execution.kind(),          // STEP, OPERATION or CHOICE
                             context.getPaymentMethodId(),
                             execution.error());        // null outside the error hook
     }

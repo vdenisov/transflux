@@ -371,7 +371,7 @@ final class OperationDefImpl<T, C>
         public void execute(T entity, C context, ExecutingTransition<T, C> transition) {
             if (!(transition instanceof ExecutingTransitionImpl<?, ?> rawView)) {
                 throw new TransfluxValidationException(
-                    "Composite operation must run against the framework's own executing transition; got "
+                    "Operation must run against the framework's own executing transition; got "
                         + (transition == null ? "null" : transition.getClass().getName()));
             }
 

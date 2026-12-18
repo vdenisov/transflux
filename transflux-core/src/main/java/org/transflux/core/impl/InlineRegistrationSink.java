@@ -102,7 +102,7 @@ final class InlineRegistrationSink<T, C> {
     }
 
     /**
-     * Registers a container declared in place. It is the one inline form that owns a scope, so its
+     * Registers a container declared in place. It owns a scope, as a choice does, so its
      * own registry is allocated here, parented on the scope this sink writes into - which is what
      * confines its inline ids to its own subtree while leaving the enclosing chain reachable from
      * inside it.
@@ -125,6 +125,10 @@ final class InlineRegistrationSink<T, C> {
      * diagnostic matches the DSL the user wrote.
      */
     private static String label(ActionKind kind) {
-        return kind == ActionKind.STEP ? "Step" : "Operation";
+        return switch (kind) {
+            case STEP -> "Step";
+            case OPERATION -> "Operation";
+            case CHOICE -> "Choice";
+        };
     }
 }

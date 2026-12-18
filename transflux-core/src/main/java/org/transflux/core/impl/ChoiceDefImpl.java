@@ -274,8 +274,7 @@ final class ChoiceDefImpl<T, C>
      *                          each branch's condition descriptor
      *
      * @return the bound action wrapping this choice's executor, carrying
-     *         {@link ActionKind#OPERATION} - a choice is a declarative action, differing
-     *         from a plain container only in its "first matching branch" ordering rule
+     *         {@link ActionKind#CHOICE}
      *
      * @throws TransfluxValidationException if validation rules on the choice, its
      *         branches, or the default branch are violated, or if any condition descriptor
@@ -322,7 +321,7 @@ final class ChoiceDefImpl<T, C>
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's choice keeps the members it was built with.
         this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions, ownScope());
-        return BoundAction.of(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
+        return BoundAction.of(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
                               buildCompensationRouter(), getAsyncRejectionPolicy(),
                               getDisabledGlobals());
     }

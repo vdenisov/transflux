@@ -29,10 +29,11 @@ import org.transflux.core.transition.ExecutingTransition;
  * which pairs the executable with a framework-owned id. The same {@code Action} class or instance
  * can therefore be registered under multiple ids in the same state machine.
  *
- * <p>An action is authored in one of two forms, and the form is a property of the declaration
+ * <p>An action is authored in one of three forms, and the form is a property of the declaration
  * rather than of this interface. A <em>step</em> is imperative: a Java body, which is what
  * implementations of this interface are. An <em>operation</em> is declarative: an ordered child
  * list whose executable the framework synthesizes, so there is nothing for a host to implement.
+ * A <em>choice</em> is declarative too: branches, the first whose condition holds running.
  * The authored form travels with the action as an {@link ActionKind} and surfaces in diagnostics;
  * it does not change how the action is executed.
  *

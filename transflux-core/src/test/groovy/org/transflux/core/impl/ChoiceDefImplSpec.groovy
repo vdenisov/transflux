@@ -156,8 +156,8 @@ class ChoiceDefImplSpec extends Specification {
         e.message.contains('at least one branch')
     }
 
-    def 'bound choice carries the OPERATION kind'() {
-        given: 'a choice is a declarative action - only its ordering rule differs from a container'
+    def 'bound choice carries the CHOICE kind'() {
+        given: 'a choice reports its own kind'
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1').tap { beginConfigurer() }
             .branch('b1', { BranchDef<Entity, TestContext> b ->
                 b.condition('cond1', { e -> true } as Predicate).step('s1', new NoopStep())
@@ -167,7 +167,7 @@ class ChoiceDefImplSpec extends Specification {
         def bound = cond.buildBoundAction([:])
 
         then:
-        bound.kind() == ActionKind.OPERATION
+        bound.kind() == ActionKind.CHOICE
         bound.id() == 'c1'
     }
 

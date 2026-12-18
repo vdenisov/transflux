@@ -587,9 +587,19 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
+    public StateMachineDef<T> operation(String id, Consumer<OperationDef<T, Object>> configurer) {
+        return operation(id, Object.class, configurer);
+    }
+
+    @Override
     public <C> StateMachineDef<T> operation(String id, Class<C> contextType, Consumer<OperationDef<T, C>> configurer) {
         registerScopedCompositeOperation(id, configurer, contextType);
         return this;
+    }
+
+    @Override
+    public StateMachineDef<T> choice(String id, Consumer<ChoiceDef<T, Object>> configurer) {
+        return choice(id, Object.class, configurer);
     }
 
     @Override
@@ -999,9 +1009,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     <C> void registerScopedCompositeOperation(String id,
                                               Consumer<OperationDef<T, C>> configurer,
                                               Class<C> contextType) {
-        requireNotBlank(id, "Composite operation ID");
+        requireNotBlank(id, "Operation ID");
         requireNotNull(contextType, "Context type");
-        requireNotNull(configurer, "Composite operation configurer");
+        requireNotNull(configurer, "Operation configurer");
         OperationDefImpl<T, C> composite = new OperationDefImpl<>(id, contextType);
         ConfigurableDefImpl.runConfigurer(composite, configurer);
         // Claimed once the configurer returned, so one that throws leaves the id free for a retry.

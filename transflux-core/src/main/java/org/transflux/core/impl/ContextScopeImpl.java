@@ -120,8 +120,8 @@ final class ContextScopeImpl<T, C> extends ConfigurableDefImpl implements Contex
     @Override
     public ContextScope<T, C> operation(String id, Consumer<OperationDef<T, C>> configurer) {
         requireConfigurerActive("operation");
-        requireNotBlank(id, "Composite operation ID");
-        requireNotNull(configurer, "Composite operation configurer");
+        requireNotBlank(id, "Operation ID");
+        requireNotNull(configurer, "Operation configurer");
         smd.registerScopedCompositeOperation(id, configurer, contextType);
         return this;
     }

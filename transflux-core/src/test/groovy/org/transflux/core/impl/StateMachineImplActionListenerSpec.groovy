@@ -219,8 +219,8 @@ class StateMachineImplActionListenerSpec extends Specification {
         result.success
         seen*.path()*.toString() == ['outer', 'outer/leaf', 'outer/choice', 'outer/choice/branch-leaf']
 
-        and: 'the kind distinguishes the containers from the leaves'
-        seen*.kind() == [ActionKind.OPERATION, ActionKind.STEP, ActionKind.OPERATION, ActionKind.STEP]
+        and: 'the kind names the form each action was declared in'
+        seen*.kind() == [ActionKind.OPERATION, ActionKind.STEP, ActionKind.CHOICE, ActionKind.STEP]
 
         and: 'actionId is the leaf of the path'
         seen*.actionId() == ['outer', 'leaf', 'choice', 'branch-leaf']

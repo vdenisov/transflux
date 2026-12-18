@@ -120,9 +120,11 @@ class JavaDslSurfaceSpec extends Specification {
 
         then:
         result.success
-        order.trail == ['recording', 'fallback']
+        order.trail == ['recording', 'fallback', 'untyped-op', 'untyped-choice']
         result.executedPath*.toString() == ['op', 'op/flat', 'op/flat/record',
-                                            'op/scoped', 'op/scoped/fallback']
+                                            'op/scoped', 'op/scoped/fallback',
+                                            'op/untyped-op', 'op/untyped-op/untyped-op-member',
+                                            'op/untyped-choice', 'op/untyped-choice/untyped-choice-member']
 
         cleanup:
         sm.close()

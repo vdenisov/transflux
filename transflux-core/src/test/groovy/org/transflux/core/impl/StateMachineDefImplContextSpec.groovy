@@ -174,6 +174,29 @@ class StateMachineDefImplContextSpec extends Specification {
         smd.getComponentContextType('comp') == CtxA
     }
 
+    def 'an untyped operation and choice register against Object and run under any context'() {
+        given:
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
+            .operation('op', { OperationDef op -> op.step('in-op', { e, c, tr -> e.trail << 'op' } as Action) })
+            .choice('pick', { ChoiceDef c -> c.branch('always', { b -> b
+                .condition('yes', { e -> true } as Predicate)
+                .step('in-choice', { e, c2, tr -> e.trail << 'choice' } as Action) }) })
+            .state('s1')
+            .transition('t', 's1', 's2', CtxA, { t -> t.run('op').run('pick') })
+            .state('s2')
+        def entity = new Entity('s1')
+
+        when:
+        def result = smd.build().entity(entity).transitionTo('s2', new CtxA())
+
+        then:
+        smd.getComponentContextType('op') == Object
+        smd.getComponentContextType('pick') == Object
+        result.success
+        entity.trail == ['op', 'choice']
+    }
+
     def 'the typed predicate and expression conditions tag componentContextTypes'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)

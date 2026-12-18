@@ -572,7 +572,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 8 | G4: state exit notified once the new state is applied | S | - | done |
 | 9 | G1: `canFire` / `canTransitionTo` / `availableTransitions` | M | 7 | done |
 | 10 | G3: the pattern documented in `requirements.md` §2.5 | S | - | done |
-| 11 | S1: `ActionKind.CHOICE`, vocabulary, untyped `operation` / `choice` | S | - | ready |
+| 11 | S1: `ActionKind.CHOICE`, vocabulary, untyped `operation` / `choice` | S | - | done |
 | 13 | G2: transitions leaving several states | M | - | ready |
 | 14 | C2: global-listener disables removed; listener defs reduced to `using` + `withAsync` | M | 4 | ready |
 | 15 | C4 (2.7): routes without guards, the failure passed to `Compensation`, a shadowed route refused at build | M | - | ready |
