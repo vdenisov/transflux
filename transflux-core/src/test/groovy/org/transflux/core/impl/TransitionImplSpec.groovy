@@ -66,7 +66,7 @@ class TransitionImplSpec extends Specification {
         def entity = new Entity('s1')
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('gated', { dt -> dt
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('gated', { dt -> dt
                 .condition('reads', { e, c, tr ->
                     seen << "${tr.id}:${tr.sourceStateId}->${tr.targetStateId}".toString()
                     true

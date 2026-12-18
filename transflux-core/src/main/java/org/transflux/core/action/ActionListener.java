@@ -38,7 +38,7 @@ package org.transflux.core.action;
  * <p><b>Every action notifies, at every nesting depth</b>, whichever form it was authored in.
  * {@link ActionExecution#kind()} tells a declarative container from an imperative step, and
  * {@link ActionExecution#path()} gives the qualified position in the execution tree - the same
- * value the invocation contributes to {@code TransitionResult.getExecutedPath()}. Filtering the
+ * value the invocation contributes to {@code TransitionResult.executedPath()}. Filtering the
  * noise is the listener's job, and those two fields are what it filters on.
  *
  * <p><b>Listeners observe; they do not gate.</b> An exception thrown out of {@link #onAction} is

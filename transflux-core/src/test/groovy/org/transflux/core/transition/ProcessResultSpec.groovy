@@ -66,6 +66,6 @@ class ProcessResultSpec extends Specification {
     }
 
     private static TransitionResult<Object> sampleResult() {
-        return TransitionResult.success(new Object(), 's1', 's2', 't', [], Instant.now(), Instant.now())
+        return new TransitionResult(true, new Object(), 's1', 's2', 't', null, [], [], Instant.now(), Instant.now())
     }
 }

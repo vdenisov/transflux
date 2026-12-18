@@ -4,6 +4,6 @@ steps:
   - id: s
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
     compensation: org.transflux.yaml.LoaderFixtures$Undo
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.Throwable
         compensation: org.transflux.yaml.LoaderFixtures$RouteUndo

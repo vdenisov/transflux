@@ -46,7 +46,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
     def 'processDataChange fires when the gate holds and skips when it does not'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('hot', { dt -> dt
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('hot', { dt -> dt
                 .condition('high', { e -> e.priority > 5 } as Predicate) }) })
             .state('s2') })
 
@@ -67,7 +67,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
     def 'the gate is evaluated against the entity and the supplied context'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addDataTrigger('hot', { dt -> dt
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('hot', { dt -> dt
                 .conditionExpression("priority > 5 && #context.tag == 'go'") }) })
             .state('s2') })
 
@@ -80,9 +80,9 @@ class StateMachineImplDataDispatchSpec extends Specification {
     def 'when two gates hold, the first declared fires'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addDataTrigger('first', { dt -> dt
+            .transition('t1', 's1', 's2', { t -> t.dataTrigger('first', { dt -> dt
                 .condition('any', { e -> true } as Predicate) }) })
-            .transition('t2', 's1', 's3', { t -> t.addDataTrigger('second', { dt -> dt
+            .transition('t2', 's1', 's3', { t -> t.dataTrigger('second', { dt -> dt
                 .condition('alsoAny', { e -> true } as Predicate) }) })
             .state('s2')
             .state('s3') })
@@ -103,7 +103,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
                 .step('op', { e, c, tr -> seen.add(c) } as Action)
-                .addDataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
+                .dataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })
         def ctx = new TestContext('ctx')
 
@@ -120,7 +120,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .step('op', { e, c, tr -> fired.add(e) } as Action)
-                .addDataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
+                .dataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })
         def entity = new Entity('s1')
 
@@ -141,10 +141,10 @@ class StateMachineImplDataDispatchSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addDataTrigger('from-s1', { dt -> dt
+            .transition('t1', 's1', 's2', { t -> t.dataTrigger('from-s1', { dt -> dt
                 .condition('any', { e -> true } as Predicate) }) })
             .state('s2')
-            .transition('t2', 's2', 's3', { t -> t.addDataTrigger('from-s2', { dt -> dt
+            .transition('t2', 's2', 's3', { t -> t.dataTrigger('from-s2', { dt -> dt
                 .condition('any2', { e -> true } as Predicate) }) })
             .state('s3') })
 
@@ -162,7 +162,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         given:
         def boom = new IllegalStateException('entity had no priority')
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('hot', { dt -> dt
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('hot', { dt -> dt
                 .condition('explodes', { e -> throw boom } as Predicate) }) })
             .state('s2') })
 
@@ -181,7 +181,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         given:
         def gateCalls = []
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addDataTrigger('gated', { dt -> dt
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('gated', { dt -> dt
                 .condition('tagged', { e, TestContext c -> gateCalls << c; true } as BiPredicate) }) })
             .state('s2') })
         def entity = new Entity('s1')
@@ -203,9 +203,9 @@ class StateMachineImplDataDispatchSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('typed', 's1', 's2', TestContext, { t -> t.addDataTrigger('first', { dt -> dt
+            .transition('typed', 's1', 's2', TestContext, { t -> t.dataTrigger('first', { dt -> dt
                 .condition('always', { e -> true } as Predicate) }) })
-            .transition('untyped', 's1', 's3', { t -> t.addDataTrigger('second', { dt -> dt
+            .transition('untyped', 's1', 's3', { t -> t.dataTrigger('second', { dt -> dt
                 .condition('always2', { e -> true } as Predicate) }) })
             .state('s2')
             .state('s3') })

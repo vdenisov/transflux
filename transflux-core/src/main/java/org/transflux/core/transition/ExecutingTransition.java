@@ -70,7 +70,7 @@ import org.transflux.core.action.ContextMapper;
  *
  * <p><b>Forked dispatch.</b> {@code fork(...)} hands the action to the state machine's executor
  * and returns; the body carries on without it. The branch is fire-and-forget: it reaches neither
- * {@link TransitionResult#getExecutedPath()} nor {@link TransitionResult#getCompensatedPath()},
+ * {@link TransitionResult#executedPath()} nor {@link TransitionResult#compensatedPath()},
  * its failure never reaches the caller, and it owns its own compensation stack. It inherits the
  * calling body's lexical position, so its qualified path nests under the calling action and an id
  * it dispatches resolves against the same scope. Hosts observe a branch through the action

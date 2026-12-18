@@ -20,7 +20,7 @@ package org.transflux.core.exception;
 
 /**
  * A running transition was refused by the framework itself, as opposed to failing because host
- * code threw. It normally reaches the caller as {@code TransitionResult.getError()}, and is what a
+ * code threw. It normally reaches the caller as {@code TransitionResult.error()}, and is what a
  * compensation route declared for it matches; one raised where nothing may fail the transition -
  * notifying a listener - is logged instead.
  * <p>

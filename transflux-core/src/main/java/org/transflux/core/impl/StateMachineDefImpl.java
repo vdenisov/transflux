@@ -2371,7 +2371,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Validates every {@code addTrigger(id)} attachment: that the id names a registration, that
+     * Validates every {@code trigger(id)} attachment: that the id names a registration, that
      * the registration's context accepts the attaching transition's, and that no trigger, whatever
      * its kind, ends up on two transitions leaving one state.
      * <p>

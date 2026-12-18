@@ -80,11 +80,11 @@ public record TransitionExecution<T>(TransitionPhase phase,
             throw new TransfluxValidationException(
                 "Transition execution result cannot be null at phase " + phase);
         }
-        if (phase == TransitionPhase.COMPLETE && !result.isSuccess()) {
+        if (phase == TransitionPhase.COMPLETE && !result.success()) {
             throw new TransfluxValidationException(
                 "Transition execution at phase COMPLETE requires a successful result");
         }
-        if (phase == TransitionPhase.ERROR && result.isSuccess()) {
+        if (phase == TransitionPhase.ERROR && result.success()) {
             throw new TransfluxValidationException(
                 "Transition execution at phase ERROR requires a failed result");
         }

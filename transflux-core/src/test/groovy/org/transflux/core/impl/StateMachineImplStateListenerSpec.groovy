@@ -394,7 +394,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         def sm = build({ d -> d
             .state('s1', { st -> st
                 .onExit('leave', recorder(log, 'exit')) })
-            .transition('t', 's1', 's2', { t -> t.addManualTrigger('go') })
+            .transition('t', 's1', 's2', { t -> t.manualTrigger('go') })
             .state('s2', { st -> st.onEntry('enter', recorder(log, 'entry')) }) })
 
         when:

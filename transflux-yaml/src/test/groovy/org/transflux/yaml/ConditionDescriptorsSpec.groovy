@@ -35,7 +35,7 @@ class ConditionDescriptorsSpec extends Specification {
                 type: manual
                 preConditions:
                   - ${descriptor}
-            """)) { it.addTrigger('go') }
+            """)) { it.trigger('go') }
 
         expect:
         !sm.entity(new Order(priority: 1)).fire('go').success

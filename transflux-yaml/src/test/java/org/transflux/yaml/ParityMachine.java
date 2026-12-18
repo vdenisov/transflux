@@ -105,7 +105,7 @@ public final class ParityMachine {
             .state("closed", state -> state.onEntry("state-audit"))
 
             .transition("activate", "draft", "active", Activation.class, transition -> transition
-                .addTrigger("manual-activate")
+                .trigger("manual-activate")
                 .onStart("transition-audit")
                 .onComplete("transition-audit")
                 .run("prepare")
@@ -113,14 +113,14 @@ public final class ParityMachine {
                 .run("notification-flow")
                 .fork("audit"))
             .transition("suspend", "active", "suspended", transition -> transition
-                .addEventTrigger("overdue", trigger -> trigger
+                .eventTrigger("overdue", trigger -> trigger
                     .onEvent("OVERDUE")
                     .filterExpression("#event == 'LATE'")))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
-                .addTrigger("manual-activate")
+                .trigger("manual-activate")
                 .run("prepare"))
             .transition("close", "suspended", "closed", transition -> transition
-                .addDataTrigger("closing", trigger -> trigger.conditionExpression("priority < 0")))
+                .dataTrigger("closing", trigger -> trigger.conditionExpression("priority < 0")))
             .transition("terminate", "active", "closed", transition -> transition
                 .onStart("transition-audit")
                 .onError("transition-audit")

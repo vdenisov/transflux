@@ -281,7 +281,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         def sm = triggerMachine(captured)
 
         when:
-        sm.entity(entity).transitionTo('s2', 't-manual')
+        sm.entity(entity).execute('t-manual')
 
         then:
         captured.first().firedBy() == null
@@ -435,13 +435,13 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         return build({ d -> d
             .state('s1')
             .transition('t-manual', 's1', 's2', { t -> t
-                .addManualTrigger('manual-go')
+                .manualTrigger('manual-go')
                 .onStart('capture-manual', capturing(captured)) })
             .transition('t-event', 's1', 's3', { t -> t
-                .addEventTrigger('event-go', 'EVT')
+                .eventTrigger('event-go', 'EVT')
                 .onStart('capture-event', capturing(captured)) })
             .transition('t-data', 's1', 's4', { t -> t
-                .addDataTrigger('data-go', { dt -> dt.condition('always', { e -> true } as Predicate) })
+                .dataTrigger('data-go', { dt -> dt.condition('always', { e -> true } as Predicate) })
                 .onStart('capture-data', capturing(captured)) })
             .state('s2')
             .state('s3')

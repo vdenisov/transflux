@@ -50,9 +50,9 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .manualTrigger('cancel', { t -> })
             .state('active')
-            .transition('cancel-active', 'active', 'cancelled', { t -> t.addTrigger('cancel') })
+            .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('suspended')
-            .transition('cancel-suspended', 'suspended', 'cancelled', { t -> t.addTrigger('cancel') })
+            .transition('cancel-suspended', 'suspended', 'cancelled', { t -> t.trigger('cancel') })
             .state('cancelled') })
 
         expect: 'one trigger, reporting both transitions'
@@ -65,9 +65,9 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .manualTrigger('cancel', { t -> })
             .state('active')
-            .transition('cancel-active', 'active', 'cancelled', { t -> t.addTrigger('cancel') })
+            .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('suspended')
-            .transition('cancel-suspended', 'suspended', 'cancelled', { t -> t.addTrigger('cancel') })
+            .transition('cancel-suspended', 'suspended', 'cancelled', { t -> t.trigger('cancel') })
             .state('cancelled') })
 
         when: 'the same id is fired from either state'
@@ -84,7 +84,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .manualTrigger('cancel', { t -> })
             .state('active')
-            .transition('cancel-active', 'active', 'cancelled', { t -> t.addTrigger('cancel') })
+            .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('cancelled') })
 
         when:
@@ -100,7 +100,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         given: 'attachment is checked at build, so declaration order is free'
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addTrigger('later') })
+            .transition('t', 's1', 's2', { t -> t.trigger('later') })
             .state('s2')
             .manualTrigger('later', { t -> }) })
 
@@ -124,7 +124,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         when:
         build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addTrigger('ghost') })
+            .transition('t', 's1', 's2', { t -> t.trigger('ghost') })
             .state('s2') })
 
         then:
@@ -137,9 +137,9 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         when:
         build({ d -> d
             .state('s1')
-            .transition('first', 's1', 's2', { t -> t.addManualTrigger('local') })
+            .transition('first', 's1', 's2', { t -> t.manualTrigger('local') })
             .state('s2')
-            .transition('second', 's2', 's3', { t -> t.addTrigger('local') })
+            .transition('second', 's2', 's3', { t -> t.trigger('local') })
             .state('s3') })
 
         then: 'it exists - it is just visible to the transition that declared it'
@@ -153,8 +153,8 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         build({ d -> d
             .manualTrigger('go', { t -> })
             .state('s1')
-            .transition('a', 's1', 's2', { t -> t.addTrigger('go') })
-            .transition('b', 's1', 's3', { t -> t.addTrigger('go') })
+            .transition('a', 's1', 's2', { t -> t.trigger('go') })
+            .transition('b', 's1', 's3', { t -> t.trigger('go') })
             .state('s2')
             .state('s3') })
 
@@ -169,8 +169,8 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         when:
         build({ d -> d
             .state('s1')
-            .transition('a', 's1', 's2', { t -> t.addTrigger('go') })
-            .transition('b', 's1', 's3', { t -> t.addTrigger('go') })
+            .transition('a', 's1', 's2', { t -> t.trigger('go') })
+            .transition('b', 's1', 's3', { t -> t.trigger('go') })
             .state('s2')
             .state('s3')
             .with(register) })
@@ -192,7 +192,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         build({ d -> d
             .manualTrigger('typed', Ctx, { t -> })
             .state('s1')
-            .transition('t', 's1', 's2', OtherCtx, { t -> t.addTrigger('typed') })
+            .transition('t', 's1', 's2', OtherCtx, { t -> t.trigger('typed') })
             .state('s2') })
 
         then:
@@ -207,7 +207,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .manualTrigger('anywhere', { t -> })
             .state('s1')
-            .transition('t', 's1', 's2', Ctx, { t -> t.addTrigger('anywhere') })
+            .transition('t', 's1', 's2', Ctx, { t -> t.trigger('anywhere') })
             .state('s2') })
 
         expect:
@@ -219,7 +219,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         build({ d -> d
             .forContext(Ctx, { scope -> scope.manualTrigger('scoped', { t -> }) })
             .state('s1')
-            .transition('t', 's1', 's2', OtherCtx, { t -> t.addTrigger('scoped') })
+            .transition('t', 's1', 's2', OtherCtx, { t -> t.trigger('scoped') })
             .state('s2') })
 
         then:
@@ -257,7 +257,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         build({ d -> d
             .manualTrigger('clash', { t -> })
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addManualTrigger('clash') })
+            .transition('t', 's1', 's2', { t -> t.manualTrigger('clash') })
             .state('s2') })
 
         then:
@@ -270,9 +270,9 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .eventTrigger('paid', { t -> t.onEvent('PAID') })
             .state('draft')
-            .transition('from-draft', 'draft', 'done', { t -> t.addTrigger('paid') })
+            .transition('from-draft', 'draft', 'done', { t -> t.trigger('paid') })
             .state('held')
-            .transition('from-held', 'held', 'done', { t -> t.addTrigger('paid') })
+            .transition('from-held', 'held', 'done', { t -> t.trigger('paid') })
             .state('done') })
 
         when:
@@ -294,8 +294,8 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .eventTrigger('attached', { t -> t.onEvent('E') })
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .addTrigger('attached')
-                .addEventTrigger('inline', { et -> et.onEvent('E') }) })
+                .trigger('attached')
+                .eventTrigger('inline', { et -> et.onEvent('E') }) })
             .state('s2') })
 
         when: 'both match the same event on the same transition'
@@ -311,7 +311,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .condition('vip', Ctx, { e, c -> true })
             .manualTrigger('cancel', OtherCtx, { t -> t.preCondition('vip') })
             .state('s1')
-            .transition('t', 's1', 's2', OtherCtx, { t -> t.addTrigger('cancel') })
+            .transition('t', 's1', 's2', OtherCtx, { t -> t.trigger('cancel') })
             .state('s2') })
 
         then: 'no transition walk reaches a registration, so it needs a check of its own'
@@ -338,7 +338,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         build({ d -> d
             .eventTrigger('paid', { t -> t.onEvent('PAID') })
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addTrigger('paid').addTrigger('paid') })
+            .transition('t', 's1', 's2', { t -> t.trigger('paid').trigger('paid') })
             .state('s2') })
 
         then: 'it would double-bind the trigger and report its transition twice'
@@ -351,11 +351,11 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def sm = build({ d -> d
             .eventTrigger('shared', { t -> t.onEvent('E') })
             .state('s1')
-            .transition('first', 's1', 's2', { t -> t.addTrigger('shared') })
+            .transition('first', 's1', 's2', { t -> t.trigger('shared') })
             .state('s2')
             .transition('second', 's2', 's3', { t -> t
-                .addEventTrigger('own', { et -> et.onEvent('E') })
-                .addTrigger('shared') })
+                .eventTrigger('own', { et -> et.onEvent('E') })
+                .trigger('shared') })
             .state('s3') })
 
         when: 'the entity is in the state the later transition leaves'

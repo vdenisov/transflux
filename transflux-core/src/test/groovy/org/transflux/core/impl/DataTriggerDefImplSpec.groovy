@@ -65,27 +65,27 @@ class DataTriggerDefImplSpec extends Specification {
         form        | setup
         'reference' | { StateMachineDef d -> d.condition('high', { e -> ((Entity) e).priority > 5 } as Predicate)
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.condition('high') }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('high') }) })
                                 .state('s2') }
         'instance'        | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.condition('inst', new HighPriority()) }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('inst', new HighPriority()) }) })
                                 .state('s2') }
         'BiPredicate'     | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.condition('bip', { e, c -> ((Entity) e).priority > 5 } as BiPredicate) }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('bip', { e, c -> ((Entity) e).priority > 5 } as BiPredicate) }) })
                                 .state('s2') }
         'Predicate'       | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.condition('pred', { e -> ((Entity) e).priority > 5 } as Predicate) }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('pred', { e -> ((Entity) e).priority > 5 } as Predicate) }) })
                                 .state('s2') }
         'expression'      | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.condition('expr', 'priority > 5') }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('expr', 'priority > 5') }) })
                                 .state('s2') }
         'auto-id expr'    | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> dt.conditionExpression('priority > 5') }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.conditionExpression('priority > 5') }) })
                                 .state('s2') }
     }
 
@@ -93,7 +93,7 @@ class DataTriggerDefImplSpec extends Specification {
         when:
         build({ StateMachineDef d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('dt', { dt -> }) })
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> }) })
             .state('s2') })
 
         then:
@@ -109,7 +109,7 @@ class DataTriggerDefImplSpec extends Specification {
         when:
         build({ StateMachineDef d -> d
             .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addDataTrigger('dt', { dt ->
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('dt', { dt ->
                 escaped = (DataTriggerDefImpl<Entity, TestContext>) dt
                 dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })

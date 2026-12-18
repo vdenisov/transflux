@@ -71,7 +71,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
             .state('s1')
             .transition('t1', 's1', 's2', {})
             .state('s2')
-            .transition('t2', 's2', 's3', { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t2', 's2', 's3', { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s3') })
 
         when:
@@ -89,7 +89,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         when:
@@ -108,7 +108,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         when: 'the firing context - not the payload - is of the wrong type'
@@ -129,7 +129,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given: 'the reason token would otherwise read "expects=Void (no context)"'
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', Void, { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', Void, { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         when:
@@ -145,7 +145,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
                 .onEvent('PAYMENT')
                 .filter({ ev, e -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
             .state('s2') })
@@ -162,7 +162,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         when:
@@ -178,12 +178,12 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given: 'a non-candidate, two candidates skipped for different reasons, then one that fires'
         def sm = build({ d -> d
             .state('s1')
-            .transition('wrong-event', 's1', 's2', { t -> t.addEventTrigger('other-event', 'SHIPPED') })
-            .transition('picky-ctx', 's1', 's2', TestContext, { t -> t.addEventTrigger('bad-ctx', 'PAYMENT') })
-            .transition('filtered', 's1', 's2', { t -> t.addEventTrigger('rejects', { et -> et
+            .transition('wrong-event', 's1', 's2', { t -> t.eventTrigger('other-event', 'SHIPPED') })
+            .transition('picky-ctx', 's1', 's2', TestContext, { t -> t.eventTrigger('bad-ctx', 'PAYMENT') })
+            .transition('filtered', 's1', 's2', { t -> t.eventTrigger('rejects', { et -> et
                 .onEvent('PAYMENT')
                 .filter({ ev, e -> false } as BiPredicate) }) })
-            .transition('accepts', 's1', 's2', { t -> t.addEventTrigger('winner', 'PAYMENT') })
+            .transition('accepts', 's1', 's2', { t -> t.eventTrigger('winner', 'PAYMENT') })
             .state('s2') })
 
         when:
@@ -226,7 +226,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('ready', { dt ->
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('ready', { dt ->
                 dt.condition('never', { Entity e -> false } as Predicate) }) })
             .state('s2') })
 
@@ -244,7 +244,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('ready', { dt ->
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('ready', { dt ->
                 dt.condition('always', { Entity e -> true } as Predicate) }) })
             .state('s2') })
 
@@ -262,7 +262,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given: 'the path that has no scan to explain it, and so is the easiest one to leave silent'
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addManualTrigger('go') })
+            .transition('t', 's1', 's2', { t -> t.manualTrigger('go') })
             .state('s2') })
 
         when:
@@ -278,9 +278,9 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('manual', 's1', 's2', { t -> t.addManualTrigger('go') })
-            .transition('evt', 's1', 's2', { t -> t.addEventTrigger('paid', 'PAYMENT') })
-            .transition('data', 's1', 's2', { t -> t.addDataTrigger('ready', { dt ->
+            .transition('manual', 's1', 's2', { t -> t.manualTrigger('go') })
+            .transition('evt', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
+            .transition('data', 's1', 's2', { t -> t.dataTrigger('ready', { dt ->
                 dt.condition('never', { Entity e -> false } as Predicate) }) })
             .state('s2') })
 
@@ -300,7 +300,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         when:

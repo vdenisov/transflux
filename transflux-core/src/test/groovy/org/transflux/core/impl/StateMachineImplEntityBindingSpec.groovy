@@ -112,7 +112,7 @@ class StateMachineImplEntityBindingSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.entity(entity).transitionTo("ACTIVE", "t1")
+        def result = sm.entity(entity).execute("t1")
 
         then:
         result.success

@@ -149,7 +149,7 @@ public interface ActionDef<T, C> {
      * imperative action's own rollback - a route that misses has said nothing about this failure and
      * does not veto on its behalf. When nothing at all answers, this action is not rolled back and
      * does not appear on
-     * {@link org.transflux.core.transition.TransitionResult#getCompensatedPath() the compensated
+     * {@link org.transflux.core.transition.TransitionResult#compensatedPath() the compensated
      * path}.
      *
      * <p>The failure a route is matched against is the one that ended the transition, which is the

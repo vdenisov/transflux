@@ -40,7 +40,7 @@ import java.util.function.Predicate;
  * <b>required</b> — its absence is reported when the state machine is built.
  *
  * <p>Data triggers are declared inside a transition's configurer through
- * {@code TransitionDef.addDataTrigger(id, configurer)}. The configurer grants temporary write
+ * {@code TransitionDef.dataTrigger(id, configurer)}. The configurer grants temporary write
  * access to this def; once it returns the def is inert and any further mutation throws
  * {@link TransfluxValidationException}.
  *

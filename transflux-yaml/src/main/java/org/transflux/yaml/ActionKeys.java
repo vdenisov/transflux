@@ -66,7 +66,7 @@ final class ActionKeys {
             map.at(map.requiredNode("compensation"), () -> def.withCompensation(compensation));
         }
 
-        List<Node> routes = map.optionalList("errorHandling");
+        List<Node> routes = map.optionalList("compensationRoutes");
         if (routes != null) {
             for (int i = 0; i < routes.size(); i++) {
                 route(map, routes.get(i), i + 1, def, context);
@@ -80,7 +80,7 @@ final class ActionKeys {
     }
 
     private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object> def, Class<?> context) {
-        NodeMap entry = NodeMap.of(owner.document(), node, owner.declarationPath(), "an errorHandling entry");
+        NodeMap entry = NodeMap.of(owner.document(), node, owner.declarationPath(), "a compensationRoutes entry");
         Class<? extends Throwable> exception =
             classes.requiredClass(entry, "exception", Throwable.class).asSubclass(Throwable.class);
         // The position names the route, since a second route on one exception is what the def call refuses.

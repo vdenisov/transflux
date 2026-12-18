@@ -301,7 +301,7 @@ public interface TransitionDef<T, C>
      *
      * @throws TransfluxValidationException if {@code triggerId} is {@code null} or blank
      */
-    TransitionDef<T, C> addTrigger(String triggerId);
+    TransitionDef<T, C> trigger(String triggerId);
 
     /**
      * Attaches a manual trigger to this transition under the given id, with no extra metadata or
@@ -313,7 +313,7 @@ public interface TransitionDef<T, C>
      *
      * @throws TransfluxValidationException if {@code id} is {@code null} or blank
      */
-    TransitionDef<T, C> addManualTrigger(String id);
+    TransitionDef<T, C> manualTrigger(String id);
 
     /**
      * Attaches a manual trigger built through a fluent configurer. Use this form to set the
@@ -333,7 +333,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code configurer} is {@code null}
      */
-    TransitionDef<T, C> addManualTrigger(String id, Consumer<ManualTriggerDef<T, C>> configurer);
+    TransitionDef<T, C> manualTrigger(String id, Consumer<ManualTriggerDef<T, C>> configurer);
 
     /**
      * Attaches an event trigger to this transition, listening for {@code eventId} with no filter.
@@ -348,20 +348,7 @@ public interface TransitionDef<T, C>
      *
      * @throws TransfluxValidationException if {@code id} or {@code eventId} is {@code null} or blank
      */
-    TransitionDef<T, C> addEventTrigger(String id, String eventId);
-
-    /**
-     * Attaches an event trigger whose id is the event id, listening for {@code eventId} with no
-     * filter. Use it when one event maps to exactly one trigger and a separate trigger id would
-     * only restate the event's.
-     *
-     * @param eventId the event id, used as this trigger's id too; never {@code null} or blank
-     *
-     * @return this transition def for chaining
-     *
-     * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank
-     */
-    TransitionDef<T, C> addEventTrigger(String eventId);
+    TransitionDef<T, C> eventTrigger(String id, String eventId);
 
     /**
      * Attaches an event trigger built through a fluent configurer. Use this form to declare the
@@ -380,7 +367,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code configurer} is {@code null}
      */
-    TransitionDef<T, C> addEventTrigger(String id, Consumer<EventTriggerDef<T, C>> configurer);
+    TransitionDef<T, C> eventTrigger(String id, Consumer<EventTriggerDef<T, C>> configurer);
 
     /**
      * Attaches a data trigger built through a fluent configurer. The configurer must declare the
@@ -399,7 +386,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code configurer} is {@code null}
      */
-    TransitionDef<T, C> addDataTrigger(String id, Consumer<DataTriggerDef<T, C>> configurer);
+    TransitionDef<T, C> dataTrigger(String id, Consumer<DataTriggerDef<T, C>> configurer);
 
     /**
      * Attaches a listener declared elsewhere to this transition's onStart hook.

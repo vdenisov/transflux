@@ -934,7 +934,7 @@ public final class JavaDslSurface {
             Trigger firedBy = execution.firedBy();
             order.trail.add(execution.phase() + ":" + execution.transition().getId()
                                 + ":" + (firedBy == null ? "direct" : firedBy.getId())
-                                + ":" + (execution.result() == null ? "-" : execution.result().isSuccess()));
+                                + ":" + (execution.result() == null ? "-" : execution.result().success()));
         }
     }
 
@@ -1035,26 +1035,26 @@ public final class JavaDslSurface {
                 .postCondition("post-expression", "state == 's1'")
                 .postConditionExpression("#transition.id == 't'")
 
-                .addManualTrigger("pay-now")
-                .addManualTrigger("pay-checked", mt -> mt
+                .manualTrigger("pay-now")
+                .manualTrigger("pay-checked", mt -> mt
                     .preCondition("registered-open")
                     .preCondition("mt-lambda", order -> true)
                     .preConditionExpression("state == 's1'"))
-                .addEventTrigger("on-paid", "PAID")
-                .addEventTrigger("SETTLED")
-                .addEventTrigger("on-refund-expr", et -> et
+                .eventTrigger("on-paid", "PAID")
+                .eventTrigger("on-settled", "SETTLED")
+                .eventTrigger("on-refund-expr", et -> et
                     .onEvent("REFUND")
                     .filterExpression("#event == 'full'"))
-                .addEventTrigger("on-refund-payload", et -> et
+                .eventTrigger("on-refund-payload", et -> et
                     .onEvent("REFUND")
                     .filter(event -> "partial".equals(event)))
-                .addEventTrigger("on-refund-entity", et -> et
+                .eventTrigger("on-refund-entity", et -> et
                     .onEvent("REFUND")
                     .filter((event, order) -> order.label().equals(event)))
-                .addDataTrigger("when-flagged", dt -> dt
+                .dataTrigger("when-flagged", dt -> dt
                     .condition("flagged", order -> order.trail.contains("flag")))
-                .addDataTrigger("when-registered", dt -> dt.condition("registered-open"))
-                .addDataTrigger("when-expression", dt -> dt.conditionExpression("state == 's1'"))
+                .dataTrigger("when-registered", dt -> dt.condition("registered-open"))
+                .dataTrigger("when-expression", dt -> dt.conditionExpression("state == 's1'"))
 
                 .step("pay", (order, ctx, view) -> order.trail.add("pay")))
             .state("s2")
@@ -1175,10 +1175,10 @@ public final class JavaDslSurface {
                              + ":" + ids(binding.availableTransitions(ctx)));
 
             outcomes.add("transitionTo:" + reset(order, sm.entity(order).transitionTo("s2")));
-            outcomes.add("transitionTo-id:" + reset(order, sm.entity(order).transitionTo("s2", "t")));
+            outcomes.add("execute:" + reset(order, sm.entity(order).execute("t")));
             outcomes.add("transitionTo-ctx:" + reset(order, sm.entity(order).transitionTo("s2", ctx)));
-            outcomes.add("transitionTo-id-ctx:"
-                             + reset(order, sm.entity(order).transitionTo("s2", "t", ctx)));
+            outcomes.add("execute-ctx:"
+                             + reset(order, sm.entity(order).execute("t", ctx)));
             outcomes.add("fire:" + reset(order, sm.entity(order).fire("pay-now")));
             outcomes.add("fire-ctx:" + reset(order, sm.entity(order).fire("pay-checked", ctx)));
 
@@ -1209,7 +1209,7 @@ public final class JavaDslSurface {
             .transition("t", "s1", "s2", t -> t.preCondition("never", order -> false))
             .state("s2")
             .build()) {
-            return describeRefusal(sm.entity(new Order()).transitionTo("s2").getError());
+            return describeRefusal(sm.entity(new Order()).transitionTo("s2").error());
         }
     }
 
@@ -1265,7 +1265,7 @@ public final class JavaDslSurface {
             .state("s2")
             .build()) {
 
-            boolean fired = sm.entity(new Order()).transitionTo("s2").isSuccess();
+            boolean fired = sm.entity(new Order()).transitionTo("s2").success();
             return sm.getId() + ":" + sm.getVersion() + ":" + fired;
         }
     }
@@ -1334,7 +1334,7 @@ public final class JavaDslSurface {
             .state("s2")
             .build()) {
 
-            return sm.entity(new Order()).transitionTo("s2").isSuccess();
+            return sm.entity(new Order()).transitionTo("s2").success();
         }
     }
 
@@ -1355,9 +1355,9 @@ public final class JavaDslSurface {
             .build()) {
 
             Order order = new Order();
-            return sm.entity(order).transitionTo("s3").getSourceStateId()
-                + ":" + sm.entity(order).transitionTo("s2", new OrderCtx()).getSourceStateId()
-                + ":" + sm.entity(order).transitionTo("s3").getSourceStateId();
+            return sm.entity(order).transitionTo("s3").sourceStateId()
+                + ":" + sm.entity(order).transitionTo("s2", new OrderCtx()).sourceStateId()
+                + ":" + sm.entity(order).transitionTo("s3").sourceStateId();
         }
     }
 
@@ -1388,20 +1388,20 @@ public final class JavaDslSurface {
                 .dataTrigger("scoped-data", t -> t.conditionExpression("state != null")))
             .state("s1")
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
-                .addTrigger("cancel")
-                .addTrigger("settled")
-                .addTrigger("swept")
-                .addTrigger("untyped-event")
-                .addTrigger("typed-data"))
+                .trigger("cancel")
+                .trigger("settled")
+                .trigger("swept")
+                .trigger("untyped-event")
+                .trigger("typed-data"))
             .state("s2")
-            .transition("from-s2", "s2", "s3", t -> t.addTrigger("cancel"))
+            .transition("from-s2", "s2", "s3", t -> t.trigger("cancel"))
             .state("s3")
             .build()) {
 
             Trigger shared = sm.getTrigger("cancel");
             Order order = new Order();
-            String first = sm.entity(order).fire("cancel", new OrderCtx()).getTransitionId();
-            String second = sm.entity(order).fire("cancel").getTransitionId();
+            String first = sm.entity(order).fire("cancel", new OrderCtx()).transitionId();
+            String second = sm.entity(order).fire("cancel").transitionId();
 
             return shared.getTransitionIds() + ":" + first + ":" + second
                 + ":" + sm.getTrigger("untyped-event").getTransitionIds()
@@ -1516,11 +1516,11 @@ public final class JavaDslSurface {
     }
 
     private static String reset(Order order, TransitionResult<Order> result) {
-        String summary = result.isSuccess() + ":" + result.getSourceStateId()
-            + ">" + result.getTargetStateId() + ":" + result.getTransitionId()
-            + ":" + result.getExecutedPath().size() + ":" + result.getCompensatedPath().size()
-            + ":" + (result.getError() == null) + ":" + (result.getEntity() == order)
-            + ":" + (result.getDuration() != null);
+        String summary = result.success() + ":" + result.sourceStateId()
+            + ">" + result.targetStateId() + ":" + result.transitionId()
+            + ":" + result.executedPath().size() + ":" + result.compensatedPath().size()
+            + ":" + (result.error() == null) + ":" + (result.entity() == order)
+            + ":" + (result.duration() != null);
         order.state = "s1";
         return summary;
     }

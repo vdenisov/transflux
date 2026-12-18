@@ -47,7 +47,7 @@ class EventTriggerDefImplSpec extends Specification {
     def 'a configured event trigger surfaces its id, event id and transition in the catalog'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
             .state('s2') })
 
         when:
@@ -62,41 +62,17 @@ class EventTriggerDefImplSpec extends Specification {
     def 'the flat (id, eventId) form sets the event id'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
             .state('s2') })
 
         expect:
         ((EventTrigger) sm.getTrigger('paid')).eventId == 'PAYMENT'
     }
 
-    def 'the single-argument form uses the event id as the trigger id'() {
-        given:
-        def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('PAYMENT') })
-            .state('s2') })
-
-        when:
-        def trigger = (EventTrigger) sm.getTrigger('PAYMENT')
-
-        then:
-        trigger.id == 'PAYMENT'
-        trigger.eventId == 'PAYMENT'
-    }
-
-    def 'a blank event id is rejected by the single-argument form'() {
-        when:
-        build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('  ') })
-            .state('s2') })
-
-        then:
-        thrown(TransfluxValidationException)
-    }
-
     def 'an event trigger declaring no event id is rejected at build'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> }) })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> }) })
             .state('s2') })
 
         then:
@@ -112,8 +88,8 @@ class EventTriggerDefImplSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .step('op', { e, c, tr -> seen << 'fired' } as Action)
-                .addEventTrigger('paid', { et -> et.onEvent('PAYMENT') })
-                .addEventTrigger('paid2', { et ->
+                .eventTrigger('paid', { et -> et.onEvent('PAYMENT') })
+                .eventTrigger('paid2', { et ->
                     et.onEvent('OTHER')
                     declareFirst.call(et)
                     et.filter({ payload -> payload == 'accept' } as Predicate) }) })
@@ -141,7 +117,7 @@ class EventTriggerDefImplSpec extends Specification {
     def 'a trigger declaring no filter fires on every published event of its id'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
             .state('s2') })
 
         expect:
@@ -154,7 +130,7 @@ class EventTriggerDefImplSpec extends Specification {
 
         when:
         build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addEventTrigger('paid', { et ->
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et ->
                 escaped = (EventTriggerDefImpl<Entity, TestContext>) et
                 et.onEvent('PAYMENT') }) })
             .state('s2') })

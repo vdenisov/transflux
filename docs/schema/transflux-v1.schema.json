@@ -83,10 +83,10 @@
           "$ref": "#/$defs/rejectionPolicy"
         },
         "compensation": {
-          "description": "The compensation class run when no errorHandling route answers.",
+          "description": "The compensation class run when no compensation route answers.",
           "$ref": "#/$defs/optionalClassName"
         },
-        "errorHandling": {
+        "compensationRoutes": {
           "description": "Compensation routes, tried in order; the first match wins.",
           "type": ["array", "null"],
           "items": {"$ref": "#/$defs/route"}

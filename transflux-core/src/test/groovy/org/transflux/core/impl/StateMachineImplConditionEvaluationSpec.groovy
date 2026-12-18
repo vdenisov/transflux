@@ -86,7 +86,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isSuccess()
+        result.success()
         operation.executed
         applied == ['s2']
     }
@@ -102,7 +102,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isFailure()
+        result.failure()
         !operation.executed
         applied.isEmpty()
         result.error.message.contains("'pre-fails'")
@@ -120,7 +120,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isSuccess()
+        result.success()
         operation.executed
         applied == ['s2']
     }
@@ -136,7 +136,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isFailure()
+        result.failure()
         operation.executed
         applied.isEmpty()
         result.error.message.contains("'post-fails'")
@@ -160,7 +160,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isFailure()
+        result.failure()
         result.error.message.contains("'first'")
         secondInvocations == 0
         !operation.executed
@@ -190,7 +190,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.isSuccess()
+        result.success()
         operation.executed
         applied == ['s2']
     }

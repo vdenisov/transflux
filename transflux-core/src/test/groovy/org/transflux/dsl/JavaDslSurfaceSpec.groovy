@@ -368,7 +368,7 @@ class JavaDslSurfaceSpec extends Specification {
         then: 'every condition form passed, so every targeted call succeeded against the same transition'
         def succeeded = 'true:s1>s2:t:1:0:true:true:true'
         outcomes.findAll { it.endsWith(succeeded) }*.takeBefore(':') ==
-            ['transitionTo', 'transitionTo-id', 'transitionTo-ctx', 'transitionTo-id-ctx',
+            ['transitionTo', 'execute', 'transitionTo-ctx', 'execute-ctx',
              'fire', 'fire-ctx', 'processEvent', 'processDataChange']
 
         and: 'the scanning entry points name the trigger that fired, or report that none did'

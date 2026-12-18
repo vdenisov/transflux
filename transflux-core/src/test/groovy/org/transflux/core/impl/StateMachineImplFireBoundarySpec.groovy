@@ -113,7 +113,7 @@ class StateMachineImplFireBoundarySpec extends Specification {
         def sm = baseDef('t', CtxA).build()
 
         when:
-        sm.entity(new Entity('s1')).transitionTo('s2', 't', new CtxB())
+        sm.entity(new Entity('s1')).execute('t', new CtxB())
 
         then:
         def e = thrown(TransfluxValidationException)

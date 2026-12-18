@@ -106,7 +106,7 @@ class BoundConditionSpec extends Specification {
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
             .state('s1')
-            .transition('t', 's1', 's2', { t -> t.addDataTrigger('ready', { dt ->
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('ready', { dt ->
                 dt.condition('gate', { Entity e -> e.value > 0 } as Predicate) }) })
             .state('s2')
         def sm = smd.build()

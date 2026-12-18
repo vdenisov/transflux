@@ -290,9 +290,9 @@ class TransitionDefImplSpec extends Specification {
 
         where:
         variant                               | action
-        'addEventTrigger(id, null Consumer)'  | { d -> d.addEventTrigger('e', (Consumer) null) }
-        'addManualTrigger(id, null Consumer)' | { d -> d.addManualTrigger('m', (Consumer) null) }
-        'addDataTrigger(id, null Consumer)'   | { d -> d.addDataTrigger('dt', (Consumer) null) }
+        'eventTrigger(id, null Consumer)'  | { d -> d.eventTrigger('e', (Consumer) null) }
+        'manualTrigger(id, null Consumer)' | { d -> d.manualTrigger('m', (Consumer) null) }
+        'dataTrigger(id, null Consumer)'   | { d -> d.dataTrigger('dt', (Consumer) null) }
     }
 
 

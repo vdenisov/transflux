@@ -58,8 +58,8 @@ class StateMachineDefImplConditionContextSpec extends Specification {
         site                   | reference                                                              || expectedKind
         'transition pre-condition'  | { t -> t.preCondition('paid') }                                   || 'pre-condition'
         'transition post-condition' | { t -> t.postCondition('paid') }                                  || 'post-condition'
-        'manual trigger'       | { t -> t.addManualTrigger('mt', { mt -> mt.preCondition('paid') }) }   || 'pre-condition'
-        'data trigger gate'    | { t -> t.addDataTrigger('dt', { dt -> dt.condition('paid') }) }        || 'gate condition'
+        'manual trigger'       | { t -> t.manualTrigger('mt', { mt -> mt.preCondition('paid') }) }   || 'pre-condition'
+        'data trigger gate'    | { t -> t.dataTrigger('dt', { dt -> dt.condition('paid') }) }        || 'gate condition'
     }
 
     def 'the rejection names the offending site so the reference can be found'() {
@@ -68,7 +68,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
             .condition('paid', OtherContext, { e, c -> true } as BiPredicate)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addDataTrigger('ready', { dt -> dt.condition('paid') }) })
+                t.dataTrigger('ready', { dt -> dt.condition('paid') }) })
             .state('s2') })
 
         then:
@@ -82,7 +82,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
             .condition('paid', TestContext, { e, c -> true } as BiPredicate)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addDataTrigger('dt', { dt -> dt.condition('paid') }) })
+                t.dataTrigger('dt', { dt -> dt.condition('paid') }) })
             .state('s2') })
 
         then:
@@ -95,7 +95,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
             .condition('paid', BaseContext, { e, c -> true } as BiPredicate)
             .state('s1')
             .transition('t', 's1', 's2', DerivedContext, { t ->
-                t.addDataTrigger('dt', { dt -> dt.condition('paid') }) })
+                t.dataTrigger('dt', { dt -> dt.condition('paid') }) })
             .state('s2') })
 
         then:
@@ -108,7 +108,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
             .condition('paid', { e -> true } as Predicate)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addDataTrigger('dt', { dt -> dt.condition('paid') }) })
+                t.dataTrigger('dt', { dt -> dt.condition('paid') }) })
             .state('s2') })
 
         then: 'it still builds, so existing untyped definitions keep working'
@@ -121,7 +121,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
             .condition('paid', OtherContext, { e, c -> true } as BiPredicate)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addDataTrigger('dt', { dt -> dt.condition('inline', { e -> true } as Predicate) }) })
+                t.dataTrigger('dt', { dt -> dt.condition('inline', { e -> true } as Predicate) }) })
             .state('s2') })
 
         then:

@@ -57,7 +57,7 @@ class ActionKeysSpec extends Specification {
               - id: record
                 class: ${RecordingStep.name}
                 compensation: ${Undo.name}
-                errorHandling:
+                compensationRoutes:
                   - exception: ${exception.name}
                     compensation: ${RouteUndo.name}
               - id: fail
@@ -85,7 +85,7 @@ class ActionKeysSpec extends Specification {
             steps:
               - id: record
                 class: ${RecordingStep.name}
-                errorHandling:
+                compensationRoutes:
                   - exception: ${RuntimeException.name}
                     compensation: ${RouteUndo.name}
               - id: fail
@@ -158,10 +158,10 @@ class ActionKeysSpec extends Specification {
         what                                 | sections                                                                                                                                                                                                                                       || message
         'a compensation of another context'  | "steps:\n  - id: s\n    class: ${ChildStep.name}\n    context: ${ChildCtx.name}\n    compensation: ${CtxUndo.name}\n"                                                                                                                          || "root.yml:8:19: step 's': class ${CtxUndo.name} declares Compensation's C as ${Ctx.name}, where this position needs ${ChildCtx.name}"
         'a typed compensation, untyped step' | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    compensation: ${CtxUndo.name}\n"                                                                                                                                                     || "root.yml:7:19: step 's': class ${CtxUndo.name} declares Compensation's C as ${Ctx.name}, where this position needs java.lang.Object"
-        'a route on a non-throwable'         | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    errorHandling:\n      - exception: ${String.name}\n        compensation: ${Undo.name}\n"                                                                                             || "root.yml:8:20: step 's': class java.lang.String is not a subtype of java.lang.Throwable"
-        'a route without a compensation'     | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    errorHandling:\n      - exception: ${RuntimeException.name}\n"                                                                                                                       || "root.yml:8:9: step 's' > route 1 (java.lang.RuntimeException): 'compensation' is required"
-        'a route without its compensation'   | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    errorHandling:\n      - exception: ${RuntimeException.name}\n        compensation: ${Undo.name}\n      - exception: ${RuntimeException.name}\n"                                      || "root.yml:10:9: step 's' > route 2 (java.lang.RuntimeException): 'compensation' is required"
-        'a VirtualMachineError route'        | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    errorHandling:\n      - exception: ${OutOfMemoryError.name}\n        compensation: ${Undo.name}\n"                                                                                   || "root.yml:8:20: step 's' > route 1 (java.lang.OutOfMemoryError): Compensation route on step 's' is declared for ${OutOfMemoryError.name}, which can never match: no rollback runs after a VirtualMachineError"
+        'a route on a non-throwable'         | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    compensationRoutes:\n      - exception: ${String.name}\n        compensation: ${Undo.name}\n"                                                                                             || "root.yml:8:20: step 's': class java.lang.String is not a subtype of java.lang.Throwable"
+        'a route without a compensation'     | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    compensationRoutes:\n      - exception: ${RuntimeException.name}\n"                                                                                                                       || "root.yml:8:9: step 's' > route 1 (java.lang.RuntimeException): 'compensation' is required"
+        'a route without its compensation'   | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    compensationRoutes:\n      - exception: ${RuntimeException.name}\n        compensation: ${Undo.name}\n      - exception: ${RuntimeException.name}\n"                                      || "root.yml:10:9: step 's' > route 2 (java.lang.RuntimeException): 'compensation' is required"
+        'a VirtualMachineError route'        | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    compensationRoutes:\n      - exception: ${OutOfMemoryError.name}\n        compensation: ${Undo.name}\n"                                                                                   || "root.yml:8:20: step 's' > route 1 (java.lang.OutOfMemoryError): Compensation route on step 's' is declared for ${OutOfMemoryError.name}, which can never match: no rollback runs after a VirtualMachineError"
         'an unknown hook'                    | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onEntry: []\n"                                                                                                                                                     || "root.yml:8:7: step 's': unknown key 'onEntry'; expected one of onStart, onComplete, onError"
         'an inline listener of another kind' | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${StateAudit.name}\n"                                                                                                  || "root.yml:10:18: step 's' > listener 'l': class ${StateAudit.name} is not a subtype of org.transflux.core.action.ActionListener"
         'an inline listener with a context'  | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${ActionAudit.name}\n          context: ${Ctx.name}\n"                                                                 || "root.yml:11:11: step 's' > listener 'l': unknown key 'context'; expected one of id, class, async, onRejection"

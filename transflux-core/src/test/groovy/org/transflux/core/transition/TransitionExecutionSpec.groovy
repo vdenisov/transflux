@@ -113,10 +113,10 @@ class TransitionExecutionSpec extends Specification {
     }
 
     private static TransitionResult<Entity> success() {
-        return TransitionResult.success(new Entity(), 's1', 's2', 't')
+        return new TransitionResult(true, new Entity(), 's1', 's2', 't', null, null, null, null, null)
     }
 
     private static TransitionResult<Entity> failure() {
-        return TransitionResult.failure(new Entity(), 's1', 's2', 't', new IllegalStateException('boom'))
+        return new TransitionResult(false, new Entity(), 's1', 's2', 't', new IllegalStateException('boom'), null, null, null, null)
     }
 }

@@ -76,8 +76,8 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         'pre-conditions'   | { t -> t.preCondition('shared', { en -> true } as Predicate) }                  | { t -> t.preCondition('shared', { en -> false } as Predicate) }
         'post-conditions'  | { t -> t.postCondition('shared', { en -> true } as Predicate) }                 | { t -> t.postCondition('shared', { en -> false } as Predicate) }
         'pre then post'    | { t -> t.preCondition('shared', { en -> true } as Predicate) }                  | { t -> t.postCondition('shared', { en -> false } as Predicate) }
-        'manual triggers'  | { t -> t.addManualTrigger('m1', { mt -> mt.preCondition('shared', { en -> true } as Predicate) }) } | { t -> t.addManualTrigger('m2', { mt -> mt.preCondition('shared', { en -> false } as Predicate) }) }
-        'data gates'       | { t -> t.addDataTrigger('d1', { dt -> dt.condition('shared', { en -> true } as Predicate) }) }      | { t -> t.addDataTrigger('d2', { dt -> dt.condition('shared', { en -> false } as Predicate) }) }
+        'manual triggers'  | { t -> t.manualTrigger('m1', { mt -> mt.preCondition('shared', { en -> true } as Predicate) }) } | { t -> t.manualTrigger('m2', { mt -> mt.preCondition('shared', { en -> false } as Predicate) }) }
+        'data gates'       | { t -> t.dataTrigger('d1', { dt -> dt.condition('shared', { en -> true } as Predicate) }) }      | { t -> t.dataTrigger('d2', { dt -> dt.condition('shared', { en -> false } as Predicate) }) }
     }
 
     def 'an inline condition id colliding with a registered step id is rejected'() {

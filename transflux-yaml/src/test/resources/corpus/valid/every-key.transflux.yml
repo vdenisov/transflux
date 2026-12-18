@@ -8,7 +8,7 @@ steps:
   - id: record
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
     compensation: org.transflux.yaml.LoaderFixtures$Undo
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.IllegalStateException
         compensation: org.transflux.yaml.LoaderFixtures$RouteUndo
       - exception: java.lang.RuntimeException
@@ -37,7 +37,7 @@ operations:
   - id: flow
     context: org.transflux.yaml.LoaderFixtures$Ctx
     compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.RuntimeException
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
     onRejection: DROP
@@ -77,7 +77,7 @@ operations:
       - step: audited-step
         class: org.transflux.yaml.LoaderFixtures$CtxStep
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
-        errorHandling:
+        compensationRoutes:
           - exception: java.lang.RuntimeException
             compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         onRejection: DROP
@@ -94,7 +94,7 @@ operations:
           - run: child
       - operation: audited-group
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
-        errorHandling:
+        compensationRoutes:
           - exception: java.lang.RuntimeException
             compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         onRejection: BLOCK
@@ -116,7 +116,7 @@ operations:
             - run: child
       - choice: audited-choice
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
-        errorHandling:
+        compensationRoutes:
           - exception: java.lang.RuntimeException
             compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         onRejection: CALLER_RUNS
@@ -153,7 +153,7 @@ choices:
   - id: ctx-route
     context: org.transflux.yaml.LoaderFixtures$Ctx
     compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.RuntimeException
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
     onRejection: BLOCK

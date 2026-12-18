@@ -27,7 +27,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Runtime binder that pairs an action's compensation table with the qualified {@link ActionPath} of
  * the action whose effects it rolls back. The path captures both the action's local id and any
  * enclosing nested-operation ids, so compensation entries surface in
- * {@link org.transflux.core.transition.TransitionResult#getCompensatedPath()} under the
+ * {@link org.transflux.core.transition.TransitionResult#compensatedPath()} under the
  * same qualified-path form as executed actions.
  *
  * <p>The table rather than a single callback, because the choice depends on the failure and capture

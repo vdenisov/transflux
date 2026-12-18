@@ -532,11 +532,11 @@ class StateMachineSnapshot<T> {
             where = "registered on the state machine and declared on transition '"
                 + (first != null ? first : second) + "'";
         }
-        // addEventTrigger(eventId) names the trigger after its event, so one event on two transitions lands here.
+        // A trigger named after its event and declared in place on two transitions lands here.
         String advice = prior instanceof EventTriggerDefImpl<?, ?> a && triggerDef instanceof EventTriggerDefImpl<?, ?> b
             && a.getEventId() != null && a.getEventId().equals(b.getEventId()) && first != null && second != null
             ? "; to fire several transitions on one event, register the trigger once with eventTrigger(...) and"
-                + " attach it to each with addTrigger(id)"
+                + " attach it to each with trigger(id)"
             : "";
         throw new TransfluxValidationException(
             "Trigger id '" + id + "' is " + where + "; ids are unique across this state machine's triggers" + advice);
@@ -939,7 +939,7 @@ class StateMachineSnapshot<T> {
 
                 throw new TransfluxValidationException(
                     String.format("Multiple transitions exist from state '%s' to state '%s': %s. " +
-                               "Please specify the transition ID explicitly.",
+                               "Name one through execute(transitionId).",
                                sourceStateId, targetStateId, candidateIds)
                 );
             }
@@ -1030,12 +1030,12 @@ class StateMachineSnapshot<T> {
                     transitionId, targetStateId);
             }
 
-            TransitionResult<T> succeeded = TransitionResult.success(
-                entity, sourceStateId, targetStateId, transitionId,
-                view.getExecutedPath(), startedAt, Instant.now());
+            TransitionResult<T> succeeded = new TransitionResult<>(
+                true, entity, sourceStateId, targetStateId, transitionId, null,
+                view.getExecutedPath(), null, startedAt, Instant.now());
 
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
-                                               transitionId, succeeded.getExecutedPath().size());
+                                               transitionId, succeeded.executedPath().size());
 
             notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
                                       firingTrigger, succeeded);
@@ -1075,15 +1075,9 @@ class StateMachineSnapshot<T> {
         List<ActionPath> compensatedPath =
             CompensationDrain.forTransition(view, entity, failure, transition.id());
 
-        TransitionResult<T> failed = TransitionResult.failure(entity,
-                                                              transition.sourceStateId(),
-                                                              transition.targetStateId(),
-                                                              transition.id(),
-                                                              failure,
-                                                              view.getExecutedPath(),
-                                                              compensatedPath,
-                                                              startedAt,
-                                                              Instant.now());
+        TransitionResult<T> failed = new TransitionResult<>(
+            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(), failure,
+            view.getExecutedPath(), compensatedPath, startedAt, Instant.now());
 
         if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
             Loggers.EXECUTION_TRANSITION.debug(
@@ -1146,8 +1140,8 @@ class StateMachineSnapshot<T> {
         Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
                                            transition.id(), rejecting.id());
 
-        return TransitionResult.failure(
-            entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
+        return new TransitionResult<>(
+            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
             new TransfluxConditionException(rejecting.id(),
                                             TransfluxConditionException.Role.PRE_CONDITION,
                                             transition.id()),
@@ -1240,12 +1234,7 @@ class StateMachineSnapshot<T> {
 
         @Override
         public TransitionResult<T> transitionTo(String targetStateId) {
-            return transitionTo(targetStateId, (Object) null);
-        }
-
-        @Override
-        public TransitionResult<T> transitionTo(String targetStateId, String transitionId) {
-            return transitionTo(targetStateId, transitionId, null);
+            return transitionTo(targetStateId, null);
         }
 
         @Override
@@ -1259,8 +1248,12 @@ class StateMachineSnapshot<T> {
         }
 
         @Override
-        public TransitionResult<T> transitionTo(String targetStateId, String transitionId, Object firingContext) {
-            requireNotBlank(targetStateId, "Target state ID");
+        public TransitionResult<T> execute(String transitionId) {
+            return execute(transitionId, null);
+        }
+
+        @Override
+        public TransitionResult<T> execute(String transitionId, Object firingContext) {
             requireNotBlank(transitionId, "Transition ID");
 
             String currentStateId = resolveCurrentState(entity);
@@ -1275,12 +1268,6 @@ class StateMachineSnapshot<T> {
                         sources.size() == 1 ? "'" + sources.get(0) + "'" : "one of " + sources)
                 );
             }
-            if (!transition.targetStateId().equals(targetStateId)) {
-                throw new TransfluxValidationException(
-                    String.format("Transition '%s' leads to state '%s' but target state '%s' was requested",
-                        transitionId, transition.targetStateId(), targetStateId)
-                );
-            }
 
             verifyFireContext(transition, firingContext);
             return executeTransitionInternal(entity, firingContext, transition);
@@ -1288,7 +1275,7 @@ class StateMachineSnapshot<T> {
 
         @Override
         public TransitionResult<T> fire(String triggerId) {
-            return fire(triggerId, (Object) null);
+            return fire(triggerId, null);
         }
 
         @Override

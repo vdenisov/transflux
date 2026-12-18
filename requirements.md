@@ -64,21 +64,23 @@ Invocations can overlap in time for two independent reasons: a host driving two 
 
 Reentrancy is **fail-fast**. Invoking a transition from within a listener, operation, step, or condition on the same `StateMachine<T>` for the same entity throws `TransfluxReentrancyException`. The guard keys on the **handle** (see §2.7), not on the snapshot the in-flight execution is running against: a replacement that installs a new snapshot mid-execution does not lift the guard, because the reentrant call reaches the same handle whichever version answers it. Triggering a transition on a *different* entity from within an executing transition is permitted (provided the host is prepared to handle the implications).
 
-**A forked member may not drive the state machine that forked it, for any entity.** This is a separate and stricter rule, and it is categorical: an action running on a branch that calls `transitionTo`, `fire`, `processEvent` or `processDataChange` on the spawning machine - or the queries `canTransitionTo`, `canFire` and `availableTransitions`, since every one of them goes through `entity(...)` - is rejected with the same `TransfluxReentrancyException`, whether or not the entity is the one under transition, and whether or not that transition has finished. A forked member is fire-and-forget (§4.5.3.6), so a transition driven from one would report its outcome to nobody — the result would be discarded and a failure would surface only as a log line. Work that has to drive the machine belongs on the synchronous path, or on an executor the host owns and watches. Other state machines are unaffected: only the one that spawned the branch is closed to it.
+**A forked member may not drive the state machine that forked it, for any entity.** This is a separate and stricter rule, and it is categorical: an action running on a branch that calls `transitionTo`, `execute`, `fire`, `processEvent` or `processDataChange` on the spawning machine - or the queries `canTransitionTo`, `canFire` and `availableTransitions`, since every one of them goes through `entity(...)` - is rejected with the same `TransfluxReentrancyException`, whether or not the entity is the one under transition, and whether or not that transition has finished. A forked member is fire-and-forget (§4.5.3.6), so a transition driven from one would report its outcome to nobody — the result would be discarded and a failure would surface only as a log line. Work that has to drive the machine belongs on the synchronous path, or on an executor the host owns and watches. Other state machines are unaffected: only the one that spawned the branch is closed to it.
 
 The guard the two rules use is deliberately not the same mechanism. The reentrancy check above is about one thread's call stack, which is why it permits a different entity; the fork ban is about work that has left the transition's timeline entirely, which is why it does not.
 
 #### 2.1.4 TransitionResult
 
-Direct transition execution (via `transitionTo(...)` and `fire(...)`) returns a `TransitionResult<T>` describing the execution outcome. The host-driven trigger entry points `processEvent(...)` and `processDataChange(...)` instead return a `ProcessResult<T>`, because they may match no trigger at all and fire nothing: `ProcessResult` exposes `fired()` (whether any trigger matched), `firedTriggerId()` (the matched trigger, or `null`), and `result()` (an `Optional<TransitionResult<T>>` carrying the fired transition's outcome). `fired() == true` does **not** imply success — a matched trigger can fire a transition that then fails. The `TransitionResult<T>` carried inside a fired `ProcessResult` (and returned directly by the other entry points) describes the execution outcome:
+Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(...)`) returns a `TransitionResult<T>` describing the execution outcome. The host-driven trigger entry points `processEvent(...)` and `processDataChange(...)` instead return a `ProcessResult<T>`, because they may match no trigger at all and fire nothing: `ProcessResult` exposes `fired()` (whether any trigger matched), `firedTriggerId()` (the matched trigger, or `null`), and `result()` (an `Optional<TransitionResult<T>>` carrying the fired transition's outcome). `fired() == true` does **not** imply success — a matched trigger can fire a transition that then fails. The `TransitionResult<T>` carried inside a fired `ProcessResult` (and returned directly by the other entry points) describes the execution outcome:
 
-- `boolean isSuccess()` — terminal outcome.
-- `String getSourceStateId()`, `getTargetStateId()`, `getTransitionId()` — the transition that was attempted, its source being the state it left. The target is the transition's declared target whatever the outcome; on a failure the entity is still in the source state, since the applier never ran.
-- `T getEntity()` — the entity the transition ran against.
-- `Throwable getError()` — present iff `isSuccess()` is `false`.
-- `List<ActionPath> getExecutedPath()` — ordered list of executed actions, in invocation order. Every action is recorded, whichever form it was authored in, and it is recorded **before** it runs: an action that throws still appears on the list, since it did execute, and its entry precedes any sub-entries it produced. Nested entries are reported as **qualified paths** (`parent-id/child-id`, recursively for deeper nesting); top-level entries appear under their bare id. See §4.5.2 for nesting semantics.
-- `List<ActionPath> getCompensatedPath()` — ordered list of compensations that ran (empty on success), in the LIFO order they unwound. Any action may declare a compensation, so this list carries the same kind of entries as `getExecutedPath()` and uses the same qualified-path encoding.
-- Timing metadata: `getStartedAt()`, `getCompletedAt()`, `getDuration()`. Per-action durations are not on the result; an action listener receives each one on its payload (§2.2.10).
+`TransitionResult` is a record, as the listener payloads are:
+
+- `boolean success()` — terminal outcome; `failure()` is its negation.
+- `String sourceStateId()`, `targetStateId()`, `transitionId()` — the transition that was attempted, its source being the state it left. The target is the transition's declared target whatever the outcome; on a failure the entity is still in the source state, since the applier never ran.
+- `T entity()` — the entity the transition ran against.
+- `Throwable error()` — present iff `success()` is `false`.
+- `List<ActionPath> executedPath()` — ordered list of executed actions, in invocation order. Every action is recorded, whichever form it was authored in, and it is recorded **before** it runs: an action that throws still appears on the list, since it did execute, and its entry precedes any sub-entries it produced. Nested entries are reported as **qualified paths** (`parent-id/child-id`, recursively for deeper nesting); top-level entries appear under their bare id. See §4.5.2 for nesting semantics.
+- `List<ActionPath> compensatedPath()` — ordered list of compensations that ran (empty on success), in the LIFO order they unwound. Any action may declare a compensation, so this list carries the same kind of entries as `executedPath()` and uses the same qualified-path encoding.
+- Timing metadata: `startedAt()`, `completedAt()`, `duration()`. Per-action durations are not on the result; an action listener receives each one on its payload (§2.2.10).
 
 Business outcomes (failed conditions, failed actions, post-condition violations) are reported through `TransitionResult` rather than thrown. The one exception is a `java.lang.Error`, which is rolled back and rethrown rather than reported (§2.2.11). **Configuration and validation errors** — invalid definitions, missing transitions, unknown states, illegal builder usage — throw `TransfluxValidationException` synchronously.
 
@@ -354,7 +356,7 @@ StateMachine
 
 1. **Transition Request** — initiated by a manual API call, an event handed to the machine, or a `processDataChange(...)` invocation.
 2. **State Resolution** — determine current entity state via the configured `StateResolver<T>`.
-3. **Pre-condition Evaluation** — validate transition eligibility. On failure, return a `TransitionResult` with `isSuccess() == false`; no compensations run because no action has executed, and no listener is notified because the transition never started.
+3. **Pre-condition Evaluation** — validate transition eligibility. On failure, return a `TransitionResult` with `success() == false`; no compensations run because no action has executed, and no listener is notified because the transition never started.
 4. **Listener Notification (start)** — notify registered `onStart` listeners; an async listener (§2.2.10) is submitted here rather than run.
 5. **Action Execution** — execute the associated business logic. Every action, at every nesting depth, runs through one path in a fixed order:
     1. capture its compensation — the routing table its definition declared, with `getCompensation(entity, context)` folded in as the fallback where the definition left that slot open (§2.2.11) — and push it onto the rollback stack;
@@ -376,11 +378,11 @@ A transition that fails at any point from step 5 onwards notifies registered `on
 - **Exception routing** — each entry on the stack picks its rollback from the failure that ended the transition: the first route whose exception type matches, otherwise the action's unconditional compensation (§2.2.11). An entry that has nothing to answer with is skipped and stays off `compensatedPath`.
 - **Validation vs. runtime errors** — `TransfluxValidationException` is thrown for definition/lookup errors; all other failure modes (failed conditions, failed actions, post-condition violations, unhandled exceptions inside an action body) are reported through `TransitionResult` after compensation has run. Two things are thrown instead: `TransfluxReentrancyException` (§2.1.3), raised before the execution starts, and a `java.lang.Error`, rethrown after the rollback (§2.2.11).
 
-**A transition has no failure target; the host fires the follow-up.** A failed transition leaves the entity in its source state, with the failure on `TransitionResult.getError()`. Moving the entity on - to a `payment-failed` state, say - is a second transition, declared like any other and fired by the host once it has read the error:
+**A transition has no failure target; the host fires the follow-up.** A failed transition leaves the entity in its source state, with the failure on `TransitionResult.error()`. Moving the entity on - to a `payment-failed` state, say - is a second transition, declared like any other and fired by the host once it has read the error:
 
 ```java
 TransitionResult<Subscription> result = stateMachine.entity(subscription).fire("activate", context);
-if (!result.isSuccess() && result.getError() instanceof PaymentDeclinedException) {
+if (!result.success() && result.error() instanceof PaymentDeclinedException) {
     stateMachine.entity(subscription).fire("mark-payment-failed");
 }
 ```
@@ -1043,7 +1045,7 @@ There is one runtime concept — an action — declared in one of three forms (�
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
-Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `errorHandling` (§3.4.2), `listeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
+Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `compensationRoutes` (§3.4.2), `listeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
 
 #### 3.4.1 Steps
 
@@ -1151,7 +1153,7 @@ operations:
     # Unconditional rollback for this operation — the fallback when no route below answers
     compensation: com.example.compensations.GeneralCompensation
 
-    errorHandling:
+    compensationRoutes:
       - exception: com.example.exceptions.RecoverableException
         compensation: com.example.compensations.RecoverableCompensation
 
@@ -1159,7 +1161,7 @@ operations:
         compensation: com.example.compensations.ReconcileLaterCompensation
 ```
 
-> **Error handling is the routing table of §2.2.11.** Each `errorHandling:` entry is one route: `exception:` is the failure type it answers for, and `compensation:` is what it runs. Entries are tried in declaration order and the first match wins, so the list is ordered the way a Java `catch` chain is, and an entry behind one for the same type or a supertype is refused. The unconditional fallback is the owner's own `compensation:` key, exactly as in the Java DSL — there is deliberately no separate "for every exception" entry spelling, since an entry on `java.lang.Exception` and the `compensation:` key would then be two ways to say the same thing with an ordering question between them. The block is accepted on any action, not only on an operation.
+> **Compensation routes are the routing table of §2.2.11.** Each `compensationRoutes:` entry is one route: `exception:` is the failure type it answers for, and `compensation:` is what it runs. Entries are tried in declaration order and the first match wins, so the list is ordered the way a Java `catch` chain is, and an entry behind one for the same type or a supertype is refused. The unconditional fallback is the owner's own `compensation:` key, exactly as in the Java DSL — there is deliberately no separate "for every exception" entry spelling, since an entry on `java.lang.Exception` and the `compensation:` key would then be two ways to say the same thing with an ordering question between them. The block is accepted on any action, not only on an operation.
 
 > **Forking is a per-member flag, not a block.** `fork: true` on a member entry means the member is submitted where it appears in the `actions:` list and the members after it do not wait for it. There is deliberately no `fork:` block with an `enabled` key and an anchor — a position in an ordered list already says when work starts, and the two anchor forms an earlier design proposed ("when execution reaches x", "when x completes successfully") are just the positions before and after `x`. A forked member accepts the same `mapper:` key any other member does; what it may not rely on is a mapper that writes back (§4.5.3.2), and a `mapFrom:` written in its call-site block is refused (§3.5.2).
 
@@ -1619,8 +1621,8 @@ def.state("draft", s -> s
         .preCondition("checkout-fulfilled")
         .preCondition("business-hours")
         .postCondition("milestones-activated")
-        .addTrigger("payment-method-validated-event")       // a registered trigger
-        .addTrigger("data-priority-change")
+        .trigger("payment-method-validated-event")       // a registered trigger
+        .trigger("data-priority-change")
         .onStart("audit-start")                             // a registered transition listener
         .onComplete("audit-complete")
         .run("prepare-event-actor")
@@ -1628,7 +1630,7 @@ def.state("draft", s -> s
         .run("notification-flow"));
 ```
 
-Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `addTrigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener, or one the same owner declared at another of its hooks. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
+Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `trigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener, or one the same owner declared at another of its hooks. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
 
 **Sharing across state machines** is a component library (§4.1.3).
 
@@ -1713,7 +1715,7 @@ StateMachine<Subscription> subscriptionStateMachine = Transflux.defineStateMachi
 // Host-side firing takes the same ids.
 TransitionResult<Subscription> result = subscriptionStateMachine
     .entity(subscription)
-    .transitionTo(SubState.ACTIVE, SubTransition.TRIAL_TO_ACTIVE, context);
+    .execute(SubTransition.TRIAL_TO_ACTIVE, context);
 ```
 
 Constants are a host convenience and nothing more — the framework sees strings either way. Use them where an id is referenced repeatedly; write the literal for one-off ids that have no other reference.
@@ -1756,7 +1758,7 @@ ordering rules.
 
 A transition is declared on the state machine by its id, its source state - or a list of them,
 `List.of("active", "suspended")` - and its target state, and configured inside its own configurer. The context type is pre-bound in `transition(...)` as
-shown, and a firing must supply a non-null instance of it: `transitionTo` and `fire` throw on a
+shown, and a firing must supply a non-null instance of it: `transitionTo`, `execute` and `fire` throw on a
 missing or mismatched context, while `processEvent` and `processDataChange` pass such a transition's
 trigger over and keep scanning. Omitting the type defaults the transition to `Object`, which accepts
 any firing context, `null` included; `Void` accepts `null` only. Both states must be declared, in
@@ -1774,12 +1776,12 @@ either order, by the time the state machine is built.
     .postCondition("features-activated", new SubscriptionFeaturesActivatedCondition())
 
     // Triggers
-    .addManualTrigger("manual-activate")
-    .addEventTrigger("payment-confirmed", "PAYMENT_CONFIRMED")
-    .addEventTrigger("payment-filtered", et -> et
+    .manualTrigger("manual-activate")
+    .eventTrigger("payment-confirmed", "PAYMENT_CONFIRMED")
+    .eventTrigger("payment-filtered", et -> et
         .onEvent("PAYMENT_CONFIRMED")
         .filterExpression("#event.validation == 'CONFIRMED'"))
-    .addDataTrigger("ready-for-activation", dt -> dt
+    .dataTrigger("ready-for-activation", dt -> dt
         .condition("subscription-activated", new SubscriptionActivatedCondition()))
 
     // Listeners. Complete and error partition the outcomes — exactly one of the two
@@ -1939,7 +1941,7 @@ public void activateSubscription(Subscription entity) {
         .transitionTo("active", context);
 
     // Read results from context after execution
-    if (result.isSuccess()) {
+    if (result.success()) {
         entity.setActivatedTimestamp(context.getActivatedAt());
         entity.setSubscriptionStatus(context.getSubscriptionResult().getStatus());
     }
@@ -2056,11 +2058,11 @@ At runtime, every declarative container owns a `Registry` whose parent is the en
 
 ##### 4.5.2.6 Result Reporting
 
-`TransitionResult.getExecutedPath()` and `getCompensatedPath()` (see §2.1.4) report nested invocations as **qualified paths** of the form `parent-id/child-id`, recursively for deeper nesting. Top-level entries appear under their bare id.
+`TransitionResult.executedPath()` and `compensatedPath()` (see §2.1.4) report nested invocations as **qualified paths** of the form `parent-id/child-id`, recursively for deeper nesting. Top-level entries appear under their bare id.
 
 Every action records its own entry — its id, qualified by any enclosing action ids — **before** it runs, so the entry precedes any sub-entries it produces and an action that throws is still on the list. Every action also qualifies whatever it dispatches underneath itself, whichever form it was authored in, so the reported tree matches the tree that actually ran at every level rather than only at container boundaries. An action that dispatches nothing appears as a single entry, which keeps work driven entirely from a Java body observable in the result.
 
-The qualified form preserves the structural distinction between an entry that ran at the top level and one that ran nested, even when the same id is reused across parents. The same encoding applies whether the action was dispatched by a container, referenced from inside another action's body via `view.run("id"[, mapperSpec])`, or attached to the transition itself. Because any action may declare a compensation, `getCompensatedPath()` carries the same kind of entries as `getExecutedPath()`.
+The qualified form preserves the structural distinction between an entry that ran at the top level and one that ran nested, even when the same id is reused across parents. The same encoding applies whether the action was dispatched by a container, referenced from inside another action's body via `view.run("id"[, mapperSpec])`, or attached to the transition itself. Because any action may declare a compensation, `compensatedPath()` carries the same kind of entries as `executedPath()`.
 
 ##### 4.5.2.7 Failure and Compensation
 
@@ -2143,7 +2145,7 @@ Several forked members in the same container follow the same rules pairwise: eac
 
 A forked member is **fire-and-forget**, and every consequence below follows from that one word.
 
-- `TransitionResult` is unchanged by forking. A forked member appears on neither `getExecutedPath()` nor `getCompensatedPath()`: those report what the transition itself ran and rolled back, and the branch is not that.
+- `TransitionResult` is unchanged by forking. A forked member appears on neither `executedPath()` nor `compensatedPath()`: those report what the transition itself ran and rolled back, and the branch is not that.
 - A branch failure never reaches the caller and never triggers the transition's compensation. It drains that branch's own stack (§4.5.2.7) and is logged.
 - The transition does not wait for a branch, at any point. It may complete, apply its state and return while branches are still running.
 - **Submission is the commitment point.** Once a member has been handed to the executor it runs, whatever the enclosing path does next — there is no cancellation, and no timeout.
@@ -2427,11 +2429,11 @@ TransitionResult<Subscription> result = stateMachine
     .entity(subscription)
     .transitionTo("active", context);
 
-// Selecting a specific named transition (when multiple transitions
-// share source/target — e.g., different triggers)
+// Executing a transition by its id - the target follows from it, and it is
+// how to pick one of several transitions sharing a source and a target
 TransitionResult<Subscription> result = stateMachine
     .entity(subscription)
-    .transitionTo("active", "trial-to-active", context);
+    .execute("trial-to-active", context);
 
 // Asking first - a UI enabling its buttons, a batch skipping what may not move
 StateMachine.EntityBinding<Subscription> binding = stateMachine.entity(subscription);
@@ -2440,7 +2442,7 @@ boolean mayCancel = binding.canFire("cancel", context);
 List<Transition> startable = binding.availableTransitions(context);
 ```
 
-`canTransitionTo` and `canFire` answer whether the matching `transitionTo` or `fire` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `transitionTo(target, transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo` and `fire` throw on, a query throws on too: an unknown state or trigger id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
+`canTransitionTo` and `canFire` answer whether the matching `transitionTo` or `fire` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `execute(transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo` and `fire` throw on, a query throws on too: an unknown state or trigger id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
 
 #### 4.9.2 Event and Trigger Processing
 
@@ -2453,7 +2455,7 @@ ProcessResult<Subscription> outcome = stateMachine
 
 if (outcome.fired()) {
     TransitionResult<Subscription> result = outcome.result().orElseThrow();
-    log.info("Event fired trigger {} -> {}", outcome.firedTriggerId(), result.isSuccess());
+    log.info("Event fired trigger {} -> {}", outcome.firedTriggerId(), result.success());
 } else {
     log.info("No event trigger matched");
 }
@@ -2535,8 +2537,8 @@ public class SubscriptionService {
             .entity(subscription)
             .transitionTo("active", context);
             
-        if (!result.isSuccess()) {
-            throw new ActivationException(result.getError());
+        if (!result.success()) {
+            throw new ActivationException(result.error());
         }
     }
 }

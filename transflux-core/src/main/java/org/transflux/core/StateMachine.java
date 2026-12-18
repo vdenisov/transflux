@@ -246,30 +246,11 @@ public interface StateMachine<T> extends AutoCloseable {
         TransitionResult<T> transitionTo(String targetStateId);
 
         /**
-         * Executes the named transition from the entity's current state to {@code targetStateId}
-         * with no firing context, which only an untyped or {@code Void} transition accepts.
-         *
-         * @param targetStateId the ID of the target state
-         * @param transitionId the ID of the specific transition to execute
-         *
-         * @return the result of the transition execution
-         *
-         * @throws TransfluxValidationException if the transition declared a context type other than
-         *         {@code Object} or {@code Void}
-         */
-        TransitionResult<T> transitionTo(String targetStateId, String transitionId);
-
-        /**
          * Executes the unique transition from the entity's current state to {@code targetStateId},
          * passing {@code context} through to the underlying operation. The transition must accept it:
          * one declared with a context type needs a non-null instance of that type, an untyped one
          * accepts anything, {@code null} included, and a {@code Void} one only {@code null}. A context
          * the transition does not accept throws {@link TransfluxValidationException}.
-         *
-         * <p><b>A {@code String} context does not reach this overload.</b> An argument whose static
-         * type is {@code String} selects {@link #transitionTo(String, String)} and is read as a
-         * transition id. Pass it as {@code (Object) context}, or name the transition through
-         * {@link #transitionTo(String, String, Object)}.
          *
          * @param targetStateId the ID of the target state
          * @param context the fire-time context; {@code null} only where the transition accepts it
@@ -279,19 +260,34 @@ public interface StateMachine<T> extends AutoCloseable {
         TransitionResult<T> transitionTo(String targetStateId, Object context);
 
         /**
-         * Executes the named transition from the entity's current state to {@code targetStateId},
-         * passing {@code context} through to the underlying operation. The transition must accept it:
-         * one declared with a context type needs a non-null instance of that type, an untyped one
-         * accepts anything, {@code null} included, and a {@code Void} one only {@code null}. A context
-         * the transition does not accept throws {@link TransfluxValidationException}.
+         * Executes the transition declared under {@code transitionId}, with no firing context,
+         * which only an untyped or {@code Void} transition accepts.
          *
-         * @param targetStateId the ID of the target state
-         * @param transitionId the ID of the specific transition to execute
+         * @param transitionId the transition id; never {@code null} or blank
+         *
+         * @return the result of the transition execution
+         *
+         * @throws TransfluxValidationException if no transition is declared under
+         *         {@code transitionId}, the entity is not in one of its source states, or the
+         *         transition declared a context type other than {@code Object} or {@code Void}
+         */
+        TransitionResult<T> execute(String transitionId);
+
+        /**
+         * Executes the transition declared under {@code transitionId}, passing {@code context}
+         * through to the underlying operation. The transition must accept it, as for
+         * {@link #transitionTo(String, Object)}.
+         *
+         * @param transitionId the transition id; never {@code null} or blank
          * @param context the fire-time context; {@code null} only where the transition accepts it
          *
          * @return the result of the transition execution
+         *
+         * @throws TransfluxValidationException if no transition is declared under
+         *         {@code transitionId}, the entity is not in one of its source states, or the
+         *         context does not fit
          */
-        TransitionResult<T> transitionTo(String targetStateId, String transitionId, Object context);
+        TransitionResult<T> execute(String transitionId, Object context);
 
         /**
          * Fires the manual trigger registered under {@code triggerId} with no firing context, which
@@ -451,8 +447,7 @@ public interface StateMachine<T> extends AutoCloseable {
         boolean canFire(String triggerId, Object context);
 
         /**
-         * Returns the transitions {@link #transitionTo(String, String)} would start, with no firing
-         * context.
+         * Returns the transitions {@link #execute(String)} would start, with no firing context.
          *
          * @return the startable transitions in declaration order; empty when there are none
          *

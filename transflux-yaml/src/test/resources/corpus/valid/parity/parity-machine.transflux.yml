@@ -151,7 +151,7 @@ stateMachine:
         - step: reserve
           class: org.transflux.yaml.ParityMachine$Reserve
           compensation: org.transflux.yaml.ParityMachine$Release
-          errorHandling:
+          compensationRoutes:
             - exception: java.lang.IllegalStateException
               compensation: org.transflux.yaml.ParityMachine$RouteUndo
             - exception: java.lang.IllegalArgumentException

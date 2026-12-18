@@ -217,7 +217,7 @@ class ActionEntriesSpec extends Specification {
               actions:
                 - step: record
                   class: ${RecordingStep.name}
-                  errorHandling:
+                  compensationRoutes:
                     - exception: ${IllegalStateException.name}
                       compensation: ${RouteUndo.name}
                 - step: fail

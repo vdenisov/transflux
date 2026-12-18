@@ -54,7 +54,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go') })
+        def sm = build(op, applied, { t -> t.manualTrigger('go') })
 
         when:
         def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
@@ -73,7 +73,7 @@ class StateMachineImplTriggerSpec extends Specification {
         def order = []
         def sm = build(op, applied, { t -> t
             .preCondition('tx-pre', { e -> order.add('tx-pre'); true } as Predicate)
-            .addManualTrigger('go', { mt -> mt
+            .manualTrigger('go', { mt -> mt
                 .preCondition('trig-pre', { e -> order.add('trig-pre'); true } as Predicate) }) })
 
         when:
@@ -89,14 +89,14 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go', { mt -> mt
+        def sm = build(op, applied, { t -> t.manualTrigger('go', { mt -> mt
             .preCondition('trig-fail', { e -> false } as Predicate) }) })
 
         when:
         def result = sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
-        result.isFailure()
+        result.failure()
         !op.executed
         applied.isEmpty()
         result.error.message.contains("'trig-fail'")
@@ -106,7 +106,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go', { mt -> mt
+        def sm = build(op, applied, { t -> t.manualTrigger('go', { mt -> mt
             .preCondition('trig-fail', { e -> false } as Predicate) }) })
 
         expect:
@@ -118,7 +118,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go') })
+        def sm = build(op, applied, { t -> t.manualTrigger('go') })
 
         when:
         sm.entity(new Entity('s2')).fire('go', new TestContext())
@@ -134,7 +134,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go') })
+        def sm = build(op, applied, { t -> t.manualTrigger('go') })
 
         when:
         sm.entity(new Entity('s1')).fire('go', 'not-a-context')
@@ -148,7 +148,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go') })
+        def sm = build(op, applied, { t -> t.manualTrigger('go') })
 
         when:
         def result = sm.entity(new Entity('s1')).fire('go', new TestContext('ctx'))
@@ -163,8 +163,8 @@ class StateMachineImplTriggerSpec extends Specification {
         def op = new FlaggingOperation()
         def applied = []
         def sm = build(op, applied, { t -> t
-            .addManualTrigger('open')
-            .addManualTrigger('gated', { mt -> mt.preCondition('block', { e -> false } as Predicate) }) })
+            .manualTrigger('open')
+            .manualTrigger('gated', { mt -> mt.preCondition('block', { e -> false } as Predicate) }) })
 
         expect:
         sm.getTriggers().size() == 2
@@ -193,7 +193,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go', { mt -> }) })
+        def sm = build(op, applied, { t -> t.manualTrigger('go', { mt -> }) })
 
         expect:
         sm.getTriggers()*.id == ['go']
@@ -203,7 +203,7 @@ class StateMachineImplTriggerSpec extends Specification {
         given:
         def op = new FlaggingOperation()
         def applied = []
-        def sm = build(op, applied, { t -> t.addManualTrigger('go') })
+        def sm = build(op, applied, { t -> t.manualTrigger('go') })
         def binding = sm.entity(new Entity('s1'))
 
         when:

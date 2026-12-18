@@ -57,14 +57,14 @@ final class LoggingTransitionListener<T, C> implements TransitionListener<T, C> 
                                 "firedBy", firedBy == null ? null : firedBy.getId());
             }
             case COMPLETE -> TraceLine.write(TraceLine.TRANSITION, typed, "Transition completed",
-                                             entity, result.getDuration(), context,
+                                             entity, result.duration(), context,
                                              "transitionId", transitionId,
-                                             "executedPath", result.getExecutedPath());
+                                             "executedPath", result.executedPath());
             case ERROR -> TraceLine.write(TraceLine.TRANSITION, typed, "Transition failed", entity,
-                                          result.getDuration(), context,
+                                          result.duration(), context,
                                           "transitionId", transitionId,
-                                          "errorType", result.getError().getClass().getName(),
-                                          "compensatedPath", result.getCompensatedPath());
+                                          "errorType", result.error().getClass().getName(),
+                                          "compensatedPath", result.compensatedPath());
         }
     }
 }

@@ -3,7 +3,7 @@ apiVersion: transflux/v1
 steps:
   - id: s
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.RuntimeException
         compensation: org.transflux.yaml.LoaderFixtures$Undo
       - exception: java.lang.IllegalStateException

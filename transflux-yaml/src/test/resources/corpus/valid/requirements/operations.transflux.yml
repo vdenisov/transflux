@@ -84,7 +84,7 @@ operations:
     # Unconditional rollback for this operation — the fallback when no route below answers
     compensation: com.example.compensations.GeneralCompensation
 
-    errorHandling:
+    compensationRoutes:
       - exception: com.example.exceptions.RecoverableException
         compensation: com.example.compensations.RecoverableCompensation
 

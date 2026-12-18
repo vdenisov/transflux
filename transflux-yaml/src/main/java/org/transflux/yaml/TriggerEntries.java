@@ -95,7 +95,7 @@ final class TriggerEntries {
     void attach(NodeMap owner, Node entry, TransitionDef<?, ?> def, Class<?> context) {
         if (entry instanceof ScalarNode) {
             String id = owner.referenceId(entry, "a reference names a trigger by its id; this entry names none");
-            owner.at(entry, () -> def.addTrigger(id));
+            owner.at(entry, () -> def.trigger(id));
             return;
         }
         NodeMap declaration = NodeMap.of(owner.document(), entry, owner.declarationPath(), "a trigger");
@@ -130,7 +130,7 @@ final class TriggerEntries {
                         trigger::preCondition, trigger::preCondition, trigger::preCondition));
                 };
                 return new Kind((def, id) -> def.manualTrigger(id, typed, configurer),
-                    (def, id) -> def.addManualTrigger(id, configurer));
+                    (def, id) -> def.manualTrigger(id, configurer));
             }
             case "event" -> {
                 Consumer<EventTriggerDef<Object, Object>> configurer = trigger -> {
@@ -139,7 +139,7 @@ final class TriggerEntries {
                     filter(within, trigger);
                 };
                 return new Kind((def, id) -> def.eventTrigger(id, typed, configurer),
-                    (def, id) -> def.addEventTrigger(id, configurer));
+                    (def, id) -> def.eventTrigger(id, configurer));
             }
             case "data" -> {
                 Consumer<DataTriggerDef<Object, Object>> configurer = trigger -> {
@@ -148,7 +148,7 @@ final class TriggerEntries {
                             trigger::condition, trigger::condition, trigger::condition, trigger::condition));
                 };
                 return new Kind((def, id) -> def.dataTrigger(id, typed, configurer),
-                    (def, id) -> def.addDataTrigger(id, configurer));
+                    (def, id) -> def.dataTrigger(id, configurer));
             }
             default -> throw within.error(within.requiredNode("type"),
                 "'type' must be one of manual, event, data, not '" + type + "'");

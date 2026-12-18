@@ -44,7 +44,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * }</pre>
  *
  * <p>{@link #path()} is the same value the invocation contributes to
- * {@link org.transflux.core.transition.TransitionResult#getExecutedPath()}, so a listener can line
+ * {@link org.transflux.core.transition.TransitionResult#executedPath()}, so a listener can line
  * its own record up against the reported path without reconstructing the nesting itself.
  * {@link #actionId()} is the leaf of that path - the action's own id.
  *

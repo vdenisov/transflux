@@ -29,7 +29,6 @@ import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
-import org.transflux.core.transition.TransitionResult
 import spock.lang.Specification
 
 import java.util.function.Consumer
@@ -389,7 +388,7 @@ class StateMachineImplSpec extends Specification {
         result.error == null
     }
 
-    def "transitionTo with transition ID should successfully execute"() {
+    def "execute should run the transition declared under the id"() {
         given:
         def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -401,7 +400,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "TRIAL")
 
         when:
-        def result = sm.entity(entity).transitionTo("ACTIVE", "trial-to-active")
+        def result = sm.entity(entity).execute("trial-to-active")
 
         then:
         result.success
@@ -449,10 +448,10 @@ class StateMachineImplSpec extends Specification {
         e.message.contains("Multiple transitions exist from state 'TRIAL' to state 'ACTIVE'")
         e.message.contains("trial-to-active-1")
         e.message.contains("trial-to-active-2")
-        e.message.contains("Please specify the transition ID explicitly.")
+        e.message.contains("Name one through execute(transitionId).")
     }
 
-    def "transitionTo with transition ID should throw when entity not in correct source state"() {
+    def "execute should throw when entity not in correct source state"() {
         given:
         def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -465,7 +464,7 @@ class StateMachineImplSpec extends Specification {
         def entity = new TestEntity("e1", "EXPIRED")
 
         when:
-        sm.entity(entity).transitionTo("ACTIVE", "trial-to-active")
+        sm.entity(entity).execute("trial-to-active")
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -518,39 +517,6 @@ class StateMachineImplSpec extends Specification {
         ctx.tag == 'e1:stamped'
         ctx.counter == 1
         view.executedPath*.toString() == ['flow', 'flow/stamp']
-    }
-
-    def "TransitionResult toString should provide readable output"() {
-        given:
-        def entity = new TestEntity("e1", "TRIAL")
-
-        when:
-        def successResult = TransitionResult.success(entity, "TRIAL", "ACTIVE", "t1")
-        def failureResult = TransitionResult.failure(entity, "TRIAL", "ACTIVE", "t1", new RuntimeException("test error"))
-
-        then:
-        successResult.toString().contains("success=true")
-        successResult.toString().contains("TRIAL -> ACTIVE")
-        failureResult.toString().contains("success=false")
-        failureResult.toString().contains(RuntimeException.name)
-        !failureResult.toString().contains("test error")
-    }
-
-    def "TransitionResult should provide convenient query methods"() {
-        given:
-        def entity = new TestEntity("e1", "TRIAL")
-        def success = TransitionResult.success(entity, "TRIAL", "ACTIVE", "t1")
-        def failure = TransitionResult.failure(entity, "TRIAL", "ACTIVE", "t1", new RuntimeException("error"))
-
-        expect:
-        success.success
-        !success.failure
-        success.error == null
-
-        !failure.success
-        failure.failure
-        failure.error != null
-        failure.error.message == "error"
     }
 
     static class ContextStampStep implements Action<TestEntity, TestContext> {

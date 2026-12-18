@@ -341,24 +341,24 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> addTrigger(String triggerId) {
-        requireConfigurerActive("addTrigger");
+    public TransitionDef<T, C> trigger(String triggerId) {
+        requireConfigurerActive("trigger");
         requireNotBlank(triggerId, "Trigger ID");
         triggerRefs.add(triggerId);
         return this;
     }
 
     @Override
-    public TransitionDef<T, C> addManualTrigger(String id) {
-        requireConfigurerActive("addManualTrigger");
+    public TransitionDef<T, C> manualTrigger(String id) {
+        requireConfigurerActive("manualTrigger");
         requireNotBlank(id, "Trigger ID");
         manualTriggers.add(new ManualTriggerDefImpl<>(id, this));
         return this;
     }
 
     @Override
-    public TransitionDef<T, C> addManualTrigger(String id, Consumer<ManualTriggerDef<T, C>> configurer) {
-        requireConfigurerActive("addManualTrigger");
+    public TransitionDef<T, C> manualTrigger(String id, Consumer<ManualTriggerDef<T, C>> configurer) {
+        requireConfigurerActive("manualTrigger");
         requireNotBlank(id, "Trigger ID");
         requireNotNull(configurer, "Manual trigger configurer");
         ManualTriggerDefImpl<T, C> trigger = new ManualTriggerDefImpl<>(id, this);
@@ -368,8 +368,8 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> addEventTrigger(String id, String eventId) {
-        requireConfigurerActive("addEventTrigger");
+    public TransitionDef<T, C> eventTrigger(String id, String eventId) {
+        requireConfigurerActive("eventTrigger");
         requireNotBlank(id, "Trigger ID");
         requireNotBlank(eventId, "Event ID");
         EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
@@ -379,13 +379,8 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> addEventTrigger(String eventId) {
-        return addEventTrigger(eventId, eventId);
-    }
-
-    @Override
-    public TransitionDef<T, C> addEventTrigger(String id, Consumer<EventTriggerDef<T, C>> configurer) {
-        requireConfigurerActive("addEventTrigger");
+    public TransitionDef<T, C> eventTrigger(String id, Consumer<EventTriggerDef<T, C>> configurer) {
+        requireConfigurerActive("eventTrigger");
         requireNotBlank(id, "Trigger ID");
         requireNotNull(configurer, "Event trigger configurer");
         EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
@@ -395,8 +390,8 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> addDataTrigger(String id, Consumer<DataTriggerDef<T, C>> configurer) {
-        requireConfigurerActive("addDataTrigger");
+    public TransitionDef<T, C> dataTrigger(String id, Consumer<DataTriggerDef<T, C>> configurer) {
+        requireConfigurerActive("dataTrigger");
         requireNotBlank(id, "Trigger ID");
         requireNotNull(configurer, "Data trigger configurer");
         DataTriggerDefImpl<T, C> trigger = new DataTriggerDefImpl<>(id, this);

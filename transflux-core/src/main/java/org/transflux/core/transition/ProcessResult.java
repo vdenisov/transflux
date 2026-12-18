@@ -42,7 +42,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <p><b>{@link #fired()} does not imply success.</b> A trigger can match and fire while the
  * transition it drives still fails (for example, a transition pre-condition or post-condition not
- * holding). Inspect {@code result().get().isSuccess()} for the fired transition's outcome.
+ * holding). Inspect {@code result().get().success()} for the fired transition's outcome.
  *
  * @param <T> the type of entity involved in the transition
  */

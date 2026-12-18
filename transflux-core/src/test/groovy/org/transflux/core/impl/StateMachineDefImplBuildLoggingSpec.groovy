@@ -247,7 +247,7 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
         builder
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addManualTrigger('go') })
+                t.manualTrigger('go') })
             .state('s2')
         return smd
     }

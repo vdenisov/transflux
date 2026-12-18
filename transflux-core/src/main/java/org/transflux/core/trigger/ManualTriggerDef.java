@@ -33,7 +33,7 @@ import java.util.function.Predicate;
  * first, then the trigger's, in declaration order; the first failure aborts the transition.
  *
  * <p>Manual triggers are declared inside a transition's configurer through
- * {@code TransitionDef.addManualTrigger(id, configurer)}. The configurer grants temporary write
+ * {@code TransitionDef.manualTrigger(id, configurer)}. The configurer grants temporary write
  * access to this def; once it returns, the def is inert and any further mutation throws
  * {@link TransfluxValidationException}.
  *

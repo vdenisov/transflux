@@ -111,7 +111,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .preCondition('own', { Entity e -> evaluated << 'own'; e.allowed } as Predicate)
-                .addManualTrigger('go', { mt -> mt
+                .manualTrigger('go', { mt -> mt
                     .preCondition('trigger', { Entity e -> evaluated << 'trigger'; e.state == 's1' } as Predicate) }) })
             .state('s2') })
 
@@ -130,8 +130,8 @@ class StateMachineImplAvailabilitySpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .addManualTrigger('go', { mt -> mt.preCondition('never', { Entity e -> false } as Predicate) })
-                .addManualTrigger('plain') })
+                .manualTrigger('go', { mt -> mt.preCondition('never', { Entity e -> false } as Predicate) })
+                .manualTrigger('plain') })
             .state('s2') })
 
         expect:
@@ -146,8 +146,8 @@ class StateMachineImplAvailabilitySpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .addEventTrigger('evt', { et -> et.onEvent('happened') })
-                .addDataTrigger('data', { dt -> dt.condition('gate', { Entity e -> true } as Predicate) }) })
+                .eventTrigger('evt', { et -> et.onEvent('happened') })
+                .dataTrigger('data', { dt -> dt.condition('gate', { Entity e -> true } as Predicate) }) })
             .state('s2') })
 
         when:
@@ -191,7 +191,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('typed', 's1', 's2', TestContext, { t -> t
-                .addManualTrigger('go', { mt -> mt.preCondition('never', { Entity e -> false } as Predicate) }) })
+                .manualTrigger('go', { mt -> mt.preCondition('never', { Entity e -> false } as Predicate) }) })
             .state('s2') })
 
         expect:
@@ -212,7 +212,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
                 .preCondition('probe', { e, c, tr -> seen << tr; true } as Condition)
                 .onStart('start', { e, c, x -> log << 'start' } as TransitionListener)
                 .step('work', { e, c, tr -> log << 'work' } as Action)
-                .addManualTrigger('go') })
+                .manualTrigger('go') })
             .state('s2')
             .onAnyStateEntry('enter', { e, c, ch -> log << 'entry' } as StateListener) })
 

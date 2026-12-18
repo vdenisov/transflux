@@ -70,7 +70,7 @@ class StateMachineImplTriggerKindSpec extends Specification {
     def 'getTriggers(Class) returns an empty collection for a kind with no instances'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addManualTrigger('m') })
+            .transition('t', 's1', 's2', { t -> t.manualTrigger('m') })
             .state('s2') })
 
         expect:
@@ -89,11 +89,11 @@ class StateMachineImplTriggerKindSpec extends Specification {
         thrown(TransfluxValidationException)
     }
 
-    def 'one event named by the shorthand on two transitions is advised to register the trigger once'() {
-        when: 'addEventTrigger(eventId) takes the event id as the trigger id, so the second clashes'
+    def 'one event declared in place on two transitions under one id is advised to register the trigger once'() {
+        when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addEventTrigger('paid') })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('paid') })
+            .transition('t1', 's1', 's2', { t -> t.eventTrigger('paid', 'paid') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('paid', 'paid') })
             .state('s2')
             .state('s3') })
 
@@ -101,14 +101,14 @@ class StateMachineImplTriggerKindSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message == "Trigger id 'paid' is declared on transition 't1' and on transition 't2'; ids are unique" +
             " across this state machine's triggers; to fire several transitions on one event, register the trigger" +
-            " once with eventTrigger(...) and attach it to each with addTrigger(id)"
+            " once with eventTrigger(...) and attach it to each with trigger(id)"
     }
 
     def 'two event triggers clashing on id but not on event get no such advice'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addEventTrigger('dup', 'A') })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('dup', 'B') })
+            .transition('t1', 's1', 's2', { t -> t.eventTrigger('dup', 'A') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', 'B') })
             .state('s2')
             .state('s3') })
 
@@ -120,8 +120,8 @@ class StateMachineImplTriggerKindSpec extends Specification {
     def 'a trigger id reused across two kinds is rejected at build'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addManualTrigger('dup') })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('dup', 'EVT') })
+            .transition('t1', 's1', 's2', { t -> t.manualTrigger('dup') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', 'EVT') })
             .state('s2')
             .state('s3') })
 
@@ -168,7 +168,7 @@ class StateMachineImplTriggerKindSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('gated', { et -> et
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('gated', { et -> et
                 .onEvent('EVT')
                 .filter({ payload -> false } as Predicate) }) })
             .state('s2') })
@@ -183,9 +183,9 @@ class StateMachineImplTriggerKindSpec extends Specification {
 
     private static StateMachine<Entity> mixedMachine() {
         return build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addManualTrigger('m') })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('e', 'EVT') })
-            .transition('t3', 's1', 's4', { t -> t.addDataTrigger('d', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
+            .transition('t1', 's1', 's2', { t -> t.manualTrigger('m') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('e', 'EVT') })
+            .transition('t3', 's1', 's4', { t -> t.dataTrigger('d', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2')
             .state('s3')
             .state('s4') })

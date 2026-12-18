@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> step-unknown-key.transflux.yml:7:5: step 's': unknown key 'fork'; expected one of id, context, class, onRejection, compensation, errorHandling, listeners
+# error: root.transflux.yml -> step-unknown-key.transflux.yml:7:5: step 's': unknown key 'fork'; expected one of id, context, class, onRejection, compensation, compensationRoutes, listeners
 # schema: /steps/0/fork
 apiVersion: transflux/v1
 steps:

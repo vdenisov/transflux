@@ -58,8 +58,8 @@ public final class WithoutSpring {
                  .state("s2")
                  .state("s3")
                  .transition("go", "s1", "s2", t -> t
-                     .addManualTrigger("go-now")
-                     .addEventTrigger("paid", e -> e.onEvent("PAID").filter(payload -> "ok".equals(payload)))
+                     .manualTrigger("go-now")
+                     .eventTrigger("paid", e -> e.onEvent("PAID").filter(payload -> "ok".equals(payload)))
                      .preCondition("open")
                      .preCondition("has-trail", item -> item.trail != null)
                      .choice("route", c -> c
@@ -67,10 +67,10 @@ public final class WithoutSpring {
                              .condition("always", (item, ctx) -> true)
                              .step("mark", (item, ctx, view) -> item.trail.add("marked")))))
                  .transition("finish", "s2", "s3", t -> t
-                     .addDataTrigger("when-marked", d -> d.condition("marked", item -> item.trail.contains("marked"))))
+                     .dataTrigger("when-marked", d -> d.condition("marked", item -> item.trail.contains("marked"))))
                  .build()) {
             Item fired = new Item();
-            outcomes.add("fire:" + sm.entity(fired).fire("go-now").isSuccess() + ":" + fired.state + ":" + fired.trail);
+            outcomes.add("fire:" + sm.entity(fired).fire("go-now").success() + ":" + fired.state + ":" + fired.trail);
             outcomes.add("data:" + sm.entity(fired).processDataChange().fired() + ":" + fired.state);
             Item paid = new Item();
             outcomes.add("event:" + sm.entity(paid).processEvent("PAID", "ok").fired() + ":" + paid.state);
@@ -84,9 +84,9 @@ public final class WithoutSpring {
         declare(outcomes, "branch condition", def -> def.state("a").state("b")
             .transition("t", "a", "b", t -> t.choice("c", c -> c.branch("b", b -> b.conditionExpression("true")))));
         declare(outcomes, "data trigger gate", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.addDataTrigger("d", d -> d.conditionExpression("true"))));
+            .transition("t", "a", "b", t -> t.dataTrigger("d", d -> d.conditionExpression("true"))));
         declare(outcomes, "event filter", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.addEventTrigger("e", e -> e.onEvent("E").filterExpression("true"))));
+            .transition("t", "a", "b", t -> t.eventTrigger("e", e -> e.onEvent("E").filterExpression("true"))));
         return outcomes;
     }
 

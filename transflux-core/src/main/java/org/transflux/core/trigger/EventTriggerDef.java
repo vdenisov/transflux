@@ -41,7 +41,7 @@ import java.util.function.Predicate;
  * fires on every published event of its id.
  *
  * <p>Event triggers are declared inside a transition's configurer through
- * {@code TransitionDef.addEventTrigger(id, configurer)}. The configurer grants temporary write
+ * {@code TransitionDef.eventTrigger(id, configurer)}. The configurer grants temporary write
  * access to this def; once it returns the def is inert and any further mutation throws
  * {@link TransfluxValidationException}. The event id is mandatory and its absence is reported when
  * the state machine is built.

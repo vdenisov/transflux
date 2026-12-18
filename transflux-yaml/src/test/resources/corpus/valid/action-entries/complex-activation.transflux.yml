@@ -119,7 +119,7 @@ operations:
 
     compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
 
-    errorHandling:
+    compensationRoutes:
       - exception: java.lang.IllegalStateException
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
 

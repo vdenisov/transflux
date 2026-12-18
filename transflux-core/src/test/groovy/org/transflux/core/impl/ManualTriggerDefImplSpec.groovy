@@ -52,7 +52,7 @@ class ManualTriggerDefImplSpec extends Specification {
 
     def 'explicit id registers the trigger under that id'() {
         when:
-        def sm = buildSm({ t -> t.addManualTrigger('manual-cancel') })
+        def sm = buildSm({ t -> t.manualTrigger('manual-cancel') })
 
         then:
         sm.getTriggers().size() == 1
@@ -68,7 +68,7 @@ class ManualTriggerDefImplSpec extends Specification {
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addManualTrigger('mt', { mt -> captured = mt })
+                t.manualTrigger('mt', { mt -> captured = mt })
             })
             .state('s2')
 
@@ -84,8 +84,8 @@ class ManualTriggerDefImplSpec extends Specification {
     def 'duplicate trigger ids are rejected at build time'() {
         when:
         buildSm({ t ->
-            t.addManualTrigger('dup')
-            t.addManualTrigger('dup')
+            t.manualTrigger('dup')
+            t.manualTrigger('dup')
         })
 
         then:
@@ -95,7 +95,7 @@ class ManualTriggerDefImplSpec extends Specification {
 
     def 'null configurer is rejected'() {
         when:
-        buildSm({ t -> t.addManualTrigger('mt', (Consumer<ManualTriggerDef<Entity, TestContext>>) null) })
+        buildSm({ t -> t.manualTrigger('mt', (Consumer<ManualTriggerDef<Entity, TestContext>>) null) })
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -107,7 +107,7 @@ class ManualTriggerDefImplSpec extends Specification {
         Class captured = null
 
         when:
-        buildSm({ t -> t.addManualTrigger('mt', { mt -> captured = mt.getContextType() }) })
+        buildSm({ t -> t.manualTrigger('mt', { mt -> captured = mt.getContextType() }) })
 
         then:
         captured == TestContext
@@ -122,7 +122,7 @@ class ManualTriggerDefImplSpec extends Specification {
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .addManualTrigger('mt', { mt -> captured = mt }) })
+                .manualTrigger('mt', { mt -> captured = mt }) })
             .state('s2')
         smd.build()
 
@@ -142,7 +142,7 @@ class ManualTriggerDefImplSpec extends Specification {
             .condition('registered', { e -> true } as Predicate)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
-                t.addManualTrigger('go', { mt -> mt
+                t.manualTrigger('go', { mt -> mt
                     .preCondition('registered')
                     .preConditionExpression('true')
                     .preCondition('inst', alwaysTrue)

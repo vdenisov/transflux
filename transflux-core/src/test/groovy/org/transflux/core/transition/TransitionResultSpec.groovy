@@ -18,6 +18,7 @@
 
 package org.transflux.core.transition
 
+import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 
 import java.time.Duration
@@ -25,153 +26,115 @@ import java.time.Instant
 
 class TransitionResultSpec extends Specification {
 
-    def "success factory should populate basic fields with empty step lists and now-now timestamps"() {
+    def "a successful result exposes its components"() {
         given:
         def entity = new Object()
-
-        when:
-        def result = TransitionResult.success(entity, "S", "T", "tx")
-
-        then:
-        result.success
-        !result.failure
-        result.entity.is(entity)
-        result.sourceStateId == "S"
-        result.targetStateId == "T"
-        result.transitionId == "tx"
-        result.error == null
-        result.executedPath == []
-        result.compensatedPath == []
-        result.startedAt != null
-        result.completedAt != null
-        result.duration == Duration.ZERO || result.duration.toNanos() >= 0
-    }
-
-    def "success factory with timestamps should expose duration"() {
-        given:
         def start = Instant.parse("2026-01-01T00:00:00Z")
         def end = Instant.parse("2026-01-01T00:00:05Z")
 
         when:
-        def result = TransitionResult.success("entity", "S", "T", "tx", start, end)
+        def result = new TransitionResult(true, entity, "S", "T", "tx", null,
+                [ActionPath.of("step-a"), ActionPath.of("step-b")], null, start, end)
 
         then:
-        result.startedAt == start
-        result.completedAt == end
-        result.duration == Duration.ofSeconds(5)
+        result.success()
+        !result.failure()
+        result.entity().is(entity)
+        result.sourceStateId() == "S"
+        result.targetStateId() == "T"
+        result.transitionId() == "tx"
+        result.error() == null
+        result.executedPath() == [ActionPath.of("step-a"), ActionPath.of("step-b")]
+        result.compensatedPath() == []
+        result.startedAt() == start
+        result.completedAt() == end
+        result.duration() == Duration.ofSeconds(5)
     }
 
-    def "success factory with executed step IDs should preserve order"() {
-        given:
-        def start = Instant.now()
-        def steps = [ActionPath.of("step-a"), ActionPath.of("step-b"), ActionPath.of("step-c")]
-
-        when:
-        def result = TransitionResult.success("entity", "S", "T", "tx", steps, start, start)
-
-        then:
-        result.executedPath == [ActionPath.of("step-a"), ActionPath.of("step-b"), ActionPath.of("step-c")]
-        result.compensatedPath == []
-    }
-
-    def "failure factory should capture the error"() {
+    def "a failed result carries its error and both paths"() {
         given:
         def error = new RuntimeException("kaboom")
 
         when:
-        def result = TransitionResult.failure("entity", "S", "T", "tx", error)
+        def result = new TransitionResult(false, "entity", "S", "T", "tx", error,
+                [ActionPath.of("s1")], [ActionPath.of("s1")], Instant.now(), Instant.now())
 
         then:
-        !result.success
-        result.failure
-        result.error.is(error)
-        result.executedPath == []
-        result.compensatedPath == []
+        !result.success()
+        result.failure()
+        result.error().is(error)
+        result.executedPath() == [ActionPath.of("s1")]
+        result.compensatedPath() == [ActionPath.of("s1")]
     }
 
-    def "failure factory with full metadata should preserve step lists"() {
-        given:
-        def error = new RuntimeException("kaboom")
-        def start = Instant.now()
-        def executed = [ActionPath.of("s1"), ActionPath.of("s2")]
-        def compensated = [ActionPath.of("c-s2"), ActionPath.of("c-s1")]
-
+    def "a result whose outcome and error disagree is refused: #outcome"() {
         when:
-        def result = TransitionResult.failure(
-                "entity", "S", "T", "tx", error, executed, compensated, start, start)
+        new TransitionResult(success, "entity", "S", "T", "tx", error, null, null, null, null)
 
         then:
-        result.executedPath == [ActionPath.of("s1"), ActionPath.of("s2")]
-        result.compensatedPath == [ActionPath.of("c-s2"), ActionPath.of("c-s1")]
-        result.error.is(error)
+        def e = thrown(TransfluxValidationException)
+        e.message == message
+
+        where:
+        outcome                  | success | error                  || message
+        'success with an error'  | true    | new RuntimeException() || 'A successful transition result carries no error'
+        'failure without one'    | false   | null                   || 'A failed transition result requires an error'
     }
 
-    def "executedPath should be unmodifiable"() {
+    def "both paths are copied and unmodifiable"() {
         given:
-        def result = TransitionResult.success("entity", "S", "T", "tx",
-                [ActionPath.of("s1")], Instant.now(), Instant.now())
+        def steps = [ActionPath.of("s1")] as ArrayList
+        def result = new TransitionResult(false, "entity", "S", "T", "tx", new RuntimeException(),
+                steps, steps, Instant.now(), Instant.now())
 
         when:
-        result.executedPath.add(ActionPath.of("intruder"))
+        steps.add(ActionPath.of("s2"))
+
+        then:
+        result.executedPath() == [ActionPath.of("s1")]
+        result.compensatedPath() == [ActionPath.of("s1")]
+
+        when:
+        result.executedPath().add(ActionPath.of("intruder"))
+
+        then:
+        thrown(UnsupportedOperationException)
+
+        when:
+        result.compensatedPath().add(ActionPath.of("intruder"))
 
         then:
         thrown(UnsupportedOperationException)
     }
 
-    def "compensatedPath should be unmodifiable"() {
-        given:
-        def result = TransitionResult.failure(
-                "entity", "S", "T", "tx", new RuntimeException(),
-                [], [ActionPath.of("c1")], Instant.now(), Instant.now())
-
-        when:
-        result.compensatedPath.add(ActionPath.of("intruder"))
-
-        then:
-        thrown(UnsupportedOperationException)
+    def "duration is null when either timestamp is missing"() {
+        expect:
+        new TransitionResult(true, "entity", "S", "T", "tx", null, null, null, null, null).duration() == null
     }
 
-    def "factories should defensively copy step list inputs"() {
-        given:
-        def steps = [ActionPath.of("s1"), ActionPath.of("s2")] as ArrayList
-        def result = TransitionResult.success("entity", "S", "T", "tx",
-                steps, Instant.now(), Instant.now())
-
+    def "toString of a successful result mentions the key fields"() {
         when:
-        steps.add(ActionPath.of("s3"))
+        def s = success().toString()
 
         then:
-        result.executedPath == [ActionPath.of("s1"), ActionPath.of("s2")]
-    }
-
-    def "duration should be null when either timestamp is missing"() {
-        when:
-        def result = TransitionResult.success("entity", "S", "T", "tx", null, null)
-
-        then:
-        result.duration == null
-    }
-
-    def "toString of successful result should mention key fields"() {
-        when:
-        def result = TransitionResult.success("entity", "S", "T", "tx")
-
-        then:
-        def s = result.toString()
         s.contains("success=true")
         s.contains("tx")
         s.contains("S -> T")
     }
 
-    def "toString of failed result names the error type, never its message"() {
+    def "toString of a failed result names the error type, never its message"() {
         when:
-        def result = TransitionResult.failure("entity", "S", "T", "tx",
-                new RuntimeException("boom"))
+        def s = new TransitionResult(false, "entity", "S", "T", "tx", new RuntimeException("boom"),
+                null, null, Instant.now(), Instant.now()).toString()
 
         then:
-        def s = result.toString()
         s.contains("success=false")
         s.contains(RuntimeException.name)
         !s.contains("boom")
+    }
+
+    private static TransitionResult<String> success() {
+        def now = Instant.now()
+        new TransitionResult(true, "entity", "S", "T", "tx", null, null, null, now, now)
     }
 }

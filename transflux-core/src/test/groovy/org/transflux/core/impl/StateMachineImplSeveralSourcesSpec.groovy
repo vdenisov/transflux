@@ -81,8 +81,8 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .state('draft')
             .state('cancelled')
             .transition('cancel', ['active', 'suspended'], 'cancelled', TestContext, { t -> t
-                .addManualTrigger('cancel-now')
-                .addEventTrigger('on-cancel', 'CANCELLED') }) })
+                .manualTrigger('cancel-now')
+                .eventTrigger('on-cancel', 'CANCELLED') }) })
 
         expect:
         sm.entity(new Entity('active')).fire('cancel-now', new TestContext('x')).success
@@ -102,7 +102,7 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .transition('cancel', ['active', 'suspended'], 'cancelled', {}) })
 
         when:
-        sm.entity(new Entity('draft')).transitionTo('cancelled', 'cancel')
+        sm.entity(new Entity('draft')).execute('cancel')
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -134,8 +134,8 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .state('active')
             .state('suspended')
             .state('cancelled')
-            .transition('cancel-any', ['active', 'suspended'], 'cancelled', { t -> t.addTrigger('cancel') })
-            .transition('cancel-suspended', 'suspended', 'active', { t -> t.addTrigger('cancel') }) })
+            .transition('cancel-any', ['active', 'suspended'], 'cancelled', { t -> t.trigger('cancel') })
+            .transition('cancel-suspended', 'suspended', 'active', { t -> t.trigger('cancel') }) })
 
         then:
         def e = thrown(TransfluxValidationException)

@@ -53,7 +53,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'processEvent fires the trigger whose event id matches'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid-trigger', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', 'PAYMENT') })
             .state('s2') })
         def entity = new Entity('s1')
 
@@ -70,7 +70,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'processEvent with no matching event id fires nothing'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid-trigger', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', 'PAYMENT') })
             .state('s2') })
         def entity = new Entity('s1')
 
@@ -87,7 +87,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'a filter that rejects the payload skips the trigger'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('paid', { et -> et
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
                 .onEvent('PAYMENT')
                 .filter({ ev, e -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
             .state('s2') })
@@ -100,7 +100,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'an expression filter binds the entity as root, the payload as #event, and the context as #context'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addEventTrigger('paid', { et -> et
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et -> et
                 .onEvent('PAYMENT')
                 .filterExpression("state == 's1' && #event.kind == 'paid' && #context.tag == 'ok'") }) })
             .state('s2') })
@@ -114,9 +114,9 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'among triggers on different transitions, the first declared whose filter passes fires'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.addEventTrigger('first', { et -> et
+            .transition('t1', 's1', 's2', { t -> t.eventTrigger('first', { et -> et
                 .onEvent('GO').filter({ ev, e -> false } as BiPredicate) }) })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('second', { et -> et
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('second', { et -> et
                 .onEvent('GO') }) })
             .state('s2')
             .state('s3') })
@@ -136,8 +136,8 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t1', 's1', 's2', { t -> t
                 .preCondition('blocked', { e -> false } as Predicate)
-                .addEventTrigger('first', 'GO') })
-            .transition('t2', 's1', 's3', { t -> t.addEventTrigger('second', 'GO') })
+                .eventTrigger('first', 'GO') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('second', 'GO') })
             .state('s2')
             .state('s3') })
         def entity = new Entity('s1')
@@ -148,7 +148,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         then:
         result.fired()
         result.firedTriggerId() == 'first'
-        result.result().get().isFailure()
+        result.result().get().failure()
         entity.state == 's1'
     }
 
@@ -158,7 +158,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
                 .step('op', { e, c, tr -> seen.add(c) } as Action)
-                .addEventTrigger('go', 'GO') })
+                .eventTrigger('go', 'GO') })
             .state('s2') })
         def ctx = new TestContext('the-context')
 
@@ -174,7 +174,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addEventTrigger('go', 'GO') })
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', 'GO') })
             .state('s2') })
 
         when:
@@ -189,8 +189,8 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('typed', 's1', 's2', TestContext, { t -> t.addEventTrigger('first', 'GO') })
-            .transition('untyped', 's1', 's3', { t -> t.addEventTrigger('second', 'GO') })
+            .transition('typed', 's1', 's2', TestContext, { t -> t.eventTrigger('first', 'GO') })
+            .transition('untyped', 's1', 's3', { t -> t.eventTrigger('second', 'GO') })
             .state('s2')
             .state('s3') })
 
@@ -210,7 +210,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def filterCalls = []
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addEventTrigger('go', { et -> et
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { et -> et
                 .onEvent('GO')
                 .filter({ payload, e -> filterCalls << payload; true } as BiPredicate) }) })
             .state('s2') })
@@ -229,7 +229,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'a targeted fire() still rejects the context the dispatch scan would skip: #context'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.addManualTrigger('go') })
+            .transition('t', 's1', 's2', TestContext, { t -> t.manualTrigger('go') })
             .state('s2') })
 
         when:
@@ -247,7 +247,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def boom = new IllegalStateException('payload was not a PaymentEvent')
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('go', { et -> et
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('go', { et -> et
                 .onEvent('GO')
                 .filter({ payload -> throw boom } as Predicate) }) })
             .state('s2') })
@@ -266,7 +266,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'a blank event id is rejected'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.addEventTrigger('go', 'GO') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('go', 'GO') })
             .state('s2') })
 
         when:
