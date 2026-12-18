@@ -575,7 +575,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 11 | S1: `ActionKind.CHOICE`, vocabulary, untyped `operation` / `choice` | S | - | done |
 | 13 | G2: transitions leaving several states | M | - | done |
 | 14 | C2: global-listener disables removed; listener defs reduced to `using` + `withAsync` | M | 4 | done |
-| 15 | C4 (2.7): routes without guards, the failure passed to `Compensation`, a shadowed route refused at build | M | - | ready |
+| 15 | C4 (2.7): routes without guards, the failure passed to `Compensation`, a shadowed route refused at build | M | - | done |
 | 17 | G7: bean resolver hook | S | 2 | ready |
 | 18 | P3 (4.2): `include(...)` on `StateMachineDef` | S | - | ready |
 | 19 | S2 (4.4): bare trigger verbs on a transition, `execute(transitionId)`, `TransitionResult` as a record, `compensationRoutes:` | M | 15 | ready |

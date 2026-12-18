@@ -21,14 +21,12 @@ package org.transflux.yaml;
 import org.transflux.core.action.ActionDef;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.Compensation;
-import org.transflux.core.action.CompensationRouteDef;
 import org.transflux.yaml.ListenerEntries.Category;
 import org.transflux.yaml.ListenerEntries.Hook;
 import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * The keys every action declaration accepts around its own content, whatever its form: metadata,
@@ -39,13 +37,11 @@ final class ActionKeys {
     private final Classes classes;
     private final Class<?> entityType;
     private final ListenerEntries listeners;
-    private final Expressions expressions;
 
-    ActionKeys(Classes classes, Class<?> entityType, ListenerEntries listeners, Expressions expressions) {
+    ActionKeys(Classes classes, Class<?> entityType, ListenerEntries listeners) {
         this.classes = classes;
         this.entityType = entityType;
         this.listeners = listeners;
-        this.expressions = expressions;
     }
 
     /**
@@ -85,28 +81,12 @@ final class ActionKeys {
 
     private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object> def, Class<?> context) {
         NodeMap entry = NodeMap.of(owner.document(), node, owner.declarationPath(), "an errorHandling entry");
-        route(entry, position, def, classes.requiredClass(entry, "exception", Throwable.class)
-            .asSubclass(Throwable.class), context);
-    }
-
-    private <X extends Throwable> void route(NodeMap entry, int position, ActionDef<Object, Object> def,
-                                             Class<X> exception, Class<?> context) {
-        // Two routes may name one exception, told apart by their guards; the position is what is unique.
+        Class<? extends Throwable> exception =
+            classes.requiredClass(entry, "exception", Throwable.class).asSubclass(Throwable.class);
+        // The position names the route, since a second route on one exception is what the def call refuses.
         NodeMap route = entry.within("route " + position + " (" + exception.getName() + ")");
-        CompensationRouteDef<Object, Object, X, ?> opened =
-            route.at(route.requiredNode("exception"), () -> def.forException(exception));
-
-        NodeMap guard = route.optionalMap("guard", "guard");
-        if (guard != null) {
-            Predicate<X> predicate = TypeArguments.overObjects(guard.exactlyOneOf("class", "expression").equals("class")
-                ? classes.instantiate(guard, "class", Predicate.class, Expected.exactly(exception))
-                : expressions.guard(guard));
-            guard.rejectUnknownKeys();
-            guard.at(route.requiredNode("guard"), () -> opened.matching(predicate));
-        }
-
         Compensation<Object, Object> compensation = compensation(route, context);
-        route.at(route.requiredNode("compensation"), () -> opened.withCompensation(compensation));
+        route.at(route.requiredNode("exception"), () -> def.forException(exception, compensation));
         route.rejectUnknownKeys();
     }
 

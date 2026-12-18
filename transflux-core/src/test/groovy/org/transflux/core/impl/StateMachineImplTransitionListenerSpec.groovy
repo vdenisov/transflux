@@ -476,7 +476,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
 
             @Override
             Compensation<Entity, Object> getCompensation(Entity entity, Object context) {
-                return { e, ctx -> rolledBack << 'undone' } as Compensation
+                return { e, ctx, f -> rolledBack << 'undone' } as Compensation
             }
         }
     }

@@ -102,7 +102,7 @@ final class CompensationDrain {
             // actually rolled back rather than what was merely eligible to.
             compensatedPath.add(bc.path());
             try {
-                selected.compensate(entity, bc.context());
+                selected.compensate(entity, bc.context(), failure);
                 // A handler that fails must not cost the entries beneath it their rollback, so
                 // anything short of a fatal Error is a warning and the drain goes on.
             } catch (Exception | Error ce) {

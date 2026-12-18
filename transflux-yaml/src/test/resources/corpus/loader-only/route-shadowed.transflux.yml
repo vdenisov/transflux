@@ -1,0 +1,10 @@
+# error: root.transflux.yml -> route-shadowed.transflux.yml:9:20: step 's' > route 2 (java.lang.IllegalStateException): Compensation route on step 's' for java.lang.IllegalStateException can never match: the route for java.lang.RuntimeException declared before it answers first
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    errorHandling:
+      - exception: java.lang.RuntimeException
+        compensation: org.transflux.yaml.LoaderFixtures$Undo
+      - exception: java.lang.IllegalStateException
+        compensation: org.transflux.yaml.LoaderFixtures$RouteUndo

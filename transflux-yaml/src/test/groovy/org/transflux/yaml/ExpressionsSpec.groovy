@@ -154,27 +154,6 @@ class ExpressionsSpec extends Specification {
         !e.message.contains('SECRET-VALUE')
     }
 
-    def 'a guard judges the failure it is handed'() {
-        given:
-        def guard = EXPRESSIONS.guard(map("expression: \"message == 'boom'\"\n"))
-
-        expect:
-        guard.test(new IllegalStateException('boom'))
-        !guard.test(new IllegalStateException('other'))
-    }
-
-    def 'a guard that does not yield a boolean throws'() {
-        given:
-        def guard = EXPRESSIONS.guard(map("expression: 'message'\n"))
-
-        when:
-        guard.test(new IllegalStateException('boom'))
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Guard expression 'message' must evaluate to boolean but returned java.lang.String"
-    }
-
     def 'refuses #what at its line'() {
         when:
         read(map(text))
@@ -189,7 +168,6 @@ class ExpressionsSpec extends Specification {
         'a malformed target'     | "mapTo: 'a'\nmapFrom:\n  'a +': 'b'\n"         | { EXPRESSIONS.mapper(it) }          || "doc.yml:3:3: mapFrom: Invalid SpEL expression 'a +': "
         'a malformed value'      | "mapTo: 'a'\nmapFrom:\n  a: 'b +'\n"           | { EXPRESSIONS.mapper(it) }          || "doc.yml:3:6: mapFrom: Invalid SpEL expression 'b +': "
         'a mapFrom not a map'    | "mapTo: 'a'\nmapFrom: [a]\n"                   | { EXPRESSIONS.mapper(it) }          || "doc.yml:2:10: 'mapFrom' must be a mapping"
-        'a malformed guard'      | "expression: 'a +'\n"                          | { EXPRESSIONS.guard(it) }           || "doc.yml:1:13: Invalid SpEL expression 'a +': "
     }
 
     private static NodeMap map(String text) {

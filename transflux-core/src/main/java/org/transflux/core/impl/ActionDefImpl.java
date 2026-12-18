@@ -24,7 +24,6 @@ import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.Compensation;
-import org.transflux.core.action.CompensationRouteDef;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
 import java.util.ArrayList;
@@ -242,9 +241,9 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     }
 
     @Override
-    public <X extends Throwable> CompensationRouteDef<T, C, X, SELF> forException(
-            Class<X> exceptionType) {
-        return compensation.forException(exceptionType);
+    public SELF forException(Class<? extends Throwable> exceptionType,
+                             Compensation<? super T, C> routed) {
+        return compensation.forException(exceptionType, routed);
     }
 
     /**

@@ -68,7 +68,8 @@ public interface ActionDef<T, C> {
      * precedence: a def that declares it here suppresses {@code getCompensation}, which is then not
      * consulted at all, since this answers every failure anyway.
      *
-     * <p>Where {@link #forException(Class)} routes are also declared, this is the <em>fallback</em>:
+     * <p>Where {@link #forException(Class, Compensation)} routes are also declared, this is the
+     * <em>fallback</em>:
      * the routes are tried first, in declaration order, and this runs only when none of them answers
      * for the failure. Its position on the chain does not matter, which is what the {@code with}
      * prefix promises everywhere else in this DSL - it sets a property rather than registering an
@@ -81,8 +82,8 @@ public interface ActionDef<T, C> {
      * members first - and it runs even when the first member fails immediately, before the container
      * itself did anything of its own.
      *
-     * <p>At rollback the compensation receives the entity and the context the action ran against -
-     * the mapped child context where the call site maps.
+     * <p>At rollback the compensation receives the entity, the context the action ran against -
+     * the mapped child context where the call site maps - and the failure being rolled back.
      *
      * <p>Calling this a second time replaces the prior declaration and logs a warning.
      *
@@ -91,7 +92,8 @@ public interface ActionDef<T, C> {
      * @return this def for chaining
      *
      * @throws org.transflux.core.exception.TransfluxValidationException if {@code compensation} is
-     *         {@code null}, or if the configurer has already returned
+     *         {@code null}, a route for {@code Throwable} - which leaves it nothing to answer - is
+     *         declared, or if the configurer has already returned
      */
     ActionDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
@@ -124,21 +126,20 @@ public interface ActionDef<T, C> {
     ActionDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
 
     /**
-     * Opens a compensation route: a rollback that applies to one kind of failure rather than to
-     * every one. The returned {@link CompensationRouteDef} takes an optional guard and the
-     * compensation itself, and hands this def back so the chain continues.
+     * Declares a compensation route: a rollback that applies to one kind of failure rather than to
+     * every one.
      *
      * <pre>{@code
      * .withCompensation(new RefundCompensation())
-     * .forException(GatewayTimeoutException.class)
-     *     .withCompensation(new ReconcileLaterCompensation())
+     * .forException(GatewayTimeoutException.class, new ReconcileLaterCompensation())
      * }</pre>
      *
-     * <p>Routes are tried in the order they are declared and the first whose exception type
-     * <em>and</em> guard both hold wins - the same "first match" rule a choice's
-     * branches obey, and the same one a Java {@code catch} chain obeys. A route matches subclasses
-     * of its declared type, so an unguarded route on a broad type shadows every narrower route
-     * declared after it; the build warns when it can prove that.
+     * <p>Routes are tried in the order they are declared and the first whose exception type matches
+     * wins - the same "first match" rule a Java {@code catch} chain obeys. A route matches
+     * subclasses of its declared type, so a route declared after one for the same type or a
+     * supertype could never match, and is rejected; so is a route for {@code Throwable} beside a
+     * fallback, which it leaves nothing to answer. A compensation that has to tell failures of one
+     * type apart receives the failure and branches on it.
      *
      * <p>Only one compensation ever runs for one action. The rollback is the first of these that
      * answers for the failure: a matching route, then the fallback declared by
@@ -162,16 +163,17 @@ public interface ActionDef<T, C> {
      *
      * @param exceptionType the failure type this route answers for; never {@code null}, and not a
      *                      {@code VirtualMachineError}
-     * @param <X> the failure type, threaded into the route's guard
+     * @param compensation the compensation this route runs; never {@code null}
      *
-     * @return the new route, to be closed with {@code withCompensation(...)}
+     * @return this def for chaining
      *
-     * @throws org.transflux.core.exception.TransfluxValidationException if {@code exceptionType} is
-     *         {@code null} or a {@code VirtualMachineError}, or if the configurer has already
-     *         returned
+     * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
+     *         {@code null}, {@code exceptionType} is a {@code VirtualMachineError}, a route for it
+     *         or a supertype is already declared, it is {@code Throwable} and a fallback is
+     *         declared, or if the configurer has already returned
      */
-    <X extends Throwable> CompensationRouteDef<T, C, X, ? extends ActionDef<T, C>> forException(
-        Class<X> exceptionType);
+    ActionDef<T, C> forException(Class<? extends Throwable> exceptionType,
+                                 Compensation<? super T, C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.

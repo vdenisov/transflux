@@ -113,7 +113,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
             account.priority = -1
             outcomes << describe(sm.entity(account).processDataChange())
 
-            // A guarded route, the fallback its guard leaves to, and a second route.
+            // A route, the fallback no route answers for, and a second route.
             ['boom', 'other', 'arg'].each { failure ->
                 Account failing = new Account(1, failure)
                 failing.state = 'active'

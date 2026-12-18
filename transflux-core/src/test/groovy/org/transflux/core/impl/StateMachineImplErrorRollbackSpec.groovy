@@ -59,7 +59,7 @@ class StateMachineImplErrorRollbackSpec extends Specification {
             .onAnyActionError("g-action-error", { e, c, x -> log << ("action-error:" + x.actionId()) } as ActionListener)
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> log << "release" } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> log << "release" } as Compensation) } as Consumer)
             .step("assert", failingWith(new AssertionError("boom")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t.run("reserve").run("assert") })
@@ -95,7 +95,7 @@ class StateMachineImplErrorRollbackSpec extends Specification {
             .onAnyActionError("g-action-error", { e, c, x -> log << "action-error" } as ActionListener)
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> log << "release" } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> log << "release" } as Compensation) } as Consumer)
             .step("die", failingWith(new InternalError("synthetic")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t.run("reserve").run("die") })
@@ -115,9 +115,8 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         def sm = build({ d -> d
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> log << "fallback" } as Compensation)
-                .forException(AssertionError)
-                    .withCompensation({ e, c -> log << "routed" } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> log << "fallback" } as Compensation)
+                .forException(AssertionError, { e, c, f -> log << "routed" } as Compensation) } as Consumer)
             .step("assert", failingWith(new AssertionError("boom")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t.run("reserve").run("assert") })
@@ -136,8 +135,7 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         build({ d -> d
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .forException(OutOfMemoryError)
-                    .withCompensation({ e, c -> } as Compensation) } as Consumer) })
+                .forException(OutOfMemoryError, { e, c, f -> } as Compensation) } as Consumer) })
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -153,7 +151,7 @@ class StateMachineImplErrorRollbackSpec extends Specification {
             .onAnyTransitionError("g-error", { e, c, x -> log << "error" } as TransitionListener)
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> log << "release" } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> log << "release" } as Compensation) } as Consumer)
             .state("s1")
             .transition("t", "s1", "s2", { t -> t.run("reserve") })
             .state("s2") })
@@ -174,10 +172,10 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         def sm = build({ d -> d
             .step("first", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> log << "undo-first" } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> log << "undo-first" } as Compensation) } as Consumer)
             .step("second", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> throw new AssertionError("undo failed") } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> throw new AssertionError("undo failed") } as Compensation) } as Consumer)
             .step("fail", failingWith(new IllegalStateException("boom")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t.run("first").run("second").run("fail") })
@@ -190,29 +188,6 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         result.error instanceof IllegalStateException
         result.compensatedPath*.toString() == ["second", "first"]
         log == ["undo-first"]
-    }
-
-    def "an Error from a route guard is a non-match, like an exception"() {
-        given:
-        def log = []
-        def sm = build({ d -> d
-            .step("reserve", { StepDef s -> s
-                .using(noop())
-                .withCompensation({ e, c -> log << "fallback" } as Compensation)
-                .forException(IllegalStateException)
-                    .matching({ throw new AssertionError("guard") })
-                    .withCompensation({ e, c -> log << "routed" } as Compensation) } as Consumer)
-            .step("fail", failingWith(new IllegalStateException("boom")))
-            .state("s1")
-            .transition("t", "s1", "s2", { t -> t.run("reserve").run("fail") })
-            .state("s2") })
-
-        when:
-        def result = sm.entity(new Entity("s1")).transitionTo("s2")
-
-        then:
-        result.error instanceof IllegalStateException
-        log == ["fallback"]
     }
 
     def "an Error on a forked branch rolls that branch back"() {
@@ -229,7 +204,7 @@ class StateMachineImplErrorRollbackSpec extends Specification {
             .withAsyncPool(1, 4, quiet)
             .step("reserve", { StepDef s -> s
                 .using(noop())
-                .withCompensation({ e, c -> released.countDown() } as Compensation) } as Consumer)
+                .withCompensation({ e, c, f -> released.countDown() } as Compensation) } as Consumer)
             .step("assert", failingWith(new AssertionError("boom")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t

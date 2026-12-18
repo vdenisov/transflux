@@ -36,7 +36,7 @@ class ConfigurableDefImplSpec extends Specification {
     static final Action<Object, Object> NOOP_OP = { e, c, t -> } as Action
     static final ContextMapper<Object, Object> IDENTITY = { p -> p } as ContextMapper
     static final Action<Object, Object> NOOP_STEP = { e, c, t -> } as Action
-    static final Compensation<Object, Object> NOOP_COMP = { e, c -> } as Compensation
+    static final Compensation<Object, Object> NOOP_COMP = { e, c, f -> } as Compensation
 
     def 'requireConfigurerActive should throw before beginConfigurer'() {
         given:
@@ -151,15 +151,15 @@ class ConfigurableDefImplSpec extends Specification {
         'composite operation' | 'step(ctx)'          | { new OperationDefImpl<Object, Object>('op1') } | { it.step('s', Object, NOOP_OP) }         | "operation 'op1'"
         'composite operation' | 'operation(ctx,map)' | { new OperationDefImpl<Object, Object>('op1') } | { it.operation('o', Object, IDENTITY, {}) } | "operation 'op1'"
         'composite operation' | 'withCompensation'   | { new OperationDefImpl<Object, Object>('op1') } | { it.withCompensation(NOOP_COMP) }        | "operation 'op1'"
-        'composite operation' | 'forException'       | { new OperationDefImpl<Object, Object>('op1') } | { it.forException(RuntimeException) }     | "operation 'op1'"
+        'composite operation' | 'forException'       | { new OperationDefImpl<Object, Object>('op1') } | { it.forException(RuntimeException, NOOP_COMP) } | "operation 'op1'"
         'step'                | 'using'              | { new StepDefImpl<Object, Object>('op1') }    | { it.using(NOOP_OP) }                     | "step 'op1'"
         'step'                | 'withCompensation'   | { new StepDefImpl<Object, Object>('op1') }    | { it.withCompensation(NOOP_COMP) }        | "step 'op1'"
-        'step'                | 'forException'       | { new StepDefImpl<Object, Object>('op1') }    | { it.forException(RuntimeException) }     | "step 'op1'"
+        'step'                | 'forException'       | { new StepDefImpl<Object, Object>('op1') }    | { it.forException(RuntimeException, NOOP_COMP) } | "step 'op1'"
         'choice'    | 'branch'             | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.branch('b', {}) }                    | "choice 'c1'"
         'choice'    | 'defaultBranch'      | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.defaultBranch({}) }                  | "choice 'c1'"
         'choice'    | 'onNoMatch'          | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.onNoMatch(NoMatchBehavior.SILENT) }  | "choice 'c1'"
         'choice'    | 'withCompensation'   | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.withCompensation(NOOP_COMP) }        | "choice 'c1'"
-        'choice'    | 'forException'       | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.forException(RuntimeException) }     | "choice 'c1'"
+        'choice'    | 'forException'       | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.forException(RuntimeException, NOOP_COMP) } | "choice 'c1'"
         'branch'              | 'condition'          | { new BranchDefImpl<Object, Object>('b1') }              | { it.condition('cnd') }                   | "branch 'b1'"
         'branch'              | 'step'               | { new BranchDefImpl<Object, Object>('b1') }              | { it.run('s') }                          | "branch 'b1'"
         'default branch'      | 'step'               | { new DefaultBranchDefImpl<Object, Object>() }           | { it.run('s') }                          | 'default branch'

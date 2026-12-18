@@ -293,13 +293,13 @@ Manages error recovery and rollback operations.
 - **Exception-specific routing** — an action may declare a different rollback for each kind of failure it expects, and the framework selects among them once the failure is known.
 - The compensation is captured **before** the action runs and pushed onto the rollback stack at that point, so an action that throws partway through producing side effects still has its rollback registered (§2.4 step 5). What is pushed is the action's whole routing table, since which entry of it applies depends on a failure that has not happened yet.
 
-There are three authoring channels. An imperative action can return its compensation dynamically from `getCompensation(entity, context)`, which sees the same entity and context references `execute` will run against. Any action's *definition* can declare one statically through `withCompensation(...)` — the only channel open to a declarative container, which has no Java object to hang the dynamic hook on. And any action's definition can declare **routes** through `forException(...)`, each answering for one kind of failure, optionally narrowed by a guard over the failure itself.
+There are three authoring channels. An imperative action can return its compensation dynamically from `getCompensation(entity, context)`, which sees the same entity and context references `execute` will run against. Any action's *definition* can declare one statically through `withCompensation(...)` — the only channel open to a declarative container, which has no Java object to hang the dynamic hook on. And any action's definition can declare **routes** through `forException(type, compensation)`, each answering for one kind of failure. Every compensation receives the failure being rolled back beside the entity and the context - the one that ended the transition, or the forked branch - so one that has to tell failures of a type apart branches on it.
 
 **Exactly one compensation runs for one action**, and it is the first of those three that answers for the failure at hand: a matching route, then the declared fallback, then the dynamic hook. Two consequences follow from that order. A declared fallback suppresses the dynamic hook entirely, because it answers every failure anyway and consulting both would put the same qualified path on `compensatedPath` twice; routes alone do *not* suppress it, because a route that misses has said nothing about this failure and does not get to veto on the action's behalf. And when nothing answers at all, the action is simply not rolled back and does not appear on `compensatedPath` — that list reports what actually ran, not what was eligible to.
 
-**Routing rules.** A route answers when the failure is an instance of its declared exception type (subclasses included) and its guard, where it declared one, accepts. Routes are tried in declaration order and the first match wins — the rule a choice's branches follow (§3.4.3), and the one a Java `catch` chain follows. An unguarded route on a broad type therefore shadows every narrower route declared after it, and the build warns about the shadowed one where it can prove the shadowing; where the earlier route carries a guard it cannot prove anything, since that guard may reject exactly the cases the later route wants, so only the provable case is reported. A warning and not an error: the shape is legal, and an author who wants it that way is not doing anything the framework has to forbid. The guard is consulted only once the type has matched, so it receives the failure already narrowed to that type, and a guard that throws counts as a non-match rather than as a second failure — the drain is already unwinding one, and letting another escape would lose it. Note that the failure a route is matched against is **the one that ended the transition**: the same throwable for every entry on the rollback stack, not necessarily one this action threw, since most of what unwinds never threw anything at all.
+**Routing rules.** A route answers when the failure is an instance of its declared exception type, subclasses included. Routes are tried in declaration order and the first match wins — the rule a Java `catch` chain follows. A route declared after one for the same type or a supertype could therefore never match, and declaring it is refused, as javac refuses the unreachable `catch`; so is a fallback beside a route for `Throwable`, which leaves it nothing to answer. Note that the failure a route is matched against is **the one that ended the transition**: the same throwable for every entry on the rollback stack, not necessarily one this action threw, since most of what unwinds never threw anything at all.
 
-**A `java.lang.Error` rolls back too, and is then rethrown.** An `AssertionError` or a `LinkageError` is raised on a perfectly healthy JVM, and leaving the side effects of completed actions in place because of one is a worse outcome than running their compensations. So an `Error` drains the stack and notifies the error hooks exactly as an exception does — routes match it like any other failure — but it is never converted into a `TransitionResult`: once the rollback is done it propagates to the caller. One case is exempt. A `VirtualMachineError` (out of memory, an internal error) propagates at once with no rollback and no notification, because driving rollback handlers through network calls on a JVM that can no longer be trusted is more dangerous than abandoning them; a route declared for one is rejected at definition time, since it could never match. The same rule holds on a forked branch, where the rethrown `Error` ends the worker thread as it always did. Wherever the framework *contains* a failure rather than acting on it — a listener, a compensation that throws mid-drain, a route guard — an `Error` is contained exactly as an exception is, with the same warning: an observer's `AssertionError` fails nothing, and one thrown by a compensation does not cost the entries beneath it their rollback. Only a `VirtualMachineError` escapes those seams.
+**A `java.lang.Error` rolls back too, and is then rethrown.** An `AssertionError` or a `LinkageError` is raised on a perfectly healthy JVM, and leaving the side effects of completed actions in place because of one is a worse outcome than running their compensations. So an `Error` drains the stack and notifies the error hooks exactly as an exception does — routes match it like any other failure — but it is never converted into a `TransitionResult`: once the rollback is done it propagates to the caller. One case is exempt. A `VirtualMachineError` (out of memory, an internal error) propagates at once with no rollback and no notification, because driving rollback handlers through network calls on a JVM that can no longer be trusted is more dangerous than abandoning them; a route declared for one is rejected at definition time, since it could never match. The same rule holds on a forked branch, where the rethrown `Error` ends the worker thread as it always did. Wherever the framework *contains* a failure rather than acting on it — a listener, a compensation that throws mid-drain — an `Error` is contained exactly as an exception is, with the same warning: an observer's `AssertionError` fails nothing, and one thrown by a compensation does not cost the entries beneath it their rollback. Only a `VirtualMachineError` escapes those seams.
 
 At rollback each compensation receives **the context its action ran against** — the mapped child context where the call site mapped one (§4.5.2), not the enclosing transition's. That is what makes the compensation's contract, "the same references `execute` saw", hold at a mapped call site.
 
@@ -373,7 +373,7 @@ A transition that fails at any point from step 5 onwards notifies registered `on
 
 - **Exception Propagation** — controlled exception handling with compensation triggers.
 - **Compensation Stack** — LIFO execution of registered compensation actions.
-- **Exception routing** — each entry on the stack picks its rollback from the failure that ended the transition: the first route whose exception type and guard both hold, otherwise the action's unconditional compensation (§2.2.11). An entry that has nothing to answer with is skipped and stays off `compensatedPath`.
+- **Exception routing** — each entry on the stack picks its rollback from the failure that ended the transition: the first route whose exception type matches, otherwise the action's unconditional compensation (§2.2.11). An entry that has nothing to answer with is skipped and stays off `compensatedPath`.
 - **Validation vs. runtime errors** — `TransfluxValidationException` is thrown for definition/lookup errors; all other failure modes (failed conditions, failed actions, post-condition violations, unhandled exceptions inside an action body) are reported through `TransitionResult` after compensation has run. Two things are thrown instead: `TransfluxReentrancyException` (§2.1.3), raised before the execution starts, and a `java.lang.Error`, rethrown after the rollback (§2.2.11).
 
 **A transition has no failure target; the host fires the follow-up.** A failed transition leaves the entity in its source state, with the failure on `TransitionResult.getError()`. Moving the entity on - to a `payment-failed` state, say - is a second transition, declared like any other and fired by the host once it has read the error:
@@ -696,7 +696,7 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 
 A reference that reaches for an inline declaration from outside is an error that says so — *declared inline on transition 't'; register it under `listeners:` to share it* — rather than an unknown id. What is shared is registered.
 
-**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, and a route's `exception:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver, a filter or a guard; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
+**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, and a route's `exception:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
 - Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and listeners have one each; actions, conditions and mappers share one.
@@ -1153,17 +1153,13 @@ operations:
 
     errorHandling:
       - exception: com.example.exceptions.RecoverableException
-        guard:
-          class: com.example.predicates.RecoverableErrorPredicate
         compensation: com.example.compensations.RecoverableCompensation
 
       - exception: com.example.exceptions.GatewayException
-        guard:
-          expression: "statusCode == 503"
         compensation: com.example.compensations.ReconcileLaterCompensation
 ```
 
-> **Error handling is the routing table of §2.2.11.** Each `errorHandling:` entry is one route: `exception:` is the failure type it answers for, the optional `guard:` narrows it, and `compensation:` is what it runs. Entries are tried in declaration order and the first match wins, so the list is ordered the way a Java `catch` chain is. A `guard:` is not a condition (§3.6.1): it judges the *failure*, never the entity or the context, so it has no id and no reference form. Its class implements `Predicate` over the declared exception type; its expression is evaluated with the failure as root (§3.9). The unconditional fallback is the owner's own `compensation:` key, exactly as in the Java DSL — there is deliberately no separate "for every exception" entry spelling, since an entry on `java.lang.Exception` and the `compensation:` key would then be two ways to say the same thing with an ordering question between them. The block is accepted on any action, not only on an operation.
+> **Error handling is the routing table of §2.2.11.** Each `errorHandling:` entry is one route: `exception:` is the failure type it answers for, and `compensation:` is what it runs. Entries are tried in declaration order and the first match wins, so the list is ordered the way a Java `catch` chain is, and an entry behind one for the same type or a supertype is refused. The unconditional fallback is the owner's own `compensation:` key, exactly as in the Java DSL — there is deliberately no separate "for every exception" entry spelling, since an entry on `java.lang.Exception` and the `compensation:` key would then be two ways to say the same thing with an ordering question between them. The block is accepted on any action, not only on an operation.
 
 > **Forking is a per-member flag, not a block.** `fork: true` on a member entry means the member is submitted where it appears in the `actions:` list and the members after it do not wait for it. There is deliberately no `fork:` block with an `enabled` key and an anchor — a position in an ordered list already says when work starts, and the two anchor forms an earlier design proposed ("when execution reaches x", "when x completes successfully") are just the positions before and after `x`. A forked member accepts the same `mapper:` key any other member does; what it may not rely on is a mapper that writes back (§4.5.3.2), and a `mapFrom:` written in its call-site block is refused (§3.5.2).
 
@@ -1367,7 +1363,7 @@ preConditions:
 - An **expression** (form 4) is for one-off inline logic that doesn't justify a Java class.
 - A **reference** (form 1) shares a single definition across many positions.
 
-Two keys look like conditions and are not, because neither judges `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3), and a compensation route's `guard:` judges the failure (§3.4.2). Both take `class` or `expression`, neither takes an id, and neither can reference a registered condition.
+One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class` or `expression`, no id, and cannot reference a registered condition.
 
 #### 3.6.2 Registered Conditions
 
@@ -1502,7 +1498,6 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `expre
 | `stateApplier:` (§3.2.1) | the entity | — | none: the expression is assigned to |
 | a mapper's `mapTo:` (§3.5.2) | the parent context | — | the child context |
 | a mapper's `mapFrom:` entry (§3.5.2) | the child context | `#parent` | the value assigned to the entry's key, a property path on the parent |
-| a route's `guard:` (§3.4.2) | the failure | — | boolean |
 
 **An expression is parsed where it is declared**, in either DSL: a malformed one is refused by the def call that declares it — at its line, in a document — rather than at its first evaluation. It is still evaluated only when the position runs.
 
@@ -1846,7 +1841,7 @@ public class ActivateSubscriptionAction
     @Override
     public Compensation<Subscription, SubscriptionContext> getCompensation(
             Subscription subscription, SubscriptionContext context) {
-        return (s, ctx) -> billingService.reverse(ctx.getChargeId());
+        return (s, ctx, failure) -> billingService.reverse(ctx.getChargeId());
     }
 }
 
@@ -1911,9 +1906,7 @@ t.operation("complex-subscription-activation", c -> c
     // Error handling: a route for the one failure worth treating specially, and an
     // unconditional fallback for everything else. The fallback is a property of the
     // action, so where it sits in the chain does not matter.
-    .forException(RecoverableException.class)
-        .matching(e -> e.getCode() == RECOVERABLE_ERROR)
-        .withCompensation(new RecoverableCompensation())
+    .forException(RecoverableException.class, new RecoverableCompensation())
     .withCompensation(new GeneralCompensation())
 
     // Forked members: submitted where they are written, and not waited for. Everything
@@ -2202,7 +2195,7 @@ public class PrepareEventActorAction
     @Override
     public Compensation<Subscription, ActivationContext> getCompensation(
             Subscription subscription, ActivationContext context) {
-        return (entity, ctx) -> eventActorService.removeEventActor(
+        return (entity, ctx, failure) -> eventActorService.removeEventActor(
             ctx.getEventActor().getId());
     }
 }
@@ -2233,20 +2226,17 @@ operation("complex-operation", c -> c
     .step("charge-card", s -> s
         .using(new ChargeCardAction())
         .withCompensation(new RefundCompensation())
-        .forException(GatewayTimeoutException.class)
-            .withCompensation(new ReconcileLaterCompensation())
-        .forException(CardDeclinedException.class)
-            .matching(CardDeclinedException::isPermanent)
-            .withCompensation(new BlacklistCardCompensation())));
+        .forException(GatewayTimeoutException.class, new ReconcileLaterCompensation())
+        .forException(CardDeclinedException.class, new BlacklistCardCompensation())));
 ```
 
-Which reads: normally refund, on a gateway timeout reconcile later instead, and on a permanent decline blacklist the card. Each `forException(...)` opens a route that has to be closed with `withCompensation(...)`; opening one and dropping the result fails the build rather than quietly declaring nothing. Routes are tried in declaration order and only one of them runs, per §2.2.11.
+Which reads: normally refund, on a gateway timeout reconcile later instead, and on a decline blacklist the card - `BlacklistCardCompensation` receives the failure and refunds instead when the decline is not permanent. Routes are tried in declaration order and only one of them runs, per §2.2.11.
 
 The declaration is available on any action's def, in either authoring form, and is what a declarative container uses — it has no Java body to override `getCompensation` on:
 
 ```java
 operation("charge-and-ship", c -> c
-    .withCompensation((order, ctx) -> auditService.recordRollback(order.getId()))
+    .withCompensation((order, ctx, failure) -> auditService.recordRollback(order.getId()))
     .run("charge-card")
     .run("reserve-stock"));
 ```

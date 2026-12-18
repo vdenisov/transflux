@@ -94,7 +94,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         @Override
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
             String captured = tag
-            return { Entity e, TestContext c -> e.trail << ("-" + captured) } as Compensation<Entity, TestContext>
+            return { Entity e, TestContext c, f -> e.trail << ("-" + captured) } as Compensation<Entity, TestContext>
         }
     }
 

@@ -111,7 +111,7 @@ class ExecutingTransitionImplSpec extends Specification {
 
         when:
         view.pushCompensation(ActionPath.of('s1'),
-                              BoundCompensationRouter.always({ e, c -> } as Compensation), childCtx)
+                              BoundCompensationRouter.always({ e, c, f -> } as Compensation), childCtx)
 
         then:
         def drained = view.drainCompensationsLifo()

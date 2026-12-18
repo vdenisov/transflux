@@ -99,10 +99,6 @@
       "type": "object",
       "properties": {
         "exception": {"description": "The failure type this route answers for.", "$ref": "#/$defs/className"},
-        "guard": {
-          "description": "Narrows the route: a Predicate class over the failure, or an expression with the failure as root.",
-          "anyOf": [{"$ref": "#/$defs/classOrExpression"}, {"type": "null"}]
-        },
         "compensation": {"description": "The compensation class this route runs.", "$ref": "#/$defs/className"}
       },
       "required": ["exception", "compensation"],

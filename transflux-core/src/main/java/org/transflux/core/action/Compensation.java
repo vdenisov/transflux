@@ -31,9 +31,9 @@ package org.transflux.core.action;
  * per invocation; any action's def can declare one statically through
  * {@link ActionDef#withCompensation(Compensation)}, which is the only channel open to a declarative
  * container since it has no Java body to override; and a def can declare rollbacks for particular
- * failures through {@link ActionDef#forException(Class)}. Exactly one of them runs: the first that
- * answers for the failure, taking a matching route first, then the declared fallback, then the
- * dynamic hook.
+ * failures through {@link ActionDef#forException(Class, Compensation)}. Exactly one of them runs:
+ * the first that answers for the failure, taking a matching route first, then the declared
+ * fallback, then the dynamic hook.
  *
  * <p>Either way the runtime captures the compensation against the action's id and pushes it onto the
  * per-execution rollback stack <em>before</em> invoking {@code execute}. The compensation therefore
@@ -67,6 +67,9 @@ public interface Compensation<T, C> {
      * @param context the host-supplied context the unit of work ran against; matches what was
      *                passed to the original {@code execute(...)} call - the mapped child context
      *                where the call site mapped one - and may be {@code null}
+     * @param failure the failure being rolled back - the one that ended the transition, or the
+     *                forked branch this unit of work ran on - which routes are matched against and
+     *                which this unit of work need not have thrown; never {@code null}
      */
-    void compensate(T entity, C context);
+    void compensate(T entity, C context, Throwable failure);
 }

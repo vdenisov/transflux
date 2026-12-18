@@ -173,7 +173,7 @@ class ChoiceDefImplSpec extends Specification {
 
     def 'declared compensation rides onto the bound choice'() {
         given: 'a choice has no Java body, so the def is its only channel for a compensation'
-        def compensation = { e, c -> } as Compensation<Entity, TestContext>
+        def compensation = { e, c, f -> } as Compensation<Entity, TestContext>
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1').tap { beginConfigurer() }
             .withCompensation(compensation)
             .branch('b1', { BranchDef<Entity, TestContext> b ->

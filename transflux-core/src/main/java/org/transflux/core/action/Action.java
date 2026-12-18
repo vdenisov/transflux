@@ -83,10 +83,10 @@ public interface Action<T, C> {
      * one compensation, so a compensation declared on the def through
      * {@link org.transflux.core.action.ActionDef#withCompensation(Compensation)
      * ActionDef.withCompensation(...)} suppresses this method entirely - it is the more specific
-     * statement, and it answers every failure anyway. {@link
-     * org.transflux.core.action.ActionDef#forException(Class) forException(...)} routes do not
-     * suppress it: a route that misses has said nothing about the failure at hand, so what this
-     * method returns stays in place as the fallback those routes fall through to.
+     * statement, and it answers every failure anyway.
+     * {@link ActionDef#forException(Class, Compensation) forException(...)}
+     * routes do not suppress it: a route that misses has said nothing about the failure at hand, so
+     * what this method returns stays in place as the fallback those routes fall through to.
      *
      * <p>Treat this method as a source of a rollback handler and nothing else: any side effect
      * performed inside it stops happening the day someone declares a def-side compensation, with

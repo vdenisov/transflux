@@ -37,8 +37,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <p>The context captured alongside is the one the action itself ran against - the mapped child
  * context where the call site maps, the enclosing one otherwise. The drain hands it back at rollback
- * time, which is what makes {@link Compensation#compensate(Object, Object)}'s contract - the same
- * references {@code execute} saw - hold at a mapped call site.
+ * time, which is what makes the contract of
+ * {@link Compensation#compensate(Object, Object, Throwable)} - the same references {@code execute}
+ * saw - hold at a mapped call site.
  *
  * @param path the qualified action path the compensation was registered against; never
  *             {@code null}

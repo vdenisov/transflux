@@ -265,7 +265,7 @@ class StateMachineImplForkContextSpec extends Specification {
 
             @Override
             Compensation<Entity, Object> getCompensation(Entity entity, Object context) {
-                return { e, ctx ->
+                return { e, ctx, f ->
                     compensated.add(ctx)
                     done.countDown()
                 } as Compensation

@@ -64,7 +64,7 @@ class StateMachineImplCompensationSpec extends Specification {
         @Override
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
             String capturedTag = tag
-            return { Entity e, TestContext c -> e.trail << ("-" + capturedTag) } as Compensation<Entity, TestContext>
+            return { Entity e, TestContext c, f -> e.trail << ("-" + capturedTag) } as Compensation<Entity, TestContext>
         }
     }
 
@@ -108,7 +108,7 @@ class StateMachineImplCompensationSpec extends Specification {
 
         @Override
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
-            return { Entity e, TestContext c -> throw new RuntimeException("comp-blew-up-" + tag) } as Compensation<Entity, TestContext>
+            return { Entity e, TestContext c, f -> throw new RuntimeException("comp-blew-up-" + tag) } as Compensation<Entity, TestContext>
         }
     }
 
@@ -128,7 +128,7 @@ class StateMachineImplCompensationSpec extends Specification {
         @Override
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
             String capturedTag = tag
-            return { Entity e, TestContext c -> e.trail << ("-" + capturedTag) } as Compensation<Entity, TestContext>
+            return { Entity e, TestContext c, f -> e.trail << ("-" + capturedTag) } as Compensation<Entity, TestContext>
         }
     }
 
@@ -159,7 +159,7 @@ class StateMachineImplCompensationSpec extends Specification {
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
             List<String> created = createdIds
             List<String> deleted = deletedIds
-            return { Entity e, TestContext c -> deleted.addAll(created) } as Compensation<Entity, TestContext>
+            return { Entity e, TestContext c, f -> deleted.addAll(created) } as Compensation<Entity, TestContext>
         }
     }
 
@@ -170,7 +170,7 @@ class StateMachineImplCompensationSpec extends Specification {
     /** Class-form declared compensation; writes through the entity, so it needs no shared state. */
     static class TrailCompensation implements Compensation<Entity, TestContext> {
         @Override
-        void compensate(Entity entity, TestContext context) {
+        void compensate(Entity entity, TestContext context, Throwable failure) {
             entity.trail << '-declared'
         }
     }
@@ -178,7 +178,7 @@ class StateMachineImplCompensationSpec extends Specification {
     /** Reports the context it was handed, to pin which one the drain hands back. */
     static class ChildCtxCompensation implements Compensation<Entity, ChildCtx> {
         @Override
-        void compensate(Entity entity, ChildCtx context) {
+        void compensate(Entity entity, ChildCtx context, Throwable failure) {
             entity.trail << ('-child:' + (context == null ? 'null-ctx' : context.tag))
         }
     }
@@ -211,7 +211,7 @@ class StateMachineImplCompensationSpec extends Specification {
             String captured = context == null ? 'null-ctx' : context.tag
             // Captured at push time rather than read off the parameter, so the assertion pins the
             // context this step actually ran against even if the drain were to hand back another.
-            return { e, c -> e.trail << ('-child:' + captured) } as Compensation<Entity, ChildCtx>
+            return { e, c, f -> e.trail << ('-child:' + captured) } as Compensation<Entity, ChildCtx>
         }
     }
 
@@ -540,7 +540,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def applied = []
         def sm = build(applied, { t -> t.step('charge', { StepDef<Entity, TestContext> s -> s
             .using(new ThrowingStep('boom'))
-            .withCompensation({ Entity e, TestContext c -> e.trail << '-declared' } as Compensation) }) })
+            .withCompensation({ Entity e, TestContext c, f -> e.trail << '-declared' } as Compensation) }) })
         def entity = new Entity('s1')
 
         when:
@@ -573,7 +573,7 @@ class StateMachineImplCompensationSpec extends Specification {
         given:
         def applied = []
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c -> c
-            .withCompensation({ Entity e, TestContext ctx -> e.trail << '-op' } as Compensation)
+            .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-op' } as Compensation)
             .step('s1', new TrailStep('a'))
             .step('s2', new ThrowingStep('boom')) }) })
         def entity = new Entity('s1')
@@ -592,7 +592,7 @@ class StateMachineImplCompensationSpec extends Specification {
         given:
         def applied = []
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c -> c
-            .withCompensation({ Entity e, TestContext ctx -> e.trail << '-op' } as Compensation)
+            .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-op' } as Compensation)
             .step('s1', new ThrowingStep('boom')) }) })
         def entity = new Entity('s1')
 
@@ -608,10 +608,10 @@ class StateMachineImplCompensationSpec extends Specification {
         given: 'a container declared in place is an action, so it is pushed and drained like one'
         def applied = []
         def sm = build(applied, { t -> t.operation('outer', { OperationDef<Entity, TestContext> c -> c
-            .withCompensation({ Entity e, TestContext ctx -> e.trail << '-outer' } as Compensation)
+            .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-outer' } as Compensation)
             .step('a', new TrailStep('a'))
             .operation('inner', { OperationDef<Entity, TestContext> nested -> nested
-                .withCompensation({ Entity e, TestContext ctx -> e.trail << '-inner' } as Compensation)
+                .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-inner' } as Compensation)
                 .step('b', new TrailStep('b'))
                 .step('boom', new ThrowingStep('boom')) }) }) })
         def entity = new Entity('s1')
@@ -631,7 +631,7 @@ class StateMachineImplCompensationSpec extends Specification {
         def applied = []
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.choice('route', { cs -> cs
-                .withCompensation({ Entity e, TestContext ctx -> e.trail << '-cond' } as Compensation)
+                .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-cond' } as Compensation)
                 .branch('always', { BranchDef<Entity, TestContext> b -> b
                     .condition('yes', { Entity e -> true } as Predicate)
                     .step('inner', new ThrowingStep('boom')) }) })
@@ -654,13 +654,13 @@ class StateMachineImplCompensationSpec extends Specification {
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c -> c
             .step('m1', { StepDef<Entity, TestContext> s -> s
                 .using(new NoCompStep('m'))
-                .withCompensation({ Entity e, TestContext ctx -> e.trail << '-m1' } as Compensation) })
+                .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-m1' } as Compensation) })
             .choice('route', { cs -> cs
                 .branch('always', { BranchDef<Entity, TestContext> b -> b
                     .condition('yes', { Entity e -> true } as Predicate)
                     .step('m2', { StepDef<Entity, TestContext> s -> s
                         .using(new ThrowingStep('boom'))
-                        .withCompensation({ Entity e, TestContext ctx -> e.trail << '-m2' } as Compensation) }) }) })
+                        .withCompensation({ Entity e, TestContext ctx, f -> e.trail << '-m2' } as Compensation) }) }) })
         }) })
         def entity = new Entity('s1')
 

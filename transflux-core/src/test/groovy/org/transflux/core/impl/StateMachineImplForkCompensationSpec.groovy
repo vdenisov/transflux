@@ -79,11 +79,11 @@ class StateMachineImplForkCompensationSpec extends Specification {
             smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
                 op.step('first', { StepDef<Entity, Object> s ->
                     s.using({ e, c, t -> trail.add('first') } as Action)
-                     .withCompensation({ e, c -> trail.add('-first') } as Compensation)
+                     .withCompensation({ e, c, f -> trail.add('-first') } as Compensation)
                 } as Consumer)
                   .step('second', { StepDef<Entity, Object> s ->
                       s.using({ e, c, t -> trail.add('second') } as Action)
-                       .withCompensation({ e, c -> trail.add('-second') } as Compensation)
+                       .withCompensation({ e, c, f -> trail.add('-second') } as Compensation)
                   } as Consumer)
                   .step('boom', { StepDef<Entity, Object> s ->
                       s.using({ e, c, t ->
@@ -110,17 +110,40 @@ class StateMachineImplForkCompensationSpec extends Specification {
         result.compensatedPath.isEmpty()
     }
 
+    def "a branch's compensation receives the branch's own failure"() {
+        given:
+        def received = new CountDownLatch(1)
+        def seen = new ConcurrentLinkedQueue<String>()
+        sm = build({ smd ->
+            smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
+                op.step('first', { StepDef<Entity, Object> s ->
+                    s.using({ e, c, t -> } as Action)
+                     .withCompensation({ e, c, f -> seen.add(f.message); received.countDown() } as Compensation)
+                } as Consumer)
+                  .step('boom', { e, c, t -> throw new IllegalStateException('branch failed') } as Action)
+            } as Consumer)
+        }, { op -> op.fork('inner') })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
+        received.await(WAIT_SECONDS, TimeUnit.SECONDS)
+
+        then: 'the transition succeeded; the failure handed over is the branch one'
+        result.success
+        seen.toList() == ['branch failed']
+    }
+
     def 'a sync failure drains only the sync stack'() {
         given:
         def branchDone = new CountDownLatch(1)
         sm = build({ smd ->
             smd.step('forked', { StepDef<Entity, Object> s ->
                 s.using({ e, c, t -> trail.add('forked'); branchDone.countDown() } as Action)
-                 .withCompensation({ e, c -> trail.add('-forked') } as Compensation)
+                 .withCompensation({ e, c, f -> trail.add('-forked') } as Compensation)
             } as Consumer)
              .step('sync', { StepDef<Entity, Object> s ->
                  s.using({ e, c, t -> trail.add('sync') } as Action)
-                  .withCompensation({ e, c -> trail.add('-sync') } as Compensation)
+                  .withCompensation({ e, c, f -> trail.add('-sync') } as Compensation)
              } as Consumer)
              .step('fails', { e, c, t -> throw new IllegalStateException('sync failed') } as Action)
         }, { op -> op.run('sync').fork('forked').run('fails') })
@@ -149,9 +172,8 @@ class StateMachineImplForkCompensationSpec extends Specification {
                         done.countDown()
                     }
                 } as Action)
-                 .withCompensation({ e, c -> trail.add('-fallback') } as Compensation)
-                 .forException(TimeoutException)
-                 .withCompensation({ e, c -> trail.add('-routed') } as Compensation)
+                 .withCompensation({ e, c, f -> trail.add('-fallback') } as Compensation)
+                 .forException(TimeoutException, { e, c, f -> trail.add('-routed') } as Compensation)
             } as Consumer)
         }, { op -> op.fork('routed') })
 
@@ -176,8 +198,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
                         done.countDown()
                     }
                 } as Action)
-                 .forException(TimeoutException)
-                 .withCompensation({ e, c -> trail.add('-routed') } as Compensation)
+                 .forException(TimeoutException, { e, c, f -> trail.add('-routed') } as Compensation)
             } as Consumer)
         }, { op -> op.fork('routed') })
 
@@ -198,7 +219,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
             smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
                 op.step('branch-work', { StepDef<Entity, Object> s ->
                     s.using({ e, c, t -> trail.add('branch-work') } as Action)
-                     .withCompensation({ e, c -> trail.add('-branch-work') } as Compensation)
+                     .withCompensation({ e, c, f -> trail.add('-branch-work') } as Compensation)
                 } as Consumer)
                   .step('branch-boom', { StepDef<Entity, Object> s ->
                       s.using({ e, c, t ->
@@ -212,7 +233,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
             } as Consumer)
              .step('sync', { StepDef<Entity, Object> s ->
                  s.using({ e, c, t -> trail.add('sync') } as Action)
-                  .withCompensation({ e, c -> trail.add('-sync') } as Compensation)
+                  .withCompensation({ e, c, f -> trail.add('-sync') } as Compensation)
              } as Consumer)
         }, { op ->
             op.choice('route', { cs ->

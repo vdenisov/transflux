@@ -1,0 +1,9 @@
+# error: root.transflux.yml -> route-hides-fallback.transflux.yml:8:20: step 's' > route 1 (java.lang.Throwable): Compensation fallback on step 's' can never run: the route for java.lang.Throwable answers every failure
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    compensation: org.transflux.yaml.LoaderFixtures$Undo
+    errorHandling:
+      - exception: java.lang.Throwable
+        compensation: org.transflux.yaml.LoaderFixtures$RouteUndo

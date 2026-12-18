@@ -121,13 +121,9 @@ operations:
 
     errorHandling:
       - exception: java.lang.IllegalStateException
-        guard:
-          class: org.transflux.yaml.LoaderFixtures$BoomGuard
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
 
       - exception: java.lang.RuntimeException
-        guard:
-          expression: "message == '503'"
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
 
 stateMachine:

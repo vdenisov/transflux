@@ -41,7 +41,7 @@ class CompensationSinkSpec extends Specification {
 
     static class NoopCompensation implements Compensation<Object, Object> {
         @Override
-        void compensate(Object entity, Object context) {
+        void compensate(Object entity, Object context, Throwable failure) {
         }
     }
 
@@ -70,8 +70,8 @@ class CompensationSinkSpec extends Specification {
     def 'routes are bound in declaration order'() {
         given:
         def def_ = openStep()
-        def_.forException(IllegalStateException).withCompensation(new NoopCompensation())
-            .forException(IllegalArgumentException).withCompensation(new NoopCompensation())
+        def_.forException(IllegalStateException, new NoopCompensation())
+            .forException(IllegalArgumentException, new NoopCompensation())
 
         when:
         def router = def_.buildBoundAction().compensationRouter()
@@ -85,7 +85,7 @@ class CompensationSinkSpec extends Specification {
         given:
         def fallback = new NoopCompensation()
         def def_ = openStep()
-        def_.forException(IllegalStateException).withCompensation(new NoopCompensation())
+        def_.forException(IllegalStateException, new NoopCompensation())
             .withCompensation(fallback)
 
         when:
@@ -96,107 +96,66 @@ class CompensationSinkSpec extends Specification {
         router.fallback().is(fallback)
     }
 
-    def 'a route opened and never closed fails the build, naming the owner and the type'() {
+    def 'a route declared after one for #earlier is refused, naming the owner and both types'() {
         given:
         def def_ = openStep()
-        def_.forException(IllegalStateException)
+        def_.forException(earlier, new NoopCompensation())
 
         when:
-        def_.buildBoundAction()
+        def_.forException(IllegalStateException, new NoopCompensation())
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("step 's1'")
-        e.message.contains(IllegalStateException.name)
-        e.message.contains('declares no compensation')
-    }
-
-    def 'an unguarded broader route shadowing a narrower one warns'() {
-        given:
-        def def_ = openStep()
-        def_.forException(RuntimeException).withCompensation(new NoopCompensation())
-            .forException(IllegalStateException).withCompensation(new NoopCompensation())
-
-        when:
-        def messages = buildCapturingValidation(def_)
-
-        then: 'a warning, not a failure - the definition is still buildable'
-        def warning = messages.find { it.contains('Compensation route is unreachable') }
-        warning != null
-        warning.contains(IllegalStateException.name)
-        warning.contains(RuntimeException.name)
-    }
-
-    def 'an unguarded Throwable route leaving the fallback unreachable warns'() {
-        given:
-        def def_ = openStep()
-        def_.withCompensation(new NoopCompensation())
-            .forException(Throwable).withCompensation(new NoopCompensation())
-
-        when:
-        def messages = buildCapturingValidation(def_)
-
-        then:
-        messages.any { it.contains('Compensation fallback is unreachable') }
-    }
-
-    def 'a fallback behind a #route route does not warn: that route can still miss'() {
-        given:
-        def def_ = openStep()
-        def_.withCompensation(new NoopCompensation())
-        declare(def_)
-
-        when:
-        def messages = buildCapturingValidation(def_)
-
-        then:
-        messages.every { !it.contains('Compensation fallback is unreachable') }
+        e.message == "Compensation route on step 's1' for ${IllegalStateException.name} can never match:" +
+            " the route for ${earlier.name} declared before it answers first"
 
         where:
-        route                || declare
-        'unguarded Exception' || { d -> d.forException(Exception).withCompensation(new NoopCompensation()) }
-        'guarded Throwable'   || { d -> d.forException(Throwable).matching({ false } as Predicate).withCompensation(new NoopCompensation()) }
+        earlier << [RuntimeException, IllegalStateException]
     }
 
-    def 'a guarded broader route does not warn: the guard may reject exactly this case'() {
-        given:
-        def def_ = openStep()
-        def_.forException(RuntimeException)
-                .matching({ false } as Predicate)
-                .withCompensation(new NoopCompensation())
-            .forException(IllegalStateException).withCompensation(new NoopCompensation())
-
+    def 'a route is refused without its compensation'() {
         when:
-        def messages = buildCapturingValidation(def_)
+        openStep().forException(IllegalStateException, null)
 
         then:
-        messages.every { !it.contains('Compensation route is unreachable') }
+        thrown(TransfluxValidationException)
     }
 
-    def 'a narrower route declared first does not warn'() {
-        given:
-        def def_ = openStep()
-        def_.forException(IllegalStateException).withCompensation(new NoopCompensation())
-            .forException(RuntimeException).withCompensation(new NoopCompensation())
-
+    def 'a fallback beside a Throwable route is refused, #order'() {
         when:
-        def messages = buildCapturingValidation(def_)
+        declare(openStep())
 
         then:
-        messages.every { !it.contains('Compensation route is unreachable') }
+        def e = thrown(TransfluxValidationException)
+        e.message == "Compensation fallback on step 's1' can never run: the route for java.lang.Throwable" +
+            " answers every failure"
+
+        where:
+        order            | declare
+        'fallback first' | { d -> d.withCompensation(new NoopCompensation()).forException(Throwable, new NoopCompensation()) }
+        'route first'    | { d -> d.forException(Throwable, new NoopCompensation()).withCompensation(new NoopCompensation()) }
     }
 
-    def 'unrelated route types do not warn'() {
+    def 'a fallback behind an Exception route is accepted: that route can still miss'() {
         given:
         def def_ = openStep()
-        def_.forException(IllegalStateException).withCompensation(new NoopCompensation())
-            .forException(IllegalArgumentException).withCompensation(new NoopCompensation())
+        def_.withCompensation(new NoopCompensation())
+            .forException(Exception, new NoopCompensation())
 
-        when:
-        def messages = buildCapturingValidation(def_)
+        expect:
+        def_.buildBoundAction().compensationRouter().fallback() != null
+    }
 
-        then:
-        messages.every { !it.contains('Compensation route is unreachable') }
+    def 'a narrower route declared first, or an unrelated one, is accepted'() {
+        given:
+        def def_ = openStep()
+        def_.forException(IllegalStateException, new NoopCompensation())
+            .forException(RuntimeException, new NoopCompensation())
+            .forException(Error, new NoopCompensation())
+
+        expect:
+        def_.buildBoundAction().compensationRouter().routes()*.exceptionType() ==
+            [IllegalStateException, RuntimeException, Error]
     }
 
     def 'the choice drives the same sink as the other authoring forms'() {
@@ -206,7 +165,7 @@ class CompensationSinkSpec extends Specification {
         cond.beginConfigurer()
         cond.branch('b', { it.condition('b-cond', { e -> true } as Predicate).run('x') })
             .withCompensation(fallback)
-            .forException(IllegalStateException).withCompensation(new NoopCompensation())
+            .forException(IllegalStateException, new NoopCompensation())
 
         when:
         def router = cond.buildBoundAction([:]).compensationRouter()
@@ -214,31 +173,6 @@ class CompensationSinkSpec extends Specification {
         then:
         router.routes()*.exceptionType() == [IllegalStateException]
         router.fallback().is(fallback)
-    }
-
-    def 'an unclosed route on a choice fails the build too'() {
-        given:
-        def cond = new ChoiceDefImpl<Object, Object>('c1')
-        cond.beginConfigurer()
-        cond.branch('b', { it.condition('b-cond', { e -> true } as Predicate).run('x') })
-        cond.forException(IllegalStateException)
-
-        when:
-        cond.buildBoundAction([:])
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("choice 'c1'")
-    }
-
-    private static List<String> buildCapturingValidation(StepDefImpl<Object, Object> def_) {
-        def capture = LogCapture.start('org.transflux.build.validation')
-        try {
-            def_.buildBoundAction()
-            return capture.messages()
-        } finally {
-            capture.stop()
-        }
     }
 
     private static StepDefImpl<Object, Object> openStep() {

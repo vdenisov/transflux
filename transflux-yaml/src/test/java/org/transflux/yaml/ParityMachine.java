@@ -127,10 +127,8 @@ public final class ParityMachine {
                 .step("reserve", step -> step
                     .using(new Reserve())
                     .withCompensation(new Release())
-                    .forException(IllegalStateException.class).matching(new BoomGuard())
-                    .withCompensation(new RouteUndo())
-                    .forException(IllegalArgumentException.class)
-                    .withCompensation(new ArgumentUndo()))
+                    .forException(IllegalStateException.class, new RouteUndo())
+                    .forException(IllegalArgumentException.class, new ArgumentUndo()))
                 .run("explode"));
     }
 
@@ -232,13 +230,6 @@ public final class ParityMachine {
         }
     }
 
-    public static final class BoomGuard implements Predicate<IllegalStateException> {
-        @Override
-        public boolean test(IllegalStateException failure) {
-            return "boom".equals(failure.getMessage());
-        }
-    }
-
     public static final class Prepare implements Action<Account, Object> {
         @Override
         public void execute(Account entity, Object context, ExecutingTransition<Account, Object> transition) {
@@ -303,27 +294,30 @@ public final class ParityMachine {
             if ("arg".equals(entity.getFailure())) {
                 throw new IllegalArgumentException(entity.getFailure());
             }
-            throw new IllegalStateException(entity.getFailure());
+            if ("boom".equals(entity.getFailure())) {
+                throw new IllegalStateException(entity.getFailure());
+            }
+            throw new RuntimeException(entity.getFailure());
         }
     }
 
     public static final class Release implements Compensation<Account, Object> {
         @Override
-        public void compensate(Account entity, Object context) {
+        public void compensate(Account entity, Object context, Throwable failure) {
             record("release");
         }
     }
 
     public static final class RouteUndo implements Compensation<Account, Object> {
         @Override
-        public void compensate(Account entity, Object context) {
+        public void compensate(Account entity, Object context, Throwable failure) {
             record("route-undo");
         }
     }
 
     public static final class ArgumentUndo implements Compensation<Account, Object> {
         @Override
-        public void compensate(Account entity, Object context) {
+        public void compensate(Account entity, Object context, Throwable failure) {
             record("argument-undo");
         }
     }

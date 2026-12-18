@@ -36,7 +36,7 @@ class StepDefImplSpec extends Specification {
 
     static class NoopCompensation implements Compensation<Object, Object> {
         @Override
-        void compensate(Object entity, Object context) {
+        void compensate(Object entity, Object context, Throwable failure) {
         }
     }
 

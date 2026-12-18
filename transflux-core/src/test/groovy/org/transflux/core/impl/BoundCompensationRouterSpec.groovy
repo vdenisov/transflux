@@ -24,8 +24,6 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.ActionPath
 import spock.lang.Specification
 
-import java.util.function.Predicate
-
 class BoundCompensationRouterSpec extends Specification {
 
     private static final ActionPath PATH = ActionPath.of('act')
@@ -54,7 +52,7 @@ class BoundCompensationRouterSpec extends Specification {
     def 'a route matches instances of its exception type'() {
         given:
         def compensation = noop()
-        def router = router([route(IllegalStateException, null, compensation)], null)
+        def router = router([route(IllegalStateException, compensation)], null)
 
         expect:
         router.select(new IllegalStateException(), PATH).is(compensation)
@@ -63,7 +61,7 @@ class BoundCompensationRouterSpec extends Specification {
     def 'a route matches subclasses of its exception type'() {
         given:
         def compensation = noop()
-        def router = router([route(RuntimeException, null, compensation)], null)
+        def router = router([route(RuntimeException, compensation)], null)
 
         expect:
         router.select(new IllegalArgumentException(), PATH).is(compensation)
@@ -73,49 +71,17 @@ class BoundCompensationRouterSpec extends Specification {
         given:
         def first = noop()
         def second = noop()
-        def router = router([route(RuntimeException, null, first),
-                             route(IllegalStateException, null, second)], null)
+        def router = router([route(RuntimeException, first),
+                             route(IllegalStateException, second)], null)
 
         expect: 'the broader route was declared first, so it shadows the narrower one'
         router.select(new IllegalStateException(), PATH).is(first)
     }
 
-    def 'a guard that rejects falls through to the next route'() {
-        given:
-        def guarded = noop()
-        def next = noop()
-        def router = router([route(IllegalStateException, { false } as Predicate, guarded),
-                             route(RuntimeException, null, next)], null)
-
-        expect:
-        router.select(new IllegalStateException(), PATH).is(next)
-    }
-
-    def 'a guard that accepts selects its route'() {
-        given:
-        def compensation = noop()
-        def router = router(
-            [route(IllegalStateException, { it.message == 'boom' } as Predicate, compensation)], null)
-
-        expect:
-        router.select(new IllegalStateException('boom'), PATH).is(compensation)
-    }
-
-    def 'a guard that throws is a non-match rather than a second failure'() {
-        given:
-        def next = noop()
-        def router = router(
-            [route(IllegalStateException, { throw new RuntimeException('guard') } as Predicate, noop()),
-             route(RuntimeException, null, next)], null)
-
-        expect:
-        router.select(new IllegalStateException(), PATH).is(next)
-    }
-
     def 'the fallback answers when no route matches'() {
         given:
         def fallback = noop()
-        def router = router([route(IllegalStateException, null, noop())], fallback)
+        def router = router([route(IllegalStateException, noop())], fallback)
 
         expect:
         router.select(new IllegalArgumentException(), PATH).is(fallback)
@@ -123,7 +89,7 @@ class BoundCompensationRouterSpec extends Specification {
 
     def 'nothing answers when no route matches and there is no fallback'() {
         given:
-        def router = router([route(IllegalStateException, null, noop())], null)
+        def router = router([route(IllegalStateException, noop())], null)
 
         expect:
         router.select(new IllegalArgumentException(), PATH) == null
@@ -131,7 +97,7 @@ class BoundCompensationRouterSpec extends Specification {
 
     def 'the router copies the route list it was handed'() {
         given:
-        def mutable = [route(IllegalStateException, null, noop())]
+        def mutable = [route(IllegalStateException, noop())]
         def router = router(mutable, null)
 
         when:
@@ -143,24 +109,23 @@ class BoundCompensationRouterSpec extends Specification {
 
     def 'a route rejects a null exception type or compensation'() {
         when:
-        route(exceptionType, null, compensation)
+        route(exceptionType, compensation)
 
         then:
         thrown(TransfluxValidationException)
 
         where:
         exceptionType         | compensation
-        null                  | { e, c -> } as Compensation
+        null                  | { e, c, f -> } as Compensation
         IllegalStateException | null
     }
 
     private static Compensation noop() {
-        return { e, c -> } as Compensation
+        return { e, c, f -> } as Compensation
     }
 
-    private static BoundCompensationRoute route(Class exceptionType, Predicate guard,
-                                                Compensation compensation) {
-        return new BoundCompensationRoute(exceptionType, guard, compensation)
+    private static BoundCompensationRoute route(Class exceptionType, Compensation compensation) {
+        return new BoundCompensationRoute(exceptionType, compensation)
     }
 
     private static BoundCompensationRouter router(List routes, Compensation fallback) {

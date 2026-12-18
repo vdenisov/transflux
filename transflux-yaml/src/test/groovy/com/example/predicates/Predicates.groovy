@@ -19,7 +19,6 @@
 package com.example.predicates
 
 import java.util.function.BiPredicate
-import java.util.function.Predicate
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
@@ -44,9 +43,3 @@ class PaymentMethodCurrentPredicate<A, B> implements BiPredicate<A, B> {
     }
 }
 
-class RecoverableErrorPredicate<E> implements Predicate<E> {
-    @Override
-    boolean test(E failure) {
-        return true
-    }
-}

@@ -91,7 +91,7 @@ record BoundCompensationRouter<T, C>(List<BoundCompensationRoute<T, C>> routes,
 
     /**
      * Resolves the compensation that answers for the supplied failure: the first route whose type
-     * and guard both hold, otherwise the fallback.
+     * matches, otherwise the fallback.
      *
      * @param error the failure that ended the transition; never {@code null}
      * @param path the qualified path of the action being rolled back, for diagnostics
@@ -100,7 +100,7 @@ record BoundCompensationRouter<T, C>(List<BoundCompensationRoute<T, C>> routes,
      */
     Compensation<? super T, C> select(Throwable error, ActionPath path) {
         for (BoundCompensationRoute<T, C> route : routes) {
-            if (route.matches(error, path)) {
+            if (route.exceptionType().isInstance(error)) {
                 Loggers.EXECUTION_COMPENSATION.trace(
                     "Compensation route matched, actionPath={}, exceptionType={}",
                     path, route.exceptionType().getName());

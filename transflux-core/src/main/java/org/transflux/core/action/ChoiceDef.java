@@ -59,8 +59,8 @@ public interface ChoiceDef<T, C> extends ActionDef<T, C> {
     ChoiceDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
 
     @Override
-    <X extends Throwable> CompensationRouteDef<T, C, X, ? extends ChoiceDef<T, C>>
-        forException(Class<X> exceptionType);
+    ChoiceDef<T, C> forException(Class<? extends Throwable> exceptionType,
+                                 Compensation<? super T, C> compensation);
 
     /**
      * Defines a regular choice branch. The supplied configurer must set exactly one

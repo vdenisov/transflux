@@ -208,29 +208,22 @@ class LoaderFixtures {
 
     static class Undo implements Compensation<Order, Object> {
         @Override
-        void compensate(Order entity, Object context) {
+        void compensate(Order entity, Object context, Throwable failure) {
             TRAIL << 'undo'
         }
     }
 
     static class RouteUndo implements Compensation<Order, Object> {
         @Override
-        void compensate(Order entity, Object context) {
+        void compensate(Order entity, Object context, Throwable failure) {
             TRAIL << 'route-undo'
         }
     }
 
     static class CtxUndo implements Compensation<Order, Ctx> {
         @Override
-        void compensate(Order entity, Ctx context) {
+        void compensate(Order entity, Ctx context, Throwable failure) {
             TRAIL << 'ctx-undo'
-        }
-    }
-
-    static class BoomGuard implements Predicate<IllegalStateException> {
-        @Override
-        boolean test(IllegalStateException failure) {
-            return failure.message == 'boom'
         }
     }
 

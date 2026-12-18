@@ -48,7 +48,7 @@ record Readers(Classes classes, Class<?> entityType, DeclarationSites sites, Con
         ConditionDescriptors conditions = new ConditionDescriptors(classes, entityType);
         ListenerEntries listeners = new ListenerEntries(classes, entityType, sites);
         ActionEntries actions = new ActionEntries(classes, entityType, conditions,
-            new ActionKeys(classes, entityType, listeners, expressions), sites, expressions);
+            new ActionKeys(classes, entityType, listeners), sites, expressions);
         TriggerEntries triggers = new TriggerEntries(classes, entityType, conditions, sites);
         return new Readers(classes, entityType, sites, conditions, listeners, actions, triggers, expressions);
     }

@@ -226,7 +226,7 @@ public final class JavaDslSurface {
 
     public static final class RollbackCompensation implements Compensation<Order, OrderCtx> {
         @Override
-        public void compensate(Order order, OrderCtx ctx) {
+        public void compensate(Order order, OrderCtx ctx, Throwable failure) {
             order.trail.add("-rolled-back");
         }
     }
@@ -623,15 +623,12 @@ public final class JavaDslSurface {
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
-                    .withCompensation((order, ctx) -> order.trail.add("-container"))
+                    .withCompensation((order, ctx, failure) -> order.trail.add("-container"))
                     .step("charge", step -> step
                         .using(new RecordingAction())
                         .withCompensation(new RollbackCompensation())
-                        .forException(IllegalStateException.class)
-                            .withCompensation((order, ctx) -> order.trail.add("-illegal"))
-                        .forException(RuntimeException.class)
-                            .matching(e -> e.getMessage() != null)
-                            .withCompensation(new RollbackCompensation()))))
+                        .forException(IllegalStateException.class, (order, ctx, failure) -> order.trail.add("-illegal"))
+                        .forException(RuntimeException.class, new RollbackCompensation()))))
             .state("s2")
             .build();
     }
@@ -900,7 +897,7 @@ public final class JavaDslSurface {
 
         @Override
         public Compensation<Order, OrderCtx> getCompensation(Order order, OrderCtx ctx) {
-            return (o, c) -> o.trail.add("-self-compensated");
+            return (o, c, f) -> o.trail.add("-self-compensated");
         }
     }
 
@@ -969,7 +966,7 @@ public final class JavaDslSurface {
     /** A compensation against the trait, attached to a step declared on either machine. */
     public static final class UntrackCompensation implements Compensation<Trackable, Object> {
         @Override
-        public void compensate(Trackable entity, Object ctx) {
+        public void compensate(Trackable entity, Object ctx, Throwable failure) {
             entity.trail().add("untracked");
         }
     }
@@ -1120,7 +1117,7 @@ public final class JavaDslSurface {
     /**
      * Registration shapes the other fixtures leave out: a mapper from an instance, from a method
      * reference and through {@code mapperDef}; an action that supplies its own compensation; a route
-     * guard written as a method reference, on a container whose chain carries on afterwards; a
+     * compensation written as a method reference, on a container whose chain carries on afterwards; a
      * choice's no-match behaviour; and a branch condition in its one-argument and class forms.
      *
      * @return the built state machine
@@ -1138,11 +1135,9 @@ public final class JavaDslSurface {
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .step("self-compensating", new SelfCompensatingAction())
-                .operation("guarded", op -> op
-                    .forException(IllegalStateException.class)
-                        .matching(JavaDslSurface::hasMessage)
-                        .withCompensation((order, ctx) -> order.trail.add("-illegal"))
-                    .withCompensation((order, ctx) -> order.trail.add("-guarded"))
+                .operation("routed", op -> op
+                    .forException(IllegalStateException.class, JavaDslSurface::undoIllegal)
+                    .withCompensation((order, ctx, failure) -> order.trail.add("-routed"))
                     .run("notify", "notify-instance")
                     .run("notify", "notify-method-ref")
                     .run("notify", "notify-def"))
@@ -1465,8 +1460,8 @@ public final class JavaDslSurface {
         return "s1".equals(order.state);
     }
 
-    private static boolean hasMessage(IllegalStateException e) {
-        return e.getMessage() != null;
+    private static void undoIllegal(Order order, OrderCtx ctx, Throwable failure) {
+        order.trail.add("-illegal:" + failure.getMessage());
     }
 
     private static List<String> ids(List<Transition> transitions) {

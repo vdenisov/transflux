@@ -123,7 +123,7 @@ class OperationDefImplSpec extends Specification {
 
     def "declared compensation rides onto the bound container"() {
         given: 'a container has no Java body, so the def is its only channel for a compensation'
-        def compensation = { e, c -> } as Compensation<TestEntity, TestContext>
+        def compensation = { e, c, f -> } as Compensation<TestEntity, TestContext>
         def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('a-id', new AppendStep('a'))
@@ -386,7 +386,7 @@ class OperationDefImplSpec extends Specification {
 
         @Override
         Compensation<NestedFailEntity, NestedFailChildCtx> getCompensation(NestedFailEntity entity, NestedFailChildCtx context) {
-            return { e, c -> e.trail << 'child-compensated' } as Compensation
+            return { e, c, f -> e.trail << 'child-compensated' } as Compensation
         }
     }
 

@@ -49,8 +49,8 @@ public interface OperationDef<T, C> extends ActionDef<T, C>,
     OperationDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
 
     @Override
-    <X extends Throwable> CompensationRouteDef<T, C, X, ? extends OperationDef<T, C>> forException(
-        Class<X> exceptionType);
+    OperationDef<T, C> forException(Class<? extends Throwable> exceptionType,
+                                    Compensation<? super T, C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.

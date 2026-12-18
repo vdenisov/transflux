@@ -34,12 +34,10 @@ import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
 import java.util.function.Consumer
-import java.util.function.Predicate
 
 /**
  * End-to-end routing: which compensation a failing transition picks for each action on its
- * rollback stack. The def surface itself is covered by {@code CompensationRouteDefImplSpec} and
- * {@code CompensationSinkSpec}.
+ * rollback stack. The def surface itself is covered by {@code CompensationSinkSpec}.
  */
 class StateMachineImplExceptionRoutingSpec extends Specification {
 
@@ -99,7 +97,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
 
         @Override
         Compensation<Entity, TestContext> getCompensation(Entity entity, TestContext context) {
-            return { e, c -> e.trail << '-dynamic' } as Compensation<Entity, TestContext>
+            return { e, c, f -> e.trail << '-dynamic' } as Compensation<Entity, TestContext>
         }
     }
 
@@ -124,7 +122,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
 
     static class ChildCtxCompensation implements Compensation<Entity, ChildCtx> {
         @Override
-        void compensate(Entity entity, ChildCtx context) {
+        void compensate(Entity entity, ChildCtx context, Throwable failure) {
             entity.trail << ('-child:' + (context == null ? 'null-ctx' : context.tag))
         }
     }
@@ -134,7 +132,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new TimeoutException('boom')))
-                 .forException(TimeoutException).withCompensation(mark('-timeout'))
+                 .forException(TimeoutException, mark('-timeout'))
             })
         })
         def entity = new Entity('s1')
@@ -153,7 +151,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new TimeoutException('boom')))
-                 .forException(RuntimeException).withCompensation(mark('-runtime'))
+                 .forException(RuntimeException, mark('-runtime'))
             })
         })
         def entity = new Entity('s1')
@@ -170,8 +168,8 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new TimeoutException('boom')))
-                 .forException(TimeoutException).withCompensation(mark('-first'))
-                 .forException(TimeoutException).withCompensation(mark('-second'))
+                 .forException(TimeoutException, mark('-first'))
+                 .forException(RuntimeException, mark('-second'))
             })
         })
         def entity = new Entity('s1')
@@ -183,15 +181,14 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         entity.trail == ['ran', '-first']
     }
 
-    def 'a guard that rejects falls through to the next route'() {
+    def 'a compensation receives the failure that ended the transition, and may branch on it'() {
         given:
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
-                s.using(new ThrowingStep(new DeclinedException('boom', false)))
-                 .forException(DeclinedException)
-                     .matching({ DeclinedException e -> e.permanent } as Predicate)
-                     .withCompensation(mark('-blacklist'))
-                 .forException(DeclinedException).withCompensation(mark('-retry'))
+                s.using(new ThrowingStep(new DeclinedException('boom', permanent)))
+                 .forException(DeclinedException, { Entity e, TestContext c, Throwable f ->
+                     e.trail << (((DeclinedException) f).permanent ? '-blacklist' : '-retry')
+                 } as Compensation<Entity, TestContext>)
             })
         })
         def entity = new Entity('s1')
@@ -200,67 +197,31 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        entity.trail == ['ran', '-retry']
+        entity.trail == ['ran', expected]
+
+        where:
+        permanent || expected
+        true      || '-blacklist'
+        false     || '-retry'
     }
 
-    def 'a guard that accepts selects its route'() {
-        given:
-        def sm = build({ t ->
-            t.step('s1', { StepDef<Entity, TestContext> s ->
-                s.using(new ThrowingStep(new DeclinedException('boom', true)))
-                 .forException(DeclinedException)
-                     .matching({ DeclinedException e -> e.permanent } as Predicate)
-                     .withCompensation(mark('-blacklist'))
-                 .forException(DeclinedException).withCompensation(mark('-retry'))
-            })
-        })
-        def entity = new Entity('s1')
-
-        when:
-        sm.entity(entity).transitionTo('s2', new TestContext())
-
-        then:
-        entity.trail == ['ran', '-blacklist']
-    }
-
-    def 'the guard is handed the failure already narrowed to the route type'() {
+    def "an earlier action's compensation receives the failure a later action threw"() {
         given:
         def seen = []
-        def sm = build({ t ->
-            t.step('s1', { StepDef<Entity, TestContext> s ->
-                s.using(new ThrowingStep(new DeclinedException('boom', true)))
-                 .forException(DeclinedException)
-                     .matching({ DeclinedException e -> seen << e.permanent; true } as Predicate)
-                     .withCompensation(mark('-blacklist'))
+        def sm = build({ t -> t
+            .step('first', { StepDef<Entity, TestContext> s ->
+                s.using(new QuietStep())
+                 .withCompensation({ Entity e, TestContext c, Throwable f -> seen << f } as Compensation<Entity, TestContext>)
             })
+            .step('second', new ThrowingStep(new TimeoutException('later')))
         })
 
         when:
-        sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
 
-        then: 'reading a DeclinedException-only member proves the narrowing'
-        seen == [true]
-    }
-
-    def 'a guard that throws is a non-match rather than a second failure'() {
-        given:
-        def sm = build({ t ->
-            t.step('s1', { StepDef<Entity, TestContext> s ->
-                s.using(new ThrowingStep(new TimeoutException('boom')))
-                 .forException(TimeoutException)
-                     .matching({ throw new IllegalStateException('guard') } as Predicate)
-                     .withCompensation(mark('-guarded'))
-                 .forException(RuntimeException).withCompensation(mark('-next'))
-            })
-        })
-        def entity = new Entity('s1')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', new TestContext())
-
-        then: 'the transition still reports the failure that actually ended it'
-        result.error instanceof TimeoutException
-        entity.trail == ['ran', '-next']
+        then:
+        seen == [result.error]
+        result.error.message == 'later'
     }
 
     def 'withCompensation is the fallback when no route matches'() {
@@ -269,7 +230,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new IllegalStateException('boom')))
                  .withCompensation(mark('-fallback'))
-                 .forException(TimeoutException).withCompensation(mark('-timeout'))
+                 .forException(TimeoutException, mark('-timeout'))
             })
         })
         def entity = new Entity('s1')
@@ -287,7 +248,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new TimeoutException('boom')))
                  .withCompensation(mark('-fallback'))
-                 .forException(TimeoutException).withCompensation(mark('-timeout'))
+                 .forException(TimeoutException, mark('-timeout'))
             })
         })
         def entity = new Entity('s1')
@@ -305,7 +266,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new ThrowingStep(new TimeoutException('boom')))
-                 .forException(TimeoutException).withCompensation(mark('-timeout'))
+                 .forException(TimeoutException, mark('-timeout'))
                  .withCompensation(mark('-fallback'))
             })
         })
@@ -323,7 +284,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new QuietStep())
-                 .forException(TimeoutException).withCompensation(mark('-timeout'))
+                 .forException(TimeoutException, mark('-timeout'))
             })
              .step('s2', new ThrowingStep(new IllegalStateException('boom')))
         }) })
@@ -343,7 +304,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new DynamicCompStep())
-                 .forException(TimeoutException).withCompensation(mark('-routed'))
+                 .forException(TimeoutException, mark('-routed'))
             })
              .step('s2', new ThrowingStep(new TimeoutException('boom')))
         }) })
@@ -361,7 +322,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new DynamicCompStep())
-                 .forException(TimeoutException).withCompensation(mark('-routed'))
+                 .forException(TimeoutException, mark('-routed'))
             })
              .step('s2', new ThrowingStep(new IllegalStateException('boom')))
         }) })
@@ -381,7 +342,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new DynamicCompStep())
                  .withCompensation(mark('-fallback'))
-                 .forException(TimeoutException).withCompensation(mark('-routed'))
+                 .forException(TimeoutException, mark('-routed'))
             })
              .step('s2', new ThrowingStep(new IllegalStateException('boom')))
         }) })
@@ -399,7 +360,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new QuietStep())
-                 .forException(TimeoutException).withCompensation(mark('-routed'))
+                 .forException(TimeoutException, mark('-routed'))
             })
              .step('s2', new ThrowingStep(new IllegalStateException('boom')))
         }) })
@@ -418,7 +379,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new QuietStep())
-                 .forException(TimeoutException).withCompensation(mark('-s1-timeout'))
+                 .forException(TimeoutException, mark('-s1-timeout'))
             })
              .step('s2', new ThrowingStep(new TimeoutException('boom')))
         }) })
@@ -436,9 +397,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = build({ t ->
             t.step('s1', { StepDef<Entity, TestContext> s ->
                 s.using(new QuietStep())
-                 .forException(TransfluxConditionException)
-                     .matching({ it.role == TransfluxConditionException.Role.POST_CONDITION && it.conditionId == 'never' })
-                     .withCompensation(mark('-post'))
+                 .forException(TransfluxConditionException, mark('-post'))
             })
              .postCondition('never', { e, c, tr -> false } as Condition)
         })
@@ -456,7 +415,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         def sm = buildWithRegistration(
             { smd -> smd.step('child', ChildCtx, { StepDef<Entity, ChildCtx> s ->
                 s.using(new ChildCtxThrowingStep())
-                 .forException(TimeoutException).withCompensation(new ChildCtxCompensation())
+                 .forException(TimeoutException, new ChildCtxCompensation())
             }) },
             { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
                 c.run('child', new ChildCtxMapper())
@@ -475,10 +434,10 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         given:
         def sm = build({ t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.withCompensation(mark('-container'))
-             .forException(TimeoutException).withCompensation(mark('-container-timeout'))
+             .forException(TimeoutException, mark('-container-timeout'))
              .step('s1', { StepDef<Entity, TestContext> s ->
                  s.using(new QuietStep())
-                  .forException(TimeoutException).withCompensation(mark('-member-timeout'))
+                  .forException(TimeoutException, mark('-member-timeout'))
              })
              .step('s2', new ThrowingStep(new TimeoutException('boom')))
         }) })
@@ -493,7 +452,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
     }
 
     private static Compensation<Entity, TestContext> mark(String tag) {
-        return { Entity e, TestContext c -> e.trail << tag } as Compensation<Entity, TestContext>
+        return { Entity e, TestContext c, f -> e.trail << tag } as Compensation<Entity, TestContext>
     }
 
     private static StateMachine<Entity> build(

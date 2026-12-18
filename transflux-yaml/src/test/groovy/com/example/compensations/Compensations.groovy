@@ -24,36 +24,36 @@ import org.transflux.core.action.Compensation
 
 class GeneralCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }
 
 class ReconcileLaterCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }
 
 class RecoverableCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }
 
 class RefundCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }
 
 class RefundPartialFeesCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }
 
 class ValidationCompensation<T, C> implements Compensation<T, C> {
     @Override
-    void compensate(T entity, C context) {
+    void compensate(T entity, C context, Throwable failure) {
     }
 }

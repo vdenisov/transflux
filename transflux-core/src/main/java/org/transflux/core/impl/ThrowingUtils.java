@@ -64,7 +64,7 @@ final class ThrowingUtils {
 
     /**
      * Rethrows a failure the framework must not swallow. Every seam that catches and warns - an
-     * observer, a compensation mid-drain, a route guard - calls this first, so a healthy-JVM
+     * observer, a compensation mid-drain - calls this first, so a healthy-JVM
      * {@code Error} is contained exactly as an exception is while a fatal one still propagates.
      *
      * @param failure the failure just caught

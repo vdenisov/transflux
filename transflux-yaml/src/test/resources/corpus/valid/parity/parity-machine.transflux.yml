@@ -153,8 +153,6 @@ stateMachine:
           compensation: org.transflux.yaml.ParityMachine$Release
           errorHandling:
             - exception: java.lang.IllegalStateException
-              guard:
-                class: org.transflux.yaml.ParityMachine$BoomGuard
               compensation: org.transflux.yaml.ParityMachine$RouteUndo
             - exception: java.lang.IllegalArgumentException
               compensation: org.transflux.yaml.ParityMachine$ArgumentUndo

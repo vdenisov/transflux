@@ -10,12 +10,8 @@ steps:
     compensation: org.transflux.yaml.LoaderFixtures$Undo
     errorHandling:
       - exception: java.lang.IllegalStateException
-        guard:
-          class: org.transflux.yaml.LoaderFixtures$BoomGuard
         compensation: org.transflux.yaml.LoaderFixtures$RouteUndo
       - exception: java.lang.RuntimeException
-        guard:
-          expression: "message != null"
         compensation: org.transflux.yaml.LoaderFixtures$Undo
     onRejection: CALLER_RUNS
     listeners:
@@ -83,8 +79,6 @@ operations:
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         errorHandling:
           - exception: java.lang.RuntimeException
-            guard:
-              expression: "message != null"
             compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         onRejection: DROP
         listeners:

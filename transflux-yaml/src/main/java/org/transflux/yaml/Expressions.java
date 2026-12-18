@@ -31,11 +31,10 @@ import org.yaml.snakeyaml.nodes.Node;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * The expressions a document writes where the Java DSL takes a lambda: the state resolver and
- * applier, a mapper's {@code mapTo} and {@code mapFrom}, and a route's guard. Each is parsed when
+ * applier, and a mapper's {@code mapTo} and {@code mapFrom}. Each is parsed when
  * it is read, so a malformed one is refused at its line; conditions and event filters are not here,
  * since the definition they are handed to parses them itself. One instance serves one load, and
  * resolves {@code T(...)} type references through the loader's class loader, whichever thread evaluates.
@@ -128,28 +127,6 @@ final class Expressions {
                 throw new TransfluxValidationException("Failed to assign state applier target '" + text + "': "
                     + e.getClass().getName(), e);
             }
-        };
-    }
-
-    /**
-     * Reads a route's guard expression, evaluated with the failure as root.
-     *
-     * @param map the mapping holding {@code expression}
-     *
-     * @return the guard
-     *
-     * @throws DefinitionLoadException when the expression does not parse
-     */
-    Predicate<Object> guard(NodeMap map) {
-        String text = map.requiredString("expression");
-        Expression expression = parse(map, map.requiredNode("expression"), text);
-        return failure -> {
-            Object result = evaluate(expression, text, context(failure));
-            if (result instanceof Boolean matched) {
-                return matched;
-            }
-            throw new TransfluxValidationException("Guard expression '" + text
-                + "' must evaluate to boolean but returned " + (result == null ? "null" : result.getClass().getName()));
         };
     }
 

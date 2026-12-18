@@ -86,11 +86,7 @@ operations:
 
     errorHandling:
       - exception: com.example.exceptions.RecoverableException
-        guard:
-          class: com.example.predicates.RecoverableErrorPredicate
         compensation: com.example.compensations.RecoverableCompensation
 
       - exception: com.example.exceptions.GatewayException
-        guard:
-          expression: "statusCode == 503"
         compensation: com.example.compensations.ReconcileLaterCompensation
