@@ -25,6 +25,7 @@ import org.transflux.yaml.source.DefinitionSource
 import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
+import java.util.function.Function
 
 class YamlDefinitionLoaderSpec extends Specification {
 
@@ -260,6 +261,45 @@ class YamlDefinitionLoaderSpec extends Specification {
         loader.load('root.yml', Order) != null
     }
 
+    def "a bean resolver serves the loader's own expressions and the definition's alike"() {
+        given:
+        def text = """\
+            apiVersion: transflux/v1
+            stateMachine:
+              entityType: ${Order.name}
+              stateResolver:
+                expression: '@initial'
+              stateApplier:
+                expression: 'state'
+              states:
+                - id: a
+                - id: b
+              transitions:
+                - id: t
+                  from: a
+                  to: b
+                  preConditions:
+                    - id: limit-ok
+                      expression: '@limit > 3'
+            """.stripIndent()
+        def sm = YamlDefinitionLoader.builder(source(text))
+            .withBeanResolver({ name -> [initial: 'a', limit: 5][name] } as Function)
+            .build()
+            .load('root.yml', Order)
+            .build()
+        def order = new Order()
+
+        when:
+        def result = sm.entity(order).transitionTo('b')
+
+        then:
+        result.success
+        order.state == 'b'
+
+        cleanup:
+        sm?.close()
+    }
+
     def 'a stream that fails to close costs a warning, not the load'() {
         given:
         def stream = new ByteArrayInputStream(ENVELOPE.bytes) {
@@ -325,6 +365,7 @@ class YamlDefinitionLoaderSpec extends Specification {
             { YamlDefinitionLoader.builder(null) },
             { YamlDefinitionLoader.builder(source(ENVELOPE)).withClassLoader(null) },
             { YamlDefinitionLoader.builder(source(ENVELOPE)).withComponentFactory(null) },
+            { YamlDefinitionLoader.builder(source(ENVELOPE)).withBeanResolver(null) },
             { YamlDefinitionLoader.builder(source(ENVELOPE)).build().load(' ', Order) },
             { YamlDefinitionLoader.builder(source(ENVELOPE)).build().load('root.yml', null) },
         ]

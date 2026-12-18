@@ -1503,7 +1503,7 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `expre
 
 **A definition is code.** Expressions are evaluated with SpEL's full feature set — type references such as `T(java.time.LocalTime)` included, which the examples below depend on — and every `class:` key instantiates a class by name. Loading a definition from an external source is therefore loading code, and the `DefinitionSource` (§2.6) is a trust boundary the host owns. A type reference resolves through the definition's class loader, whichever thread evaluates it — a forked member's or an async listener's pool worker included: in a document, the class loader the YAML loader was given, which `class:` keys load through too (§3.1.5); in Java, the one `withClassLoader(...)` names on `StateMachineDef`, else the thread context class loader current when the definition is built.
 
-**`@name` needs a resolver.** A bean reference such as `@checkoutService` resolves through the dependency-injection integration of §6.1. Without one, the expression still parses, and fails when it is first evaluated.
+**`@name` resolves through a bean resolver.** A bean reference such as `@checkoutService` resolves through the function `withBeanResolver(...)` names on `StateMachineDef` - a Spring host passes `applicationContext::getBean`, any other a `Map::get`. The YAML loader takes one through its builder's `withBeanResolver(...)`, uses it for its own expressions (§3.2.1, §3.5.2) and hands it to the definition it loads, as it does its class loader. Without one, the expression still parses, and fails when it is first evaluated; a name is not checked at build.
 
 <!-- corpus: expressions -->
 ```yaml

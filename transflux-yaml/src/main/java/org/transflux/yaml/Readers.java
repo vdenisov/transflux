@@ -18,6 +18,8 @@
 
 package org.transflux.yaml;
 
+import java.util.function.Function;
+
 /**
  * The entry readers one load shares across every document it reads, built once per load by
  * {@link #of}, so the component sections and the state machine section share one wiring.
@@ -40,11 +42,13 @@ record Readers(Classes classes, Class<?> entityType, DeclarationSites sites, Con
      * @param classes how the documents' class names become classes and instances
      * @param entityType the definition's entity type
      * @param sites where this load's ids were first declared
+     * @param beanResolver what {@code @name} resolves through, or {@code null} for none
      *
      * @return the readers
      */
-    static Readers of(Classes classes, Class<?> entityType, DeclarationSites sites) {
-        Expressions expressions = new Expressions(classes.classLoader());
+    static Readers of(Classes classes, Class<?> entityType, DeclarationSites sites,
+                      Function<? super String, ?> beanResolver) {
+        Expressions expressions = new Expressions(classes.classLoader(), beanResolver);
         ConditionDescriptors conditions = new ConditionDescriptors(classes, entityType);
         ListenerEntries listeners = new ListenerEntries(classes, entityType, sites);
         ActionEntries actions = new ActionEntries(classes, entityType, conditions,

@@ -25,7 +25,7 @@ import spock.lang.Unroll
 
 class BoundTransitionSpec extends Specification {
 
-    private static final SpelConditionEvaluator EVALUATOR = new SpelConditionEvaluator(BoundTransitionSpec.classLoader)
+    private static final SpelConditionEvaluator EVALUATOR = new SpelConditionEvaluator(BoundTransitionSpec.classLoader, null)
 
     def 'from() builds a record populated from the def'() {
         given:

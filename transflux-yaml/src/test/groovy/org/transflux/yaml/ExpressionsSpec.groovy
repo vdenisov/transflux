@@ -29,7 +29,7 @@ import static org.transflux.yaml.LoaderFixtures.Status
 
 class ExpressionsSpec extends Specification {
 
-    private static final Expressions EXPRESSIONS = new Expressions(ExpressionsSpec.classLoader)
+    private static final Expressions EXPRESSIONS = new Expressions(ExpressionsSpec.classLoader, null)
 
     def 'mapTo is evaluated against the parent context'() {
         given:

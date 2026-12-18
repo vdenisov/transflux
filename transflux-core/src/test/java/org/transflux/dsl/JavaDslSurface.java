@@ -50,6 +50,7 @@ import org.transflux.core.trigger.Trigger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -1293,6 +1294,26 @@ public final class JavaDslSurface {
     /** Reachable from SpEL by name, so {@code #entity} has somewhere to be passed whole. */
     public static boolean hasLabel(Order order) {
         return order.label() != null;
+    }
+
+    /**
+     * A bean resolver written as a map's method reference, reached by an expression condition.
+     *
+     * @return whether the transition the condition guards ran
+     */
+    public static boolean beanResolverShape() {
+        Map<String, Object> beans = Map.of("limit", 5);
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .withBeanResolver(beans::get)
+            .state("s1")
+            .transition("t", "s1", "s2", t -> t.preCondition("limit-ok", "@limit > 3"))
+            .state("s2")
+            .build()) {
+
+            return sm.entity(new Order()).transitionTo("s2").isSuccess();
+        }
     }
 
     /**

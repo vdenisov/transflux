@@ -20,6 +20,8 @@ package org.transflux.core.impl;
 
 import org.transflux.core.exception.TransfluxValidationException;
 
+import java.util.function.Function;
+
 import static org.transflux.core.Preconditions.requireNotBlank;
 
 /**
@@ -57,15 +59,17 @@ final class SpelGate {
      * {@link #validate} has refused every expression at its declaring call, so nothing can ask.
      *
      * @param classLoader the class loader type references in the definition's expressions resolve through
+     * @param beanResolver what {@code @name} resolves through, or {@code null} for none
      *
      * @return the evaluator, or {@code null} when {@code spring-expression} is not on the classpath
      */
-    static SpelConditionEvaluator evaluatorForBuild(ClassLoader classLoader) {
+    static SpelConditionEvaluator evaluatorForBuild(ClassLoader classLoader,
+                                                    Function<? super String, ?> beanResolver) {
         if (!PRESENT) {
             Loggers.BUILD_BINDING.debug("spring-expression is not on the classpath, building without an expression evaluator");
             return null;
         }
-        return new SpelConditionEvaluator(classLoader);
+        return new SpelConditionEvaluator(classLoader, beanResolver);
     }
 
     private static boolean isSpelPresent() {

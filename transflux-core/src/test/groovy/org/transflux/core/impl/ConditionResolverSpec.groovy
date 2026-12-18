@@ -30,7 +30,7 @@ import java.util.function.BiPredicate
 class ConditionResolverSpec extends Specification {
 
     private static final SpelConditionEvaluator EVALUATOR =
-        new SpelConditionEvaluator(ConditionResolverSpec.classLoader)
+        new SpelConditionEvaluator(ConditionResolverSpec.classLoader, null)
 
     static class Entity {
         int value

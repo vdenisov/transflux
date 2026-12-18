@@ -47,6 +47,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -232,6 +233,21 @@ public interface StateMachineDef<T> {
      * @throws TransfluxValidationException if {@code classLoader} is {@code null}
      */
     StateMachineDef<T> withClassLoader(ClassLoader classLoader);
+
+    /**
+     * Sets what a bean reference - {@code @name} - in the definition's expressions resolves
+     * through: the function is handed the name and returns the bean. A Spring host passes
+     * {@code applicationContext::getBean}, any other a {@code Map::get}. Without one, an expression
+     * naming a bean still parses, and fails when it is first evaluated; a name is not checked at
+     * build.
+     *
+     * @param beanResolver the resolver; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if {@code beanResolver} is {@code null}
+     */
+    StateMachineDef<T> withBeanResolver(Function<? super String, ?> beanResolver);
 
     /**
      * Registers a step instance against this state machine under the given id, without a

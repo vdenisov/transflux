@@ -469,6 +469,11 @@ class JavaDslSurfaceSpec extends Specification {
         JavaDslSurface.stateMachineMetadata() == 'orders:3:true'
     }
 
+    def 'a bean resolver is a method reference, and an expression condition reaches it'() {
+        expect:
+        JavaDslSurface.beanResolverShape()
+    }
+
     def 'a transition leaving several states is declared in both context shapes'() {
         expect:
         JavaDslSurface.severalSourceShapes() == 's1:s3:s2'

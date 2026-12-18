@@ -68,6 +68,7 @@ import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
 import org.transflux.core.trigger.ManualTriggerDef;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -162,6 +163,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private AsyncRejectionPolicy asyncRejectionPolicy;
 
     private ClassLoader classLoader;
+    private Function<? super String, ?> beanResolver;
 
     /** The listeners attached to every state, transition or action rather than to one. */
     private final GlobalListenerHooks<T> globalHooks = new GlobalListenerHooks<>();
@@ -259,6 +261,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                                   Loggers.BUILD_VALIDATION);
 
         this.classLoader = classLoader;
+        return this;
+    }
+
+    @Override
+    public StateMachineDef<T> withBeanResolver(Function<? super String, ?> beanResolver) {
+        requireNotNull(beanResolver, "Bean resolver");
+        ValidationUtils.warnIfSet(this.beanResolver != null, "Bean resolver", "StateMachineDef",
+                                  Loggers.BUILD_VALIDATION);
+
+        this.beanResolver = beanResolver;
         return this;
     }
 
@@ -1938,7 +1950,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
         Loggers.BUILD_LIFECYCLE.debug("Populating registries and binding components");
         listenerBinder = new ListenerRegistrations<>(this);
-        conditionEvaluator = SpelGate.evaluatorForBuild(effectiveClassLoader());
+        conditionEvaluator = SpelGate.evaluatorForBuild(effectiveClassLoader(), beanResolver);
+        Loggers.BUILD_BINDING.debug("Expression bean resolver, configured={}", beanResolver != null);
         visitActionDefs(actionDef -> {
             ((ActionDefImpl) actionDef).setListenerBinder(listenerBinder);
             ((ActionDefImpl) actionDef).setConditionEvaluator(conditionEvaluator);

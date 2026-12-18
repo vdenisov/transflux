@@ -18,6 +18,8 @@
 
 package org.transflux.yaml;
 
+import org.springframework.expression.AccessException;
+import org.springframework.expression.BeanResolver;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
@@ -31,6 +33,7 @@ import org.yaml.snakeyaml.nodes.Node;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * The expressions a document writes where the Java DSL takes a lambda: the state resolver and
@@ -47,9 +50,13 @@ final class Expressions {
 
     /**
      * @param classLoader the class loader type references in the expressions resolve through
+     * @param beanResolver what {@code @name} resolves through, or {@code null} for none
      */
-    Expressions(ClassLoader classLoader) {
+    Expressions(ClassLoader classLoader, Function<? super String, ?> beanResolver) {
         prototype.setTypeLocator(new StandardTypeLocator(classLoader));
+        if (beanResolver != null) {
+            prototype.setBeanResolver(beans(beanResolver));
+        }
         // Filled lazily, some into plain fields: fill them here, as the prototype is shared across threads.
         prototype.getPropertyAccessors();
         prototype.getConstructorResolvers();
@@ -200,5 +207,24 @@ final class Expressions {
                 }
             }
         }
+    }
+
+    /**
+     * Adapts the host's function, refusing a {@code null} and naming the bean when it throws, so a
+     * misspelled name fails rather than evaluating to {@code null}.
+     */
+    private static BeanResolver beans(Function<? super String, ?> beanResolver) {
+        return (context, name) -> {
+            Object bean;
+            try {
+                bean = beanResolver.apply(name);
+            } catch (RuntimeException e) {
+                throw new AccessException("Bean '" + name + "' could not be resolved", e);
+            }
+            if (bean == null) {
+                throw new AccessException("No bean named '" + name + "'");
+            }
+            return bean;
+        };
     }
 }

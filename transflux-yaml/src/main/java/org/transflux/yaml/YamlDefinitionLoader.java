@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -54,11 +55,14 @@ public final class YamlDefinitionLoader {
     private final DefinitionSource source;
     private final Classes classes;
     private final int codePointLimit;
+    private final Function<? super String, ?> beanResolver;
 
-    private YamlDefinitionLoader(DefinitionSource source, Classes classes, int codePointLimit) {
+    private YamlDefinitionLoader(DefinitionSource source, Classes classes, int codePointLimit,
+                                 Function<? super String, ?> beanResolver) {
         this.source = source;
         this.classes = classes;
         this.codePointLimit = codePointLimit;
+        this.beanResolver = beanResolver;
     }
 
     /**
@@ -141,10 +145,13 @@ public final class YamlDefinitionLoader {
         StateMachineDef<T> def = Transflux.defineStateMachine(entityType);
         // A document's expressions resolve T(...) as its class: keys do, whichever thread evaluates them.
         def.withClassLoader(classes.classLoader());
+        if (beanResolver != null) {
+            def.withBeanResolver(beanResolver);
+        }
         Loggers.YAML_BINDING.debug("State machine definition created, identifier={}, entityType={}",
             root.document().identifier(), entityType.getName());
         // A library names no entity type, so its classes can only be checked once the root's is known.
-        Readers readers = Readers.of(classes, entityType, new DeclarationSites());
+        Readers readers = Readers.of(classes, entityType, new DeclarationSites(), beanResolver);
         imports(root, List.of(identifier), new HashSet<>(Set.of(identifier)), def, readers);
         ComponentSections.read(root, def, readers);
         StateMachineSection.read(stateMachine, def, readers);
@@ -244,6 +251,7 @@ public final class YamlDefinitionLoader {
         private ClassLoader classLoader;
         private ComponentFactory componentFactory = ComponentFactory.reflective();
         private int codePointLimit = Document.DEFAULT_CODE_POINT_LIMIT;
+        private Function<? super String, ?> beanResolver;
 
         private Builder(DefinitionSource source) {
             this.source = source;
@@ -282,6 +290,23 @@ public final class YamlDefinitionLoader {
         }
 
         /**
+         * Sets what a bean reference - {@code @name} - in a document's expressions resolves
+         * through, the loader's own (a state resolver or applier, a mapper) and those it hands the
+         * definition alike. A Spring host passes {@code applicationContext::getBean}. Without one,
+         * an expression naming a bean fails when it is first evaluated.
+         *
+         * @param beanResolver the resolver
+         *
+         * @return this builder
+         *
+         * @throws TransfluxValidationException if {@code beanResolver} is null
+         */
+        public Builder withBeanResolver(Function<? super String, ?> beanResolver) {
+            this.beanResolver = requireNotNull(beanResolver, "Bean resolver");
+            return this;
+        }
+
+        /**
          * Sets the most code points one document may hold - 3,145,728 when not set. A document over
          * it is refused rather than read; only the root holds states and transitions, so a generated
          * state machine is what reaches it.
@@ -311,7 +336,8 @@ public final class YamlDefinitionLoader {
             if (loader == null) {
                 loader = YamlDefinitionLoader.class.getClassLoader();
             }
-            return new YamlDefinitionLoader(source, new Classes(loader, componentFactory), codePointLimit);
+            return new YamlDefinitionLoader(source, new Classes(loader, componentFactory), codePointLimit,
+                beanResolver);
         }
     }
 }

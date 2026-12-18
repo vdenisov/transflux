@@ -123,7 +123,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
             .condition('shared', instance)
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundConditions(new SpelConditionEvaluator(getClass().classLoader))
+        def map = ((StateMachineDefImpl) smd).buildBoundConditions(new SpelConditionEvaluator(getClass().classLoader, null))
 
         then:
         map.keySet() == ['shared'] as Set
@@ -140,7 +140,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
             .condition('expr', 'value > 0')
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundConditions(new SpelConditionEvaluator(getClass().classLoader))
+        def map = ((StateMachineDefImpl) smd).buildBoundConditions(new SpelConditionEvaluator(getClass().classLoader, null))
 
         then:
         map.keySet() == ['inst', 'pred', 'expr'] as Set

@@ -28,7 +28,7 @@ import spock.lang.Specification
 class SpelConditionEvaluatorSpec extends Specification {
 
     private static final SpelConditionEvaluator EVALUATOR =
-        new SpelConditionEvaluator(SpelConditionEvaluatorSpec.classLoader)
+        new SpelConditionEvaluator(SpelConditionEvaluatorSpec.classLoader, null)
 
     static class Entity {
         int value

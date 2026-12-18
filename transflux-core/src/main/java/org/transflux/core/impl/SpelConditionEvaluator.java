@@ -19,6 +19,8 @@
 package org.transflux.core.impl;
 
 
+import org.springframework.expression.AccessException;
+import org.springframework.expression.BeanResolver;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
@@ -27,6 +29,8 @@ import org.springframework.expression.spel.support.StandardTypeLocator;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.transition.Transition;
+
+import java.util.function.Function;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 
@@ -49,9 +53,13 @@ final class SpelConditionEvaluator {
 
     /**
      * @param classLoader the class loader type references in the definition's expressions resolve through
+     * @param beanResolver what {@code @name} resolves through, or {@code null} for none
      */
-    SpelConditionEvaluator(ClassLoader classLoader) {
+    SpelConditionEvaluator(ClassLoader classLoader, Function<? super String, ?> beanResolver) {
         prototype.setTypeLocator(new StandardTypeLocator(classLoader));
+        if (beanResolver != null) {
+            prototype.setBeanResolver(beans(beanResolver));
+        }
         // Filled lazily, some into plain fields: fill them here, as the prototype is shared across threads.
         prototype.getPropertyAccessors();
         prototype.getConstructorResolvers();
@@ -197,5 +205,24 @@ final class SpelConditionEvaluator {
         String resultType = result == null ? "null" : result.getClass().getName();
         throw new TransfluxValidationException("SpEL expression '" + expression.getExpressionString()
             + "' must evaluate to boolean but returned " + resultType);
+    }
+
+    /**
+     * Adapts the host's function, refusing a {@code null} and naming the bean when it throws, so a
+     * misspelled name fails rather than evaluating to {@code null}.
+     */
+    private static BeanResolver beans(Function<? super String, ?> beanResolver) {
+        return (context, name) -> {
+            Object bean;
+            try {
+                bean = beanResolver.apply(name);
+            } catch (RuntimeException e) {
+                throw new AccessException("Bean '" + name + "' could not be resolved", e);
+            }
+            if (bean == null) {
+                throw new AccessException("No bean named '" + name + "'");
+            }
+            return bean;
+        };
     }
 }
