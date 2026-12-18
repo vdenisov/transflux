@@ -25,7 +25,6 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.trigger.EventTrigger
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -44,19 +43,18 @@ class EventTriggerDefImplSpec extends Specification {
     }
 
 
-    def 'a configured event trigger surfaces its id, event id and transition in the catalog'() {
+    def 'a configured event trigger fires its transition on its event'() {
         given:
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
             .state('s2') })
 
         when:
-        def trigger = (EventTrigger) sm.getTrigger('paid')
+        def outcome = sm.entity(new Entity('s1')).processEvent('PAYMENT', null)
 
         then:
-        trigger.id == 'paid'
-        trigger.eventId == 'PAYMENT'
-        trigger.transitionIds == ['t']
+        outcome.firedTriggerId() == 'paid'
+        outcome.result().get().transitionId() == 't'
     }
 
     def 'the flat (id, eventId) form sets the event id'() {
@@ -66,7 +64,7 @@ class EventTriggerDefImplSpec extends Specification {
             .state('s2') })
 
         expect:
-        ((EventTrigger) sm.getTrigger('paid')).eventId == 'PAYMENT'
+        sm.entity(new Entity('s1')).processEvent('PAYMENT', null).firedTriggerId() == 'paid'
     }
 
     def 'an event trigger declaring no event id is rejected at build'() {

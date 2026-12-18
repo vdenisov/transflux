@@ -34,9 +34,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Default {@link ManualTriggerDef} implementation.
  * <p>
  * Accumulates the trigger's pre-condition descriptors during configuration and resolves them into
- * {@link BoundCondition} instances at build time through {@link #buildBound(Map, List)}, producing
- * a runtime {@link ManualTriggerImpl}. The transitions it is attached to are supplied at build time,
- * since a registered trigger may sit on several.
+ * {@link BoundCondition} instances at build time through
+ * {@link #buildBound(Map, SpelConditionEvaluator)}, producing a runtime {@link ManualTriggerImpl}.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -108,7 +107,6 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      * Resolves this trigger's pre-condition descriptors into a runtime {@link ManualTriggerImpl}.
      *
      * @param registry the state machine's resolved condition registry, keyed by id
-     * @param transitionIds the transitions it is attached to
      * @param evaluator the evaluator its expressions bind through
      *
      * @return the runtime trigger
@@ -116,8 +114,7 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      * @throws TransfluxValidationException if any descriptor cannot be resolved
      */
     @Override
-    ManualTriggerImpl<T, C> buildBound(Map<String, BoundCondition<T, C>> registry, List<String> transitionIds,
-                                    SpelConditionEvaluator evaluator) {
+    ManualTriggerImpl<T, C> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
         requireNotNull(registry, "Condition registry");
         List<ConditionDescriptor> descriptors = preConditions.descriptors();
         List<BoundCondition<T, C>> bound = new ArrayList<>(descriptors.size());
@@ -125,6 +122,6 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
             String path = "trigger:" + getId() + ":pre[" + i + "]";
             bound.add(ConditionResolver.resolve(descriptors.get(i), registry, path, evaluator));
         }
-        return new ManualTriggerImpl<>(getId(), transitionIds, bound);
+        return new ManualTriggerImpl<>(getId(), bound);
     }
 }

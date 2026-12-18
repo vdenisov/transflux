@@ -35,10 +35,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Default {@link DataTriggerDef} implementation.
  * <p>
  * Captures the trigger's single gate descriptor during configuration and resolves it into a
- * {@link BoundCondition} at build time through {@link #buildBound(Map, List)}, producing a runtime
- * {@link DataTriggerImpl}. The transitions it is attached to are supplied at build time, since a
- * registered trigger may sit on several. A gate condition is mandatory; its absence is
- * reported when {@link #buildBound(Map, List)} runs.
+ * {@link BoundCondition} at build time through {@link #buildBound(Map, SpelConditionEvaluator)},
+ * producing a runtime {@link DataTriggerImpl}. A gate condition is mandatory; its absence is
+ * reported when that runs.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -111,7 +110,6 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      * Resolves this trigger's gate descriptor into a runtime {@link DataTriggerImpl}.
      *
      * @param registry the state machine's resolved condition registry, keyed by id
-     * @param transitionIds the transitions it is attached to
      * @param evaluator the evaluator its expressions bind through
      *
      * @return the runtime trigger
@@ -120,8 +118,7 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      *         cannot be resolved
      */
     @Override
-    DataTriggerImpl<T, C> buildBound(Map<String, BoundCondition<T, C>> registry, List<String> transitionIds,
-                                    SpelConditionEvaluator evaluator) {
+    DataTriggerImpl<T, C> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
         requireNotNull(registry, "Condition registry");
         ConditionDescriptor descriptor = gate.descriptor();
         if (descriptor == null) {
@@ -130,6 +127,6 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
         }
         String path = "trigger:" + getId() + ":gate";
         BoundCondition<T, C> bound = ConditionResolver.resolve(descriptor, registry, path, evaluator);
-        return new DataTriggerImpl<>(getId(), transitionIds, bound);
+        return new DataTriggerImpl<>(getId(), bound);
     }
 }

@@ -25,10 +25,8 @@ import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.ActionPath;
 import org.transflux.core.transition.TransitionResult;
-import org.transflux.core.trigger.Trigger;
 
 import java.util.ArrayDeque;
-import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.Set;
@@ -226,21 +224,6 @@ class StateMachineImpl<T> implements StateMachine<T> {
     @Override
     public String resolveCurrentState(T entity) {
         return snapshot.resolveCurrentState(entity);
-    }
-
-    @Override
-    public Collection<Trigger> getTriggers() {
-        return snapshot.getTriggers();
-    }
-
-    @Override
-    public <X extends Trigger> Collection<X> getTriggers(Class<X> kind) {
-        return snapshot.getTriggers(kind);
-    }
-
-    @Override
-    public Trigger getTrigger(String triggerId) {
-        return snapshot.getTrigger(triggerId);
     }
 
     /**

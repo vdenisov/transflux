@@ -558,9 +558,8 @@ public interface StateMachineDef<T> {
      * {@code Object} context so it attaches to any transition.
      * <p>
      * A registration claims the id and carries everything the trigger is; a transition attaches it
-     * by id through {@link TransitionDef#trigger(String)}, any
-     * number of times. It stays one trigger: the catalog lists it once, reporting every transition
-     * it sits on. Registering one nothing attaches is not an error.
+     * by id through {@link TransitionDef#trigger(String)}, any number of times, and stays one
+     * trigger. Registering one nothing attaches is not an error.
      *
      * @param id the trigger id; unique among this state machine's triggers
      * @param configurer callback that declares the trigger; never {@code null}
@@ -588,9 +587,8 @@ public interface StateMachineDef<T> {
      * {@code Object} context so it attaches to any transition.
      * <p>
      * A registration claims the id and carries everything the trigger is; a transition attaches it
-     * by id through {@link TransitionDef#trigger(String)}, any
-     * number of times. It stays one trigger: the catalog lists it once, reporting every transition
-     * it sits on. Registering one nothing attaches is not an error.
+     * by id through {@link TransitionDef#trigger(String)}, any number of times, and stays one
+     * trigger. Registering one nothing attaches is not an error.
      *
      * @param id the trigger id; unique among this state machine's triggers
      * @param configurer callback that declares the trigger; never {@code null}
@@ -618,9 +616,8 @@ public interface StateMachineDef<T> {
      * {@code Object} context so it attaches to any transition.
      * <p>
      * A registration claims the id and carries everything the trigger is; a transition attaches it
-     * by id through {@link TransitionDef#trigger(String)}, any
-     * number of times. It stays one trigger: the catalog lists it once, reporting every transition
-     * it sits on. Registering one nothing attaches is not an error.
+     * by id through {@link TransitionDef#trigger(String)}, any number of times, and stays one
+     * trigger. Registering one nothing attaches is not an error.
      *
      * @param id the trigger id; unique among this state machine's triggers
      * @param configurer callback that declares the trigger; never {@code null}

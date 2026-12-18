@@ -486,7 +486,7 @@ class JavaDslSurfaceSpec extends Specification {
 
     def 'one registered trigger sits on two transitions and fires from either state'() {
         expect:
-        JavaDslSurface.sharedTriggerShapes() == '[from-s1, from-s2]:from-s1:from-s2:[from-s1]:[from-s1]'
+        JavaDslSurface.sharedTriggerShapes() == 'from-s1:from-s2:untyped-event:typed-data'
     }
 
     def 'every listener registration form attaches by id, across categories and scopes'() {

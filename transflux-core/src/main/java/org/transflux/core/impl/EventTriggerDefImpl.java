@@ -37,9 +37,8 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * <p>
  * Captures the listened-for event id and the optional payload filter during configuration, then
  * resolves them into a runtime {@link EventTriggerImpl} at build time through
- * {@link #buildBound(Map, List)}. The transitions it is attached to are supplied at build time, since a
- * registered trigger may sit on several. The event id is mandatory; its absence is
- * reported when {@link #buildBound(Map, List)} runs.
+ * {@link #buildBound(Map, SpelConditionEvaluator)}. The event id is mandatory; its absence is
+ * reported when that runs.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -107,7 +106,6 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      * Resolves this trigger's event id and filter into a runtime {@link EventTriggerImpl}.
      *
      * @param registry unused: an event trigger carries no condition to resolve
-     * @param transitionIds the transitions it is attached to
      * @param evaluator the evaluator its expressions bind through
      *
      * @return the runtime trigger
@@ -115,14 +113,13 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      * @throws TransfluxValidationException if no event id was declared
      */
     @Override
-    EventTriggerImpl<T> buildBound(Map<String, BoundCondition<T, C>> registry, List<String> transitionIds,
-                                    SpelConditionEvaluator evaluator) {
+    EventTriggerImpl<T> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
         if (eventId == null) {
             throw new TransfluxValidationException(
                 "Event trigger '" + getId() + "' declares no event id; call onEvent(...) in its configurer");
         }
         EventFilter<T> resolved = resolveFilter(evaluator);
-        return new EventTriggerImpl<>(getId(), transitionIds, eventId, resolved);
+        return new EventTriggerImpl<>(getId(), eventId, resolved);
     }
 
     /**

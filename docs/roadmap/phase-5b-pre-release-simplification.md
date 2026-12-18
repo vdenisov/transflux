@@ -580,7 +580,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 18 | P3 (4.2): `include(...)` on `StateMachineDef` | S | - | done |
 | 19 | S2 (4.4): bare trigger verbs on a transition, `execute(transitionId)`, `TransitionResult` as a record, `compensationRoutes:` | M | 15 | done |
 | 22 | Phase 6 and sample documents edited per section 5 | S | - | done |
-| 28 | C9: the trigger catalog removed; the specs which read a registration's result through it (11 files, 45 uses) get another observable | M | - | ready |
+| 28 | C9: the trigger catalog removed; the specs which read a registration's result through it (11 files, 45 uses) get another observable | M | - | done |
 
 ### 6.2 The action model - one series, in this order
 

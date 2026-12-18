@@ -98,13 +98,11 @@ sealed abstract class TriggerDefImpl<T, C>
      * Resolves this definition into the runtime trigger.
      *
      * @param registry the state machine's resolved conditions
-     * @param transitionIds the transitions it is attached to
      * @param evaluator the evaluator its expressions bind through
      *
      * @return the runtime trigger
      *
      * @throws TransfluxValidationException if the definition is incomplete
      */
-    abstract TriggerImpl buildBound(Map<String, BoundCondition<T, C>> registry, List<String> transitionIds,
-                                    SpelConditionEvaluator evaluator);
+    abstract TriggerImpl buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator);
 }

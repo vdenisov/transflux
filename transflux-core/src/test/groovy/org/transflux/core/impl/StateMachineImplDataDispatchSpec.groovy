@@ -127,7 +127,6 @@ class StateMachineImplDataDispatchSpec extends Specification {
         expect: 'building and holding the machine fires nothing on its own'
         fired.isEmpty()
         entity.state == 's1'
-        sm.getTriggers().size() == 1
 
         when: 'the host explicitly requests re-evaluation'
         sm.entity(entity).processDataChange()

@@ -167,36 +167,24 @@ class StateMachineImplTriggerSpec extends Specification {
             .manualTrigger('gated', { mt -> mt.preCondition('block', { e -> false } as Predicate) }) })
 
         expect:
-        sm.getTriggers().size() == 2
         sm.entity(new Entity('s1')).fire('open', new TestContext()).success
         !sm.entity(new Entity('s1')).fire('gated', new TestContext()).success
     }
 
-    def 'a triggerless transition is absent from the catalog but still fireable via transitionTo'() {
+    def 'a triggerless transition is still fireable via transitionTo, and no trigger id resolves'() {
         given:
         def op = new FlaggingOperation()
         def applied = []
         def sm = build(op, applied, { t -> })
 
         expect:
-        sm.getTriggers().isEmpty()
         sm.entity(new Entity('s1')).transitionTo('s2', new TestContext()).success
 
         when:
-        sm.getTrigger('go')
+        sm.entity(new Entity('s1')).fire('go', new TestContext())
 
         then:
         thrown(TransfluxValidationException)
-    }
-
-    def 'the catalog enumerates triggers by id'() {
-        given:
-        def op = new FlaggingOperation()
-        def applied = []
-        def sm = build(op, applied, { t -> t.manualTrigger('go', { mt -> }) })
-
-        expect:
-        sm.getTriggers()*.id == ['go']
     }
 
     def 'null and blank arguments are rejected'() {
@@ -213,7 +201,7 @@ class StateMachineImplTriggerSpec extends Specification {
         thrown(TransfluxValidationException)
 
         when:
-        sm.getTrigger((String) null)
+        binding.fire('  ')
 
         then:
         thrown(TransfluxValidationException)

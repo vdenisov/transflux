@@ -45,7 +45,6 @@ import org.transflux.core.trigger.Trigger;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -369,22 +368,6 @@ class StateMachineSnapshot<T> {
         return stateId;
     }
 
-    Collection<Trigger> getTriggers() {
-        return List.<Trigger>copyOf(triggers.values());
-    }
-
-    <X extends Trigger> Collection<X> getTriggers(Class<X> kind) {
-        requireNotNull(kind, "Trigger kind");
-        return triggers.values().stream()
-            .filter(kind::isInstance)
-            .map(kind::cast)
-            .collect(Collectors.toUnmodifiableList());
-    }
-
-    Trigger getTrigger(String triggerId) {
-        return getTriggerImpl(triggerId);
-    }
-
     /**
      * Resolves a registered trigger to its runtime implementation, which carries the dispatch seams
      * the public {@link Trigger} view does not expose.
@@ -447,9 +430,9 @@ class StateMachineSnapshot<T> {
      * Builds every trigger the definition declares and indexes it per attachment.
      * <p>
      * A trigger is built exactly once however many transitions attach it, because it is one
-     * trigger: the catalog lists it once and reports them all. The scan order a transition
-     * contributes is its own declarations first, then the registrations it attached, which is what
-     * first-match dispatch reads.
+     * trigger, and a listener's payload names it whichever attachment fired. The scan order a
+     * transition contributes is its own declarations first, then the registrations it attached,
+     * which is what first-match dispatch reads.
      *
      * @param def the definition being built
      * @param conditionRegistry the resolved conditions a manual trigger's pre-conditions and a data
@@ -460,32 +443,25 @@ class StateMachineSnapshot<T> {
     private void registerTriggers(StateMachineDefImpl<T> def,
                                   Map<String, BoundCondition<T, ?>> conditionRegistry,
                                   SpelConditionEvaluator evaluator) {
-        Map<String, List<TransitionDefImpl<T, ?>>> attachments = new LinkedHashMap<>();
         Map<String, TriggerDefImpl<T, ?>> defsById = new LinkedHashMap<>();
 
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
             for (TriggerDefImpl<T, ?> declared : td.getDeclaredTriggers()) {
                 claimTriggerId(defsById, declared);
-                attachments.computeIfAbsent(declared.getId(), k -> new ArrayList<>()).add(td);
             }
             for (String ref : td.getTriggerRefs()) {
                 claimTriggerId(defsById, def.getTriggerRegistrations().get(ref));
-                attachments.computeIfAbsent(ref, k -> new ArrayList<>()).add(td);
             }
         }
 
-        // A registration nothing attached is still a trigger the catalog reports, with no
-        // transitions - a component library may register one a later definition attaches.
+        // A registration nothing attached is still built, so its own definition errors fail the
+        // build and fire(id) reports that it leaves no state; a library may register what goes unused.
         for (TriggerDefImpl<T, ?> registered : def.getTriggerRegistrations().values()) {
             claimTriggerId(defsById, registered);
         }
 
-        for (Map.Entry<String, TriggerDefImpl<T, ?>> entry : defsById.entrySet()) {
-            List<String> transitionIds = attachments.getOrDefault(entry.getKey(), List.of())
-                                                    .stream()
-                                                    .map(TransitionDefImpl::getId)
-                                                    .toList();
-            putTrigger(buildTrigger(entry.getValue(), transitionIds, conditionRegistry, evaluator));
+        for (TriggerDefImpl<T, ?> triggerDef : defsById.values()) {
+            putTrigger(buildTrigger(triggerDef, conditionRegistry, evaluator));
         }
 
         // Indexing walks the transitions again rather than the triggers, because a source state's
@@ -543,10 +519,10 @@ class StateMachineSnapshot<T> {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef, List<String> transitionIds,
+    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef,
                                      Map<String, BoundCondition<T, ?>> conditionRegistry,
                                      SpelConditionEvaluator evaluator) {
-        return triggerDef.buildBound((Map) conditionRegistry, transitionIds, evaluator);
+        return triggerDef.buildBound((Map) conditionRegistry, evaluator);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

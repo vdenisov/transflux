@@ -19,10 +19,6 @@
 package org.transflux.yaml
 
 import org.transflux.core.StateMachine
-import org.transflux.core.trigger.DataTrigger
-import org.transflux.core.trigger.EventTrigger
-import org.transflux.core.trigger.ManualTrigger
-import org.transflux.core.trigger.Trigger
 import org.transflux.core.transition.ProcessResult
 import org.transflux.core.transition.TransitionResult
 import org.transflux.yaml.ParityMachine.Account
@@ -32,7 +28,7 @@ import spock.lang.Specification
 /**
  * Drives one state machine written in each DSL - {@link ParityMachine} and the corpus document
  * declaring it again - through the same scenarios, and requires the two to agree on every result,
- * on the trigger catalog and metadata, and on what every listener saw.
+ * on the machine's id and version, and on what every listener saw.
  */
 class YamlDefinitionLoaderParitySpec extends Specification {
 
@@ -74,7 +70,6 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         java.inline.findAll { it in ['route-undo', 'release', 'argument-undo'] } ==
             ['route-undo', 'release', 'argument-undo']
         java.forked.findAll { it.startsWith('audit:') } == ['audit:e', 'audit:p1', 'audit:p4', 'audit:p7']
-        java.catalog.triggers*.id == ['manual-activate', 'overdue', 'closing']
 
         and: 'every listener category delivered'
         java.inline.containsAll(LISTENED)
@@ -85,7 +80,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
      *
      * @param sm the machine
      *
-     * @return what each scenario returned, the trigger catalog and metadata, and what the listeners
+     * @return what each scenario returned, the machine's id and version, and what the listeners
      *         and components recorded: in order on the driving thread, sorted from a branch
      */
     private static Map<String, Object> drive(StateMachine<Account> sm) {
@@ -93,7 +88,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         ParityMachine.FORKED.clear()
         ParityMachine.driver = Thread.currentThread()
         List<Map<String, Object>> outcomes = []
-        Map<String, Object> catalog
+        Map<String, Object> metadata
         try {
             // The shared manual trigger, taking each branch of the choice.
             [7, 4, 1].each { priority ->
@@ -120,26 +115,12 @@ class YamlDefinitionLoaderParitySpec extends Specification {
                 outcomes << describe(sm.entity(failing).transitionTo('closed'))
             }
 
-            catalog = [id         : sm.id,
-                       version    : sm.version,
-                       triggers   : sm.triggers.collect { trigger ->
-                           [id         : trigger.id,
-                            kind       : kind(trigger),
-                            event      : trigger instanceof EventTrigger ? trigger.eventId : null,
-                            transitions: trigger.transitionIds]
-                       }]
+            metadata = [id: sm.id, version: sm.version]
         } finally {
             sm.close()
         }
-        return [outcomes: outcomes, catalog: catalog, inline: ParityMachine.INLINE.toList(),
+        return [outcomes: outcomes, metadata: metadata, inline: ParityMachine.INLINE.toList(),
                 forked: ParityMachine.FORKED.toList().sort()]
-    }
-
-    private static String kind(Trigger trigger) {
-        return trigger instanceof ManualTrigger ? 'manual'
-            : trigger instanceof EventTrigger ? 'event'
-            : trigger instanceof DataTrigger ? 'data'
-            : null
     }
 
     private static Map<String, Object> describe(TransitionResult<Account> result) {

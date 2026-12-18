@@ -1366,7 +1366,7 @@ public final class JavaDslSurface {
      * One manual trigger sits on two transitions leaving different states, so {@code fire(id)}
      * picks between them by the entity's current state.
      *
-     * @return the attachments of three registrations and the two transitions one fired, joined
+     * @return the two transitions the shared trigger fired, then the event and data triggers that fired, joined
      */
     public static String sharedTriggerShapes() {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
@@ -1390,22 +1390,21 @@ public final class JavaDslSurface {
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
                 .trigger("cancel")
                 .trigger("settled")
+                .trigger("typed-data")
                 .trigger("swept")
-                .trigger("untyped-event")
-                .trigger("typed-data"))
+                .trigger("untyped-event"))
             .state("s2")
             .transition("from-s2", "s2", "s3", t -> t.trigger("cancel"))
             .state("s3")
             .build()) {
 
-            Trigger shared = sm.getTrigger("cancel");
             Order order = new Order();
             String first = sm.entity(order).fire("cancel", new OrderCtx()).transitionId();
             String second = sm.entity(order).fire("cancel").transitionId();
+            String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId();
+            String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId();
 
-            return shared.getTransitionIds() + ":" + first + ":" + second
-                + ":" + sm.getTrigger("untyped-event").getTransitionIds()
-                + ":" + sm.getTrigger("typed-data").getTransitionIds();
+            return first + ":" + second + ":" + event + ":" + data;
         }
     }
 

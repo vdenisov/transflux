@@ -22,9 +22,7 @@ import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.ProcessResult;
 import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionResult;
-import org.transflux.core.trigger.Trigger;
 
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -184,47 +182,6 @@ public interface StateMachine<T> extends AutoCloseable {
      * @throws TransfluxValidationException if the state cannot be resolved or is invalid
      */
     String resolveCurrentState(T entity);
-
-    /**
-     * Returns all triggers declared across this state machine's transitions.
-     * <p>
-     * Only triggers explicitly declared on transitions appear here; a transition with no declared
-     * trigger is still directly invocable through {@link EntityBinding#transitionTo(String)} but
-     * contributes nothing to the catalog.
-     *
-     * @return an unmodifiable collection of triggers; empty when none are declared
-     */
-    Collection<Trigger> getTriggers();
-
-    /**
-     * Returns the triggers of the given kind declared across this state machine's transitions.
-     * <p>
-     * The kind is matched by assignability, so passing a trigger subtype
-     * ({@link org.transflux.core.trigger.ManualTrigger}, {@link org.transflux.core.trigger.EventTrigger},
-     * {@link org.transflux.core.trigger.DataTrigger}) selects exactly the triggers of that kind, and
-     * passing {@link Trigger} returns the whole catalog. The return type is narrowed to the
-     * requested kind for type-safe iteration.
-     *
-     * @param kind the trigger kind to select; never {@code null}
-     * @param <X> the requested trigger kind
-     *
-     * @return an unmodifiable collection of the matching triggers; empty when none are declared
-     *
-     * @throws TransfluxValidationException if {@code kind} is {@code null}
-     */
-    <X extends Trigger> Collection<X> getTriggers(Class<X> kind);
-
-    /**
-     * Returns the trigger registered under the given id.
-     *
-     * @param triggerId the trigger id; never {@code null} or blank
-     *
-     * @return the trigger
-     *
-     * @throws TransfluxValidationException if {@code triggerId} is {@code null}/blank or no
-     *         trigger is registered under it
-     */
-    Trigger getTrigger(String triggerId);
 
     /**
      * Fluent execution scope returned by {@link StateMachine#entity(Object)}.

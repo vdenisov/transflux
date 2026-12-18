@@ -18,9 +18,6 @@
 
 package org.transflux.yaml
 
-import org.transflux.core.trigger.DataTrigger
-import org.transflux.core.trigger.EventTrigger
-import org.transflux.core.trigger.ManualTrigger
 import spock.lang.Specification
 
 import static org.transflux.yaml.LoaderFixtures.*
@@ -180,7 +177,6 @@ class ComponentSectionsSpec extends Specification {
             """)) { it.trigger('go') }
 
         expect:
-        sm.getTrigger('go') instanceof ManualTrigger
         !sm.entity(new Order(priority: 1)).fire('go').success
         sm.entity(new Order(priority: 9)).fire('go').success
 
@@ -200,7 +196,6 @@ class ComponentSectionsSpec extends Specification {
             """)) { it.trigger('confirmed') }
 
         expect:
-        sm.getTrigger('confirmed') instanceof EventTrigger
         !sm.entity(new Order()).processEvent('VALIDATED', 'PENDING').fired()
         sm.entity(new Order()).processEvent('VALIDATED', 'CONFIRMED').fired()
 
@@ -227,7 +222,6 @@ class ComponentSectionsSpec extends Specification {
             """)) { it.trigger('escalate') }
 
         expect:
-        sm.getTrigger('escalate') instanceof DataTrigger
         !sm.entity(new Order(priority: 1)).processDataChange().fired()
         sm.entity(new Order(priority: 9)).processDataChange().fired()
 

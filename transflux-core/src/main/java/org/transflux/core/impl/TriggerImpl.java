@@ -24,13 +24,12 @@ import org.transflux.core.trigger.Trigger;
 import java.util.List;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
-import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * Shared base for the runtime trigger family, carrying the id and transition ids that make up the
- * whole of the public {@link Trigger} contract.
+ * Shared base for the runtime trigger family, carrying the id that makes up the whole of the public
+ * {@link Trigger} contract.
  * <p>
- * Beyond those it declares the two seams the dispatch path needs from every kind: the
+ * Beyond the id it declares the two seams the dispatch path needs from every kind: the
  * pre-conditions a trigger contributes on top of its transition's own gate, and whether the trigger
  * may be fired directly by the host. Both default to the behaviour of a gate-less, host-driven kind,
  * so a new kind only overrides what actually differs.
@@ -39,23 +38,15 @@ sealed abstract class TriggerImpl implements Trigger
     permits ManualTriggerImpl, EventTriggerImpl, DataTriggerImpl {
 
     private final String id;
-    private final List<String> transitionIds;
 
-    TriggerImpl(String id, List<String> transitionIds) {
+    TriggerImpl(String id) {
         requireNotBlank(id, "Trigger ID");
-        requireNotNull(transitionIds, "Trigger transition IDs");
         this.id = id;
-        this.transitionIds = List.copyOf(transitionIds);
     }
 
     @Override
     public final String getId() {
         return id;
-    }
-
-    @Override
-    public final List<String> getTransitionIds() {
-        return transitionIds;
     }
 
     /**

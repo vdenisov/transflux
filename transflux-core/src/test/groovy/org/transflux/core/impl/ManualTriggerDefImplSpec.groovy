@@ -55,10 +55,7 @@ class ManualTriggerDefImplSpec extends Specification {
         def sm = buildSm({ t -> t.manualTrigger('manual-cancel') })
 
         then:
-        sm.getTriggers().size() == 1
-        def trigger = sm.getTrigger('manual-cancel')
-        trigger.id == 'manual-cancel'
-        trigger.transitionIds == ['t']
+        sm.entity(new Entity('s1')).fire('manual-cancel', new TestContext()).transitionId() == 't'
     }
 
     def 'captured ManualTriggerDef rejects mutation after the configurer returns'() {

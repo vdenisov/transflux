@@ -27,9 +27,7 @@ package org.transflux.core.trigger;
  * <b>not</b> watch entity fields, hook into ORM change tracking, or evaluate triggers in the
  * background — re-evaluation happens only on an explicit {@code processDataChange} call.
  * <p>
- * Beyond the common {@link Trigger} metadata this subtype adds no further accessors; it exists so
- * the catalog can be filtered by kind through
- * {@link org.transflux.core.StateMachine#getTriggers(Class)}.
+ * It adds no accessors to {@link Trigger}; the subtype tells a listener which kind fired.
  */
 public interface DataTrigger extends Trigger {
 }

@@ -23,6 +23,7 @@ import org.transflux.core.StateMachineDef
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
+import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
 import java.util.function.Consumer
@@ -45,19 +46,25 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
 
     static class OtherCtx {}
 
-    def 'one registered manual trigger serves two transitions and is listed once'() {
+    def 'one registered manual trigger serves two transitions and stays one trigger'() {
         given:
+        def firedBy = []
         def sm = build({ d -> d
             .manualTrigger('cancel', { t -> })
+            .onAnyTransitionComplete('capture', { e, c, x -> firedBy << x.firedBy() } as TransitionListener)
             .state('active')
             .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('suspended')
             .transition('cancel-suspended', 'suspended', 'cancelled', { t -> t.trigger('cancel') })
             .state('cancelled') })
 
-        expect: 'one trigger, reporting both transitions'
-        sm.getTriggers().size() == 1
-        sm.getTrigger('cancel').transitionIds == ['cancel-active', 'cancel-suspended']
+        when:
+        sm.entity(new Entity('active')).fire('cancel')
+        sm.entity(new Entity('suspended')).fire('cancel')
+
+        then: 'both attachments report the one trigger'
+        firedBy*.id == ['cancel', 'cancel']
+        firedBy[0].is(firedBy[1])
     }
 
     def 'firing a shared manual trigger picks the attachment leaving the current state'() {
@@ -105,7 +112,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .manualTrigger('later', { t -> }) })
 
         expect:
-        sm.getTrigger('later').transitionIds == ['t']
+        sm.entity(new Entity('s1')).fire('later').transitionId == 't'
     }
 
     def 'a registration nothing attaches is still a trigger, attached to nothing'() {
@@ -116,8 +123,12 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .transition('t', 's1', 's2', { t -> })
             .state('s2') })
 
-        expect:
-        sm.getTrigger('unused').transitionIds == []
+        when:
+        sm.entity(new Entity('s1')).fire('unused')
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Entity is in state 's1' but trigger 'unused' leaves no state"
     }
 
     def 'attaching an unregistered id fails the build'() {
@@ -211,7 +222,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .state('s2') })
 
         expect:
-        sm.getTrigger('anywhere').transitionIds == ['t']
+        sm.entity(new Entity('s1')).fire('anywhere', new Ctx()).transitionId == 't'
     }
 
     def 'a trigger registered inside forContext carries that scope context'() {
@@ -282,10 +293,6 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         then:
         fromDraft.result().get().transitionId == 'from-draft'
         fromHeld.result().get().transitionId == 'from-held'
-
-        and: 'still one trigger in the catalog'
-        sm.getTriggers().size() == 1
-        sm.getTrigger('paid').transitionIds == ['from-draft', 'from-held']
     }
 
     def "a transition's own declarations are scanned before the triggers it attaches"() {

@@ -22,9 +22,8 @@ package org.transflux.core.trigger;
  * Runtime view of a manual trigger — a named, host-invoked handle on a transition.
  * <p>
  * A manual trigger is fired explicitly through {@code entity(e).fire(triggerId)}; it carries no
- * automatic activation. Beyond the common {@link Trigger} metadata it adds no further accessors;
- * the subtype exists so the catalog can be filtered by kind through
- * {@link org.transflux.core.StateMachine#getTriggers(Class)}.
+ * automatic activation. It adds no accessors to {@link Trigger}; the subtype tells a listener
+ * which kind fired.
  */
 public interface ManualTrigger extends Trigger {
 }

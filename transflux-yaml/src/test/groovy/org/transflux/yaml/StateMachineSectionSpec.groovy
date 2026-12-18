@@ -23,9 +23,6 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import org.slf4j.LoggerFactory
-import org.transflux.core.trigger.DataTrigger
-import org.transflux.core.trigger.EventTrigger
-import org.transflux.core.trigger.ManualTrigger
 import spock.lang.Specification
 
 import static org.transflux.yaml.LoaderFixtures.*
@@ -152,11 +149,6 @@ class StateMachineSectionSpec extends Specification {
                 """)).build()
 
         expect:
-        sm.getTriggers(ManualTrigger)*.id == ['registered-manual']
-        sm.getTriggers(EventTrigger)*.id == ['inline-event']
-        sm.getTriggers(DataTrigger)*.id == ['inline-data']
-        sm.getTrigger('registered-manual').transitionIds == ['t']
-
         sm.entity(new Order()).fire('registered-manual').success
         sm.entity(new Order()).processEvent('CONFIRMED', 'ready').fired()
         !sm.entity(new Order()).processEvent('CONFIRMED', 'not-ready').fired()
@@ -172,7 +164,6 @@ class StateMachineSectionSpec extends Specification {
         def sm = loadResource('state-machine-section/shared-manual-trigger.transflux.yml').build()
 
         expect:
-        sm.getTrigger('cancel').transitionIds == ['a-to-cancelled', 'b-to-cancelled']
         sm.entity(new Order(state: 'a')).fire('cancel').transitionId == 'a-to-cancelled'
         sm.entity(new Order(state: 'b')).fire('cancel').transitionId == 'b-to-cancelled'
 

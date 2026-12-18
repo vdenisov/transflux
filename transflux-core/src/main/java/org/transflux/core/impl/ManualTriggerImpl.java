@@ -27,7 +27,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * Runtime manual trigger paired with its resolved pre-conditions.
  * <p>
- * Implements the public {@link ManualTrigger} catalog view and additionally carries the bound
+ * Implements the public {@link ManualTrigger} view and additionally carries the bound
  * pre-conditions evaluated when the trigger fires. The pre-conditions are applied after the
  * enclosing transition's own pre-conditions; the accessor is package-private so only the dispatch
  * path reads them.
@@ -39,9 +39,8 @@ final class ManualTriggerImpl<T, C> extends TriggerImpl implements ManualTrigger
 
     private final List<BoundCondition<T, C>> preConditions;
 
-    ManualTriggerImpl(String id, List<String> transitionIds,
-                      List<BoundCondition<T, C>> preConditions) {
-        super(id, transitionIds);
+    ManualTriggerImpl(String id, List<BoundCondition<T, C>> preConditions) {
+        super(id);
         requireNotNull(preConditions, "Trigger pre-conditions");
         this.preConditions = List.copyOf(preConditions);
     }

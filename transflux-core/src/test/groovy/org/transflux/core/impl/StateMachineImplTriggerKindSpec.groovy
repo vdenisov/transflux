@@ -23,10 +23,10 @@ import org.transflux.core.StateMachineDef
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
+import org.transflux.core.transition.TransitionListener
 import org.transflux.core.trigger.DataTrigger
 import org.transflux.core.trigger.EventTrigger
 import org.transflux.core.trigger.ManualTrigger
-import org.transflux.core.trigger.Trigger
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -43,50 +43,22 @@ class StateMachineImplTriggerKindSpec extends Specification {
         }
     }
 
-    def 'getTriggers(Class) partitions the catalog by kind'() {
+    def 'a listener tells the trigger kinds apart by subtype'() {
         given:
-        def sm = mixedMachine()
-
-        expect:
-        sm.getTriggers().size() == 3
-        sm.getTriggers(ManualTrigger)*.id == ['m']
-        sm.getTriggers(EventTrigger)*.id == ['e']
-        sm.getTriggers(DataTrigger)*.id == ['d']
-        sm.getTriggers(Trigger).size() == 3
-    }
-
-    def 'getTriggers(Class) narrows the element type'() {
-        given:
-        def sm = mixedMachine()
+        def firedBy = []
+        def sm = mixedMachine({ d -> d.onAnyTransitionComplete('capture',
+            { e, c, x -> firedBy << x.firedBy() } as TransitionListener) })
 
         when:
-        Collection<EventTrigger> events = sm.getTriggers(EventTrigger)
+        sm.entity(new Entity('s1')).fire('m')
+        sm.entity(new Entity('s1')).processEvent('EVT', null)
+        sm.entity(new Entity('s1')).processDataChange()
 
         then:
-        events.size() == 1
-        events.first().eventId == 'EVT'
-    }
-
-    def 'getTriggers(Class) returns an empty collection for a kind with no instances'() {
-        given:
-        def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.manualTrigger('m') })
-            .state('s2') })
-
-        expect:
-        sm.getTriggers(EventTrigger).isEmpty()
-        sm.getTriggers(DataTrigger).isEmpty()
-    }
-
-    def 'getTriggers(null) is rejected'() {
-        given:
-        def sm = mixedMachine()
-
-        when:
-        sm.getTriggers((Class) null)
-
-        then:
-        thrown(TransfluxValidationException)
+        firedBy[0] instanceof ManualTrigger
+        firedBy[1] instanceof EventTrigger
+        (firedBy[1] as EventTrigger).eventId == 'EVT'
+        firedBy[2] instanceof DataTrigger
     }
 
     def 'one event declared in place on two transitions under one id is advised to register the trigger once'() {
@@ -181,8 +153,8 @@ class StateMachineImplTriggerKindSpec extends Specification {
         entity.state == 's1'
     }
 
-    private static StateMachine<Entity> mixedMachine() {
-        return build({ d -> d.state('s1')
+    private static StateMachine<Entity> mixedMachine(Consumer<StateMachineDef<Entity>> extra = { d -> }) {
+        return build({ d -> extra.accept(d); d.state('s1')
             .transition('t1', 's1', 's2', { t -> t.manualTrigger('m') })
             .transition('t2', 's1', 's3', { t -> t.eventTrigger('e', 'EVT') })
             .transition('t3', 's1', 's4', { t -> t.dataTrigger('d', { dt -> dt.condition('any', { e -> true } as Predicate) }) })

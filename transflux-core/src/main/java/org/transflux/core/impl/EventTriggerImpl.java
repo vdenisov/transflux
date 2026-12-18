@@ -23,12 +23,10 @@ import org.transflux.core.trigger.EventTrigger;
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
-import java.util.List;
-
 /**
  * Runtime event trigger paired with its resolved payload filter.
  * <p>
- * Implements the public {@link EventTrigger} catalog view. The filter is resolved at build time;
+ * Implements the public {@link EventTrigger} view. The filter is resolved at build time;
  * {@link #matches(Object, Object, Object)} is consulted during {@code processEvent} dispatch after
  * the event id has matched. The accessor is package-private so only the dispatch path reads it.
  *
@@ -39,9 +37,8 @@ final class EventTriggerImpl<T> extends TriggerImpl implements EventTrigger {
     private final String eventId;
     private final EventFilter<T> filter;
 
-    EventTriggerImpl(String id, List<String> transitionIds,
-                     String eventId, EventFilter<T> filter) {
-        super(id, transitionIds);
+    EventTriggerImpl(String id, String eventId, EventFilter<T> filter) {
+        super(id);
         requireNotBlank(eventId, "Trigger event ID");
         requireNotNull(filter, "Trigger filter");
         this.eventId = eventId;

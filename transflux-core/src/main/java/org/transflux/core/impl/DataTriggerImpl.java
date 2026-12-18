@@ -22,12 +22,10 @@ import org.transflux.core.trigger.DataTrigger;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
-import java.util.List;
-
 /**
  * Runtime data trigger paired with its resolved gate condition.
  * <p>
- * Implements the public {@link DataTrigger} catalog view. The gate is evaluated during
+ * Implements the public {@link DataTrigger} view. The gate is evaluated during
  * {@code processDataChange} dispatch to decide whether the trigger fires; the accessor is
  * package-private so only the dispatch path reads it.
  *
@@ -38,9 +36,8 @@ final class DataTriggerImpl<T, C> extends TriggerImpl implements DataTrigger {
 
     private final BoundCondition<T, C> gate;
 
-    DataTriggerImpl(String id, List<String> transitionIds,
-                    BoundCondition<T, C> gate) {
-        super(id, transitionIds);
+    DataTriggerImpl(String id, BoundCondition<T, C> gate) {
+        super(id);
         requireNotNull(gate, "Trigger gate condition");
         this.gate = gate;
     }
