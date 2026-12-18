@@ -382,6 +382,17 @@ A transition that fails at any point from step 5 onwards notifies registered `on
 - **Exception routing** — each entry on the stack picks its rollback from the failure that ended the transition: the first route whose exception type and guard both hold, otherwise the action's unconditional compensation (§2.2.11). An entry that has nothing to answer with is skipped and stays off `compensatedPath`.
 - **Validation vs. runtime errors** — `TransfluxValidationException` is thrown for definition/lookup errors; all other failure modes (failed conditions, failed actions, post-condition violations, unhandled exceptions inside an action body) are reported through `TransitionResult` after compensation has run. Two things are thrown instead: `TransfluxReentrancyException` (§2.1.3), raised before the execution starts, and a `java.lang.Error`, rethrown after the rollback (§2.2.11).
 
+**A transition has no failure target; the host fires the follow-up.** A failed transition leaves the entity in its source state, with the failure on `TransitionResult.getError()`. Moving the entity on - to a `payment-failed` state, say - is a second transition, declared like any other and fired by the host once it has read the error:
+
+```java
+TransitionResult<Subscription> result = stateMachine.entity(subscription).fire("activate", context);
+if (!result.isSuccess() && result.getError() instanceof PaymentDeclinedException) {
+    stateMachine.entity(subscription).fire("mark-payment-failed");
+}
+```
+
+Nothing inside the failed transition can do this for it: a transition has one target, and its compensations and listeners run while the reentrancy guard (§2.1.3) still holds the entity. A compensation may change the entity's data on the way out; it cannot express another transition.
+
 ### 2.6 Definition Sourcing
 
 The YAML DSL needs bytes; Transflux does not impose where those bytes live. The framework owns parsing and validation; a host-supplied `DefinitionSource` SPI owns retrieval. This lets a host back state-machine definitions with classpath resources (the common default), the filesystem, a relational database, a Git repository, an object store, an HTTP API, or any composition of these — without requiring the framework to know about any of them.
