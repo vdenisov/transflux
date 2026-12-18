@@ -1630,53 +1630,34 @@ def.state("draft", s -> s
 
 Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `addTrigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener, or one the same owner declared at another of its hooks. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
 
-**Sharing across state machines** needs nothing beyond the language: a method that takes the definition and registers into it.
+**Sharing across state machines** is a component library (§4.1.3).
+
+#### 4.1.3 Component Libraries
+
+A library is a bundle of components declared once and used by several state machines; YAML has it through imports (§3.1.4). On the Java side it is a method which takes the definition and registers into it, attached with `include(...)`. It covers every kind of component, because it is the DSL itself, and it serves a YAML root as well: the loader returns a definition that is not built yet, and ids resolve at build.
 
 ```java
-final class SubscriptionComponents {
-    static <T extends Subscription> void register(StateMachineDef<T> def) { /* the registrations of §4.1.1 */ }
+final class EscrowComponents {
+    static <T extends Escrowed> void register(StateMachineDef<T> def) {
+        def.step("reserve-escrow", EscrowContext.class, new ReserveEscrow())
+           .operation("fund-escrow", EscrowContext.class, op -> op.run("reserve-escrow").run("capture-funds"));
+    }
 }
+
+// Java DSL
+Transflux.defineStateMachine(Offer.class)
+    .include(EscrowComponents::register)
+    .include(DisputeComponents::register)
+    // ... the state machine, referencing the libraries' components by id
+    .build();
+
+// a YAML root referencing ids a Java library registers
+loader.load("offer.transflux.yml", Offer.class)
+    .include(EscrowComponents::register)
+    .build();
 ```
 
-#### 4.1.3 Component Registry
-
-A `ComponentRegistry` is the dependency-injected form of the same thing, planned with the DI integration of §6: a bundle of components a container discovers, which populates exactly the registrations above — so a definition built from a registry, one built by hand and one loaded from YAML are indistinguishable once built. A registry attached to several state machines parents each one's root scope, which is how one set of components serves a whole process without being registered per machine.
-
-```java
-@Component
-public class SubscriptionComponentRegistry implements ComponentRegistry {
-
-    @RegisterStep("prepare-notifications")
-    public PrepareNotificationsStep prepareNotificationsStep() {
-        return new PrepareNotificationsStep();
-    }
-
-    @RegisterCondition("payment-method-valid")
-    public PaymentMethodValidCondition paymentMethodValidCondition() {
-        return new PaymentMethodValidCondition();
-    }
-
-    @RegisterListener("audit-start")
-    public TransitionStartListener auditStartListener() {
-        return new TransitionStartListener();
-    }
-}
-
-@Configuration
-@EnableTransflux
-public class TransfluxConfig {
-
-    @Bean
-    public StateMachine<Subscription> subscriptionStateMachine(ComponentRegistry registry) {
-        return Transflux.defineStateMachine(Subscription.class)
-            .withComponentRegistry(registry)
-            // ... the state machine, referencing the registry's components by id
-            .build();
-    }
-}
-```
-
-The sketch covers the kinds a factory method can return as an object — steps, conditions, mappers, listeners. The def-shaped kinds (operations, choices, triggers) exist only inside their configurers, and how a registry contributes one is settled with the registry itself.
+`include(...)` only applies the library to the definition, so the chain stays unbroken. In a dependency-injected application the library is an object with its collaborators injected, and `register` an instance method.
 
 ### 4.2 Core API Structure
 
@@ -2071,7 +2052,7 @@ Two practical consequences:
 
 External addressability — using a component id as the target of a YAML `ref:` descriptor, a registry lookup, or any other cross-state-machine handle — applies only to root-registered components. Inline container members have no externally-stable name; their id is meaningful only within their lexical scope.
 
-At runtime, every declarative container owns a `Registry` whose parent is the enclosing scope's registry — the root for a container registered at state-machine level and for a transition's body, the enclosing container's or choice's scope for one declared in place. (A process-wide registry is planned to parent the root.) Resolution walks the chain local-first and is flattened at the end of state-machine construction so by-id lookups are a single map operation thereafter. The framework never relies on the parent-chain walk at runtime hot paths.
+At runtime, every declarative container owns a `Registry` whose parent is the enclosing scope's registry — the root for a container registered at state-machine level and for a transition's body, the enclosing container's or choice's scope for one declared in place. Resolution walks the chain local-first and is flattened at the end of state-machine construction so by-id lookups are a single map operation thereafter. The framework never relies on the parent-chain walk at runtime hot paths.
 
 ##### 4.5.2.6 Result Reporting
 
@@ -2612,7 +2593,7 @@ TransfluxConfiguration config = TransfluxConfiguration.builder()
 
 For 1.0, Transflux supports:
 - **Spring** integration (optional dependency) — automatic Spring-bean discovery for Transflux components and `@EnableTransflux` auto-configuration.
-- **Manual wiring** via the `ComponentRegistry` SPI (see §4.1.3) — for environments without a DI framework, or for embedding Transflux in non-Spring applications.
+- **Manual wiring** — the host passes its components to the DSL, and attaches a library with `include(...)` (§4.1.3) — for environments without a DI framework, or for embedding Transflux in non-Spring applications.
 
 Additional DI frameworks (Guice, CDI / Weld, Dagger 2) are deferred to a Post-1.0 theme (see §7.2). The framework-agnostic abstraction proposed in earlier drafts is part of that same Post-1.0 theme; in 1.0, Spring and manual wiring share a minimal `ComponentFactory` SPI without a multi-framework abstraction layer.
 
@@ -2644,12 +2625,11 @@ In-scope capabilities:
 - **Core abstractions** — `StateMachine`, `State`, `Transition`, `Action` (imperative "step" and declarative "operation" forms), `Context`, `Condition` (Pre/Post), `Trigger` (Manual, Event, host-driven Data), `Listener` (state entry/exit, transition start/complete/error, action start/complete/error), `Compensation`.
 - **State resolver + applier** — host-supplied instances; a lambda is the idiomatic form.
 - **Both DSLs at parity** — programmatic builder and YAML DSL cover the same surface area, including listener types and condition descriptor forms.
-- **Component library + registry** — reusable component definitions with imports (YAML) and a Java-side `ComponentRegistry`.
+- **Component libraries** — reusable component definitions with imports (YAML) and `include(...)` (Java).
 - **Condition descriptor grammar** — instance, predicate, expression, reference, plus YAML's `class:`.
 - **Choices** — sequential branch evaluation with default fallback.
 - **Compensation engine** — LIFO stack, unified `Compensation<T, C>` interface, exception-specific compensation strategies.
 - **Optional Spring integration** — auto-configuration, `@EnableTransflux`, Spring-bean component discovery.
-- **Manual wiring fallback** — `ComponentRegistry` SPI.
 - **Basic metrics hooks** — pluggable `MetricsCollector` interface (no shipped Micrometer integration in 1.0).
 - **Testing** — Spock specifications against the library itself. A dedicated `TestStateMachine` harness with AssertJ-style assertions is post-1.0 and ships as a separate artifact.
 

@@ -250,6 +250,22 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> withBeanResolver(Function<? super String, ?> beanResolver);
 
     /**
+     * Applies a component library: {@code library} registers into this definition through the DSL
+     * itself, so it covers every kind a definition takes, and the chain continues. A library is a
+     * method - a static {@code register(StateMachineDef<T>)}, or an instance method of an object
+     * holding its collaborators. Ids it registers resolve at build, so a definition loaded from YAML
+     * may already reference them.
+     *
+     * @param library the library; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if {@code library} is {@code null}, or whatever the
+     *         calls it makes throw
+     */
+    StateMachineDef<T> include(Consumer<? super StateMachineDef<T>> library);
+
+    /**
      * Registers a step instance against this state machine under the given id, without a
      * declared context type. The step's context parameter is treated as {@link Object} at
      * the registry level; the actual context value is whatever the referencing transition

@@ -1297,6 +1297,28 @@ public final class JavaDslSurface {
     }
 
     /**
+     * A component library attached through {@code include}: a generic method, written as a method
+     * reference, registering into any machine whose entity is {@link Trackable}.
+     *
+     * @return the trail the library's step left
+     */
+    public static List<String> includeShape() {
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .include(JavaDslSurface::trackingLibrary)
+            .state("s1")
+            .transition("t", "s1", "s2", t -> t.run("library-track"))
+            .state("s2")
+            .build()) {
+
+            Order order = new Order();
+            sm.entity(order).transitionTo("s2");
+            return order.trail;
+        }
+    }
+
+    /**
      * A bean resolver written as a map's method reference, reached by an expression condition.
      *
      * @return whether the transition the condition guards ran
@@ -1479,6 +1501,10 @@ public final class JavaDslSurface {
 
     private static boolean isOpen(Order order) {
         return "s1".equals(order.state);
+    }
+
+    private static <T extends Trackable> void trackingLibrary(StateMachineDef<T> def) {
+        def.step("library-track", TRACK_STEP);
     }
 
     private static void undoIllegal(Order order, OrderCtx ctx, Throwable failure) {

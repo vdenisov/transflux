@@ -18,6 +18,7 @@
 
 package org.transflux.yaml
 
+import org.transflux.core.action.Action
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.yaml.source.ClasspathDefinitionSource
 import org.transflux.yaml.source.DefinitionResource
@@ -25,6 +26,7 @@ import org.transflux.yaml.source.DefinitionSource
 import spock.lang.Specification
 
 import java.nio.charset.StandardCharsets
+import java.util.function.Consumer
 import java.util.function.Function
 
 class YamlDefinitionLoaderSpec extends Specification {
@@ -263,25 +265,7 @@ class YamlDefinitionLoaderSpec extends Specification {
 
     def "a bean resolver serves the loader's own expressions and the definition's alike"() {
         given:
-        def text = """\
-            apiVersion: transflux/v1
-            stateMachine:
-              entityType: ${Order.name}
-              stateResolver:
-                expression: '@initial'
-              stateApplier:
-                expression: 'state'
-              states:
-                - id: a
-                - id: b
-              transitions:
-                - id: t
-                  from: a
-                  to: b
-                  preConditions:
-                    - id: limit-ok
-                      expression: '@limit > 3'
-            """.stripIndent()
+        def text = LoaderFixtures.resource('loader/bean-references.transflux.yml')
         def sm = YamlDefinitionLoader.builder(source(text))
             .withBeanResolver({ name -> [initial: 'a', limit: 5][name] } as Function)
             .build()
@@ -295,6 +279,43 @@ class YamlDefinitionLoaderSpec extends Specification {
         then:
         result.success
         order.state == 'b'
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'a loaded definition includes a Java library whose ids the document references'() {
+        given:
+        def text = """\
+            apiVersion: transflux/v1
+            stateMachine:
+              entityType: ${Order.name}
+              stateResolver:
+                expression: 'state'
+              stateApplier:
+                expression: 'state'
+              states:
+                - id: a
+                - id: b
+              transitions:
+                - id: t
+                  from: a
+                  to: b
+                  actions:
+                    - run: lib-step
+            """.stripIndent()
+        def trail = []
+        def sm = YamlDefinitionLoader.builder(source(text)).build()
+            .load('root.yml', Order)
+            .include({ d -> d.step('lib-step', { e, c, t -> trail << 'lib' } as Action) } as Consumer)
+            .build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b')
+
+        then:
+        result.success
+        trail == ['lib']
 
         cleanup:
         sm?.close()

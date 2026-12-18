@@ -1,0 +1,18 @@
+# Bean references in the loader's own expressions and in a condition it hands the definition.
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.YamlDefinitionLoaderSpec$Order
+  stateResolver:
+    expression: '@initial'
+  stateApplier:
+    expression: 'state'
+  states:
+    - id: a
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b
+      preConditions:
+        - id: limit-ok
+          expression: '@limit > 3'

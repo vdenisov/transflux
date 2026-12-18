@@ -469,6 +469,11 @@ class JavaDslSurfaceSpec extends Specification {
         JavaDslSurface.stateMachineMetadata() == 'orders:3:true'
     }
 
+    def 'a component library is a generic method reference, attached through include'() {
+        expect:
+        JavaDslSurface.includeShape() == ['tracked']
+    }
+
     def 'a bean resolver is a method reference, and an expression condition reaches it'() {
         expect:
         JavaDslSurface.beanResolverShape()

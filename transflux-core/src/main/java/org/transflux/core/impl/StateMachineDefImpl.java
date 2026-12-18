@@ -275,6 +275,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
+    public StateMachineDef<T> include(Consumer<? super StateMachineDef<T>> library) {
+        requireNotNull(library, "Library");
+        library.accept(this);
+        return this;
+    }
+
+    @Override
     public StateMachineDef<T> step(String id, Action<? super T, ?> step) {
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
