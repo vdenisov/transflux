@@ -1264,8 +1264,22 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public <C> StateMachineDef<T> transition(String transitionId, String sourceStateId, String targetStateId,
                                              Class<C> contextType, Consumer<TransitionDef<T, C>> configurer) {
+        // singletonList, unlike List.of, takes a null, so the def refuses it with its own message.
+        return transition(transitionId, Collections.singletonList(sourceStateId), targetStateId, contextType,
+                          configurer);
+    }
+
+    @Override
+    public StateMachineDef<T> transition(String transitionId, List<String> sourceStateIds, String targetStateId,
+                                         Consumer<TransitionDef<T, Object>> configurer) {
+        return transition(transitionId, sourceStateIds, targetStateId, Object.class, configurer);
+    }
+
+    @Override
+    public <C> StateMachineDef<T> transition(String transitionId, List<String> sourceStateIds, String targetStateId,
+                                             Class<C> contextType, Consumer<TransitionDef<T, C>> configurer) {
         requireNotNull(configurer, "Transition configurer");
-        TransitionDefImpl<T, C> td = newTransition(sourceStateId, targetStateId, transitionId, contextType);
+        TransitionDefImpl<T, C> td = newTransition(sourceStateIds, targetStateId, transitionId, contextType);
         ConfigurableDefImpl.runConfigurer(td, configurer);
         registerTransition(td);
         return this;
@@ -1899,7 +1913,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * Creates a transition between two states tagged with the supplied context type, once its id
      * is known to be free; it is registered by {@link #registerTransition} after its configurer.
      *
-     * @param sourceStateId the ID of the source state
+     * @param sourceStateIds the states the transition may leave
      * @param targetStateId the ID of the target state
      * @param transitionId the unique identifier for the transition
      * @param contextType the transition's context class; never {@code null}
@@ -1909,14 +1923,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      *
      * @throws TransfluxValidationException if an argument is null or blank, or the id is taken
      */
-    <C> TransitionDefImpl<T, C> newTransition(String sourceStateId, String targetStateId,
+    <C> TransitionDefImpl<T, C> newTransition(List<String> sourceStateIds, String targetStateId,
                                               String transitionId, Class<C> contextType) {
-        requireNotBlank(sourceStateId, "Source state ID");
         requireNotBlank(targetStateId, "Target state ID");
         requireNotBlank(transitionId, "Transition ID");
         requireNotNull(contextType, "Context type");
         requireTransitionIdFree(transitionId);
-        return new TransitionDefImpl<>(this, transitionId, sourceStateId, targetStateId, contextType);
+        return new TransitionDefImpl<>(this, transitionId, sourceStateIds, targetStateId, contextType);
     }
 
     private void registerTransition(TransitionDefImpl<T, ?> td) {
@@ -2161,9 +2174,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private void checkTransitionEndpoints() {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            if (!states.containsKey(td.getSourceStateId())) {
-                throw new TransfluxValidationException("Transition '" + td.getId() + "' leaves state '"
-                    + td.getSourceStateId() + "', which is not declared");
+            for (String source : td.getSourceStateIds()) {
+                if (!states.containsKey(source)) {
+                    throw new TransfluxValidationException("Transition '" + td.getId() + "' leaves state '"
+                        + source + "', which is not declared");
+                }
             }
             if (!states.containsKey(td.getTargetStateId())) {
                 throw new TransfluxValidationException("Transition '" + td.getId() + "' targets state '"
@@ -2433,14 +2448,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                 checkTriggerContext(registered, td);
 
                 // Any kind: nothing at two attachments of one trigger could choose between them.
-                String clash = attachedBySource
-                    .computeIfAbsent(ref, k -> new HashMap<>())
-                    .putIfAbsent(td.getSourceStateId(), td.getId());
-                if (clash != null) {
-                    throw new TransfluxValidationException(
-                        capitalize(registered.defLabel()) + " is attached to transitions '" + clash
-                            + "' and '" + td.getId() + "', which both leave state '"
-                            + td.getSourceStateId() + "'; dispatch could not choose between them");
+                for (String source : td.getSourceStateIds()) {
+                    String clash = attachedBySource
+                        .computeIfAbsent(ref, k -> new HashMap<>())
+                        .putIfAbsent(source, td.getId());
+                    if (clash != null) {
+                        throw new TransfluxValidationException(
+                            capitalize(registered.defLabel()) + " is attached to transitions '" + clash
+                                + "' and '" + td.getId() + "', which both leave state '"
+                                + source + "'; dispatch could not choose between them");
+                    }
                 }
             }
         }

@@ -32,7 +32,9 @@ import org.transflux.yaml.ListenerEntries.Category;
 import org.transflux.yaml.ListenerEntries.Hook;
 import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.SequenceNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -278,7 +280,7 @@ final class StateMachineSection {
     private void transition(NodeMap entry) {
         String id = entry.requiredId("transition");
         NodeMap within = entry.within("transition '" + id + "'");
-        String from = within.requiredString("from");
+        List<String> from = sources(within);
         String to = within.requiredString("to");
         Class<?> declared = classes.optionalClass(within, "context", null);
         // What a transition declares runs against its context, which is Object when it declared none.
@@ -310,6 +312,31 @@ final class StateMachineSection {
             ? machine.transition(id, from, to, configurer)
             : machine.transition(id, from, to, TypeArguments.<Class<Object>>overObjects(declared), configurer));
         within.rejectUnknownKeys();
-        Loggers.YAML_BINDING.debug("Transition declared, id={}, context={}", id, context.getName());
+        Loggers.YAML_BINDING.debug("Transition declared, id={}, from={}, context={}", id, from, context.getName());
+    }
+
+    /**
+     * Reads a transition's {@code from:}: one state's id, or a list of them.
+     *
+     * @param within the transition's mapping
+     *
+     * @return the source state ids, in the order written
+     *
+     * @throws DefinitionLoadException when the list is empty, or an entry names no state or one
+     *         named before it
+     */
+    private static List<String> sources(NodeMap within) {
+        if (!(within.requiredNode("from") instanceof SequenceNode)) {
+            return List.of(within.requiredString("from"));
+        }
+        List<String> sources = new ArrayList<>();
+        for (Node item : within.requiredNonEmptyList("from", "state")) {
+            String source = within.referenceId(item, "'from' names a state by its id; this entry names none");
+            if (sources.contains(source)) {
+                throw within.error(item, "'from' names state '" + source + "' twice");
+            }
+            sources.add(source);
+        }
+        return sources;
     }
 }

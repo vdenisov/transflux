@@ -49,7 +49,7 @@ class StateMachineDefImplSpec extends Specification {
         expect:
         smd.getTransition("trial-to-active").with {
             id == "trial-to-active"
-                && sourceStateId == TRIAL.id && targetStateId == ACTIVE.id
+                && sourceStateIds == [TRIAL.id] && targetStateId == ACTIVE.id
         }
     }
 
@@ -262,7 +262,7 @@ class StateMachineDefImplSpec extends Specification {
         def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
 
         when:
-        smd.newTransition(sourceStateId, targetStateId, transitionId, Object)
+        smd.newTransition([sourceStateId], targetStateId, transitionId, Object)
 
         then:
         def e = thrown(TransfluxValidationException)

@@ -487,6 +487,11 @@ class JavaDslSurfaceSpec extends Specification {
         JavaDslSurface.stateMachineMetadata() == 'orders:3:true'
     }
 
+    def 'a transition leaving several states is declared in both context shapes'() {
+        expect:
+        JavaDslSurface.severalSourceShapes() == 's1:s3:s2'
+    }
+
     def 'one registered trigger sits on two transitions and fires from either state'() {
         expect:
         JavaDslSurface.sharedTriggerShapes() == '[from-s1, from-s2]:from-s1:from-s2:[from-s1]:[from-s1]'

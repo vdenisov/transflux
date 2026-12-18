@@ -1,0 +1,9 @@
+# error: transition-from-twice.transflux.yml:8:17: state machine > transition 't': 'from' names state 'a' twice
+# schema: /stateMachine/transitions/0/from
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  transitions:
+    - id: t
+      from: [a, a]
+      to: b

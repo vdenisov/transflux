@@ -1337,6 +1337,29 @@ public final class JavaDslSurface {
     }
 
     /**
+     * A transition leaving several states, in both context shapes.
+     *
+     * @return the source state each execution reported, joined
+     */
+    public static String severalSourceShapes() {
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .state("s1")
+            .state("s2")
+            .state("s3")
+            .transition("to-s3", List.of("s1", "s2"), "s3", t -> { })
+            .transition("back", List.of("s3"), "s2", OrderCtx.class, t -> { })
+            .build()) {
+
+            Order order = new Order();
+            return sm.entity(order).transitionTo("s3").getSourceStateId()
+                + ":" + sm.entity(order).transitionTo("s2", new OrderCtx()).getSourceStateId()
+                + ":" + sm.entity(order).transitionTo("s3").getSourceStateId();
+        }
+    }
+
+    /**
      * Every trigger registration form, and the by-id attachment that shares one across transitions.
      * One manual trigger sits on two transitions leaving different states, so {@code fire(id)}
      * picks between them by the entity's current state.

@@ -30,8 +30,10 @@ import org.transflux.core.trigger.ManualTriggerDef;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -56,7 +58,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  */
 class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     implements TransitionDef<T, C>, ActionSequenceDelegate<T, C, TransitionDef<T, C>> {
-    private final String sourceStateId;
+    private final List<String> sourceStateIds;
     private final String targetStateId;
 
     /**
@@ -89,21 +91,32 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      *
      * @param smd the definition it belongs to
      * @param id the unique identifier for this transition
-     * @param sourceStateId the ID of the source state
+     * @param sourceStateIds the states the transition may leave
      * @param targetStateId the ID of the target state
      * @param contextType the transition's context class
      *
-     * @throws TransfluxValidationException if any parameter is null or blank
+     * @throws TransfluxValidationException if any parameter is null or blank, or the source list is
+     *         empty or names a state twice
      */
-    TransitionDefImpl(StateMachineDefImpl<T> smd, String id, String sourceStateId, String targetStateId,
+    TransitionDefImpl(StateMachineDefImpl<T> smd, String id, List<String> sourceStateIds, String targetStateId,
                       Class<C> contextType) {
         super(id, "transition", "Transition ID");
         requireNotNull(smd, "State machine definition");
-        requireNotBlank(sourceStateId, "Source state ID");
+        requireNotNull(sourceStateIds, "Source state IDs");
+        if (sourceStateIds.isEmpty()) {
+            throw new TransfluxValidationException("Transition '" + id + "' leaves no state");
+        }
+        Set<String> seen = new HashSet<>();
+        for (String source : sourceStateIds) {
+            requireNotBlank(source, "Source state ID");
+            if (!seen.add(source)) {
+                throw new TransfluxValidationException("Transition '" + id + "' leaves state '" + source + "' twice");
+            }
+        }
         requireNotBlank(targetStateId, "Target state ID");
         requireNotNull(contextType, "Transition context type");
 
-        this.sourceStateId = sourceStateId;
+        this.sourceStateIds = List.copyOf(sourceStateIds);
         this.targetStateId = targetStateId;
         this.contextType = contextType;
         this.inPlaceListenerIds = new InPlaceListenerIds(smd, "transition '" + id + "'");
@@ -135,13 +148,13 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
 
 
     /**
-     * Returns the identifier of the source state for this transition.
+     * Returns the states this transition may leave, in declaration order.
      *
-     * @return the source state ID
+     * @return the source state IDs; at least one
      */
     @Override
-    public String getSourceStateId() {
-        return sourceStateId;
+    public List<String> getSourceStateIds() {
+        return sourceStateIds;
     }
 
     /**
@@ -255,7 +268,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public String toString() {
         return "TransitionDefImpl{" +
             "id='" + getId() + '\'' +
-            ", sourceStateId='" + sourceStateId + '\'' +
+            ", sourceStateIds=" + sourceStateIds +
             ", targetStateId='" + targetStateId + '\'' +
             '}';
     }

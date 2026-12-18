@@ -39,7 +39,10 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * type directly.
  *
  * @param id the transition id; never {@code null} or blank
- * @param sourceStateId the source state id; never {@code null} or blank
+ * @param sourceStateId the state this record leaves; never {@code null} or blank. A transition
+ *                      declared with several source states binds one record per state, sharing
+ *                      everything else
+ * @param sourceStateIds every state the transition may leave, in declaration order
  * @param targetStateId the target state id; never {@code null} or blank
  * @param contextType the declared firing-context type; never {@code null}
  *                    ({@code Object.class} when untyped, {@code Void.class} when null-only)
@@ -53,6 +56,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  */
 record BoundTransition<T, C>(String id,
                              String sourceStateId,
+                             List<String> sourceStateIds,
                              String targetStateId,
                              Class<C> contextType,
                              BoundAction<T, C> boundAction,
@@ -63,6 +67,8 @@ record BoundTransition<T, C>(String id,
     BoundTransition {
         requireNotBlank(id, "Bound transition ID");
         requireNotBlank(sourceStateId, "Source state ID");
+        requireNotNull(sourceStateIds, "Source state IDs");
+        sourceStateIds = List.copyOf(sourceStateIds);
         requireNotBlank(targetStateId, "Target state ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(boundPreConditions, "Bound pre-conditions");
@@ -70,6 +76,18 @@ record BoundTransition<T, C>(String id,
         requireNotNull(boundListeners, "Bound transition listeners");
         boundPreConditions = List.copyOf(boundPreConditions);
         boundPostConditions = List.copyOf(boundPostConditions);
+    }
+
+    /**
+     * Returns the record for the same transition leaving another of its source states.
+     *
+     * @param source one of {@link #sourceStateIds()}
+     *
+     * @return a record sharing this one's body, conditions and listeners
+     */
+    BoundTransition<T, C> leaving(String source) {
+        return new BoundTransition<>(id, source, sourceStateIds, targetStateId, contextType, boundAction,
+                                     boundPreConditions, boundPostConditions, boundListeners);
     }
 
     /**
@@ -95,7 +113,8 @@ record BoundTransition<T, C>(String id,
         requireNotNull(conditionRegistry, "Condition registry");
         return new BoundTransition<>(
             def.getId(),
-            def.getSourceStateId(),
+            def.getSourceStateIds().get(0),
+            def.getSourceStateIds(),
             def.getTargetStateId(),
             def.getContextType(),
             def.buildBoundAction(),

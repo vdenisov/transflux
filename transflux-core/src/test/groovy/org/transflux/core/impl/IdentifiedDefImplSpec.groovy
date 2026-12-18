@@ -62,7 +62,7 @@ class IdentifiedDefImplSpec extends Specification {
         where:
         subclass            | factory                                                                                                || expectedIdLabel
         'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine(Object) as StateMachineDefImpl, id) } as Function) || 'State ID'
-        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, 'src', 'tgt', Object) } as Function)                                     || 'Transition ID'
+        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, ['src'], 'tgt', Object) } as Function)                                     || 'Transition ID'
     }
 
     @Unroll
@@ -81,7 +81,7 @@ class IdentifiedDefImplSpec extends Specification {
         where:
         subclass            | factory                                                                                                || expectedKind
         'StateDefImpl'      | ({ id -> new StateDefImpl(Transflux.defineStateMachine(Object) as StateMachineDefImpl, id) } as Function) || 'state'
-        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, 'src', 'tgt', Object) } as Function)                                     || 'transition'
+        'TransitionDefImpl' | ({ id -> new TransitionDefImpl(new StateMachineDefImpl(Object), id, ['src'], 'tgt', Object) } as Function)                                     || 'transition'
     }
 
     private static class TestDef extends IdentifiedDefImpl {

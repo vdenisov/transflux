@@ -35,7 +35,7 @@ class StateMachineDefImplTransitionSpec extends Specification {
 
         then:
         smd.getTransition('t').with {
-            id == 't' && sourceStateId == 's1' && targetStateId == 's2'
+            id == 't' && sourceStateIds == ['s1'] && targetStateId == 's2'
         }
     }
 

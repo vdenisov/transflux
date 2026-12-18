@@ -586,7 +586,13 @@
       "type": "object",
       "properties": {
         "id": {"description": "The transition's id.", "$ref": "#/$defs/text"},
-        "from": {"description": "The source state's id.", "$ref": "#/$defs/text"},
+        "from": {
+          "description": "The source state's id, or a list of the states the transition may leave.",
+          "anyOf": [
+            {"$ref": "#/$defs/text"},
+            {"type": "array", "items": {"$ref": "#/$defs/reference"}, "minItems": 1, "uniqueItems": true}
+          ]
+        },
         "to": {"description": "The target state's id.", "$ref": "#/$defs/text"},
         "context": {
           "description": "The context class a firing must supply; java.lang.Void rejects any.",

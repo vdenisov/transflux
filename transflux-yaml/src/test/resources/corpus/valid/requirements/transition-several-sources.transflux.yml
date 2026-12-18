@@ -1,0 +1,9 @@
+# requirements.md's transition leaving several states, as the state machine's transitions.
+apiVersion: transflux/v1
+
+stateMachine:
+  entityType: com.example.Subscription
+  transitions:
+    - id: cancel
+      from: [active, suspended]
+      to: cancelled

@@ -50,10 +50,8 @@ public interface Transition {
     String getId();
 
     /**
-     * Returns the identifier of the source state from which this transition can be initiated.
-     * <p>
-     * The source state ID must correspond to a state defined in the state machine.
-     * Transitions can only be executed when the entity is currently in the source state.
+     * Returns the state this transition leaves. A transition declared with several source states
+     * reports the one this execution left.
      *
      * @return the source state identifier; never {@code null} or blank
      */

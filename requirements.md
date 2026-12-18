@@ -73,7 +73,7 @@ The guard the two rules use is deliberately not the same mechanism. The reentran
 Direct transition execution (via `transitionTo(...)` and `fire(...)`) returns a `TransitionResult<T>` describing the execution outcome. The host-driven trigger entry points `processEvent(...)` and `processDataChange(...)` instead return a `ProcessResult<T>`, because they may match no trigger at all and fire nothing: `ProcessResult` exposes `fired()` (whether any trigger matched), `firedTriggerId()` (the matched trigger, or `null`), and `result()` (an `Optional<TransitionResult<T>>` carrying the fired transition's outcome). `fired() == true` does **not** imply success — a matched trigger can fire a transition that then fails. The `TransitionResult<T>` carried inside a fired `ProcessResult` (and returned directly by the other entry points) describes the execution outcome:
 
 - `boolean isSuccess()` — terminal outcome.
-- `String getSourceStateId()`, `getTargetStateId()`, `getTransitionId()` — the transition that was attempted. The target is the transition's declared target whatever the outcome; on a failure the entity is still in the source state, since the applier never ran.
+- `String getSourceStateId()`, `getTargetStateId()`, `getTransitionId()` — the transition that was attempted, its source being the state it left. The target is the transition's declared target whatever the outcome; on a failure the entity is still in the source state, since the applier never ran.
 - `T getEntity()` — the entity the transition ran against.
 - `Throwable getError()` — present iff `isSuccess()` is `false`.
 - `List<ActionPath> getExecutedPath()` — ordered list of executed actions, in invocation order. Every action is recorded, whichever form it was authored in, and it is recorded **before** it runs: an action that throws still appears on the list, since it did execute, and its entry precedes any sub-entries it produced. Nested entries are reported as **qualified paths** (`parent-id/child-id`, recursively for deeper nesting); top-level entries appear under their bare id. See §4.5.2 for nesting semantics.
@@ -156,6 +156,7 @@ Defines valid state changes and their associated operations, conditions, and tri
 
 **Components:**
 - Source and target states, both of which must be declared states; a transition naming an undeclared one fails the build. A transition is declared on the state machine, beside the states, rather than inside its source state, so a definition reads as a list of states and a list of edges in both DSLs.
+- A transition may leave several states. It stays one transition - one id, one body, one set of conditions, triggers and listeners - and an execution reports the state it actually left as its source, on the `Transition` its conditions and listeners receive and on `TransitionResult`. "Cancel" is the typical case: one piece of work, one target, several states it may start from.
 - A body: an ordered list of actions (optional, §2.2.5.1).
 - Pre-conditions (must be met **before** execution).
 - Post-conditions (must be met **after** execution; violation triggers rollback / compensation).
@@ -164,7 +165,7 @@ Defines valid state changes and their associated operations, conditions, and tri
 
 A transition declares no compensation of its own; rollback belongs to the actions in its body (§2.2.11).
 
-**Two runtime types, split by capability.** `Transition` is the read-only view: the transition's id, source state, and target state, stable for the lifetime of the state machine and carrying nothing that can run work or change anything. It carries no context type — it describes topology, the same kind of view `State` and `Trigger` are. `ExecutingTransition<T, C>` extends it with the `run(...)` / `fork(...)` dispatch surface (§2.2.6) and exists only while a transition is in flight, because dispatch needs what only a live execution has: the entity and context under transition, the executed-path recorder, the compensation stack, and the scope an id resolves against.
+**Two runtime types, split by capability.** `Transition` is the read-only view: the transition's id, source state - the one this execution left - and target state, stable for the lifetime of the state machine and carrying nothing that can run work or change anything. It carries no context type — it describes topology, the same kind of view `State` and `Trigger` are. `ExecutingTransition<T, C>` extends it with the `run(...)` / `fork(...)` dispatch surface (§2.2.6) and exists only while a transition is in flight, because dispatch needs what only a live execution has: the entity and context under transition, the executed-path recorder, the compensation stack, and the scope an id resolves against.
 
 The split is the enforcement mechanism for a rule that runs through the rest of this document. An action's body receives the executing type. Everything that observes an execution rather than driving it — pre- and post-conditions, a branch condition, a data trigger's gate, and all three listener categories — receives the read-only type, so code positioned where dispatched work could not be rolled back has no way to express the dispatch. Where that rule is restated below (§2.2.9, §2.2.10, §3.4.3), it is this typing that carries it.
 
@@ -226,7 +227,7 @@ Manages the various mechanisms for initiating state transitions.
 
 - **DataTrigger** — transitions initiated by the host calling `entity(e).processDataChange()`. The framework re-evaluates the data triggers on transitions leaving the entity's current state, in declaration order, and fires the first whose gate holds. **Transflux does not watch entity fields, hook into ORM change tracking, or run background evaluations** — data triggers are host-driven re-evaluation only in 1.0. Background watching is a Post-1.0 theme (see §7.2).
 
-**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. It stays **one trigger**: the catalog lists it once, reporting every transition it is attached to, and a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and the catalog reports it with no transitions. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide like any other and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
+**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. It stays **one trigger**: the catalog lists it once, reporting every transition it is attached to, and a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build, counting every state a transition leaves. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and the catalog reports it with no transitions. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide like any other and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
 
 #### 2.2.9 Condition System
 
@@ -967,6 +968,16 @@ transitions:
 
 A transition declares no compensation of its own (§2.2.11): rolling the body back as a unit is one wrapping `operation:` carrying the `compensation:`.
 
+`from:` takes one state's id or a list of them. A transition listing several is still one transition (§2.2.4):
+
+<!-- corpus: transition-several-sources -->
+```yaml
+transitions:
+  - id: cancel
+    from: [active, suspended]
+    to: cancelled
+```
+
 #### 3.3.2 Manual Triggers
 
 A `type: manual` trigger names an explicit invocation point. Even when a transition could be invoked through the bare `stateMachine.transitionTo(...)` API, defining a manual trigger carries value: trigger-specific pre-conditions can be attached to it, it is discovered via the catalog API, and a transition listener can single the trigger out by reading it off its payload (§2.2.10). The trigger's id does **not** imply the library schedules anything — for example, `end-of-trial-cron` indicates that an external cron job invokes this trigger; the library does no scheduling itself (see §1.3 Non-Goals).
@@ -980,7 +991,7 @@ triggers:
       - support-user-authorized
 ```
 
-A trigger registered under the top-level `triggers:` may be attached to several transitions and remains one trigger (§2.2.8). For a manual one that is the point: `manual-cancel` on both `active → cancelled` and `suspended → cancelled` lets the host fire it without knowing which state the entity is in, and the framework takes the attachment leaving the current state. Attaching one trigger, whatever its kind, to two transitions leaving the *same* state is an error (§2.2.8).
+A trigger registered under the top-level `triggers:` may be attached to several transitions and remains one trigger (§2.2.8). For a manual one that is the point: `manual-cancel` on both `active → cancelled` and `suspended → cancelled` lets the host fire it without knowing which state the entity is in, and the framework takes the attachment leaving the current state. Attaching one trigger, whatever its kind, to two transitions leaving the *same* state is an error (§2.2.8). When both transitions would run the same body, one transition listing both states (`from: [active, suspended]`) is simpler; a shared trigger is for bodies that differ.
 
 #### 3.3.3 Event Triggers
 
@@ -1797,8 +1808,8 @@ ordering rules.
 
 ### 4.3 Transition Configuration
 
-A transition is declared on the state machine by its id, its source state and its target state,
-and configured inside its own configurer. The context type is pre-bound in `transition(...)` as
+A transition is declared on the state machine by its id, its source state - or a list of them,
+`List.of("active", "suspended")` - and its target state, and configured inside its own configurer. The context type is pre-bound in `transition(...)` as
 shown, and a firing must supply a non-null instance of it: `transitionTo` and `fire` throw on a
 missing or mismatched context, while `processEvent` and `processDataChange` pass such a transition's
 trigger over and keep scanning. Omitting the type defaults the transition to `Object`, which accepts

@@ -1,0 +1,9 @@
+# error: transition-from-empty.transflux.yml:8:13: state machine > transition 't': 'from' must hold at least one state
+# schema: /stateMachine/transitions/0/from
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  transitions:
+    - id: t
+      from: []
+      to: b

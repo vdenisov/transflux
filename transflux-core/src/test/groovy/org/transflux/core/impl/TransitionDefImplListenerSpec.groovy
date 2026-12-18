@@ -120,7 +120,7 @@ class TransitionDefImplListenerSpec extends Specification {
     }
 
     private static TransitionDefImpl<Object, Object> transition() {
-        def td = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't1', 's1', 's2', Object)
+        def td = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
         return td
     }

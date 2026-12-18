@@ -180,6 +180,18 @@ class StateMachineSectionSpec extends Specification {
         sm?.close()
     }
 
+    def 'a transition lists several source states and fires from each'() {
+        given:
+        def sm = loadResource('state-machine-section/transition-several-sources.transflux.yml').build()
+
+        expect:
+        sm.entity(new Order(state: 'a')).fire('cancel-now').sourceStateId == 'a'
+        sm.entity(new Order(state: 'b')).transitionTo('cancelled').sourceStateId == 'b'
+
+        cleanup:
+        sm?.close()
+    }
+
     def 'state and transition listeners attach by reference and in place, one serving several hooks'() {
         given:
         def sm = loadDocument(document(

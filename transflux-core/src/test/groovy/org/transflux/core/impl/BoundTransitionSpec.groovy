@@ -29,7 +29,7 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() builds a record populated from the def'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', 'state1', 'state2', Object)
+        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
         def transition = BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
@@ -49,7 +49,7 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects null listeners'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', 'state1', 'state2', Object)
+        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
         BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, null, EVALUATOR)
@@ -70,7 +70,7 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects a null condition registry'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', 'state1', 'state2', Object)
+        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
         BoundTransition.from(transitionDef, null, BoundTransitionListeners.none(), EVALUATOR)
@@ -83,7 +83,7 @@ class BoundTransitionSpec extends Specification {
     @Unroll
     def 'accessor #accessor returns #expected'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), id, sourceId, targetId, Object)
+        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), id, [sourceId], targetId, Object)
         def transition = BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
 
         expect:
@@ -98,8 +98,8 @@ class BoundTransitionSpec extends Specification {
 
     def 'records built from equivalent defs are equal'() {
         given:
-        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', 'source', 'target', Object)
-        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', 'source', 'target', Object)
+        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
+        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
         def a = BoundTransition.from(defA, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
         def b = BoundTransition.from(defB, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
 
@@ -110,8 +110,8 @@ class BoundTransitionSpec extends Specification {
 
     def 'records with different source/target are not equal even when ids match'() {
         given:
-        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', 'source1', 'target1', Object)
-        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', 'source2', 'target2', Object)
+        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source1'], 'target1', Object)
+        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source2'], 'target2', Object)
         def a = BoundTransition.from(defA, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
         def b = BoundTransition.from(defB, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
 

@@ -25,6 +25,7 @@ import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
 import org.transflux.core.trigger.ManualTriggerDef;
 
+import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -102,11 +103,11 @@ public interface TransitionDef<T, C>
     String getId();
 
     /**
-     * Returns the ID of the source state for this transition.
+     * Returns the states this transition may leave, in declaration order.
      *
-     * @return the source state ID
+     * @return the source state IDs; at least one
      */
-    String getSourceStateId();
+    List<String> getSourceStateIds();
 
     /**
      * Returns the ID of the target state for this transition.

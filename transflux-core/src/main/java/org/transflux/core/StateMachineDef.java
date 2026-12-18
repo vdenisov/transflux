@@ -42,6 +42,7 @@ import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
 import org.transflux.core.trigger.ManualTriggerDef;
 
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.BiPredicate;
@@ -774,6 +775,46 @@ public interface StateMachineDef<T> {
      *         transition with the same id has already been declared
      */
     <C> StateMachineDef<T> transition(String transitionId, String sourceStateId, String targetStateId,
+                                      Class<C> contextType, Consumer<TransitionDef<T, C>> configurer);
+
+    /**
+     * Declares one transition leaving any of several states, with pass-through ({@link Object})
+     * context. It is one transition - one id, one body, one set of conditions, triggers and
+     * listeners - and an execution reports the state it actually left as its source.
+     *
+     * @param transitionId the transition ID; never {@code null} or blank
+     * @param sourceStateIds the states the transition may leave; at least one, each once
+     * @param targetStateId the state the transition enters
+     * @param configurer callback that configures the transition; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if any argument is {@code null} or blank, the list is
+     *         empty or names a state twice, or another transition with the same id has already
+     *         been declared
+     */
+    StateMachineDef<T> transition(String transitionId, List<String> sourceStateIds, String targetStateId,
+                                  Consumer<TransitionDef<T, Object>> configurer);
+
+    /**
+     * Declares one transition leaving any of several states, carrying the supplied context type,
+     * as {@link #transition(String, List, String, Consumer)} and
+     * {@link #transition(String, String, String, Class, Consumer)} describe.
+     *
+     * @param transitionId the transition ID; never {@code null} or blank
+     * @param sourceStateIds the states the transition may leave; at least one, each once
+     * @param targetStateId the state the transition enters
+     * @param contextType the transition's context class
+     * @param configurer callback that configures the transition; never {@code null}
+     * @param <C> the transition context type
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if any argument is {@code null} or blank, the list is
+     *         empty or names a state twice, or another transition with the same id has already
+     *         been declared
+     */
+    <C> StateMachineDef<T> transition(String transitionId, List<String> sourceStateIds, String targetStateId,
                                       Class<C> contextType, Consumer<TransitionDef<T, C>> configurer);
 
     /**

@@ -201,8 +201,12 @@ class StateMachineSnapshot<T> {
             BoundTransition<T, ?> transition = buildTransition(td, conditionRegistry, globalTransitionListeners,
                                                                def.listenerBinder(), evaluator);
             this.transitions.put(td.getId(), transition);
-            this.transitionsBySource.computeIfAbsent(transition.sourceStateId(), s -> new ArrayList<>())
-                                    .add(transition);
+            for (String source : transition.sourceStateIds()) {
+                this.transitionsBySource.computeIfAbsent(source, s -> new ArrayList<>())
+                                        .add(source.equals(transition.sourceStateId())
+                                                 ? transition
+                                                 : transition.leaving(source));
+            }
         }
 
         registerTriggers(def, conditionRegistry, evaluator);
@@ -433,6 +437,23 @@ class StateMachineSnapshot<T> {
     }
 
     /**
+     * Returns the record for one transition leaving one state.
+     *
+     * @param sourceStateId the state left
+     * @param transitionId the transition's id
+     *
+     * @return the record, or {@code null} when that transition does not leave that state
+     */
+    private BoundTransition<T, ?> leavingOrNull(String sourceStateId, String transitionId) {
+        for (BoundTransition<T, ?> candidate : transitionsBySource.getOrDefault(sourceStateId, List.of())) {
+            if (candidate.id().equals(transitionId)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Builds every trigger the definition declares and indexes it per attachment.
      * <p>
      * A trigger is built exactly once however many transitions attach it, because it is one
@@ -481,12 +502,14 @@ class StateMachineSnapshot<T> {
         // scan order is the order its transitions declared their triggers - and a registration
         // attached by an earlier transition must not drag a later one's attachment up with it.
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
-            BoundTransition<T, ?> transition = getTransition(td.getId());
-            for (TriggerDefImpl<T, ?> declared : td.getDeclaredTriggers()) {
-                indexAttachment(triggers.get(declared.getId()), transition);
-            }
-            for (String ref : td.getTriggerRefs()) {
-                indexAttachment(triggers.get(ref), transition);
+            for (String source : td.getSourceStateIds()) {
+                BoundTransition<T, ?> transition = leavingOrNull(source, td.getId());
+                for (TriggerDefImpl<T, ?> declared : td.getDeclaredTriggers()) {
+                    indexAttachment(triggers.get(declared.getId()), transition);
+                }
+                for (String ref : td.getTriggerRefs()) {
+                    indexAttachment(triggers.get(ref), transition);
+                }
             }
         }
     }
@@ -549,8 +572,8 @@ class StateMachineSnapshot<T> {
             manualTriggerTargets.computeIfAbsent(trigger.getId(), t -> new LinkedHashMap<>())
                                 .put(source, transition);
         }
-        Loggers.BUILD_BINDING.debug("Trigger attached, triggerId={}, transitionId={}",
-                                    trigger.getId(), transition.id());
+        Loggers.BUILD_BINDING.debug("Trigger attached, triggerId={}, transitionId={}, sourceStateId={}",
+                                    trigger.getId(), transition.id(), source);
     }
 
     /**
@@ -1287,12 +1310,15 @@ class StateMachineSnapshot<T> {
             requireNotBlank(transitionId, "Transition ID");
 
             String currentStateId = resolveCurrentState(entity);
-            BoundTransition<T, ?> transition = StateMachineSnapshot.this.getTransition(transitionId);
+            BoundTransition<T, ?> declared = StateMachineSnapshot.this.getTransition(transitionId);
+            BoundTransition<T, ?> transition = leavingOrNull(currentStateId, transitionId);
 
-            if (!transition.sourceStateId().equals(currentStateId)) {
+            if (transition == null) {
+                List<String> sources = declared.sourceStateIds();
                 throw new TransfluxValidationException(
-                    String.format("Entity is in state '%s' but transition '%s' requires source state '%s'",
-                        currentStateId, transitionId, transition.sourceStateId())
+                    String.format("Entity is in state '%s' but transition '%s' requires source state %s",
+                        currentStateId, transitionId,
+                        sources.size() == 1 ? "'" + sources.get(0) + "'" : "one of " + sources)
                 );
             }
             if (!transition.targetStateId().equals(targetStateId)) {
