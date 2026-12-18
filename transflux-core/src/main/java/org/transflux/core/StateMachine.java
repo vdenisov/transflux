@@ -20,10 +20,12 @@ package org.transflux.core;
 
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.ProcessResult;
+import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionResult;
 import org.transflux.core.trigger.Trigger;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * The central orchestrator that manages entity state transitions and coordinates all framework operations.
@@ -386,5 +388,89 @@ public interface StateMachine<T> extends AutoCloseable {
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
          */
         ProcessResult<T> processDataChange(Object context);
+
+        /**
+         * Reports whether {@link #transitionTo(String)} would start, with no firing context.
+         *
+         * @param targetStateId the ID of the target state
+         *
+         * @return whether the transition would start
+         *
+         * @throws TransfluxValidationException if {@code targetStateId} is not a declared state,
+         *         or several transitions lead there from the current state
+         *
+         * @see #canTransitionTo(String, Object)
+         */
+        boolean canTransitionTo(String targetStateId);
+
+        /**
+         * Reports whether {@link #transitionTo(String, Object)} would start: a transition leads
+         * from the entity's current state to {@code targetStateId}, it accepts {@code context}, and
+         * its pre-conditions hold. Nothing is executed and no listener is notified; the
+         * pre-conditions receive the read-only transition, and one that throws propagates.
+         *
+         * @param targetStateId the ID of the target state
+         * @param context the fire-time context; {@code null} only where the transition accepts it
+         *
+         * @return whether the transition would start
+         *
+         * @throws TransfluxValidationException if {@code targetStateId} is not a declared state,
+         *         or several transitions lead there from the current state
+         */
+        boolean canTransitionTo(String targetStateId, Object context);
+
+        /**
+         * Reports whether {@link #fire(String)} would start a transition, with no firing context.
+         *
+         * @param triggerId the trigger id; never {@code null} or blank
+         *
+         * @return whether the trigger's transition would start
+         *
+         * @throws TransfluxValidationException if {@code triggerId} is {@code null}/blank, no
+         *         trigger is registered under it, or it names an event or data trigger
+         *
+         * @see #canFire(String, Object)
+         */
+        boolean canFire(String triggerId);
+
+        /**
+         * Reports whether {@link #fire(String, Object)} would start a transition: the manual
+         * trigger sits on a transition leaving the entity's current state, that transition accepts
+         * {@code context}, and its pre-conditions and then the trigger's hold. Nothing is executed
+         * and no listener is notified; the pre-conditions receive the read-only transition, and one
+         * that throws propagates.
+         *
+         * @param triggerId the trigger id; never {@code null} or blank
+         * @param context the fire-time context; {@code null} only where the transition accepts it
+         *
+         * @return whether the trigger's transition would start
+         *
+         * @throws TransfluxValidationException if {@code triggerId} is {@code null}/blank, no
+         *         trigger is registered under it, or it names an event or data trigger
+         */
+        boolean canFire(String triggerId, Object context);
+
+        /**
+         * Returns the transitions {@link #transitionTo(String, String)} would start, with no firing
+         * context.
+         *
+         * @return the startable transitions in declaration order; empty when there are none
+         *
+         * @see #availableTransitions(Object)
+         */
+        List<Transition> availableTransitions();
+
+        /**
+         * Returns the transitions leaving the entity's current state which would start with
+         * {@code context}: those which accept it and whose own pre-conditions hold. A trigger's
+         * pre-conditions are not consulted, since a transition is directly invocable whatever
+         * triggers it carries; ask {@link #canFire(String, Object)} for those. Nothing is executed
+         * and no listener is notified.
+         *
+         * @param context the fire-time context; may be {@code null}
+         *
+         * @return the startable transitions in declaration order; empty when there are none
+         */
+        List<Transition> availableTransitions(Object context);
     }
 }

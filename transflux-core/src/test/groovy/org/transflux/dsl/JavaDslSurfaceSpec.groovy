@@ -391,6 +391,10 @@ class JavaDslSurfaceSpec extends Specification {
         outcomes.contains('processEvent-ctx:false:null:false')
         outcomes.contains("processDataChange:when-registered:$succeeded".toString())
         outcomes.contains('processDataChange-ctx:true')
+
+        and: 'the queries answer what those calls then bore out'
+        outcomes.findAll { it.startsWith('can') || it.startsWith('available') } ==
+            ['canTransitionTo:true:true', 'canFire:true:true', 'availableTransitions:[t]:[t]']
     }
 
     def 'every listener hook fires in both forms, and the transition may opt out of the globals'() {

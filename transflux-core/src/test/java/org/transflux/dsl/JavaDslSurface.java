@@ -1198,6 +1198,13 @@ public final class JavaDslSurface {
             Order order = new Order();
             Object ctx = new OrderCtx();
 
+            StateMachine.EntityBinding<Order> binding = sm.entity(order);
+            outcomes.add("canTransitionTo:" + binding.canTransitionTo("s2")
+                             + ":" + binding.canTransitionTo("s2", ctx));
+            outcomes.add("canFire:" + binding.canFire("pay-now") + ":" + binding.canFire("pay-checked", ctx));
+            outcomes.add("availableTransitions:" + ids(binding.availableTransitions())
+                             + ":" + ids(binding.availableTransitions(ctx)));
+
             outcomes.add("transitionTo:" + reset(order, sm.entity(order).transitionTo("s2")));
             outcomes.add("transitionTo-id:" + reset(order, sm.entity(order).transitionTo("s2", "t")));
             outcomes.add("transitionTo-ctx:" + reset(order, sm.entity(order).transitionTo("s2", ctx)));
@@ -1464,6 +1471,10 @@ public final class JavaDslSurface {
 
     private static boolean hasMessage(IllegalStateException e) {
         return e.getMessage() != null;
+    }
+
+    private static List<String> ids(List<Transition> transitions) {
+        return transitions.stream().map(Transition::getId).toList();
     }
 
     private static String reset(Order order, TransitionResult<Order> result) {

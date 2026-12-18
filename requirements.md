@@ -64,7 +64,7 @@ Invocations can overlap in time for two independent reasons: a host driving two 
 
 Reentrancy is **fail-fast**. Invoking a transition from within a listener, operation, step, or condition on the same `StateMachine<T>` for the same entity throws `TransfluxReentrancyException`. The guard keys on the **handle** (see §2.7), not on the snapshot the in-flight execution is running against: a replacement that installs a new snapshot mid-execution does not lift the guard, because the reentrant call reaches the same handle whichever version answers it. Triggering a transition on a *different* entity from within an executing transition is permitted (provided the host is prepared to handle the implications).
 
-**A forked member may not drive the state machine that forked it, for any entity.** This is a separate and stricter rule, and it is categorical: an action running on a branch that calls `transitionTo`, `fire`, `processEvent`, `processDataChange` or `executeTransition` on the spawning machine is rejected with the same `TransfluxReentrancyException`, whether or not the entity is the one under transition, and whether or not that transition has finished. A forked member is fire-and-forget (§4.5.3.6), so a transition driven from one would report its outcome to nobody — the result would be discarded and a failure would surface only as a log line. Work that has to drive the machine belongs on the synchronous path, or on an executor the host owns and watches. Other state machines are unaffected: only the one that spawned the branch is closed to it.
+**A forked member may not drive the state machine that forked it, for any entity.** This is a separate and stricter rule, and it is categorical: an action running on a branch that calls `transitionTo`, `fire`, `processEvent` or `processDataChange` on the spawning machine - or the queries `canTransitionTo`, `canFire` and `availableTransitions`, since every one of them goes through `entity(...)` - is rejected with the same `TransfluxReentrancyException`, whether or not the entity is the one under transition, and whether or not that transition has finished. A forked member is fire-and-forget (§4.5.3.6), so a transition driven from one would report its outcome to nobody — the result would be discarded and a failure would surface only as a log line. Work that has to drive the machine belongs on the synchronous path, or on an executor the host owns and watches. Other state machines are unaffected: only the one that spawned the branch is closed to it.
 
 The guard the two rules use is deliberately not the same mechanism. The reentrancy check above is about one thread's call stack, which is why it permits a different entity; the fork ban is about work that has left the transition's timeline entirely, which is why it does not.
 
@@ -445,7 +445,7 @@ The loader parses each resource exactly once per load. It does **not** cache par
 
 #### 2.7.1 Snapshot Semantics
 
-- **Every external entry point** (`entity(...)`, `resolveCurrentState(...)`, the trigger catalog's `getTriggers(...)` / `getTrigger(...)`, and the metadata getters) captures the current snapshot at the top of the call and runs against that snapshot for the duration of the call. The `EntityBinding` that `entity(...)` returns is such a capture: its `transitionTo(...)`, `fire(...)`, `processEvent(...)` and `processDataChange(...)` run against the snapshot `entity(...)` captured. A swap mid-call does not affect the in-flight call.
+- **Every external entry point** (`entity(...)`, `resolveCurrentState(...)`, the trigger catalog's `getTriggers(...)` / `getTrigger(...)`, and the metadata getters) captures the current snapshot at the top of the call and runs against that snapshot for the duration of the call. The `EntityBinding` that `entity(...)` returns is such a capture: its `transitionTo(...)`, `fire(...)`, `processEvent(...)` and `processDataChange(...)`, and the queries `canTransitionTo(...)`, `canFire(...)` and `availableTransitions(...)`, run against the snapshot `entity(...)` captured. A swap mid-call does not affect the in-flight call.
 - **The executing transition** holds the snapshot it was constructed with; every callback into it — `run(...)` dispatch, compensation drains, condition evaluations — resolves against that snapshot. An execution that started before the swap finishes against the pre-swap topology.
 - **New invocations** after the swap see the new snapshot.
 
@@ -2480,7 +2480,15 @@ TransitionResult<Subscription> result = stateMachine
 TransitionResult<Subscription> result = stateMachine
     .entity(subscription)
     .transitionTo("active", "trial-to-active", context);
+
+// Asking first - a UI enabling its buttons, a batch skipping what may not move
+StateMachine.EntityBinding<Subscription> binding = stateMachine.entity(subscription);
+boolean mayActivate = binding.canTransitionTo("active", context);
+boolean mayCancel = binding.canFire("cancel", context);
+List<Transition> startable = binding.availableTransitions(context);
 ```
+
+`canTransitionTo` and `canFire` answer whether the matching `transitionTo` or `fire` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `transitionTo(target, transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo` and `fire` throw on, a query throws on too: an unknown state or trigger id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
 
 #### 4.9.2 Event and Trigger Processing
 

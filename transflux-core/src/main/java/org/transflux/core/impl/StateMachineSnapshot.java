@@ -568,10 +568,10 @@ class StateMachineSnapshot<T> {
      * @throws TransfluxValidationException if the trigger sits on no transition leaving that state
      */
     private BoundTransition<T, ?> manualTarget(TriggerImpl trigger, String currentStateId) {
-        Map<String, BoundTransition<T, ?>> bySource =
-            manualTriggerTargets.getOrDefault(trigger.getId(), Map.of());
-        BoundTransition<T, ?> transition = bySource.get(currentStateId);
+        BoundTransition<T, ?> transition = manualTargetOrNull(trigger, currentStateId);
         if (transition == null) {
+            Map<String, BoundTransition<T, ?>> bySource =
+                manualTriggerTargets.getOrDefault(trigger.getId(), Map.of());
             throw new TransfluxValidationException(
                 String.format("Entity is in state '%s' but trigger '%s' leaves %s",
                               currentStateId, trigger.getId(),
@@ -579,6 +579,19 @@ class StateMachineSnapshot<T> {
         }
 
         return transition;
+    }
+
+    /**
+     * As {@link #manualTarget}, but {@code null} when the trigger leaves no transition from that
+     * state.
+     *
+     * @param trigger the manual trigger
+     * @param currentStateId the state the entity is in
+     *
+     * @return the transition the trigger fires from that state, or {@code null}
+     */
+    private BoundTransition<T, ?> manualTargetOrNull(TriggerImpl trigger, String currentStateId) {
+        return manualTriggerTargets.getOrDefault(trigger.getId(), Map.of()).get(currentStateId);
     }
 
     private void putTrigger(TriggerImpl trigger) {
@@ -911,6 +924,28 @@ class StateMachineSnapshot<T> {
     }
 
     private BoundTransition<T, ?> findTransition(String sourceStateId, String targetStateId) {
+        BoundTransition<T, ?> match = findTransitionOrNull(sourceStateId, targetStateId);
+        if (match == null) {
+            throw new TransfluxValidationException(
+                String.format("No transition exists from state '%s' to state '%s'",
+                           sourceStateId, targetStateId)
+            );
+        }
+
+        return match;
+    }
+
+    /**
+     * As {@link #findTransition}, but {@code null} when no transition leads there.
+     *
+     * @param sourceStateId the state the entity is in
+     * @param targetStateId the requested target state
+     *
+     * @return the one transition leading there, or {@code null}
+     *
+     * @throws TransfluxValidationException if several transitions lead there
+     */
+    private BoundTransition<T, ?> findTransitionOrNull(String sourceStateId, String targetStateId) {
         List<BoundTransition<T, ?>> leaving = transitionsBySource.getOrDefault(sourceStateId, List.of());
 
         // A plain loop: this is on every transitionTo(target), and the ambiguous case is an error path.
@@ -934,13 +969,6 @@ class StateMachineSnapshot<T> {
             match = candidate;
         }
 
-        if (match == null) {
-            throw new TransfluxValidationException(
-                String.format("No transition exists from state '%s' to state '%s'",
-                           sourceStateId, targetStateId)
-            );
-        }
-
         return match;
     }
 
@@ -961,10 +989,6 @@ class StateMachineSnapshot<T> {
     private <C> TransitionResult<T> executeTransitionInternal(T entity, Object firingContext,
                                                                  BoundTransition<T, C> transition,
                                                                  TriggerImpl firingTrigger) {
-        List<BoundCondition<T, C>> additionalPreConditions = firingTrigger == null
-            ? List.of()
-            : (List) firingTrigger.preConditions();
-
         String sourceStateId = transition.sourceStateId();
         String targetStateId = transition.targetStateId();
         String transitionId = transition.id();
@@ -989,21 +1013,15 @@ class StateMachineSnapshot<T> {
         }
 
         try {
-            // Both pre-condition loops return straight out on rejection rather than unwinding
+            // A pre-condition rejection returns straight out rather than unwinding
             // through the catch below, and that is exact rather than lax: a condition is handed the
             // read-only view, so none of them can have dispatched anything and the compensation
             // stack is provably still empty. The post-condition loop further down throws instead,
             // because by then it is not.
-            for (BoundCondition<T, C> pc : transition.boundPreConditions()) {
-                if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, view.asReadOnly())) {
-                    return preConditionRejected(entity, transition, pc, view, startedAt);
-                }
-            }
-
-            for (BoundCondition<T, C> pc : additionalPreConditions) {
-                if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, view.asReadOnly())) {
-                    return preConditionRejected(entity, transition, pc, view, startedAt);
-                }
+            BoundCondition<T, C> rejecting = firstRejecting(
+                transition, firingTrigger, entity, context, view.asReadOnly());
+            if (rejecting != null) {
+                return preConditionRejected(entity, transition, rejecting, view, startedAt);
             }
 
             started = true;
@@ -1105,7 +1123,38 @@ class StateMachineSnapshot<T> {
     }
 
     /**
-     * Reports a pre-condition rejection and builds the failure result both loops return.
+     * Evaluates the transition's pre-conditions, then the trigger's, stopping at the first that
+     * rejects.
+     *
+     * @param transition the transition whose pre-conditions apply
+     * @param trigger the firing trigger, or {@code null} for a direct invocation
+     * @param entity the entity
+     * @param context the firing context
+     * @param readOnly the read-only transition the conditions receive
+     *
+     * @return the rejecting condition, or {@code null} when all hold
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static <T, C> BoundCondition<T, C> firstRejecting(BoundTransition<T, C> transition,
+                                                              TriggerImpl trigger,
+                                                              T entity, C context, Transition readOnly) {
+        List<BoundCondition<T, C>> triggerPreConditions =
+            trigger == null ? List.of() : (List) trigger.preConditions();
+        for (BoundCondition<T, C> pc : transition.boundPreConditions()) {
+            if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, readOnly)) {
+                return pc;
+            }
+        }
+        for (BoundCondition<T, C> pc : triggerPreConditions) {
+            if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, readOnly)) {
+                return pc;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reports a pre-condition rejection and builds the failure result.
      *
      * <p>A rejection here is not an error and produces no listener notification — the start hook
      * runs only after the pre-conditions have passed — so this line is the only trace a rejected
@@ -1355,6 +1404,79 @@ class StateMachineSnapshot<T> {
 
             Loggers.TRIGGER.debug("No trigger fired, currentState={}", currentStateId);
             return ProcessResult.notFired();
+        }
+
+        @Override
+        public boolean canTransitionTo(String targetStateId) {
+            return canTransitionTo(targetStateId, null);
+        }
+
+        @Override
+        public boolean canTransitionTo(String targetStateId, Object context) {
+            requireNotBlank(targetStateId, "Target state ID");
+            StateMachineSnapshot.this.getState(targetStateId);
+
+            BoundTransition<T, ?> transition = findTransitionOrNull(resolveCurrentState(entity), targetStateId);
+            return transition != null && wouldStart(transition, null, context);
+        }
+
+        @Override
+        public boolean canFire(String triggerId) {
+            return canFire(triggerId, null);
+        }
+
+        @Override
+        public boolean canFire(String triggerId, Object context) {
+            TriggerImpl trigger = StateMachineSnapshot.this.getTriggerImpl(triggerId);
+            trigger.checkDirectlyFireable();
+
+            BoundTransition<T, ?> transition = manualTargetOrNull(trigger, resolveCurrentState(entity));
+            return transition != null && wouldStart(transition, trigger, context);
+        }
+
+        @Override
+        public List<Transition> availableTransitions() {
+            return availableTransitions(null);
+        }
+
+        @Override
+        public List<Transition> availableTransitions(Object context) {
+            List<Transition> available = new ArrayList<>();
+            for (BoundTransition<T, ?> transition
+                    : transitionsBySource.getOrDefault(resolveCurrentState(entity), List.of())) {
+                if (wouldStart(transition, null, context)) {
+                    available.add(TransitionImpl.of(transition));
+                }
+            }
+            return List.copyOf(available);
+        }
+
+        /**
+         * Answers a query the way {@link #executeTransitionInternal} would decide it before its
+         * start hook, without entering the transition: the context check, then the pre-conditions.
+         *
+         * @param transition the transition queried
+         * @param trigger the trigger whose pre-conditions also apply, or {@code null}
+         * @param context the firing context
+         *
+         * @return whether the transition would start
+         */
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private boolean wouldStart(BoundTransition<T, ?> transition, TriggerImpl trigger, Object context) {
+            boolean fits = contextFits(transition, context);
+            BoundCondition<T, ?> rejecting = fits
+                ? firstRejecting((BoundTransition) transition, trigger, entity, context,
+                                 TransitionImpl.of(transition))
+                : null;
+
+            if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
+                String reason = !fits ? contextMismatchReason(transition, context)
+                    : rejecting != null ? "pre-condition-rejected(" + rejecting.id() + ")"
+                    : "none";
+                Loggers.EXECUTION_TRANSITION.debug("Transition queried, transitionId={}, startable={}, reason={}",
+                                                   transition.id(), fits && rejecting == null, reason);
+            }
+            return fits && rejecting == null;
         }
 
         private void logSkipped(Trigger trigger, String reason) {
