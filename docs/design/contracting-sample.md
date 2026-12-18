@@ -8,15 +8,15 @@ Work items and their ordering against Phase 6 live in [docs/roadmap/contracting-
 
 **Decision.** Two unpublished Maven modules ship in this repository: `transflux-examples-contracting` (plain Java, both DSLs) and `transflux-examples-contracting-spring` (the Spring sibling). Four state machines over a generic contracting domain — `Proposal`, `Offer`, `Contract` in three variants, `Milestone` — each written in the Java DSL and in YAML, with a parity spec per machine. A `PATTERNS.md` cookbook at the module root is the primary reader-facing artifact; the code is its proof.
 
-**Timing.** The sample starts once Phase 5 has shipped and runs interleaved with Phase 6. It has two jobs in that period: demonstrate the 1.0 surface, and be the last ergonomics review of both DSLs before the API sign-off in §6.9. A friction point found while writing the sample is a finding against the core, fixed there, not worked around here.
+**Timing.** The sample starts once Phase 5b has shipped and runs interleaved with Phase 6. It has two jobs in that period: demonstrate the 1.0 surface, and be the last ergonomics review of both DSLs before the API sign-off in §6.9. A friction point found while writing the sample is a finding against the core, fixed there, not worked around here.
 
-**Provisional surface.** Several 1.0 features are Phase 6 work whose shape is not settled (`ComponentRegistry`, `ComponentFactory`, Spring discovery, `MetricsCollector`, `@bean` resolution in SpEL). They are showcased too. Each is marked *provisional* in §6, isolated behind one package or one module per §7, and the sample's design for it is an assumption to be replaced, not a constraint on Phase 6.
+**Provisional surface.** One 1.0 feature is Phase 6 work: the Spring starter (Phase 6 §6.1). It is showcased too, marked *provisional* in §6 and isolated in the Spring module per §7, and the sample's design for it is an assumption to be replaced, not a constraint on Phase 6.
 
 ## 2. Goals and Non-Goals
 
 1. **Every item of the 1.0 contract** (`todo.md`, "1.0 contract summary") is exercised somewhere; §6 is the reverse index.
 2. **Blessed patterns.** Each decision point a host faces has a canonical example and, where a real alternative exists, a contrasting one, explained in `PATTERNS.md`.
-3. **Failure handling carries the weight.** The majority of transitions and specs are non-happy-path: compensation, routed compensation, post-condition rejection, no-match, funding failure, disputes, refused async submissions.
+3. **Failure handling carries the weight.** The majority of transitions and specs are non-happy-path: compensation, routed compensation, post-condition rejection, no-match, funding failure, disputes, a failing member of a transition's async tail.
 4. **Both DSLs, same behaviour.** Every machine exists in Java and in YAML over the same component classes, with a parity spec.
 5. **A regression suite for the public API.** The sample builds in CI on every change; a core change that breaks it is a breaking change.
 6. **DSL feedback before 1.0.** Findings are recorded in the roadmap file and resolved in the core.
@@ -52,9 +52,9 @@ Two parties, **client** and **provider**, coordinate paid work.
 The smallest machine, and the one a reader starts with.
 
 - Lambda `StateResolver` / `StateApplier` over a single enum field — the canonical enum pairing.
-- Manual triggers `submit`, `accept`, `decline`, fired with `entity(p).fire(id)`.
-- **A shared trigger**: `withdraw` is registered once and attached to both `draft → withdrawn` and `submitted → withdrawn`, so the host fires it without knowing the state.
-- `withdraw`'s transitions declare `Void.class` context; `submit` takes a `SubmissionContext`.
+- Manual triggers `submit`, `accept`, `decline`, fired with `entity(p).fire(id)`; `ProposalService` asks `canFire(id)` first.
+- **A transition leaving several states**: `withdraw` is one transition from `draft` and `submitted`, so the host fires it without knowing the state.
+- `withdraw` declares `Void.class` context; `submit` takes a `SubmissionContext`.
 - Pre-conditions in the predicate form (`Predicate<T>`) and the inline expression form, the latter with an auto-derived id.
 - A state entry listener on `submitted` publishing a domain event, declared `withAsync(...)`.
 - `withExecutionLogging(...)` with an entity label.
@@ -69,7 +69,7 @@ The compensation machine.
 
 - Resolver and applier written as **classes**: the state derives from `status` plus `fundingStatus`, and the applier writes both.
 - `accepted → funded` (`fund`, context `FundingContext`) runs the registered operation `fund-escrow`; `funding-failed → funded` (`retry-funding`) runs the same operation by id.
-- `fund-escrow` is written against `EscrowContext` and reached through the registered mapper `escrow-from-funding`, whose `mapFrom` writes the reservation id back. Members: `reserve-escrow`, `capture-funds`, `record-ledger-entry`, then a forked `notify-parties`.
+- `fund-escrow` is written against `EscrowContext`, and both transitions reach it through one `ContextMapper` class, `EscrowFromFunding`, instantiated at each call: its `to` builds the `EscrowContext` from the offer and the `FundingContext`, its `from` writes the reservation id back. Members: `reserve-escrow`, `capture-funds`, `record-ledger-entry`; `notify-parties` runs in the transition's async tail.
 - Post-condition `is-fully-funded` on `fund`; a rejection drains the stack like any other failure.
 - Compensation per §5.1.
 - `funded → contract-created` fires on the event trigger `escrow-settled` (`processEvent("ESCROW_SETTLED", payload)`), filtered on `#event.offerId == id`. Its body creates the `Contract` and places its initial state — the host owns initial-state placement.
@@ -83,17 +83,19 @@ Common: `active` → (`completed` | `cancelled` | `disputed`); `disputed` → (`
 
 | Variant | Adds | Completion |
 | --- | --- | --- |
-| Fixed-price | `submitted`; `submitted → active` on a revision request | `approve` on `submitted → completed` releases the single escrow lump |
-| Hourly | `period-in-review`; `active → period-in-review` on a work-log submission | `period-in-review → active` carries two triggers: manual `approve-period` and the data trigger `auto-release`, gated on the review window having elapsed |
+| Fixed-price | `submitted`; `submitted → active` on a revision request; `submitted → cancelled` | `approve` on `submitted → completed` releases the single escrow lump |
+| Hourly | `period-in-review`; `active → period-in-review` on a work-log submission; `period-in-review → cancelled` | `period-in-review → active` carries two triggers: manual `approve-period` and the data trigger `auto-release`, gated on the review window having elapsed |
 | Milestone-based | nothing — milestones carry the work | event trigger `milestone-settled` on `active → completed`, filtered on every milestone being settled |
 
 Three machines over one entity class; the host picks the machine by `ContractType`. What they share is one component set (§5.3), which is the showcase for component reuse in both DSLs.
 
+- **A shared trigger**: `cancel` is registered once and attached to `active → cancelled` and to the variant's review state → `cancelled` (`submitted` on fixed-price, `period-in-review` on hourly). The bodies differ - from review, the pending submission is rejected first - so they are two transitions, and the host fires `cancel` without knowing the state.
+
 - **Dispute resolution** is two transitions, since a transition has one target. Each runs a `choice` that selects the *work*: `resolve-for-provider` branches on full release / split payout, with `onNoMatch(ERROR)` and no default; `resolve-for-client` has a default branch.
-- **Nested declarations**: the completion body declares an operation in place, with a step inside it, and a sibling reference that fails the build if uncommented — lexical visibility, shown as a commented negative.
-- **Dispatch from a body**: the hourly `settle-period` step loops over the period's approved entries and calls `transition.run("release-escrow", mapper)` per entry — the pattern for a loop the declarative form cannot express.
-- **Forked work** per §5.5; **listeners** per §5.6; **hot-swap** per §5.7.
-- The reentrancy guard and the ban on driving the machine from a forked branch are negative-path specs here.
+- **Nested declarations**: the completion body declares an operation in place, with a step inside it.
+- **A loop**: the hourly `settle-period` operation repeats `release-next-entry` while the period has an unreleased approved entry (`repeatWhile`, with `maxIterations` set far above any real period, as the guard against a cursor that never advances); each iteration captures its own compensation.
+- **The async tail** per §5.5; **listeners** per §5.6; **hot-swap** per §5.7.
+- The reentrancy guard and the ban on driving the machine from its async work are negative-path specs here.
 
 Failure surface: a dispute with no matching branch (`TransfluxNoMatchException`), cancellation with unreleased escrow, a release post-condition rejecting, a data-trigger tick that matches nothing.
 
@@ -101,7 +103,7 @@ Failure surface: a dispute with no matching branch (`TransfluxNoMatchException`)
 
 `defined` → `funded` → `submitted` → (`approved` → `released` | `revision-requested` → `submitted` | `disputed` → (`approved` | `cancelled-refunded`)).
 
-- `defined → funded` reuses `fund-escrow` through a second mapper, `escrow-from-milestone-funding` — the same operation, a different parent context, which is what call-site mapping is for.
+- `defined → funded` reuses `fund-escrow` through a second mapping, from the milestone's funding context — the same operation, a different caller's context, which is what call-site mapping is for.
 - `revision-requested → submitted` is a legitimate re-entry of an earlier state.
 - LIFO compensation *within* `fund` and within `release`. Compensation belongs to one transition's execution; a failure in `submit` does not unwind `fund`, which committed earlier. `PATTERNS.md` says so explicitly, since Saga vocabulary suggests otherwise.
 - The dispute path reuses the conditions registered for `Contract`.
@@ -116,10 +118,10 @@ Failure surface: a refund that itself fails mid-drain (WARN, the rest of the sta
 A failed `fund` leaves the offer in `accepted` with the failure on `TransitionResult`. Nothing inside the framework can move it to `funding-failed`: a transition has one target, and compensations and listeners run while the entity is still guarded against reentry. So the flow is two steps, and the second is the host's:
 
 1. `fund` fails. The stack drains. `reserve-escrow` declares routes, tried in order against the failure that ended the transition — which `capture-funds` threw, not `reserve-escrow`:
-   - `forException(InsufficientFundsException.class)` → release the reservation.
-   - `forException(EscrowProviderException.class).matching(EscrowProviderException::isOutcomeUnknown)` → flag the reservation for reconciliation rather than release something that may not exist.
+   - `forException(InsufficientFundsException.class, ...)` → release the reservation.
+   - `forException(EscrowProviderException.class, ...)` → a compensation which reads `isOutcomeUnknown()` off the failure it receives: it flags the reservation for reconciliation rather than release something that may not exist, and releases it otherwise.
    - the fallback `withCompensation(...)` → release the reservation.
-2. `OfferService` reads `result.getError()`, and for `InsufficientFundsException` fires the manual trigger `mark-funding-failed` on `accepted → funding-failed`.
+2. `OfferService` reads `result.error()`, and for `InsufficientFundsException` fires the manual trigger `mark-funding-failed` on `accepted → funding-failed`.
 
 `record-ledger-entry` uses the third channel, `getCompensation(entity, context)`, for a reversal entry that needs values captured at execution time.
 
@@ -132,7 +134,7 @@ There is no retry: resilience patterns are post-1.0, and a compensation cannot r
 
 ### 5.2 Cross-Machine Coordination
 
-Driving a *different* state machine from inside an action is permitted, from a forked branch included.
+Driving a *different* state machine from inside an action is permitted, from a transition's async tail included.
 
 | Hand-off | Mechanism | Why |
 | --- | --- | --- |
@@ -147,37 +149,30 @@ The contrasting anti-pattern, shown and explained: doing the second hand-off fro
 | DSL | Sharing mechanism |
 | --- | --- |
 | YAML | Libraries `components/escrow.yml`, `components/disputes.yml`, `components/notifications.yml`; three contract roots and the milestone root import them. Diamond imports occur naturally. |
-| Java | `EscrowComponents.register(def)` and siblings — a method taking the definition (§4.1.2 of the spec). |
-| Java, DI (*provisional*) | The same components contributed by a `ComponentRegistry`; see §7. |
+| Java | `EscrowComponents.register(def)` and siblings — a method taking the definition, attached with `include(EscrowComponents::register)` (§4.1.3 of the spec). |
 
 Components shared across entity types — the escrow set serves `Offer` and `Milestone` — are written against an interface the entities share (`Escrowed`) and registered as they are: registrations accept `Action<? super T, C>` and its counterparts (Phase 5 §5.4).
 
 Java variants are one method, `ContractMachines.define(ContractType)`, which registers the shared set and adds the variant's states and transitions.
 
-### 5.4 Contexts and Mappers
+### 5.4 Contexts and Mapping
 
 | Shape | Where |
 | --- | --- |
 | Transition-declared context | `FundingContext` on `fund`, `DisputeResolutionContext` on the two resolution transitions |
 | `Void` context | `Proposal.withdraw` |
 | `Object`-typed component tolerating `null` | `notify-parties` |
-| Registered mapper with write-back | `escrow-from-funding` |
-| Second mapper into the same callee | `escrow-from-milestone-funding` |
-| Inline `ContextMapper` lambda, read-only | `notification-from-funding` at a forked call site |
-| Inline declaration with its own context, pass-through and mapped | the contract completion body |
-| YAML `mapTo:` / `mapFrom:` expressions | the YAML twins of the first three |
+| A `ContextMapper` class with write-back, shared by two call sites | `EscrowFromFunding` at `Offer.fund` and `Offer.retry-funding` |
+| A second mapping into the same callee, as `to` and `from` lambdas | `Milestone.fund` → `fund-escrow` |
+| A `to`-only mapping building parameters | `run("notify-parties", ...)` in the tail |
+| An in-place step written against a wider context (`? super C`) | the contract completion body |
+| YAML `input:` / `output:` blocks; `mapper:` naming a class | the YAML twins of the above |
 
-### 5.5 Forked Work and Rejection
+### 5.5 Async Work: the Transition's Tail
 
-Forked members are notifications, ledger mirroring and fraud-signal emission — work whose loss or lateness does not change the transition's outcome. Nothing forked gates anything, and nothing is cancelled.
+Tail members are notifications, ledger mirroring and fraud-signal emission — work whose loss or lateness does not change the transition's outcome. A tail runs only once its transition has committed, on one worker in declaration order; each top-level member is its own unit, so a failed notification is logged and drained without costing the ledger mirror after it. Nothing in a tail gates anything, and nothing is cancelled. When the pool can't take the tail, it runs on the host's thread.
 
-| Rung | Example |
-| --- | --- |
-| Machine default | `DROP`, left unstated |
-| The def | `mirror-ledger-entry` declares `CALLER_RUNS`: an audit write is never droppable |
-| The position | `fork("notify-parties", FAIL)` on the dispute-resolution body, where a lost notification is a compliance problem; plain `fork("notify-parties")` elsewhere |
-
-Context precedence is shown once each: a mapper at the fork, a `ForkableContext` (`NotificationContext`), and a deliberately shared immutable context. `withAsyncPool(...)` is declared explicitly on the hourly machine, whose only fork is issued from `settle-period`'s body and is invisible to the build.
+Context precedence is shown once each: a mapping's `to`, evaluated at submission; a `ForkableContext` (`NotificationContext`) handed to an in-place member; and a deliberately shared immutable context.
 
 ### 5.6 Listeners and Logging
 
@@ -189,9 +184,7 @@ Context precedence is shown once each: a mapper at the fork, a `ForkableContext`
 | Registered listener attached to several owners and globally | `audit-trail` |
 | One inline listener serving an owner's three hooks | `fund` on `Offer` |
 | `onAny*` global listeners | `Contract` |
-| Async listener, `CALLER_RUNS` | domain-event publisher |
-| `disableAllGlobalListeners()` | `verify-payout-details`, whose context carries bank details; its own redacting listener stays |
-| `disableGlobalListeners(ids)` against `ExecutionLogging.*_LISTENER_ID` | a high-volume step inside `settle-period` |
+| Async listener | domain-event publisher |
 | `withExecutionLogging(...)` | every machine; `includeContext` off |
 
 ### 5.7 Definition Sourcing and Hot-Swap
@@ -200,7 +193,7 @@ The hourly contract's review window and auto-release gate live in its YAML root.
 
 ## 6. Feature → Showcase Index
 
-Status: **settled** — shape fixed by `requirements.md` and Phase 5; **provisional** — Phase 6, see §7.
+Status: **settled** — shape fixed by `requirements.md` and Phase 5b; **provisional** — Phase 6, see §7.
 
 | 1.0 feature | Primary showcase | Contrast | Status |
 | --- | --- | --- | --- |
@@ -209,47 +202,44 @@ Status: **settled** — shape fixed by `requirements.md` and Phase 5; **provisio
 | SpEL resolver / applier (YAML-only) | `proposal.yml` | the Java twin's lambdas | settled |
 | Step, registered and inline | `escrow` components; contract completion body | — | settled |
 | Operation, registered, reused by id | `fund-escrow` on three transitions | — | settled |
-| Nested inline operation, lexical visibility | contract completion body | — | settled |
+| Nested in-place operation | contract completion body | — | settled |
 | Choice, `onNoMatch`, default branch | the two dispute resolutions | `Milestone.submitted` routing | settled |
-| Dispatch from a step body (`run`, `fork`) | `settle-period` | the declarative bodies | settled |
+| Loop (`repeatWhile`, `maxIterations`) | `settle-period` | — | settled |
 | Condition: reference | `is-fully-funded` across `Offer`, `Contract`, `Milestone` | — | settled |
 | Condition: instance (Java) / `class:` (YAML) | `has-valid-terms` | — | settled |
 | Condition: predicate, both arities | `is-overdue`, `Proposal` pre-conditions | — | settled |
 | Condition: expression, auto-id | `Proposal.submit` | — | settled |
 | Pre- / post-conditions | `Offer.extend`, `Offer.fund` | `Milestone.release` | settled |
 | LIFO compensation, container's additive compensation | `fund-escrow` | `Milestone.release` | settled |
-| Compensation channels: def, routes with guard, `getCompensation` | §5.1 | — | settled |
+| Compensation channels: def, routes, `getCompensation`; a compensation reading the failure | §5.1 | — | settled |
 | Context mapping, all shapes | §5.4 | — | settled |
-| Manual trigger; shared trigger | `Proposal` | `Contract.cancel` | settled |
+| Manual trigger | `Proposal` | — | settled |
+| Shared trigger | `Contract.cancel` | `Proposal.withdraw` | settled |
+| Transition leaving several states | `Proposal.withdraw` | — | settled |
+| Queries (`canFire`, `canTransitionTo`, `availableTransitions`) | `ProposalService` | — | settled |
 | Event trigger with filter; `ProcessResult` | `Offer.escrow-settled` | `Contract.milestone-settled` | settled |
 | Data trigger, host-driven tick | hourly `auto-release` | §5.1's alternative | settled |
-| Listeners, all three categories, global, async, disabled | §5.6 | — | settled |
-| Forked members, three rejection rungs, `ForkableContext` | §5.5 | — | settled |
-| Reentrancy guard; async-branch ban | `Contract` negative specs | — | settled |
+| Listeners, all three categories, global, async | §5.6 | — | settled |
+| Async tail, `ForkableContext` | §5.5 | — | settled |
+| Reentrancy guard; the ban on driving the machine from its async work | `Contract` negative specs | — | settled |
 | Exception hierarchy (`TransfluxConditionException`, `TransfluxNoMatchException`, `TransfluxContextException`) | `OfferService`, `ContractService` error handling | — | settled |
 | `TransitionResult` paths and timings | every spec | — | settled |
 | YAML DSL, libraries, imports, parity | all machines | — | settled |
 | `DefinitionSource`, `replaceDefinition` | §5.7 | — | settled |
 | Shipped execution logging | every machine | — | settled |
-| `ComponentRegistry`, manual wiring | `registry/` package | §5.3's plain-method form | provisional |
-| `ComponentFactory` behind YAML `class:` | components with constructor dependencies | the no-arg components | provisional |
-| Spring auto-configuration, bean discovery | the Spring module | the plain module's `Main` | provisional |
-| `@bean` references in SpEL | one condition in the Spring module's YAML | — | provisional |
-| `TransfluxConfiguration`, flow labels | the Spring module | — | provisional |
-| `MetricsCollector` SPI | console-logging stub in `support/` | — | provisional |
+| Java component libraries, `include(...)` | §5.3 | the YAML libraries | settled |
+| `ComponentFactory` behind YAML `class:` | `support/SampleComponentFactory`, for components with constructor dependencies | the no-arg components | settled |
+| `@name` bean references in SpEL | one condition in each module's YAML | — | settled |
+| Metrics from a listener | a Micrometer listener in `PATTERNS.md` | — | settled |
+| Spring starter | the Spring module | the plain module's `Main` | provisional |
 
 ## 7. Provisional Surface
 
-Each row is a Phase 6 item. The sample's assumption is written down so that the difference is visible when the real shape lands; the isolation column is what keeps the rewrite small.
+The row is a Phase 6 item. The sample's assumption is written down so that the difference is visible when the real shape lands; the isolation column is what keeps the rewrite small.
 
 | Feature | The sample assumes | Isolated in | Revisit when |
 | --- | --- | --- | --- |
-| `ComponentRegistry` | The sketch in spec §4.1.3: factory methods for object-shaped kinds. Def-shaped kinds (operations, choices, triggers) stay in `*Components.register(def)` until the registry says how it contributes them | `registry/` package; machines depend on ids only | Phase 6.2 |
-| `ComponentFactory` | It widens Phase 5.7's instantiation seam; until then components reached from YAML keep no-arg constructors and take collaborators from a static `SampleServices` holder | `support/SampleServices`, deleted when the factory lands | Phase 6.2 |
-| Spring discovery | Beans implementing `Action`, `Condition`, `ContextMapper` and the listener interfaces are discoverable by bean name as id. Which kinds, and how a context type is declared on a bean, are open | the Spring module only; the plain module has no Spring dependency | Phase 6.1 |
-| `@bean` in SpEL | Resolves through the Spring integration; fails at first evaluation without it | one condition, Spring module's YAML only | Phase 6.1 |
-| `TransfluxConfiguration` | Carries metrics and the flow label, not async settings | Spring module configuration class | Phase 6.1 / 6.3 |
-| `MetricsCollector` | Spec §4.10.3's two methods plus whatever hook points 6.3 settles; the stub implements every method by logging | one class in `support/` | Phase 6.3 |
+| Spring starter | Two beans, per `requirements.md` §4.10.2: a `ComponentFactory` backed by the context, and a `YamlDefinitionLoader` preconfigured with it, a bean resolver and a classpath source. Machines are the host's `@Bean` methods; libraries are beans attached with `include(...)` | the Spring module only; the plain module has no Spring dependency | Phase 6.1 |
 
 If a Phase 6 item is cut or reshaped beyond these assumptions, §6 loses or changes the row; the sample does not keep a feature alive.
 
@@ -259,23 +249,23 @@ One section per decision point, each with: the situation, the forms available, w
 
 - Resolver and applier: lambda, class, YAML expression.
 - Condition forms; registered vs. inline.
-- Step, operation or choice; registered vs. declared in place; when a loop forces a step body.
+- Step, operation or choice; registered vs. declared in place; loops, and retry as a loop.
 - A transition has one target: outcome-dependent states are separate transitions (§5.1, §4.3's disputes).
 - Compensation: the three channels, route ordering, what the routed failure is, what LIFO does and does not span.
 - Failure as a state: host-fired follow-up vs. outcome-on-entity with data triggers.
 - Contexts: transition context, `Void`, `Object`; when to map; write-back.
-- Manual, event and data triggers; shared triggers; reading `ProcessResult`.
-- State, transition and action listeners; observe-don't-gate; global listeners and disabling them; async listeners.
-- Forking: what is safe to fork, the three rejection rungs, context precedence.
+- Manual, event and data triggers; shared triggers vs. a transition leaving several states; asking before firing; reading `ProcessResult`.
+- State, transition and action listeners; observe-don't-gate; global listeners; async listeners.
+- The async tail: what belongs in it, what a full pool does, context precedence; an async action listener for the rest.
 - Cross-machine coordination: action, host service, and why not a listener.
-- Sharing components: YAML libraries, a Java method, a registry *(provisional)*.
+- Sharing components: YAML libraries, a Java library attached with `include(...)`.
 - Java or YAML; hot-swapping a definition.
-- Wiring: plain Java, `ComponentRegistry`, Spring *(provisional)*.
-- Observability: execution logging, framework loggers, `MetricsCollector` *(provisional)*.
+- Wiring: plain Java with a `ComponentFactory`, Spring *(provisional)*.
+- Observability: execution logging, framework loggers, metrics from a hand-written Micrometer listener.
 
 ## 9. Module Structure
 
-Both modules join the multi-module build Phase 5.7 creates.
+Both modules join the multi-module build.
 
 | Path | Contents |
 | --- | --- |
@@ -284,8 +274,7 @@ Both modules join the multi-module build Phase 5.7 creates.
 | `.../contracting/components/` | actions, compensations, conditions, mappers, listeners, grouped by concern (`escrow`, `disputes`, `notifications`), each with its `*Components.register(def)` |
 | `.../contracting/machines/` | Java DSL definitions, one class per machine |
 | `.../contracting/service/` | host services: fire, read the result, coordinate across machines |
-| `.../contracting/registry/` | *provisional* — `ComponentRegistry` wiring |
-| `.../contracting/support/` | in-memory stores, fake escrow and notification services, `MetricsCollector` stub |
+| `.../contracting/support/` | in-memory stores, fake escrow and notification services, `SampleComponentFactory` |
 | `.../contracting/Main.java` | runnable scenarios |
 | `src/main/resources/machines/` | `proposal.yml`, `offer.yml`, `contract-fixed-price.yml`, `contract-hourly.yml`, `contract-milestone.yml`, `milestone.yml` |
 | `src/main/resources/components/` | YAML libraries |
@@ -303,7 +292,4 @@ GroupId `org.transflux`; package root `org.transflux.examples.contracting`; `mav
 
 ## 11. Open Questions
 
-| Question | Who answers | What changes |
-| --- | --- | --- |
-| Does `transflux-examples-contracting-spring` depend on a separate Spring integration artifact, or is the integration an optional dependency of the core? | Phase 6.1 | The Spring module's POM only |
-| How does a `ComponentRegistry` contribute def-shaped kinds? | Phase 6.2 | Whether `*Components.register(def)` survives beside the registry or is replaced by it |
+None.

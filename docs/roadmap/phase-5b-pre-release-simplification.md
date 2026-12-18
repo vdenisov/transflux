@@ -551,9 +551,9 @@ The split: a `DefinitionValidator` takes the `check*` block out of the def; the 
 | Document | Edit | When |
 | --- | --- | --- |
 | `todo.md` | The post-1.0 themes of P2 are recorded already. Phase map row for 5b; the 1.0 contract summary loses `ComponentRegistry` and `MetricsCollector`; the post-1.0 observability theme names the Micrometer listener module in place of a `MetricsCollector` implementation | Done with the commit which added this document |
-| `docs/roadmap/phase-6-integration-release.md` | §6.1 per 4.3; §6.2 reduced to what `ComponentFactory` already is; §6.3 loses the `MetricsCollector` SPI, its hook points and the flow labels (P1); the carried finding on catch seams stays | With work item 22 |
-| `docs/design/contracting-sample.md` | §5.1 already describes G3's pattern; §5.5 loses its rejection policies, and its forks become the transition's tail (2.5); the rows for lexical visibility and for an inline declaration with its own context go (2.3); §5.6 loses the disable rows; §6 and §7 lose the provisional rows which P1, P3 and P4 remove; any row which reads the trigger catalog goes (C9); the `Offer.extended` exit listener is now correct under G4 | Before the sample starts |
-| `requirements.md` | §4.1.3, §4.10 and §6 describe APIs which will not be built; each decision rewrites its own sections | With each work item |
+| `docs/roadmap/phase-6-integration-release.md` | §6.1 per 4.3; §6.2 reduced to what `ComponentFactory` already is; §6.3 loses the `MetricsCollector` SPI, its hook points and the flow labels (P1); the carried finding on catch seams stays | Done with work item 22 |
+| `docs/design/contracting-sample.md` | §5.1 already describes G3's pattern; §5.5 loses its rejection policies, and its forks become the transition's tail (2.5); the rows for lexical visibility and for an inline declaration with its own context go (2.3); §5.6 loses the disable rows; §6 and §7 lose the provisional rows which P1, P3 and P4 remove; any row which reads the trigger catalog goes (C9); the `Offer.extended` exit listener is now correct under G4 | Done with work item 22 |
+| `requirements.md` | §4.1.3, §4.10 and §6 describe APIs which will not be built; each decision rewrites its own sections | With each work item; §4.10 and §6 with work item 22 |
 
 ## 6. Work items
 
@@ -579,7 +579,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 | 17 | G7: bean resolver hook | S | 2 | done |
 | 18 | P3 (4.2): `include(...)` on `StateMachineDef` | S | - | done |
 | 19 | S2 (4.4): bare trigger verbs on a transition, `execute(transitionId)`, `TransitionResult` as a record, `compensationRoutes:` | M | 15 | done |
-| 22 | Phase 6 and sample documents edited per section 5 | S | - | ready |
+| 22 | Phase 6 and sample documents edited per section 5 | S | - | done |
 | 28 | C9: the trigger catalog removed; the specs which read a registration's result through it (11 files, 45 uses) get another observable | M | - | ready |
 
 ### 6.2 The action model - one series, in this order

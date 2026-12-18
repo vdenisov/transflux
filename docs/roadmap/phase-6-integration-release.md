@@ -9,29 +9,21 @@
 - [ ] **The catch seams stop one class short of `Throwable`.** `StateMachineImpl.executeTransitionInternal`, `ExecutingTransitionImpl.runAction`, `AsyncBranchTask`, `CompensationDrain` and the three notify seams catch `Exception` and `Error` separately. A throwable that is neither — what `@SneakyThrows` or any generic sneaky rethrow can raise — escapes both, so nothing drains, no `ERROR` listener fires, and the caller receives a raw throwable in place of a `TransitionResult`. Catching `Throwable` closes it, and precise rethrow still infers `RuntimeException | Error`, so no signature changes. Note that the `Error` rule itself is not in question: a `VirtualMachineError` says the VM is broken, and the framework unwinds rather than second-guessing which of them a rollback handler might survive.
 - [ ] **A mapper registration with no source fails the build, untested.** `StateMachineImpl`'s constructor builds every registered mapper eagerly, so `mapperDef(id, P, N, d -> { })` that never calls `using(...)` now fails `build()` even when nothing references it. That is the intended direction — a definition error belongs at build rather than at first dispatch — but no spec pins it. Add the case to `StateMachineDefImplMapperRegistrationSpec`.
 
-### 6.1 Spring Integration (Optional)
+### 6.1 Spring Starter (Optional)
 - [ ] Target **Spring Boot 3.4.x** (Spring Framework 6.2.x). **Documented Java floor: Java 17+ across the board** — the core library targets Java 17, and the optional Spring integration also requires Java 17 (Spring 6 mandates it). Document the Java 17 floor in the README and in the Spring-integration section of the user guide.
-- [ ] Spring Boot auto-configuration class.
-- [ ] `@EnableTransflux` annotation.
-- [ ] `TransfluxConfiguration` Spring binding with configuration properties.
-- [ ] Automatic Spring-bean discovery for Transflux components (`Step`, `Condition`, `Trigger`, `Listener`, `Operation`).
-- [ ] Profile-aware configuration support.
+- [ ] `transflux-spring` module: an auto-configuration providing two beans — a `ComponentFactory` backed by the application context (`context::getBean` for a bean, `AutowireCapableBeanFactory::createBean` for a class which is not one), and a `YamlDefinitionLoader` preconfigured with that factory, a bean resolver over the context and a `ClasspathDefinitionSource`.
+- [ ] Documented wiring for the Java DSL, which needs no support: a `@Bean StateMachine<T>` method passing the host's beans to the DSL, a library bean attached with `include(...)`, and Spring closing the machine at shutdown.
 
-### 6.2 Component Factory SPI
-- [ ] `ComponentFactory` interface with generic type support.
-- [ ] Reflection-based fallback when no DI framework is available.
-- [ ] Named component registration and retrieval.
-- [ ] Custom factory function registration.
-- [ ] Circular dependency detection within component graphs.
-- [ ] YAML DSL integration: `ComponentFactory` plugs into the instantiation seam Phase 5 §5.7 shipped (reflective no-arg by default), which every `class:` reference already goes through. This widens that seam; it does not add a second path.
-- [ ] Nested-operation instantiation goes through the same factory path — no separate code path for operations used as composite members.
+There is no `@EnableTransflux`, no properties-bound configuration and no bean discovery (`requirements.md` §4.10.2); bean autodiscovery is a post-1.0 theme in `todo.md`.
 
-### 6.3 Observability Hooks
-- [ ] `MetricsCollector` SPI (no shipped Micrometer integration in 1.0).
-- [ ] Hook points: transition start/complete/error, step start/complete, compensation execution, trigger evaluation.
-- [ ] ~~Consistent SLF4J logging with predictable logger names.~~ **Moved to §4.7.** One line could not settle the shape, and Phases 4 and 5 both add code that should be born compliant rather than retrofitted. The policy now lives in CLAUDE.md §Logging; what remains here is the `MetricsCollector` SPI, which answers "how often / how long" rather than "what did the framework decide".
-- [ ] Configurable flow labels for metric separation.
+### 6.2 Component Factory
+- [x] `ComponentFactory` in core: a class in, an instance out, `reflective()` by default, and the YAML loader's only instantiation path (`requirements.md` §6.2). Nothing is left here: the Spring-backed factory is §6.1's.
+
+### 6.3 Observability
+- [x] ~~Consistent SLF4J logging with predictable logger names.~~ **Moved to §4.7.** The policy lives in CLAUDE.md §Logging.
 - [ ] Re-check §4.7's logger names and level discipline against the shipped release, since Phase 5's YAML code lands between the two.
+
+There is no metrics SPI: counters and timings come from the transition and action listeners (`requirements.md` §4.10.3), and a Micrometer listener module is the first 1.x addition.
 
 ### 6.4 1.0 Dependency Baseline Refresh
 

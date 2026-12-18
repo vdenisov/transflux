@@ -32,7 +32,7 @@ The following are explicitly **out of scope** for the 1.0 release. Several are t
 - **No long-running / durable executions.** A transition is an in-process operation that begins and completes (or fails and compensates) within a single JVM lifetime. There is no checkpoint/resume capability. Hot-swap of the state machine *definition* is supported (§2.7); a single execution still runs to completion atomically against the snapshot active at its start, regardless of any definition swaps that happen mid-execution.
 - **No UI or workflow editor.** Visualization, diagrams, and editing tools are not part of the library deliverable. IDE plugin tooling is tracked separately in `ide-plugin-roadmap.md`.
 - **No forced-state API.** With no persistence, the library cannot meaningfully "force" an entity into a state. The host is responsible for placing entities into an initial state through its own model (see §2.2.3).
-- **No built-in observability backends.** Transflux exposes hooks (e.g., a `MetricsCollector` SPI) but does not ship with first-party Micrometer / OpenTelemetry integration in 1.0 (see §7.2).
+- **No built-in observability backends.** Transflux exposes listeners a host builds metrics on (§4.10.3) but does not ship with first-party Micrometer / OpenTelemetry integration in 1.0 (see §7.2).
 
 ## 2. Architecture
 
@@ -2491,52 +2491,54 @@ See §2.7 for what a replacement guarantees, what it refuses, and what it delibe
 
 ### 4.10 Configuration and Integration
 
-#### 4.10.1 Framework Configuration
+#### 4.10.1 Configuration
 
-```java
-TransfluxConfiguration config = TransfluxConfiguration.builder()
-    .metricsEnabled(true)
-    .flowLabel("subscription-management")
-    .build();
-
-Transflux transflux = Transflux.create(config);
-```
-
-> **Async settings are not here.** Where forked members run belongs to the state machine, because the state machine is the thing that can own a pool's lifecycle: it is declared with `withAsyncExecutor(...)` or `withAsyncPool(threads, queueCapacity[, threadFactory])` on `StateMachineDef`, and released by `StateMachine.close()`, which shuts down a pool the framework built and leaves a host-supplied executor alone. `withAsyncRejectionPolicy(...)` sits beside them. So does `withClassLoader(...)`, the class loader the definition's expressions resolve type references through (§3.9): it belongs to the definition, which a hot-reloaded plugin loader may own, not to the process. A process-wide `TransfluxConfiguration` could carry defaults for these one day, but it cannot carry the pool itself without taking over a lifetime it does not own.
+There is no process-wide configuration. What a definition needs is declared on the definition: where async work runs - `withAsyncExecutor(...)` or `withAsyncPool(threads, queueCapacity[, threadFactory])` on `StateMachineDef`, released by `StateMachine.close()`, which shuts down a pool the framework built and leaves a host-supplied executor alone - and `withAsyncRejectionPolicy(...)` beside them; the class loader its expressions resolve type references through, `withClassLoader(...)`; and the bean resolver `@name` resolves through, `withBeanResolver(...)` (§3.9). A pool's lifetime is the machine's, and a definition may be owned by a hot-reloaded plugin loader, so neither belongs to the process.
 
 #### 4.10.2 Spring Integration
 
+The optional `transflux-spring` starter auto-configures two beans:
+
+- a `ComponentFactory` (§6.2) backed by the application context, so a class a YAML document names is a bean, or a class Spring creates and injects;
+- a `YamlDefinitionLoader` preconfigured with that factory, a bean resolver over the context for `@name` (§3.9), and a classpath definition source.
+
+The Java DSL needs nothing from it. A machine is a `@Bean` method which passes the host's beans to the DSL, and a component library is a bean whose `register` method is attached with `include(...)` (§4.1.3). `StateMachine` is `AutoCloseable`, so Spring closes a machine bean, and with it a pool the framework built, at shutdown.
+
 ```java
 @Configuration
-@EnableTransflux
-public class TransfluxConfig {
-    
+public class SubscriptionMachines {
+
     @Bean
-    public TransfluxConfiguration transfluxConfiguration() {
-        return TransfluxConfiguration.builder()
-            .metricsEnabled(true)
+    public StateMachine<Subscription> subscriptionStateMachine(BillingComponents billing,
+                                                               ActivateSubscription activate) {
+        return Transflux.defineStateMachine(Subscription.class)
+            .include(billing::register)
+            .withStateResolver(s -> s.getStatus().name())
+            .withStateApplier((s, id) -> s.setStatus(SubscriptionStatus.valueOf(id)))
+            .state("trial")
+            .state("active")
+            .transition("activate", "trial", "active", SubscriptionContext.class, t -> t
+                .step("activate", activate))
             .build();
     }
-    
+
     @Bean
-    public StateMachine<Subscription> subscriptionStateMachine() {
-        return Transflux.defineStateMachine(Subscription.class)
-            // ... state machine definition
-            .build();
+    public StateMachine<Order> orderStateMachine(YamlDefinitionLoader loader) {
+        return loader.load("order.transflux.yml", Order.class).build();
     }
 }
 
 // Usage in service
 @Service
 public class SubscriptionService {
-    
+
     @Inject private StateMachine<Subscription> subscriptionStateMachine;
-    
+
     public void activate(Subscription subscription, SubscriptionContext context) {
         TransitionResult<Subscription> result = subscriptionStateMachine
             .entity(subscription)
             .transitionTo("active", context);
-            
+
         if (!result.success()) {
             throw new ActivationException(result.error());
         }
@@ -2544,29 +2546,24 @@ public class SubscriptionService {
 }
 ```
 
-#### 4.10.3 Metrics and Observability
+There is no `@EnableTransflux`, since Transflux has no infrastructure beans to switch on, no properties-bound configuration, since no process-wide setting exists (§4.10.1), and no bean discovery: the components a machine uses are named in its definition.
+
+#### 4.10.3 Metrics
+
+There is no metrics SPI. Counters and timings come from the listeners: a transition listener receives each execution's `TransitionResult`, with its outcome and duration, and an action listener each action's duration (§2.2.10). A first-party Micrometer module built on them is post-1.0 (§7.2).
 
 ```java
-@Component
-public class CustomMetricsCollector implements MetricsCollector {
-    
-    @Override
-    public void recordTransitionStart(String stateMachine, String transition) {
-        // Custom metrics logic
-    }
-    
-    @Override
-    public void recordTransitionComplete(String stateMachine, String transition,
-                                         Duration duration) {
-        // Custom metrics logic
-    }
-}
+TransitionListener<Object, Object> metrics = (entity, context, execution) ->
+    meterRegistry.timer("transflux.transition",
+            "transition", execution.transition().getId(),
+            "outcome", execution.result().success() ? "success" : "failure")
+        .record(execution.result().duration());
 
-// Configuration
-TransfluxConfiguration config = TransfluxConfiguration.builder()
-    .metricsCollector(CustomMetricsCollector.class)
-    .flowLabel("subscription-management")
-    .build();
+Transflux.defineStateMachine(Subscription.class)
+    .transitionListener("metrics", metrics)
+    .onAnyTransitionComplete("metrics")
+    .onAnyTransitionError("metrics")
+    // ...
 ```
 
 ---
@@ -2578,9 +2575,8 @@ TransfluxConfiguration config = TransfluxConfiguration.builder()
 - Optimized trigger evaluation and matching.
 
 ### 5.2 Observability
-- Pluggable `MetricsCollector` SPI exposing success/failure counts, timing histograms, per-action timings.
+- Metrics through the listener SPI: each transition's outcome and duration, each action's duration (§4.10.3).
 - Configurable logging with predictable logger names.
-- Custom flow labels for metric separation.
 - First-party Micrometer / OpenTelemetry integrations are post-1.0 (see §7.2).
 
 ### 5.3 Maintainability
@@ -2594,23 +2590,14 @@ TransfluxConfiguration config = TransfluxConfiguration.builder()
 ### 6.1 Dependency Injection
 
 For 1.0, Transflux supports:
-- **Spring** integration (optional dependency) — automatic Spring-bean discovery for Transflux components and `@EnableTransflux` auto-configuration.
+- **Spring** — the optional `transflux-spring` starter: a context-backed `ComponentFactory` and a preconfigured YAML loader (§4.10.2).
 - **Manual wiring** — the host passes its components to the DSL, and attaches a library with `include(...)` (§4.1.3) — for environments without a DI framework, or for embedding Transflux in non-Spring applications.
 
-Additional DI frameworks (Guice, CDI / Weld, Dagger 2) are deferred to a Post-1.0 theme (see §7.2). The framework-agnostic abstraction proposed in earlier drafts is part of that same Post-1.0 theme; in 1.0, Spring and manual wiring share a minimal `ComponentFactory` SPI without a multi-framework abstraction layer.
+Additional DI frameworks (Guice, CDI / Weld, Dagger 2) are deferred to a Post-1.0 theme (see §7.2). The framework-agnostic abstraction proposed in earlier drafts is part of that same Post-1.0 theme; in 1.0 there is no multi-framework layer: a container plugs in through `ComponentFactory` (§6.2), which only YAML `class:` references go through, since the Java DSL takes instances.
 
-### 6.2 Class Instance Factory System
+### 6.2 Component Factory
 
-A minimal component factory SPI, widening `ComponentFactory` (`org.transflux.core`) — the YAML loader's instantiation path (§3.1.5) — rather than adding a second one, that:
-- Resolves named components from the registry.
-- Falls back to reflection-based instantiation when no DI framework is available.
-- Allows registration of custom factory functions for specialized component creation.
-- Detects circular dependencies in component graphs.
-
-YAML DSL integration with the factory:
-- Component instantiation from YAML `class:` references.
-- Constructor parameter injection from YAML configuration where supported by the underlying DI framework.
-- Named component registration from YAML component libraries.
+`ComponentFactory` (`org.transflux.core`) is the one path through which a class a definition names becomes an instance (§3.1.5). It receives a class and returns an instance usable at the position the class was named at; nothing is registered with it. `ComponentFactory.reflective()`, the default, invokes the class's accessible no-argument constructor. A host hands its own to the YAML loader to give out instances its container manages, which is all the Spring starter's factory is (§4.10.2). A class with collaborators is created by such a factory: there are no named registrations, no constructor parameters in YAML, and no dependency graph of the framework's own.
 
 The richer multi-framework abstraction (Guice / CDI / Dagger integration, framework-agnostic adapter pattern) is part of the Post-1.0 DI Expansion theme.
 
@@ -2631,8 +2618,8 @@ In-scope capabilities:
 - **Condition descriptor grammar** — instance, predicate, expression, reference, plus YAML's `class:`.
 - **Choices** — sequential branch evaluation with default fallback.
 - **Compensation engine** — LIFO stack, unified `Compensation<T, C>` interface, exception-specific compensation strategies.
-- **Optional Spring integration** — auto-configuration, `@EnableTransflux`, Spring-bean component discovery.
-- **Basic metrics hooks** — pluggable `MetricsCollector` interface (no shipped Micrometer integration in 1.0).
+- **Optional Spring starter** — a context-backed `ComponentFactory` and a preconfigured YAML loader (§4.10.2).
+- **Metrics through listeners** — no metrics SPI; a host's listener records counters and timings (§4.10.3).
 - **Testing** — Spock specifications against the library itself. A dedicated `TestStateMachine` harness with AssertJ-style assertions is post-1.0 and ships as a separate artifact.
 
 ### 7.2 Post-1.0 Themes
