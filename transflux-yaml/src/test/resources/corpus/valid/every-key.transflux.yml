@@ -28,12 +28,10 @@ steps:
           onRejection: DROP
       onError:
         - record-audit
-    disableGlobalListeners: [every-action]
 
   - id: ctx-step
     class: org.transflux.yaml.LoaderFixtures$CtxStep
     context: org.transflux.yaml.LoaderFixtures$Ctx
-    disableGlobalListeners: true
 
   - id: child
     class: org.transflux.yaml.LoaderFixtures$ChildStep
@@ -49,7 +47,6 @@ operations:
     onRejection: DROP
     listeners:
       onStart: [action-audit]
-    disableGlobalListeners: true
     actions:
       - run: ctx-step
       - run: child
@@ -94,7 +91,6 @@ operations:
           onStart: [action-audit]
           onComplete: [action-audit]
           onError: [action-audit]
-        disableGlobalListeners: [every-action]
       - operation: mapped-group
         context: org.transflux.yaml.LoaderFixtures$ChildCtx
         mapper:
@@ -110,7 +106,6 @@ operations:
         onRejection: BLOCK
         listeners:
           onStart: [action-audit]
-        disableGlobalListeners: true
         actions:
           - run: ctx-step
       - choice: mapped-choice
@@ -133,7 +128,6 @@ operations:
         onRejection: CALLER_RUNS
         listeners:
           onError: [action-audit]
-        disableGlobalListeners: [every-action]
         branches:
           - id: audited-branch
             condition:
@@ -171,7 +165,6 @@ choices:
     onRejection: BLOCK
     listeners:
       onComplete: [action-audit]
-    disableGlobalListeners: [every-action]
     branches:
       - id: ctx-branch
         condition: ctx-bi
@@ -264,7 +257,6 @@ stateMachine:
         onExit:
           - id: a-exit
             class: org.transflux.yaml.LoaderFixtures$StateAudit
-      disableGlobalListeners: [state-audit]
     - id: b
   transitions:
     - id: t
@@ -302,4 +294,3 @@ stateMachine:
           - id: t-audit
             class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
         onError: [t-audit]
-      disableGlobalListeners: true

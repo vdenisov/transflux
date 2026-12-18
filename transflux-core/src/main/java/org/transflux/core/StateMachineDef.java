@@ -831,8 +831,9 @@ public interface StateMachineDef<T> {
      * attaching the three shipped logging listeners globally and synchronously.
      * <p>
      * They register under fixed ids, one per hook - the {@code *_LISTENER_ID} constants on
-     * {@link ExecutionLogging}, which are what an owner's {@code disableGlobalListener(...)} names
-     * to opt out. Declaring this twice therefore fails on the ids.
+     * {@link ExecutionLogging}. Declaring this twice therefore fails on the ids. A trace of a few
+     * owners only is the listeners attached to those owners instead, through
+     * {@link ExecutionLogging#stateListener()} and its siblings.
      *
      * @param logging how the trace is written; never {@code null}
      *

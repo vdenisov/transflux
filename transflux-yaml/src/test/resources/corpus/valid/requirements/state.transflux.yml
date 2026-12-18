@@ -11,5 +11,3 @@ stateMachine:
           - subscription-activated
         onExit:
           - subscription-deactivated
-      # Turn off state-machine-wide state listeners for this state (§3.7)
-      disableGlobalListeners: [state-audit]

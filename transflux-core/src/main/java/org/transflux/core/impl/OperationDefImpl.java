@@ -215,8 +215,7 @@ final class OperationDefImpl<T, C>
         this.executor = new CompositeOperationExecutor<T, C>(ownScope());
 
         return BoundAction.of(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
-                              buildCompensationRouter(), getAsyncRejectionPolicy(),
-                              getDisabledGlobals());
+                              buildCompensationRouter(), getAsyncRejectionPolicy());
     }
 
     @Override
@@ -315,7 +314,6 @@ final class OperationDefImpl<T, C>
 
         RegistryImpl<T> scope = new RegistryImpl<>(parentRegistry, scopeId());
         setScopeRegistry(scope);
-
 
         InlineRegistrationSink<T, C> sink = new InlineRegistrationSink<>(
             scope, canonical, tagged, conditionRegistry);

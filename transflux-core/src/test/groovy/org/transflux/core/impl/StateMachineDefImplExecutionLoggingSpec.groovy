@@ -113,7 +113,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         id << ['transflux-log-state-entry', 'transflux-log-state-exit']
     }
 
-    def 'the ids are published as constants, which a disable can name'() {
+    def 'the ids are published as constants'() {
         expect: 'the values are contract - a host may have written them as literals'
         ExecutionLogging.STATE_ENTRY_LISTENER_ID == 'transflux-log-state-entry'
         ExecutionLogging.STATE_EXIT_LISTENER_ID == 'transflux-log-state-exit'

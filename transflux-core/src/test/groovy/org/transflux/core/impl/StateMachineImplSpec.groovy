@@ -83,23 +83,11 @@ class StateMachineImplSpec extends Specification {
     }
 
     def "a built machine keeps no reference to its definition or to an action's def"() {
-        given: 'a step disabling a global listener, whose declaration a bound action has to carry'
-        def sm = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .onAnyActionStart('g', { e, c, x -> } as ActionListener)
-            .step('s', { d -> d.using({ e, c, v -> } as Action).disableGlobalListener('g') } as Consumer)
-            .state(TRIAL.id)
-            .transition('t', TRIAL.id, ACTIVE.id, { t -> t.run('s') })
-            .state(ACTIVE.id)
-            .build()
-
         expect: 'the snapshot has no field a definition could sit in'
         !StateMachineSnapshot.declaredFields.any { StateMachineDefImpl.isAssignableFrom(it.type) }
 
-        and: "the bound action's disables are a copy holding no owner"
-        def disables = ((StateMachineImpl) sm).snapshot().getBoundAction('s').disabledGlobals()
-        disables.ids() == ['g'] as Set
-        disables.@owner == null
+        and: 'neither has a bound action'
+        !BoundAction.recordComponents.any { ActionDefImpl.isAssignableFrom(it.type) }
     }
 
     def "resolveCurrentState should return entity's current state"() {

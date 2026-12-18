@@ -27,7 +27,6 @@ import org.transflux.core.transition.TransitionListener;
 import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 import org.yaml.snakeyaml.nodes.ScalarNode;
-import org.yaml.snakeyaml.nodes.SequenceNode;
 
 import java.util.Arrays;
 import java.util.List;
@@ -38,7 +37,7 @@ import java.util.function.Supplier;
 
 /**
  * Listeners as a document writes them: an entry in the {@code listeners:} pool, an owner's
- * {@code listeners:} block keyed by its hooks, and {@code disableGlobalListeners:}.
+ * {@code listeners:} block keyed by its hooks.
  */
 final class ListenerEntries {
 
@@ -70,8 +69,6 @@ final class ListenerEntries {
     record Hook(String name, Category category, Consumer<String> reference,
                 BiConsumer<String, Consumer<ListenerDef<?, ?>>> declaration) {
     }
-
-    private static final String DISABLE_KEY = "disableGlobalListeners";
 
     private final Classes classes;
     private final Class<?> entityType;
@@ -158,44 +155,6 @@ final class ListenerEntries {
             }
         }
         block.rejectUnknownKeys();
-    }
-
-    /**
-     * Reads {@code disableGlobalListeners:}: {@code true} for all of them, or a list of ids.
-     *
-     * @param owner the owner's mapping
-     * @param all disables every state-machine-wide listener of the owner's category
-     * @param some disables the listeners named
-     *
-     * @throws DefinitionLoadException when the value is neither
-     */
-    static void disables(NodeMap owner, Runnable all, Consumer<String[]> some) {
-        Node node = owner.optionalNode(DISABLE_KEY);
-        if (node == null) {
-            return;
-        }
-        if (node instanceof ScalarNode scalar && scalar.getValue().equals("true")) {
-            owner.at(node, () -> {
-                all.run();
-                return null;
-            });
-            return;
-        }
-        if (!(node instanceof SequenceNode sequence)) {
-            throw owner.error(node, "'" + DISABLE_KEY + "' must be true or a list of listener ids");
-        }
-        if (sequence.getValue().isEmpty()) {
-            // Core's own refusal names the Java call; a document spells the same intent 'true'.
-            throw owner.error(node, "'" + DISABLE_KEY + "' names no listener; write 'true' to disable every global"
-                + " listener");
-        }
-        String[] ids = sequence.getValue().stream()
-            .map(id -> owner.referenceId(id, "'" + DISABLE_KEY + "' names a listener by its id; this entry names none"))
-            .toArray(String[]::new);
-        owner.at(node, () -> {
-            some.accept(ids);
-            return null;
-        });
     }
 
     private void attach(NodeMap block, Node entry, Hook hook, Class<?> context, boolean claimsIds) {

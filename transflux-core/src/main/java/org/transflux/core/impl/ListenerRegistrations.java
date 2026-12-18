@@ -164,7 +164,7 @@ final class ListenerRegistrations<T> {
             bound.add(boundCache.computeIfAbsent(entry.id(), id -> bind.apply(registered)));
         }
 
-        // Frozen, because a global hook's list is shared by every owner that does not disable it.
+        // Frozen, because a global hook's list is shared by every owner.
         return List.copyOf(bound);
     }
 }

@@ -41,7 +41,8 @@ public final class ExecutionLogging<T> {
 
     /**
      * The ids {@code StateMachineDef.withExecutionLogging(...)} registers its listeners under, one
-     * per hook - what an owner's {@code disableGlobalListener(...)} names to opt out of the trace.
+     * per hook. They share the state machine's listener id namespace, so no other listener may
+     * take one.
      */
     public static final String STATE_ENTRY_LISTENER_ID = "transflux-log-state-entry";
     public static final String STATE_EXIT_LISTENER_ID = "transflux-log-state-exit";

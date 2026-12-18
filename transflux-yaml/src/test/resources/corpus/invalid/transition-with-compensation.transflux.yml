@@ -1,4 +1,4 @@
-# error: transition-with-compensation.transflux.yml:10:7: state machine > transition 't': unknown key 'compensation'; expected one of id, from, to, context, actions, preConditions, postConditions, triggers, listeners, disableGlobalListeners
+# error: transition-with-compensation.transflux.yml:10:7: state machine > transition 't': unknown key 'compensation'; expected one of id, from, to, context, actions, preConditions, postConditions, triggers, listeners
 # schema: /stateMachine/transitions/0/compensation
 apiVersion: transflux/v1
 stateMachine:

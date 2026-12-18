@@ -322,8 +322,7 @@ final class ChoiceDefImpl<T, C>
         // being built, so an earlier machine's choice keeps the members it was built with.
         this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions, ownScope());
         return BoundAction.of(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
-                              buildCompensationRouter(), getAsyncRejectionPolicy(),
-                              getDisabledGlobals());
+                              buildCompensationRouter(), getAsyncRejectionPolicy());
     }
 
     private List<CompositeMember<T, C>> bindMembers(List<ActionSequenceSink.DeclaredMember<T, C>> declared,

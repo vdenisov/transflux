@@ -46,7 +46,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -116,14 +115,6 @@ class StateMachineSnapshot<T> {
      * once per action.
      */
     private final BoundActionListeners<T, Object> globalActionListeners;
-
-    /**
-     * The global action listeners left after each disabling action's declaration, keyed by the
-     * identity of the declaration's frozen copy, which is what a bound action carries. Filled once
-     * at build, so notification never filters.
-     */
-    private final Map<GlobalListenerDisables, BoundActionListeners<T, Object>> filteredActionGlobals =
-        new IdentityHashMap<>();
 
     /**
      * Registered mappers, resolved once: a built machine answers from what it was built with, not
@@ -212,7 +203,6 @@ class StateMachineSnapshot<T> {
         registerTriggers(def, conditionRegistry, evaluator);
 
         def.bindDeferredMembers(this);
-        def.visitActionDefs(actionDef -> indexFilteredActionGlobals(actionDef.getDisabledGlobals().frozen()));
 
         registry.flatten();
         def.flattenCompositeScopes();
@@ -638,15 +628,10 @@ class StateMachineSnapshot<T> {
         for (StateDefImpl<T> sd : def.getStates().values()) {
             Map<String, StateListenerDefImpl<T>> ownScope =
                 ListenerRegistrations.ownScope(sd.getEntryListeners(), sd.getExitListeners());
-            // The state's own deny-list applies here rather than at the hook: this merge is
-            // already per state, so filtering costs the build one pass and notification nothing.
-            GlobalListenerDisables disabled = sd.getDisabledGlobals();
             entryListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getEntryListeners(), ownScope),
-                                disabled.filter(globalEntry, BoundStateListener::id)));
+                concatListeners(binder.bindStates(sd.getEntryListeners(), ownScope), globalEntry));
             exitListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getExitListeners(), ownScope),
-                                disabled.filter(globalExit, BoundStateListener::id)));
+                concatListeners(binder.bindStates(sd.getExitListeners(), ownScope), globalExit));
         }
     }
 
@@ -747,7 +732,7 @@ class StateMachineSnapshot<T> {
                                    ActionPath path, Transition transition, Throwable error,
                                    Duration duration) {
         List<BoundActionListener<T, C>> own = bound.listeners().forPhase(phase);
-        List<BoundActionListener<T, Object>> global = globalsFor(bound.disabledGlobals()).forPhase(phase);
+        List<BoundActionListener<T, Object>> global = globalActionListeners.forPhase(phase);
         if (own.isEmpty() && global.isEmpty()) {
             return;
         }
@@ -761,33 +746,6 @@ class StateMachineSnapshot<T> {
         for (BoundActionListener<T, Object> listener : global) {
             notifyActionListener((BoundActionListener) listener, entity, context, execution);
         }
-    }
-
-    /**
-     * Returns the global action listeners an action with this declaration is observed by. An
-     * action that disables nothing - almost every action - pays one field read; the rest, one
-     * lookup of a list filtered at build.
-     */
-    private BoundActionListeners<T, Object> globalsFor(GlobalListenerDisables disabled) {
-        if (disabled.disablesNothing()) {
-            return globalActionListeners;
-        }
-        BoundActionListeners<T, Object> filtered = filteredActionGlobals.get(disabled);
-        // Every def is indexed at build; a miss must still suppress, never fail open.
-        return filtered != null ? filtered : filterActionGlobals(disabled);
-    }
-
-    private void indexFilteredActionGlobals(GlobalListenerDisables disabled) {
-        if (!disabled.disablesNothing()) {
-            filteredActionGlobals.put(disabled, filterActionGlobals(disabled));
-        }
-    }
-
-    private BoundActionListeners<T, Object> filterActionGlobals(GlobalListenerDisables disabled) {
-        return new BoundActionListeners<>(
-            disabled.filter(globalActionListeners.forPhase(ActionPhase.START), BoundActionListener::id),
-            disabled.filter(globalActionListeners.forPhase(ActionPhase.COMPLETE), BoundActionListener::id),
-            disabled.filter(globalActionListeners.forPhase(ActionPhase.ERROR), BoundActionListener::id));
     }
 
     private <C> void notifyActionListener(BoundActionListener<T, C> listener, T entity, C context,
@@ -897,16 +855,12 @@ class StateMachineSnapshot<T> {
                                                       BoundTransitionListeners<T, Object> globals,
                                                       ListenerRegistrations<T> binder,
                                                       SpelConditionEvaluator evaluator) {
-        GlobalListenerDisables disabled = td.getDisabledGlobals();
         Map<String, TransitionListenerDefImpl<T, C>> ownScope = ListenerRegistrations.ownScope(
             td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners());
         BoundTransitionListeners<T, C> listeners = new BoundTransitionListeners<>(
-            concatListeners(binder.bindTransitions(td.getStartListeners(), ownScope),
-                            (List) disabled.filter(globals.onStart(), BoundTransitionListener::id)),
-            concatListeners(binder.bindTransitions(td.getCompleteListeners(), ownScope),
-                            (List) disabled.filter(globals.onComplete(), BoundTransitionListener::id)),
-            concatListeners(binder.bindTransitions(td.getErrorListeners(), ownScope),
-                            (List) disabled.filter(globals.onError(), BoundTransitionListener::id)));
+            concatListeners(binder.bindTransitions(td.getStartListeners(), ownScope), (List) globals.onStart()),
+            concatListeners(binder.bindTransitions(td.getCompleteListeners(), ownScope), (List) globals.onComplete()),
+            concatListeners(binder.bindTransitions(td.getErrorListeners(), ownScope), (List) globals.onError()));
 
         return BoundTransition.from(td, (Map) conditionRegistry, listeners, evaluator);
     }

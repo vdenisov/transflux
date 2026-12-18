@@ -26,7 +26,7 @@ package org.transflux.yaml;
  * @param entityType the definition's entity type, which each class is checked against
  * @param sites where this load's ids were first declared
  * @param conditions the condition descriptor grammar
- * @param listeners listener pool entries, hook blocks and disables
+ * @param listeners listener pool entries and hook blocks
  * @param actions action pool entries and {@code actions:} lists
  * @param triggers trigger pool entries and a transition's {@code triggers:} entries
  * @param expressions the expressions the loader evaluates itself

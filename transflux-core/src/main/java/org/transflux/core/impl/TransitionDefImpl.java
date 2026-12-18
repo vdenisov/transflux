@@ -82,8 +82,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> completeListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> errorListeners = new ArrayList<>();
 
-    private final GlobalListenerDisables disabledGlobals = new GlobalListenerDisables(this);
-
     private final InPlaceListenerIds inPlaceListenerIds;
 
     /**
@@ -145,7 +143,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public Class<C> getContextType() {
         return contextType;
     }
-
 
     /**
      * Returns the states this transition may leave, in declaration order.
@@ -511,33 +508,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     List<ListenerEntry<TransitionListenerDefImpl<T, C>>> getErrorListeners() {
         return errorListeners;
-    }
-
-    @Override
-    public TransitionDefImpl<T, C> disableGlobalListener(String listenerId) {
-        disabledGlobals.disable(listenerId);
-        return this;
-    }
-
-    @Override
-    public TransitionDefImpl<T, C> disableGlobalListeners(String... listenerIds) {
-        disabledGlobals.disable(listenerIds);
-        return this;
-    }
-
-    @Override
-    public TransitionDefImpl<T, C> disableAllGlobalListeners() {
-        disabledGlobals.disableAll();
-        return this;
-    }
-
-    /**
-     * Returns what this transition turned off among the state-machine-wide transition listeners.
-     *
-     * @return this transition's declaration; never {@code null}
-     */
-    GlobalListenerDisables getDisabledGlobals() {
-        return disabledGlobals;
     }
 
     /**

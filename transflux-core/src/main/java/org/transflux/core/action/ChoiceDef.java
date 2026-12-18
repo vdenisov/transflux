@@ -167,13 +167,4 @@ public interface ChoiceDef<T, C> extends ActionDef<T, C> {
     ChoiceDef<T, C> onError(String listenerId,
                             Consumer<ActionListenerDef<T, C>> configurer);
 
-    @Override
-    ChoiceDef<T, C> disableGlobalListener(String listenerId);
-
-    @Override
-    ChoiceDef<T, C> disableGlobalListeners(String... listenerIds);
-
-    @Override
-    ChoiceDef<T, C> disableAllGlobalListeners();
-
 }

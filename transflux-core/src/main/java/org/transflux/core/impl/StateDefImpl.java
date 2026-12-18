@@ -41,8 +41,6 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
     private final List<ListenerEntry<StateListenerDefImpl<T>>> entryListeners = new ArrayList<>();
     private final List<ListenerEntry<StateListenerDefImpl<T>>> exitListeners = new ArrayList<>();
 
-    private final GlobalListenerDisables disabledGlobals = new GlobalListenerDisables(this);
-
     private final InPlaceListenerIds inPlaceListenerIds;
 
     StateDefImpl(StateMachineDefImpl<T> smd, String id) {
@@ -103,33 +101,6 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         requireNotNull(configurer, "State listener configurer");
         exitListeners.add(declare(listenerId, "onExit", configurer));
         return this;
-    }
-
-    @Override
-    public StateDefImpl<T> disableGlobalListener(String listenerId) {
-        disabledGlobals.disable(listenerId);
-        return this;
-    }
-
-    @Override
-    public StateDefImpl<T> disableGlobalListeners(String... listenerIds) {
-        disabledGlobals.disable(listenerIds);
-        return this;
-    }
-
-    @Override
-    public StateDefImpl<T> disableAllGlobalListeners() {
-        disabledGlobals.disableAll();
-        return this;
-    }
-
-    /**
-     * Returns what this state turned off among the state-machine-wide state listeners.
-     *
-     * @return this state's declaration; never {@code null}
-     */
-    GlobalListenerDisables getDisabledGlobals() {
-        return disabledGlobals;
     }
 
     /**

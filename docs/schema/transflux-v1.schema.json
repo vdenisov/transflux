@@ -60,10 +60,6 @@
       "maximum": 2147483647
     },
     "rejectionPolicy": {"enum": ["DROP", "FAIL", "BLOCK", "CALLER_RUNS", null]},
-    "disables": {
-      "description": "true for all of them, or a list of listener ids.",
-      "anyOf": [{"enum": [true, null]}, {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/reference"}}]
-    },
     "classOrExpression": {
       "description": "A class, or a SpEL expression.",
       "type": "object",
@@ -95,11 +91,7 @@
           "type": ["array", "null"],
           "items": {"$ref": "#/$defs/route"}
         },
-        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]},
-        "disableGlobalListeners": {
-          "description": "State-machine-wide action listeners to suppress for this action.",
-          "$ref": "#/$defs/disables"
-        }
+        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]}
       }
     },
     "route": {
@@ -536,7 +528,7 @@
       "type": "object",
       "properties": {
         "async": {"description": "The executor; async: {} asks for the default pool.", "$ref": "#/$defs/asyncConfig"},
-        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They claim the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error, which disableGlobalListeners names to keep the trace off an owner.", "$ref": "#/$defs/loggingConfig"}
+        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They claim the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
       },
       "additionalProperties": false
     },
@@ -575,8 +567,7 @@
       "type": "object",
       "properties": {
         "id": {"description": "The state's id.", "$ref": "#/$defs/text"},
-        "listeners": {"description": "State listeners, by hook.", "anyOf": [{"$ref": "#/$defs/stateHooks"}, {"type": "null"}]},
-        "disableGlobalListeners": {"description": "State-machine-wide state listeners to suppress here.", "$ref": "#/$defs/disables"}
+        "listeners": {"description": "State listeners, by hook.", "anyOf": [{"$ref": "#/$defs/stateHooks"}, {"type": "null"}]}
       },
       "required": ["id"],
       "additionalProperties": false
@@ -610,8 +601,7 @@
           "type": ["array", "null"],
           "items": {"anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/inlineTrigger"}]}
         },
-        "listeners": {"description": "Transition listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]},
-        "disableGlobalListeners": {"description": "State-machine-wide transition listeners to suppress here.", "$ref": "#/$defs/disables"}
+        "listeners": {"description": "Transition listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]}
       },
       "required": ["id", "from", "to"],
       "additionalProperties": false

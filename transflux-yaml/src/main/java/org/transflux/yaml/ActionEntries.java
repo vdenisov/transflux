@@ -179,12 +179,10 @@ final class ActionEntries {
     }
 
     private void reference(NodeMap within, ActionSequence<Object, Object, ?> sequence, String id, Class<?> context) {
-        // A reference carries its callee's listeners, so the keys belong on the callee's declaration.
-        for (String key : List.of("listeners", "disableGlobalListeners")) {
-            if (within.holds(key)) {
-                throw within.error(within.keyNode(key), "'" + key + "' belongs on the declaration of action '" + id
-                    + "'; a run: entry carries its callee's listeners with it");
-            }
+        // A reference carries its callee's listeners, so the key belongs on the callee's declaration.
+        if (within.holds("listeners")) {
+            throw within.error(within.keyNode("listeners"), "'listeners' belongs on the declaration of action '" + id
+                + "'; a run: entry carries its callee's listeners with it");
         }
         boolean forked = Boolean.TRUE.equals(within.optionalBoolean("fork"));
         Node mapper = within.optionalNode("mapper");

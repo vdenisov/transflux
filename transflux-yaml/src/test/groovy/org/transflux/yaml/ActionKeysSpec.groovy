@@ -133,32 +133,6 @@ class ActionKeysSpec extends Specification {
         sm?.close()
     }
 
-    def 'disableGlobalListeners: #value turns the state machine\'s action listeners off for this step'() {
-        given:
-        def definition = load("""\
-            listeners:
-              - id: global
-                class: ${ActionAudit.name}
-            steps:
-              - id: record
-                class: ${RecordingStep.name}
-                disableGlobalListeners: ${value}
-            """).onAnyActionStart('global')
-        def sm = machine(definition) { it.run('record') }
-
-        when:
-        sm.entity(new Order()).transitionTo('b')
-
-        then:
-        TRAIL == ['step']
-
-        cleanup:
-        sm?.close()
-
-        where:
-        value << ['true', '[global]']
-    }
-
     def 'onRejection is accepted on an action, for a fork of it to read'() {
         when:
         def sm = machine(load("""\
@@ -196,8 +170,6 @@ class ActionKeysSpec extends Specification {
         'an unknown hook'                    | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onEntry: []\n"                                                                                                                                                     || "root.yml:8:7: step 's': unknown key 'onEntry'; expected one of onStart, onComplete, onError"
         'an inline listener of another kind' | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${StateAudit.name}\n"                                                                                                  || "root.yml:10:18: step 's' > listener 'l': class ${StateAudit.name} is not a subtype of org.transflux.core.action.ActionListener"
         'an inline listener with a context'  | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${ActionAudit.name}\n          context: ${Ctx.name}\n"                                                                 || "root.yml:11:11: step 's' > listener 'l': unknown key 'context'; expected one of id, class, async, onRejection"
-        'disableGlobalListeners: false'      | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    disableGlobalListeners: false\n"                                                                                                                                                     || "root.yml:7:29: step 's': 'disableGlobalListeners' must be true or a list of listener ids"
-        'an empty disable list'              | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    disableGlobalListeners: []\n"                                                                                                                                                        || "root.yml:7:29: step 's': 'disableGlobalListeners' names no listener; write 'true' to disable every global listener"
         'an unknown policy'                  | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    onRejection: RETRY\n"                                                                                                                                                                || "root.yml:7:18: step 's': 'onRejection' must be one of DROP, FAIL, BLOCK, CALLER_RUNS, not 'RETRY'"
     }
 }

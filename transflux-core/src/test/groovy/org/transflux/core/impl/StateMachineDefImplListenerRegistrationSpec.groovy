@@ -233,7 +233,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
             .state('s2') }) != null
     }
 
-    def 'one listener attached to an owner and globally is delivered twice, and a disable filters only the global'() {
+    def 'one listener attached to an owner and globally is delivered twice'() {
         given:
         def seen = []
         def listener = { e, c, x -> seen << x.phase().toString() } as TransitionListener
@@ -242,24 +242,13 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
             .onAnyTransitionStart('audit')
             .state('s1')
             .transition('both', 's1', 's2', { t -> t.onStart('audit') })
-            .transition('disabled', 's1', 's3', { t -> t
-                .onStart('audit')
-                .disableGlobalListener('audit') })
-            .state('s2')
-            .state('s3') })
+            .state('s2') })
 
-        when: 'the transition that disables nothing gets it from both places'
+        when:
         sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         seen == ['START', 'START']
-
-        when: 'the one that disables it keeps its own attachment'
-        seen.clear()
-        sm.entity(new Entity('s1')).transitionTo('s3')
-
-        then:
-        seen == ['START']
     }
 
     def 'a listener registered inside forContext carries that scope context: #form'() {

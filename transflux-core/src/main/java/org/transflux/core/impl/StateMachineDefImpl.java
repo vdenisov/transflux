@@ -163,7 +163,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private ClassLoader classLoader;
 
-
     /** The listeners attached to every state, transition or action rather than to one. */
     private final GlobalListenerHooks<T> globalHooks = new GlobalListenerHooks<>();
 
@@ -1220,7 +1219,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         tagContextType(id, contextType, "Choice");
     }
 
-
     @Override
     public StateMachineDef<T> withStateApplier(StateApplier<? super T> stateApplier) {
         requireNotNull(stateApplier, "State applier");
@@ -1623,61 +1621,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             (listenerId, ownerLabel) -> claimOwnedListenerId(claimed, listenerId, ownerLabel);
 
         visitActionDefs(def -> def.emitOwnListenerIds(actionListenerIds));
-    }
-
-    /**
-     * Rejects a deny-list entry that names no global listener of its owner's own category.
-     * <p>
-     * A typo in a deny-list silently protects nothing, which is the one failure mode this feature
-     * cannot absorb - hence an error rather than a warning. The category follows the owner, so an
-     * id naming a global of another category is rejected too, as is one naming a listener attached
-     * to an owner: those are never suppressed, because attaching a listener to an owner is the
-     * consent.
-     *
-     * @throws TransfluxValidationException if a disabled id names no such global listener
-     */
-    private void checkGlobalListenerDisables() {
-        Set<String> stateGlobals = listenerIdsOf(globalHooks.state.values());
-        Set<String> transitionGlobals = listenerIdsOf(globalHooks.transition.values());
-        Set<String> actionGlobals = listenerIdsOf(globalHooks.action.values());
-
-        for (StateDefImpl<T> sd : states.values()) {
-            checkDisabledIds(sd.getDisabledGlobals(), stateGlobals, sd.defLabel(), "state",
-                             String.join(" / ", globalHooks.state.keySet()));
-        }
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            checkDisabledIds(td.getDisabledGlobals(), transitionGlobals, td.defLabel(), "transition",
-                             String.join(" / ", globalHooks.transition.keySet()));
-        }
-        visitActionDefs(def -> checkDisabledIds(def.getDisabledGlobals(), actionGlobals,
-                                                def.defLabel(), "action",
-                                                String.join(" / ", globalHooks.action.keySet())));
-    }
-
-    private static Set<String> listenerIdsOf(Collection<? extends List<? extends ListenerEntry<?>>> groups) {
-        Set<String> ids = new HashSet<>();
-        for (List<? extends ListenerEntry<?>> group : groups) {
-            for (ListenerEntry<?> entry : group) {
-                // A global attached by id is a global of that category too, so a deny-list may
-                // name it - the id is what the hook carries either way.
-                ids.add(entry.id());
-            }
-        }
-
-        return ids;
-    }
-
-    private static void checkDisabledIds(GlobalListenerDisables disabled, Set<String> globals,
-                                         String ownerLabel, String category, String registrations) {
-        for (String listenerId : disabled.ids()) {
-            if (!globals.contains(listenerId)) {
-                throw new TransfluxValidationException(
-                    "Listener ID '" + listenerId + "' is disabled on " + ownerLabel
-                        + ", but no global " + category + " listener is registered under it."
-                        + " disableGlobalListener names one registered through " + registrations
-                        + "; an owner's own listeners are always notified");
-            }
-        }
     }
 
     /**
@@ -2149,7 +2092,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private void validateContextCompatibilityAndCycles() {
         checkTransitionEndpoints();
         checkOwnedListenerIds();
-        checkGlobalListenerDisables();
         checkBlockingIsPossible();
         checkTriggerAttachments();
         collectInlineMemberContexts();

@@ -267,41 +267,6 @@ class StateMachineSectionSpec extends Specification {
         sm?.close()
     }
 
-    def 'a state and a transition each suppress the globals of their own category'() {
-        given:
-        def sm = loadDocument(document(
-            sections: """\
-                listeners:
-                  - id: state-audit
-                    class: ${StateAudit.name}
-                  - id: transition-audit
-                    class: ${TransitionAudit.name}
-                """,
-            listeners: """\
-                listeners:
-                  onAnyStateEntry:
-                    - state-audit
-                  onAnyTransitionComplete:
-                    - transition-audit
-                """,
-            states: """\
-                states:
-                  - id: a
-                  - id: b
-                    disableGlobalListeners: [state-audit]
-                """,
-            transition: 'disableGlobalListeners: true\n')).build()
-
-        when:
-        sm.entity(new Order()).transitionTo('b')
-
-        then:
-        TRAIL == []
-
-        cleanup:
-        sm?.close()
-    }
-
     def 'a transition without a target is refused where it is declared'() {
         when:
         loadDocument("""            apiVersion: transflux/v1
@@ -334,7 +299,7 @@ class StateMachineSectionSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, listeners, disableGlobalListeners"
+        e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, listeners"
     }
 
     def 'config.async asks for a pool, sized or at the default, even when nothing forks'() {
@@ -382,9 +347,7 @@ class StateMachineSectionSpec extends Specification {
         given:
         def events = capture('org.transflux.trace')
         def sm = loadDocument(document(
-            listeners: "config:\n  logging:\n    level: INFO${flags}",
-            // Naming a global listener that is not there fails the build, so this builds only when the trace is attached.
-            states: 'states:\n  - id: a\n    disableGlobalListeners: [transflux-log-state-exit]\n  - id: b')).build()
+            listeners: "config:\n  logging:\n    level: INFO${flags}")).build()
 
         when:
         sm.entity(new Order()).transitionTo('b', new StringBuilder('trace-marker'))

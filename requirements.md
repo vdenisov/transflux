@@ -281,15 +281,7 @@ The three categories differ in what they can tell the host. A state listener ans
 
 Volume is set by the hooks rather than by the listener count, and the categories differ by orders of magnitude. A transition notifies its start, its outcome, its source state's exit and its target state's entry — at most four submissions for a listener attached to all of them. An action notifies twice per *invocation*, at every nesting depth: a global async action listener submits twice for every action a transition runs, and a body dispatching an action a thousand times in a loop submits two thousand notifications from one transition. That fills the default queue, and under `DROP` loses the overflow. A high-volume action listener belongs on the synchronous path, or declares `CALLER_RUNS` or `BLOCK` when losing notifications is not acceptable.
 
-**An owner may turn its global listeners off.** A state, a transition and an action each suppress the state-machine-wide listeners of its own category: `disableGlobalListener(id)` names one, repeatably, `disableGlobalListeners(id...)` names several at once (and refuses to name none), and `disableAllGlobalListeners()` takes them all and wins whichever order the two were declared in. The motivating case is an action whose context carries sensitive data, running in a state machine whose host registered global listeners the action knows nothing about — the author replaces the generic observation with a listener of its own that records a redacted line. It is a convenience rather than a security control: an application that has to guarantee what a listener never sees writes its own global listener and sanitises there, and nothing the framework ships competes with that. Six rules, sized to that bar.
-
-- *An owner's own listeners always receive everything.* Attaching a listener to an owner is the consent, and it is also how the owner replaces what it just turned off, with whatever configuration it wants and through the same DSL the globals use.
-- *Suppression is total, not payload withholding.* A disabled global is not notified at all; notifying it context-free would produce a second record of the same execution. The payload records are therefore unchanged by this feature.
-- *The category follows the owner*, with no cross-category reach: all global action listeners on an action, all global transition listeners on a transition, all global state listeners on a state. A transition's context still reaches a global state listener unless that state disables it too.
-- *A disable covers exactly the def it is declared on, never its children.* An operation that disables its global action listeners does not disable its members'; a transition that disables its global transition listeners does not touch the actions it runs or the states it moves between. Inheriting would make an action's observers depend on its call site, which the attachment rule above rules out.
-- *The named form is a deny-list and fails open.* A global listener registered next year is not covered by a list written today. That is a consequence of the shape, not an oversight, and it is why the bar is "good enough and predictable".
-- *An unknown id fails the build.* It must name a state-machine-wide listener of the owner's own category — an id naming another category's, or one attached only to an owner, is rejected — because a typo in a deny-list silently protects nothing. A listener that is *both* attached to an owner and registered state-machine-wide may be named: the disable then suppresses the global delivery and leaves the owner's own, which is the case the rule above describes. Declaring the same id twice is a no-op.
-
+**A global listener reaches every owner of its category; no owner turns it off.** Global listeners are the host's to register, so what they record is the host's decision - the shipped trace leaves the context out unless asked (§3.8) - and an owner that wants an observation of its own attaches its own listener.
 
 #### 2.2.11 Compensation Engine
 
@@ -711,7 +703,7 @@ A reference that reaches for an inline declaration from outside is an error that
 - A declaration's `id` is **required**, except on an inline expression-based condition (the single auto-id exception of §2.2.1) and on a call-site mapper block.
 - An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `predicate` / `expression`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
-- Listeners and `disableGlobalListeners:` belong to an action's *declaration*. On a `run:` entry both are errors: a reference carries the callee's listeners with it (§3.7).
+- Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
 
 #### 3.1.3 Component References in Context
 
@@ -919,8 +911,6 @@ states:
         - subscription-activated
       onExit:
         - subscription-deactivated
-    # Turn off state-machine-wide state listeners for this state (§3.7)
-    disableGlobalListeners: [state-audit]
 ```
 
 ### 3.3 Transition Configuration
@@ -1053,7 +1043,7 @@ There is one runtime concept — an action — declared in one of three forms (�
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
-Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `errorHandling` (§3.4.2), `listeners` and `disableGlobalListeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
+Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `errorHandling` (§3.4.2), `listeners` (§3.7), and `onRejection`, which is what a refused submission does when this action is reached through a fork (§3.8).
 
 #### 3.4.1 Steps
 
@@ -1469,27 +1459,7 @@ stateMachine:
 
 **The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. A listener declared in place is visible to its owner's other hooks and to nothing else, which is what `activation-audit` and `transition-audit` do above; one class serving several hooks tells them apart by the phase in its payload.
 
-**An action listener attaches to the action, not to the call site.** It is written on the action's declaration and fires wherever that action is invoked, so a `run:` entry carries the callee's listeners with it and accepts none of its own — `listeners:` on a `run:` entry is an error that names the action whose declaration it belongs on. The same holds for `disableGlobalListeners:`.
-
-**Turning state-machine-wide listeners off.** A state, a transition and an action's declaration each accept `disableGlobalListeners:`, suppressing the state-machine-wide listeners of the owner's own category under the rules of §2.2.10:
-
-<!-- corpus: disabling-global-listeners -->
-```yaml
-transitions:
-  - id: cancel
-    from: active
-    to: cancelled
-    disableGlobalListeners: [transition-audit]    # these; an empty list is an error
-
-steps:
-  - id: capture-payment
-    class: com.example.steps.CapturePaymentStep
-    disableGlobalListeners: true                  # all of them
-    listeners:
-      onStart:
-        - id: capture-redacted
-          class: com.example.listeners.RedactedCaptureListener
-```
+**An action listener attaches to the action, not to the call site.** It is written on the action's declaration and fires wherever that action is invoked, so a `run:` entry carries the callee's listeners with it and accepts none of its own — `listeners:` on a `run:` entry is an error that names the action whose declaration it belongs on.
 
 ### 3.8 Global Configuration
 
@@ -1514,7 +1484,7 @@ stateMachine:
 
 > **The `async` block configures this state machine's executor**, mapping to `withAsyncPool(...)` and `withAsyncRejectionPolicy(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — is `withAsyncPool()`. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because forked work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that forks nothing and declares no async listener builds no pool, whatever this block says — with one exception, which is that declaring the block *is* such a statement. A fork written inside a Java body (§4.5.2.1) is invisible to every definition-time walk, so asking for a pool is how a definition whose only forks are imperative says that it forks at all.
 
-> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java); an owner keeps the trace off itself by naming them in `disableGlobalListeners:`, and no other listener may take one.
+> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java); no other listener may take one.
 
 > **`onRejection` here is the default, not the whole story.** It applies to async work that declares nothing of its own. Three parties can speak for one submission, and the most specific wins: the position that forks it, the component's own declaration, then this default. Some work knows how it must be treated — an audit listener, a write that must never be lost — and declares it on itself: `onRejection:` on the component's declaration, `ActionDef.withAsyncRejectionPolicy(...)` in Java. Some work does not — a notification step is droppable in one flow and not in another — and the position that forks it says so: `onRejection:` beside the `fork:` flag on a `run:` entry, `fork(id, policy)` in Java. On a declaring entry the two coincide, since an inline declaration is its own call site. `BLOCK` is the one value that needs a pool the framework built: waiting for capacity happens inside the rejection handler the framework installs, and a host's executor is not the framework's to reconfigure. Declaring `BLOCK` anywhere alongside `withAsyncExecutor(...)` fails the build.
 
@@ -2453,18 +2423,6 @@ stateMachineDef
     .onAnyActionStart("audit-any-action-start", new ActionAuditListener())
     .onAnyActionComplete("audit-any-action-complete", new ActionAuditListener())
     .onAnyActionError("audit-any-action-error", new ActionAuditListener());
-
-// Turning globals off, per owner and per category (§2.2.10). The owner's own listeners still
-// receive everything, and the disable is not inherited by anything the owner dispatches.
-stateMachineDef
-    .step("capture-payment", BillingContext.class, s -> s
-        .using(new CapturePaymentAction())
-        .disableGlobalListener("audit-any-action-start")
-        .onStart("capture-redacted", new RedactedCaptureListener()))
-    .state("active", st -> st
-        .disableAllGlobalListeners())
-    .transition("cancel", "active", "cancelled", CancelContext.class, t -> t
-        .disableGlobalListener("audit-any-start"));
 ```
 
 Each hook accepts a listener instance or a

@@ -23,7 +23,6 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateDef
 import org.transflux.core.state.StateListener
 import spock.lang.Specification
-import spock.lang.Unroll
 
 import java.util.function.Consumer
 
@@ -44,28 +43,6 @@ class StateDefImplLambdaConfigurerSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains("'onEntry'")
         e.message.contains("'${TRIAL.id}'")
-    }
-
-    @Unroll
-    def 'captured StateDef rejects #operation after configurer returns'() {
-        given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        StateDef<Object> captured = null
-        smd.state(TRIAL.id, { s -> captured = s })
-
-        when:
-        action.call(captured)
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'${operation}'")
-        e.message.contains("'${TRIAL.id}'")
-
-        where:
-        operation         || action
-        'disableGlobalListener'     || { StateDef s -> s.disableGlobalListener('g') }
-        'disableGlobalListeners'    || { StateDef s -> s.disableGlobalListeners('g', 'h') }
-        'disableAllGlobalListeners' || { StateDef s -> s.disableAllGlobalListeners() }
     }
 
     def 'null configurer is rejected'() {

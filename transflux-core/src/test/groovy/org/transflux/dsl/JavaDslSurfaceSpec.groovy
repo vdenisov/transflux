@@ -206,23 +206,6 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
-    def 'the global listener disable shapes build and suppress only the globals'() {
-        given:
-        def sm = JavaDslSurface.globalListenerDisableShapes()
-        def order = new JavaDslSurface.Order()
-
-        when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
-
-        then:
-        result.success
-        order.trail.contains('recording')
-        !order.trail.any { it.startsWith('any-') }
-
-        cleanup:
-        sm.close()
-    }
-
     def 'the async listener shapes build and run'() {
         given:
         def sm = JavaDslSurface.asyncListenerShapes()
@@ -399,7 +382,7 @@ class JavaDslSurfaceSpec extends Specification {
             ['canTransitionTo:true:true', 'canFire:true:true', 'availableTransitions:[t]:[t]']
     }
 
-    def 'every listener hook fires in both forms, and the transition may opt out of the globals'() {
+    def 'every listener hook fires in both forms'() {
         given:
         def sm = JavaDslSurface.listenerHookShapes()
         def order = new JavaDslSurface.Order()
@@ -413,10 +396,9 @@ class JavaDslSurfaceSpec extends Specification {
                                  'g-action-start', 'g-action-complete', 'g-action-complete-cfg',
                                  'START:record:STEP:record:t:true:true',
                                  'COMPLETE:record:STEP:record:t:true:false',
-                                 'EXIT:s1:t', 'ENTRY:s2:t'])
+                                 'EXIT:s1:t', 'ENTRY:s2:t', 'any:START', 'any:COMPLETE'])
 
-        and: 'the transition disabled its own category of globals, and nothing failed'
-        !order.trail.any { it.startsWith('any:') }
+        and: 'nothing failed'
         !order.trail.any { it.contains('error') }
 
         cleanup:

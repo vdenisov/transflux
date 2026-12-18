@@ -81,7 +81,6 @@ final class ActionKeys {
             new Hook("onStart", Category.ACTION, def::onStart, (id, cfg) -> def.onStart(id, cfg::accept)),
             new Hook("onComplete", Category.ACTION, def::onComplete, (id, cfg) -> def.onComplete(id, cfg::accept)),
             new Hook("onError", Category.ACTION, def::onError, (id, cfg) -> def.onError(id, cfg::accept))));
-        ListenerEntries.disables(map, def::disableAllGlobalListeners, def::disableGlobalListeners);
     }
 
     private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object> def, Class<?> context) {

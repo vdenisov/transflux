@@ -472,7 +472,6 @@ public final class JavaDslSurface {
             .build();
     }
 
-
     /**
      * Every shape for declaring a context where the action is declared: the pass-through form that
      * widens, and the mapped form that reaches a context the enclosing one cannot widen to. Each of
@@ -660,40 +659,6 @@ public final class JavaDslSurface {
                     .transitionListener())
                 .run("record"))
             .state("s2")
-            .build();
-    }
-
-    /**
-     * Both disable forms, on each of the three owners that carries them, against globals the same
-     * definition registers.
-     *
-     * @return the built state machine
-     */
-    public static StateMachine<Order> globalListenerDisableShapes() {
-        return Transflux.defineStateMachine(Order.class)
-            .withStateResolver(o -> o.state)
-            .withStateApplier((o, s) -> o.state = s)
-            .onAnyStateEntry("any-entry", (order, ctx, change) -> order.trail.add("any-entry"))
-            .onAnyStateExit("any-exit", (order, ctx, change) -> order.trail.add("any-exit"))
-            .onAnyTransitionStart("any-start",
-                                  (order, ctx, execution) -> order.trail.add("any-start"))
-            .onAnyActionStart("any-action-start",
-                              (order, ctx, execution) -> order.trail.add("any-action-start"))
-            .step("record", OrderCtx.class, step -> step
-                .using(new RecordingAction())
-                .disableGlobalListener("any-action-start")
-                .disableGlobalListeners("any-action-start", "any-action-start"))
-            .operation("wrap", OrderCtx.class, op -> op
-                .disableAllGlobalListeners()
-                .run("record"))
-            .state("s1", s -> s
-                .disableGlobalListener("any-exit")
-                .disableGlobalListeners("any-exit", "any-entry"))
-            .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .disableGlobalListener("any-start")
-                .disableGlobalListeners("any-start")
-                .run("wrap"))
-            .state("s2", s -> s.disableAllGlobalListeners())
             .build();
     }
 
@@ -1147,7 +1112,6 @@ public final class JavaDslSurface {
                 .onError("t-error", new TransitionAudit())
                 .onError("t-error-cfg", l -> l
                     .using(new TransitionAudit()))
-                .disableAllGlobalListeners()
                 .run("record"))
             .state("s2")
             .build();

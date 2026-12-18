@@ -270,7 +270,6 @@ final class StateMachineSection {
             listeners.hooks(within, null, List.of(
                 new Hook("onEntry", Category.STATE, state::onEntry, (lid, cfg) -> state.onEntry(lid, cfg::accept)),
                 new Hook("onExit", Category.STATE, state::onExit, (lid, cfg) -> state.onExit(lid, cfg::accept))));
-            ListenerEntries.disables(within, state::disableAllGlobalListeners, state::disableGlobalListeners);
         };
         sites.declare(within, within.requiredNode("id"), Namespace.STATE, id, () -> machine.state(id, configurer));
         within.rejectUnknownKeys();
@@ -305,8 +304,6 @@ final class StateMachineSection {
                          (lid, cfg) -> transition.onComplete(lid, cfg::accept)),
                 new Hook("onError", Category.TRANSITION, transition::onError,
                          (lid, cfg) -> transition.onError(lid, cfg::accept))));
-            ListenerEntries.disables(within, transition::disableAllGlobalListeners,
-                                     transition::disableGlobalListeners);
         };
         sites.declare(within, within.requiredNode("id"), Namespace.TRANSITION, id, () -> declared == null
             ? machine.transition(id, from, to, configurer)
