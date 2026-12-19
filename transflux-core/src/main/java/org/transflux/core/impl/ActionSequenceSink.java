@@ -18,13 +18,13 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.action.OperationDef;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.exception.TransfluxValidationException;
 
@@ -101,11 +101,11 @@ final class ActionSequenceSink<T, C> {
         reference("fork", id, inlineMapper, true, policy);
     }
 
-    void step(String id, Action<? super T, C> action, boolean forked) {
+    void step(String id, Step<? super T, C> step, boolean forked) {
         owner.requireConfigurerActive(verb("step", forked));
         requireNotBlank(id, "Step ID");
-        requireNotNull(action, "Step action");
-        members.add(new DeclaredMember<>(ActionRef.inline(id, action, ActionKind.STEP), forked));
+        requireNotNull(step, "Step");
+        members.add(new DeclaredMember<>(ActionRef.inline(id, step, ActionKind.STEP), forked));
     }
 
     void step(String id, Consumer<StepDef<T, C>> configurer, boolean forked) {
@@ -117,9 +117,9 @@ final class ActionSequenceSink<T, C> {
         members.add(new DeclaredMember<>(ActionRef.inline(id, def), forked));
     }
 
-    <N> void step(String id, Class<N> contextType, MapperRef mapperRef, Action<? super T, N> action,
+    <N> void step(String id, Class<N> contextType, MapperRef mapperRef, Step<? super T, N> step,
                boolean forked) {
-        typedStep(id, contextType, mapperRef, def -> def.using(action), forked);
+        typedStep(id, contextType, mapperRef, def -> def.using(step), forked);
     }
 
     <N> void step(String id, Class<N> contextType, MapperRef mapperRef,

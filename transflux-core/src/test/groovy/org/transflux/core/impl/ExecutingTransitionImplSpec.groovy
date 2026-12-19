@@ -20,11 +20,10 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
-import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.ActionPath
-import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import static org.transflux.core.TestStateEnum.ACTIVE
@@ -42,7 +41,7 @@ class ExecutingTransitionImplSpec extends Specification {
         def handed = []
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('probe', { e, c, tr -> handed << tr } as Action)
+            .step('probe', { e, c, tr -> handed << tr } as Step)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})
         smd.state(ACTIVE.id)

@@ -19,8 +19,8 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -33,7 +33,7 @@ import java.util.function.Predicate
  */
 class CompensationSinkSpec extends Specification {
 
-    static class NoopStep implements Action<Object, Object> {
+    static class NoopStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
         }

@@ -18,132 +18,132 @@
 
 package com.example.actions
 
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
-class AccountManagerAlertStep<T, C> implements Action<T, C> {
+class AccountManagerAlertStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class AccountManagerNotificationStep<T, C> implements Action<T, C> {
+class AccountManagerNotificationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class ActivateSubscriptionStep<T, C> implements Action<T, C> {
+class ActivateSubscriptionStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class BusinessHoursProcessingStep<T, C> implements Action<T, C> {
+class BusinessHoursProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class CancelSubscriptionStep<T, C> implements Action<T, C> {
+class CancelSubscriptionStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class EscalateStep<T, C> implements Action<T, C> {
+class EscalateStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class ExpeditedProcessingStep<T, C> implements Action<T, C> {
+class ExpeditedProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class FinalizeActivationStep<T, C> implements Action<T, C> {
+class FinalizeActivationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class HighPriorityStep<T, C> implements Action<T, C> {
+class HighPriorityStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class LockResourcesStep<T, C> implements Action<T, C> {
+class LockResourcesStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class ManagementNotificationStep<T, C> implements Action<T, C> {
+class ManagementNotificationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class MediumPriorityStep<T, C> implements Action<T, C> {
+class MediumPriorityStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class NotifyPaymentIssueStep<T, C> implements Action<T, C> {
+class NotifyPaymentIssueStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class PremiumNotificationStep<T, C> implements Action<T, C> {
+class PremiumNotificationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class PriorityProcessingStep<T, C> implements Action<T, C> {
+class PriorityProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class SendWelcomeEmailStep<T, C> implements Action<T, C> {
+class SendWelcomeEmailStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class StandardNotificationStep<T, C> implements Action<T, C> {
+class StandardNotificationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class StandardProcessingStep<T, C> implements Action<T, C> {
+class StandardProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class UrgentNotificationStep<T, C> implements Action<T, C> {
+class UrgentNotificationStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class UrgentProcessingStep<T, C> implements Action<T, C> {
+class UrgentProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }
 }
 
-class VipProcessingStep<T, C> implements Action<T, C> {
+class VipProcessingStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }

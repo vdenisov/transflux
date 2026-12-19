@@ -18,20 +18,17 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.TestContext
-import org.transflux.core.condition.Condition
+
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
-import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Consumer
-import java.util.function.Predicate
 
 class TransitionDefImplSpec extends Specification {
 
@@ -85,7 +82,7 @@ class TransitionDefImplSpec extends Specification {
         'getTargetStateId'  | 't1'           | 'source'          | 'target-state-id' | 'target-state-id'
     }
 
-    def 'step(id, Action instance) declares a member on the body'() {
+    def 'step(id, Step instance) declares a member on the body'() {
         given:
         def transitionDef = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(UsingCtxEntity), 't1', ['source'], 'target', Object)
         transitionDef.beginConfigurer()
@@ -295,13 +292,13 @@ class TransitionDefImplSpec extends Specification {
     }
 
 
-    static class FooStep implements Action<Object, Object> {
+    static class FooStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
         }
     }
 
-    static class FooOperation implements Action<Object, Object> {
+    static class FooOperation implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
         }
@@ -315,7 +312,7 @@ class TransitionDefImplSpec extends Specification {
 
     static class UsingCtx { }
 
-    static class IdOverloadOp implements Action<Object, Object> {
+    static class IdOverloadOp implements Step<Object, Object> {
         @Override
         void execute(Object e, Object c, Transition t) {}
     }

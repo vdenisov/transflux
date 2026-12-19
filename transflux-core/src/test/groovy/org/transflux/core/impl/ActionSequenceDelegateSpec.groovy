@@ -18,9 +18,9 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -35,7 +35,7 @@ class ActionSequenceDelegateSpec extends Specification {
 
     static class Ctx {}
 
-    static final Action ACTION = { e, c, t -> } as Action
+    static final Step ACTION = { e, c, t -> } as Step
     static final ContextMapper MAPPER = { p -> new Ctx() } as ContextMapper
     static final Consumer STEP = { s -> s.using(ACTION) } as Consumer
     static final Consumer CHOICE = { c -> } as Consumer

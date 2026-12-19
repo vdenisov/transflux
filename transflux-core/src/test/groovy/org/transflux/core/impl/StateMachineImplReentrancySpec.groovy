@@ -23,7 +23,7 @@ import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.action.OperationDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -50,7 +50,7 @@ class StateMachineImplReentrancySpec extends Specification {
     }
 
     /** Step that calls back into the SM with a chosen entity, at most once. */
-    static class ReentrantStep implements Action<Entity, TestContext> {
+    static class ReentrantStep implements Step<Entity, TestContext> {
         StateMachineImpl<Entity> targetSm
         Entity targetEntity
         String targetState
@@ -96,7 +96,7 @@ class StateMachineImplReentrancySpec extends Specification {
         Entity entity = null
         def op = { Entity e, TestContext c, Transition t ->
             sm.entity(entity).transitionTo('s2', new TestContext())
-        } as Action<Entity, TestContext>
+        } as Step<Entity, TestContext>
 
         sm = build([], { t -> t.step('op', op) }) as StateMachineImpl<Entity>
         entity = new Entity('e1', 's1')
@@ -203,7 +203,7 @@ class StateMachineImplReentrancySpec extends Specification {
         def sm = build([], { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('boom', { Entity e, TestContext ctx, Transition tr ->
                 throw new RuntimeException('boom')
-            } as Action<Entity, TestContext>)
+            } as Step<Entity, TestContext>)
         }) })
         def entity = new Entity('e1', 's1')
 

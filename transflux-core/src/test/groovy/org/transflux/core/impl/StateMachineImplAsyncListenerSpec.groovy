@@ -21,10 +21,10 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.ForkableContext
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
@@ -139,7 +139,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def done = new CountDownLatch(1)
         def paths = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
-            smd.step('work', { e, c, t -> } as Action)
+            smd.step('work', { e, c, t -> } as Step)
                .onAnyActionComplete('watch', { l ->
                    l.using({ e, c, execution ->
                        if (Thread.currentThread().name.startsWith('transflux-async')) {
@@ -215,7 +215,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def done = new CountDownLatch(1)
         def paths = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
-            smd.step('notify', { e, c, t -> } as Action)
+            smd.step('notify', { e, c, t -> } as Step)
                .onAnyActionComplete('watch', { l ->
                    l.using({ e, c, execution ->
                        paths.add(execution.path().toString())
@@ -415,12 +415,12 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def listenerThread = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 1)
-               .step('after', { e, c, t -> } as Action)
+               .step('after', { e, c, t -> } as Step)
                .operation('slow', { op -> op
                    .step('wait', { e, c, t ->
                        branchThread.add(Thread.currentThread().name)
                        waitFor { sm.@async.executor().isShutdown() }
-                   } as Action)
+                   } as Step)
                    .run('after') } as Consumer)
                .onAnyActionComplete('audit', { l ->
                    l.using({ e, c, x ->
@@ -446,7 +446,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def ran = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 1)
-               .step('work', { e, c, t -> } as Action)
+               .step('work', { e, c, t -> } as Step)
                .onAnyActionComplete('audit', { l ->
                    l.using({ e, c, x ->
                        release.await(WAIT_SECONDS, TimeUnit.SECONDS)
@@ -477,7 +477,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def ran = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 4)
-               .step('item', { e, c, t -> } as Action)
+               .step('item', { e, c, t -> } as Step)
                .operation('loop', { op -> 1000.times { op.run('item') } } as Consumer)
                .onAnyActionStart('audit', { l ->
                    l.using({ e, c, x ->

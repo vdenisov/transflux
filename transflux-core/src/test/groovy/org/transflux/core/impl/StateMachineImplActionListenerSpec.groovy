@@ -20,19 +20,15 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
-import org.transflux.core.action.ActionExecution
 import org.transflux.core.action.ActionKind
 import org.transflux.core.action.ActionListener
-import org.transflux.core.action.ActionPhase
 import org.transflux.core.action.BranchDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
-import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.transition.Transition
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
@@ -90,7 +86,7 @@ class StateMachineImplActionListenerSpec extends Specification {
             d.state('s1')
                 .transition('t', 's1', 's2', { t ->
                     t.step('act', { StepDef s ->
-                        s.using({ e, ctx, tr -> log << 'body' } as Action)
+                        s.using({ e, ctx, tr -> log << 'body' } as Step)
                          .onStart('before', recorder(log, 'start'))
                          .onComplete('after', recorder(log, 'complete'))
                     } as Consumer)
@@ -114,7 +110,7 @@ class StateMachineImplActionListenerSpec extends Specification {
             d.state('s1')
                 .transition('t', 's1', 's2', { t ->
                     t.step('act', { StepDef s ->
-                        s.using({ e, ctx, tr -> throw new IllegalStateException('boom') } as Action)
+                        s.using({ e, ctx, tr -> throw new IllegalStateException('boom') } as Step)
                          .onStart('before', recorder(log, 'start'))
                          .onComplete('after', recorder(log, 'complete'))
                          .onError('failed', recorder(log, 'error'))
@@ -145,7 +141,7 @@ class StateMachineImplActionListenerSpec extends Specification {
                             if (fails) {
                                 throw new IllegalStateException('boom')
                             }
-                        } as Action)
+                        } as Step)
                          .onStart('before', { e, c, x -> Thread.sleep(200); durations.START = x.duration() } as ActionListener)
                          .onComplete('after', { e, c, x -> durations.COMPLETE = x.duration() } as ActionListener)
                          .onError('failed', { e, c, x -> durations.ERROR = x.duration() } as ActionListener)
@@ -178,7 +174,7 @@ class StateMachineImplActionListenerSpec extends Specification {
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.preCondition('never', { e -> false } as Predicate)
-                  .step('act', { e, ctx, tr -> } as Action)
+                  .step('act', { e, ctx, tr -> } as Step)
              } as Consumer)
              .state('s2')
         })
@@ -200,11 +196,11 @@ class StateMachineImplActionListenerSpec extends Specification {
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.operation('outer', { OperationDef op ->
-                     op.step('leaf', { e, ctx, tr -> } as Action)
+                     op.step('leaf', { e, ctx, tr -> } as Step)
                        .choice('choice', { ChoiceDef c ->
                            c.branch('only', { BranchDef b ->
                                b.condition('always', { e -> true } as Predicate)
-                                .step('branch-leaf', { e, ctx, tr -> } as Action)
+                                .step('branch-leaf', { e, ctx, tr -> } as Step)
                            } as Consumer)
                        } as Consumer)
                  } as Consumer)
@@ -231,7 +227,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         def seen = []
         def entity = new Entity('s1')
         def sm = build({ d ->
-            d.step('audit', Object, { StepDef s -> s.using({ e, ctx, tr -> } as Action) } as Consumer)
+            d.step('audit', Object, { StepDef s -> s.using({ e, ctx, tr -> } as Step) } as Consumer)
              .onAnyActionStart('capture', capturing(seen))
              .state('s1')
              .transition('t', 's1', 's2', { t ->
@@ -260,7 +256,7 @@ class StateMachineImplActionListenerSpec extends Specification {
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.operation('outer', { OperationDef op ->
-                     op.step('boom', { e, ctx, tr -> throw new IllegalStateException('boom') } as Action)
+                     op.step('boom', { e, ctx, tr -> throw new IllegalStateException('boom') } as Step)
                  } as Consumer)
              } as Consumer)
              .state('s2')
@@ -287,7 +283,7 @@ class StateMachineImplActionListenerSpec extends Specification {
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.step('act', { StepDef s ->
-                     s.using({ e, ctx, tr -> } as Action)
+                     s.using({ e, ctx, tr -> } as Step)
                       .onStart('own-1', recorder(log, 'own-1'))
                       .onStart('own-2', recorder(log, 'own-2'))
                  } as Consumer)
@@ -332,7 +328,7 @@ class StateMachineImplActionListenerSpec extends Specification {
             d.state('s1')
                 .transition('t', 's1', 's2', { t ->
                     t.step('act', { StepDef s ->
-                        s.using({ e, ctx, tr -> } as Action)
+                        s.using({ e, ctx, tr -> } as Step)
                          .onStart('first', { e, ctx, x -> throw new IllegalStateException('listener blew up') } as ActionListener)
                          .onStart('second', recorder(log, 'second'))
                     } as Consumer)
@@ -357,12 +353,12 @@ class StateMachineImplActionListenerSpec extends Specification {
         def entity = new Entity('s1')
         def sm = build({ d ->
             d.step('side-effect', Object, { StepDef s ->
-                s.using({ e, ctx, tr -> stepRuns << 'ran' } as Action)
+                s.using({ e, ctx, tr -> stepRuns << 'ran' } as Step)
             } as Consumer)
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.step('act', { StepDef s ->
-                     s.using({ e, ctx, tr -> } as Action)
+                     s.using({ e, ctx, tr -> } as Step)
                       .onStart('meddler', { e, ctx, x ->
                           try {
                               x.transition().run('side-effect')
@@ -391,7 +387,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         def parent = new ParentContext('parent')
         def sm = build({ d ->
             d.step('child', ChildContext, { StepDef s ->
-                s.using({ e, ctx, tr -> } as Action)
+                s.using({ e, ctx, tr -> } as Step)
                  .onStart('capture', { e, ctx, x -> seen << ctx } as ActionListener)
             } as Consumer)
              .mapper('child-from-parent', ParentContext, ChildContext,
@@ -422,7 +418,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         def entity = new Entity('s1')
         def sm = build({ d ->
             d.step('child', ChildContext, { StepDef s ->
-                s.using({ e, ctx, tr -> } as Action)
+                s.using({ e, ctx, tr -> } as Step)
                  .onComplete('child-complete', recorder(log, 'child-complete'))
                  .onError('child-error', recorder(log, 'child-error'))
             } as Consumer)
@@ -456,7 +452,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         def sm = build({ d ->
             d.forContext(ParentContext, { scope ->
                 scope.step('charge', { StepDef s ->
-                    s.using({ e, ctx, tr -> log << 'body' } as Action)
+                    s.using({ e, ctx, tr -> log << 'body' } as Step)
                      .onStart('before', recorder(log, 'start'))
                      .onComplete('after', recorder(log, 'complete'))
                 } as Consumer)
@@ -480,7 +476,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         def entity = new Entity('s1')
         def sm = build({ d ->
             d.step('charge', { StepDef s ->
-                s.using({ e, ctx, tr -> log << 'body' } as Action)
+                s.using({ e, ctx, tr -> log << 'body' } as Step)
                  .onStart('before', recorder(log, 'start'))
                  .onComplete('after', recorder(log, 'complete'))
             } as Consumer)
@@ -509,7 +505,7 @@ class StateMachineImplActionListenerSpec extends Specification {
                     t.onStart('t-start', transitionRecorder(log, 'transition-start'))
                      .onComplete('t-complete', transitionRecorder(log, 'transition-complete'))
                      .step('act', { StepDef s ->
-                         s.using({ e, ctx, tr -> log << 'body' } as Action)
+                         s.using({ e, ctx, tr -> log << 'body' } as Step)
                           .onStart('a-start', recorder(log, 'action-start'))
                           .onComplete('a-complete', recorder(log, 'action-complete'))
                      } as Consumer)
@@ -533,7 +529,7 @@ class StateMachineImplActionListenerSpec extends Specification {
                .state('s1')
                .transition('t', 's1', 's2', { t ->
                    t.step('act', { StepDef s ->
-                       s.using({ e, ctx, tr -> } as Action).onStart('dup', { e, ctx, x -> } as ActionListener)
+                       s.using({ e, ctx, tr -> } as Step).onStart('dup', { e, ctx, x -> } as ActionListener)
                    } as Consumer)
                } as Consumer)
                .state('s2')
@@ -555,7 +551,7 @@ class StateMachineImplActionListenerSpec extends Specification {
                 t.operation('outer', { OperationDef op ->
                     op.onStart('dup', { e, ctx, x -> } as ActionListener)
                       .step('leaf', { StepDef s ->
-                          s.using({ e, ctx, tr -> } as Action).onError('dup', { e, ctx, x -> } as ActionListener)
+                          s.using({ e, ctx, tr -> } as Step).onError('dup', { e, ctx, x -> } as ActionListener)
                       } as Consumer)
                 } as Consumer)
             } as Consumer)
@@ -576,7 +572,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
                 t.step('act', { StepDef s ->
-                    s.using({ e, ctx, tr -> } as Action).onStart('audit', { e, ctx, x -> } as ActionListener)
+                    s.using({ e, ctx, tr -> } as Step).onStart('audit', { e, ctx, x -> } as ActionListener)
                 } as Consumer)
             } as Consumer)
                .state('s2')
@@ -592,7 +588,7 @@ class StateMachineImplActionListenerSpec extends Specification {
     private static StateMachine<Entity> callSiteMachine(List seen) {
         return build({ d ->
             d.step('charge', Object, { StepDef s ->
-                s.using({ e, ctx, tr -> } as Action)
+                s.using({ e, ctx, tr -> } as Step)
                  .onStart('charge-audit', { en, ctx, x -> seen << x.path() } as ActionListener)
             } as Consumer)
              .state('s1')

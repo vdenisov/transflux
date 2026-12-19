@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -52,13 +52,13 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         .transition('t', TRIAL.id, ACTIVE.id, { t -> t.run('x') })
     }
 
-    static class StepA implements Action<TestEntity, TestContext> {
+    static class StepA implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
         }
     }
 
-    static class StepB implements Action<TestEntity, TestContext> {
+    static class StepB implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
         }
@@ -85,7 +85,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
-        smd.step('a', (Action<TestEntity, TestContext>) null)
+        smd.step('a', (Step<TestEntity, TestContext>) null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -488,7 +488,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         and: 'the def carries the permissive default context type'
         captured.getContextType() == Object
 
-        and: 'the untyped form tags no context, exactly like step(id, Action)'
+        and: 'the untyped form tags no context, exactly like step(id, Step)'
         ((StateMachineDefImpl) smd).getComponentContextType('a') == null
     }
 

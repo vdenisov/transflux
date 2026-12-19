@@ -21,13 +21,12 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.exception.TransfluxConditionException
-import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.BranchDef
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.ContextMapper
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -49,7 +48,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class TrailStep implements Action<Entity, TestContext> {
+    static class TrailStep implements Step<Entity, TestContext> {
         final String tag
 
         TrailStep(String tag) {
@@ -68,7 +67,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class ThrowingStep implements Action<Entity, TestContext> {
+    static class ThrowingStep implements Step<Entity, TestContext> {
         final String message
 
         ThrowingStep(String message) {
@@ -81,7 +80,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class NoCompStep implements Action<Entity, TestContext> {
+    static class NoCompStep implements Step<Entity, TestContext> {
         final String tag
 
         NoCompStep(String tag) {
@@ -94,7 +93,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class CompThrowsStep implements Action<Entity, TestContext> {
+    static class CompThrowsStep implements Step<Entity, TestContext> {
         final String tag
 
         CompThrowsStep(String tag) {
@@ -112,7 +111,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class ThrowingWithCompStep implements Action<Entity, TestContext> {
+    static class ThrowingWithCompStep implements Step<Entity, TestContext> {
         final String tag
 
         ThrowingWithCompStep(String tag) {
@@ -132,7 +131,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class PartialCreateStep implements Action<Entity, TestContext> {
+    static class PartialCreateStep implements Step<Entity, TestContext> {
         final int totalTarget
         final int failAt
         final List<String> createdIds
@@ -184,7 +183,7 @@ class StateMachineImplCompensationSpec extends Specification {
     }
 
     /** Throws with no compensation of its own, so a declared one is the only rollback. */
-    static class PlainChildCtxThrowingStep implements Action<Entity, ChildCtx> {
+    static class PlainChildCtxThrowingStep implements Step<Entity, ChildCtx> {
         @Override
         void execute(Entity entity, ChildCtx context, Transition transition) {
             throw new RuntimeException('child-blew-up')
@@ -200,7 +199,7 @@ class StateMachineImplCompensationSpec extends Specification {
     }
 
     /** Fails after the boundary mapping, and reports the context its compensation was handed. */
-    static class ChildCtxThrowingStep implements Action<Entity, ChildCtx> {
+    static class ChildCtxThrowingStep implements Step<Entity, ChildCtx> {
         @Override
         void execute(Entity entity, ChildCtx context, Transition transition) {
             throw new RuntimeException('child-blew-up')

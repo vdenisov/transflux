@@ -20,8 +20,8 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
@@ -57,7 +57,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
     static final Closure STATE_TWICE = { d -> d.state('s3', { s -> s.onEntry('seen').onEntry('seen') }) }
     static final Closure ACTION_TWICE = { d ->
         d.transition('t', 's1', 's2', { t ->
-            t.step('a', { a -> a.using({ en, c, x -> } as Action).onError('act').onError('act') }) })
+            t.step('a', { a -> a.using({ en, c, x -> } as Step).onError('act').onError('act') }) })
     }
     static final Closure GLOBAL_TWICE = { d ->
         d.onAnyTransitionStart('g', { en, c, x -> } as TransitionListener).onAnyTransitionStart('g')
@@ -73,7 +73,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
     }
     static final Closure ACTION_OTHER_CATEGORY = { d -> d
         .transition('u', 's1', 's2', { t ->
-            t.step('a', { a -> a.using({ en, c, x -> } as Action).onStart('z', { en, c, x -> } as ActionListener) }) })
+            t.step('a', { a -> a.using({ en, c, x -> } as Step).onStart('z', { en, c, x -> } as ActionListener) }) })
         .transition('t', 's1', 's2', { t -> t.onStart('z') })
     }
 
@@ -276,7 +276,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', OtherCtx, { t -> t
                 .step('tracked', { st -> st
-                    .using({ e, c, v -> } as Action)
+                    .using({ e, c, v -> } as Step)
                     .onStart('audit') }) })
             .state('s2') })
 

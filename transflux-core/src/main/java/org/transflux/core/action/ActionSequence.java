@@ -36,7 +36,7 @@ import java.util.function.Consumer;
  * <em>references</em> an action visible in the enclosing lexical scope - registered on the state
  * machine, or declared inline inside the enclosing container. It makes no claim about how that
  * action was authored, because that is a property of its registration rather than of this call
- * site. {@link #step(String, Action) step(id, action)} <em>declares</em> a new action at this
+ * site. {@link #step(String, Step) step(id, step)} <em>declares</em> a new action at this
  * position, and there the form is being chosen here, so the verb names it.
  *
  * <p><b>Member context.</b> A context is declared where the action is declared. Every inline
@@ -221,21 +221,21 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     SELF fork(String id, ContextMapper<C, ?> inlineMapper, AsyncRejectionPolicy policy);
 
     /**
-     * Declares an imperative action inline at this position, from a supplied {@link Action}
+     * Declares an imperative action inline at this position, from a supplied {@link Step}
      * instance. The action is registered into the scope that owns this position - the enclosing
      * container's, or the choice's when this is one of its branches - so it is visible from
      * anywhere inside that scope's subtree, including a sibling branch, and from nowhere outside
      * it. Its id must be unique across the state machine.
      *
      * @param id the action id; must be unique across the state machine
-     * @param action the action to invoke
+     * @param step the step to invoke
      *
      * @return this def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} is blank or {@code action} is
+     * @throws TransfluxValidationException if {@code id} is blank or {@code step} is
      *         {@code null}
      */
-    SELF step(String id, Action<? super T, C> action);
+    SELF step(String id, Step<? super T, C> step);
 
     /**
      * Configurer form of the inline declaration, for a member that also wants listeners or
@@ -293,7 +293,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     SELF operation(String id, Consumer<OperationDef<T, C>> configurer);
 
     /**
-     * Forked form of {@link #step(String, Action)} - see {@link #fork(String)} for what forking
+     * Forked form of {@link #step(String, Step)} - see {@link #fork(String)} for what forking
      * changes.
      * <p>
      * The action is registered into the enclosing scope exactly as a synchronous inline
@@ -301,17 +301,17 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * position, not of the action declared at it.
      *
      * @param id the action id; must be unique across the state machine
-     * @param action the action to invoke
+     * @param step the step to invoke
      *
      * @return this def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} is blank or {@code action} is
+     * @throws TransfluxValidationException if {@code id} is blank or {@code step} is
      *         {@code null}
      */
-    SELF forkStep(String id, Action<? super T, C> action);
+    SELF forkStep(String id, Step<? super T, C> step);
 
     /**
-     * Configurer form of {@link #forkStep(String, Action)}, for a member that also wants listeners
+     * Configurer form of {@link #forkStep(String, Step)}, for a member that also wants listeners
      * or a compensation. The configurer must call {@code using(...)} to supply the body.
      *
      * @param id the action id; must be unique across the state machine
@@ -363,7 +363,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -371,11 +371,11 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if {@code id} is blank or either other argument is
      *         {@code null}
      */
-    <N> SELF step(String id, Class<N> contextType, Action<? super T, N> action);
+    <N> SELF step(String id, Class<N> contextType, Step<? super T, N> step);
 
     /**
      * Declares an imperative action inline against a context of its own, produced by
-     * {@code mapper} from the enclosing one. See {@link #step(String, Class, Action)} for the
+     * {@code mapper} from the enclosing one. See {@link #step(String, Class, Step)} for the
      * pass-through form.
      * <p>
      * The mapper's {@link ContextMapper#mapFrom(Object, Object) mapFrom} writes back once the
@@ -384,7 +384,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
      * @param mapper produces the action's context from the enclosing one
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -392,10 +392,10 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if {@code id} is blank or any other argument is
      *         {@code null}
      */
-    <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Action<? super T, N> action);
+    <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Step<? super T, N> step);
 
     /**
-     * Configurer form of {@link #step(String, Class, Action)}, for a member that also wants
+     * Configurer form of {@link #step(String, Class, Step)}, for a member that also wants
      * listeners or a compensation. The configurer must call {@code using(...)} to supply the
      * body.
      *
@@ -412,7 +412,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     <N> SELF step(String id, Class<N> contextType, Consumer<StepDef<T, N>> configurer);
 
     /**
-     * Configurer form of {@link #step(String, Class, ContextMapper, Action)}.
+     * Configurer form of {@link #step(String, Class, ContextMapper, Step)}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
@@ -429,14 +429,14 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
                   Consumer<StepDef<T, N>> configurer);
 
     /**
-     * {@link #step(String, Class, ContextMapper, Action)} with the mapper registered on the state
+     * {@link #step(String, Class, ContextMapper, Step)} with the mapper registered on the state
      * machine and named by id. The build checks that its parent type accepts the enclosing
      * context and its child type is assignable to {@code contextType}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
      * @param mapperId the registered mapper that produces the action's context
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -444,10 +444,10 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if either id is blank or any other argument is
      *         {@code null}
      */
-    <N> SELF step(String id, Class<N> contextType, String mapperId, Action<? super T, N> action);
+    <N> SELF step(String id, Class<N> contextType, String mapperId, Step<? super T, N> step);
 
     /**
-     * Configurer form of {@link #step(String, Class, String, Action)}.
+     * Configurer form of {@link #step(String, Class, String, Step)}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
@@ -498,7 +498,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
 
     /**
      * {@link #choice(String, Class, ContextMapper, Consumer)} with the mapper registered on the
-     * state machine and named by id; see {@link #step(String, Class, String, Action)}.
+     * state machine and named by id; see {@link #step(String, Class, String, Step)}.
      *
      * @param id the choice's id; must be unique across the state machine
      * @param contextType the context the choice runs against
@@ -550,7 +550,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
 
     /**
      * {@link #operation(String, Class, ContextMapper, Consumer)} with the mapper registered on the
-     * state machine and named by id; see {@link #step(String, Class, String, Action)}.
+     * state machine and named by id; see {@link #step(String, Class, String, Step)}.
      *
      * @param id the operation's id; must be unique across the state machine
      * @param contextType the context the operation runs against
@@ -566,7 +566,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     <N> SELF operation(String id, Class<N> contextType, String mapperId, Consumer<OperationDef<T, N>> configurer);
 
     /**
-     * Forked form of {@link #step(String, Class, Action)} - see {@link #fork(String)} for what
+     * Forked form of {@link #step(String, Class, Step)} - see {@link #fork(String)} for what
      * forking changes.
      * <p>
      * Nothing maps at this boundary, so the branch is handed the enclosing context object, and
@@ -575,7 +575,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -583,10 +583,10 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if {@code id} is blank or either other argument is
      *         {@code null}
      */
-    <N> SELF forkStep(String id, Class<N> contextType, Action<? super T, N> action);
+    <N> SELF forkStep(String id, Class<N> contextType, Step<? super T, N> step);
 
     /**
-     * Forked form of {@link #step(String, Class, ContextMapper, Action)} - see
+     * Forked form of {@link #step(String, Class, ContextMapper, Step)} - see
      * {@link #fork(String)} for what forking changes. The mapper produces the branch's context on
      * the submitting thread, so {@link ForkableContext} is not consulted, and its
      * {@link ContextMapper#mapFrom(Object, Object) mapFrom} is not applied: there is no moment at
@@ -595,7 +595,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
      * @param mapper produces the action's context from the enclosing one
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -604,10 +604,10 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      *         {@code null}
      */
     <N> SELF forkStep(String id, Class<N> contextType, ContextMapper<C, N> mapper,
-                      Action<? super T, N> action);
+                      Step<? super T, N> step);
 
     /**
-     * Configurer form of {@link #forkStep(String, Class, Action)}, for a member that also wants
+     * Configurer form of {@link #forkStep(String, Class, Step)}, for a member that also wants
      * listeners or a compensation. The configurer must call {@code using(...)} to supply the
      * body.
      *
@@ -624,7 +624,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     <N> SELF forkStep(String id, Class<N> contextType, Consumer<StepDef<T, N>> configurer);
 
     /**
-     * Configurer form of {@link #forkStep(String, Class, ContextMapper, Action)}.
+     * Configurer form of {@link #forkStep(String, Class, ContextMapper, Step)}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
@@ -641,14 +641,14 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
                       Consumer<StepDef<T, N>> configurer);
 
     /**
-     * Forked form of {@link #step(String, Class, String, Action)} - the registered mapper produces
+     * Forked form of {@link #step(String, Class, String, Step)} - the registered mapper produces
      * the branch's context, and does not write back. See
-     * {@link #forkStep(String, Class, ContextMapper, Action)}.
+     * {@link #forkStep(String, Class, ContextMapper, Step)}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
      * @param mapperId the registered mapper that produces the action's context
-     * @param action the action to invoke
+     * @param step the step to invoke
      * @param <N> the declared context type
      *
      * @return this def for chaining
@@ -656,10 +656,10 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if either id is blank or any other argument is
      *         {@code null}
      */
-    <N> SELF forkStep(String id, Class<N> contextType, String mapperId, Action<? super T, N> action);
+    <N> SELF forkStep(String id, Class<N> contextType, String mapperId, Step<? super T, N> step);
 
     /**
-     * Configurer form of {@link #forkStep(String, Class, String, Action)}.
+     * Configurer form of {@link #forkStep(String, Class, String, Step)}.
      *
      * @param id the action id; must be unique across the state machine
      * @param contextType the context the action runs against
@@ -677,7 +677,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     /**
      * Forked form of {@link #choice(String, Class, Consumer)} - see {@link #fork(String)} for
      * what forking changes. It runs pass-through, so the branch is handed the enclosing context
-     * object; see {@link #forkStep(String, Class, Action)} for what that means for sharing.
+     * object; see {@link #forkStep(String, Class, Step)} for what that means for sharing.
      *
      * @param id the choice's id; must be unique across the state machine
      * @param contextType the context the choice runs against
@@ -695,7 +695,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     /**
      * Forked form of {@link #choice(String, Class, ContextMapper, Consumer)} - the mapper
      * produces the branch's context, and does not write back. See
-     * {@link #forkStep(String, Class, ContextMapper, Action)}.
+     * {@link #forkStep(String, Class, ContextMapper, Step)}.
      *
      * @param id the choice's id; must be unique across the state machine
      * @param contextType the context the choice runs against
@@ -731,7 +731,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     /**
      * Forked form of {@link #operation(String, Class, Consumer)} - see {@link #fork(String)} for
      * what forking changes. It runs pass-through, so the branch is handed the enclosing context
-     * object; see {@link #forkStep(String, Class, Action)} for what that means for sharing.
+     * object; see {@link #forkStep(String, Class, Step)} for what that means for sharing.
      *
      * @param id the operation's id; must be unique across the state machine
      * @param contextType the context the operation runs against
@@ -750,7 +750,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * Forked form of {@link #operation(String, Class, ContextMapper, Consumer)} - the mapper
      * produces the branch's context, and does not write back. This is how a forked group reaches a
      * context of its own, which is the fullest isolation a branch can be given. See
-     * {@link #forkStep(String, Class, ContextMapper, Action)}.
+     * {@link #forkStep(String, Class, ContextMapper, Step)}.
      *
      * @param id the operation's id; must be unique across the state machine
      * @param contextType the context the operation runs against

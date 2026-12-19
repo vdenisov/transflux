@@ -21,8 +21,8 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -308,7 +308,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
                     } finally {
                         done.countDown()
                     }
-                } as Action)
+                } as Step)
             } as Consumer)
         builder.state('s2')
         sm = smd.build()
@@ -429,7 +429,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', { t ->
                 t.forkStep('notify', { s -> s
-                    .using({ e, c, tr -> } as Action)
+                    .using({ e, c, tr -> } as Step)
                     .withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK) } as Consumer)
             } as Consumer)
             .state('s2')
@@ -552,7 +552,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
                 t.step('mark', { e, c, tr ->
                     trail << tag
                     body?.call()
-                } as Action)
+                } as Step)
             } as Consumer)
         builder.state('s2')
         return smd
@@ -576,7 +576,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         asyncConfig.call(builder)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
-                t.forkStep('branch', { e, c, tr -> done.countDown() } as Action)
+                t.forkStep('branch', { e, c, tr -> done.countDown() } as Step)
             } as Consumer)
         builder.state('s2')
         return smd

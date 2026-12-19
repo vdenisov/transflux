@@ -21,8 +21,8 @@ package org.transflux.core.action;
 import java.util.function.Consumer;
 
 /**
- * Def-side anchor for an action, carrying the framework-owned identity and the listeners that pure
- * {@link Action} executables do not.
+ * Def-side anchor for an action in any authoring form, carrying what a {@link Step} instance does
+ * not: the framework-owned identity, the listeners and a declared compensation.
  * <p>
  * Two concrete sub-types exist, one per authoring form: {@link StepDef} declares an imperative
  * action (a Java body, supplied as an instance), and {@link OperationDef} declares a
@@ -63,7 +63,7 @@ public interface ActionDef<T, C> {
      * Declares the {@link Compensation} that rolls this action's effects back, whatever the failure.
      * <p>
      * This is the second of the three authoring channels for a compensation. An imperative action can
-     * return one per invocation from {@link Action#getCompensation(Object, Object)}; a declarative
+     * return one per invocation from {@link Step#getCompensation(Object, Object)}; a declarative
      * container has no Java object to hang that on and declares one here instead. This one takes
      * precedence: a def that declares it here suppresses {@code getCompensation}, which is then not
      * consulted at all, since this answers every failure anyway.
@@ -109,7 +109,7 @@ public interface ActionDef<T, C> {
      *
      * <p>Read only when this action is reached through one of the {@code fork} verbs. A
      * synchronous member never consults it, and neither does a member declared with a bare
-     * {@link Action} instance, which has no def to declare it on. A by-id fork may say otherwise
+     * {@link Step} instance, which has no def to declare it on. A by-id fork may say otherwise
      * at its own position - {@code fork(id, policy)} - and then the position wins: the same
      * action can be forked from a flow that may lose it and from one that may not, and only the
      * flow knows which. This declaration is what applies when the position says nothing.
@@ -144,7 +144,7 @@ public interface ActionDef<T, C> {
      * <p>Only one compensation ever runs for one action. The rollback is the first of these that
      * answers for the failure: a matching route, then the fallback declared by
      * {@link #withCompensation(Compensation)}, then whatever the action's own
-     * {@link Action#getCompensation(Object, Object)} returned. So a matching route replaces the
+     * {@link Step#getCompensation(Object, Object)} returned. So a matching route replaces the
      * fallback rather than running alongside it, and declaring routes does <em>not</em> suppress an
      * imperative action's own rollback - a route that misses has said nothing about this failure and
      * does not veto on its behalf. When nothing at all answers, this action is not rolled back and

@@ -20,12 +20,12 @@ package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.Transflux;
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.Compensation;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
+import org.transflux.core.action.Step;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateChange;
 import org.transflux.core.state.StateListener;
@@ -230,14 +230,14 @@ public final class ParityMachine {
         }
     }
 
-    public static final class Prepare implements Action<Account, Object> {
+    public static final class Prepare implements Step<Account, Object> {
         @Override
         public void execute(Account entity, Object context, Transition transition) {
             record("prepare");
         }
     }
 
-    public static final class Charge implements Action<Account, Billing> {
+    public static final class Charge implements Step<Account, Billing> {
         @Override
         public void execute(Account entity, Billing context, Transition transition) {
             context.chargeId = "charge-for-" + context.note;
@@ -245,42 +245,42 @@ public final class ParityMachine {
         }
     }
 
-    public static final class Audit implements Action<Account, Object> {
+    public static final class Audit implements Step<Account, Object> {
         @Override
         public void execute(Account entity, Object context, Transition transition) {
             record("audit:" + ((Activation) context).note);
         }
     }
 
-    public static final class RenderBody implements Action<Account, Activation> {
+    public static final class RenderBody implements Step<Account, Activation> {
         @Override
         public void execute(Account entity, Activation context, Transition transition) {
             record("render:" + context.note);
         }
     }
 
-    public static final class PremiumNotice implements Action<Account, Activation> {
+    public static final class PremiumNotice implements Step<Account, Activation> {
         @Override
         public void execute(Account entity, Activation context, Transition transition) {
             record("premium");
         }
     }
 
-    public static final class StandardNotice implements Action<Account, Activation> {
+    public static final class StandardNotice implements Step<Account, Activation> {
         @Override
         public void execute(Account entity, Activation context, Transition transition) {
             record("standard");
         }
     }
 
-    public static final class BasicNotice implements Action<Account, Activation> {
+    public static final class BasicNotice implements Step<Account, Activation> {
         @Override
         public void execute(Account entity, Activation context, Transition transition) {
             record("basic");
         }
     }
 
-    public static final class Reserve implements Action<Account, Object> {
+    public static final class Reserve implements Step<Account, Object> {
         @Override
         public void execute(Account entity, Object context, Transition transition) {
             record("reserve");
@@ -288,7 +288,7 @@ public final class ParityMachine {
     }
 
     /** Fails as the entity says: {@code arg} raises an argument error, anything else a state error. */
-    public static final class Explode implements Action<Account, Object> {
+    public static final class Explode implements Step<Account, Object> {
         @Override
         public void execute(Account entity, Object context, Transition transition) {
             if ("arg".equals(entity.getFailure())) {

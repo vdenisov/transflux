@@ -19,7 +19,7 @@
 package org.transflux.core.logging
 
 import org.slf4j.event.Level
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.impl.LogCapture
 import spock.lang.Specification
 
@@ -38,7 +38,7 @@ class LoggingTransitionListenerSpec extends Specification {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).transitionListener()
         def sm = machine({ smd ->
-            smd.step('work', { o, c, t -> } as Action)
+            smd.step('work', { o, c, t -> } as Step)
                .onAnyTransitionStart('start', listener)
                .onAnyTransitionComplete('done', listener)
         }, { t -> t.run('work') })
@@ -58,7 +58,7 @@ class LoggingTransitionListenerSpec extends Specification {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).withTimings().transitionListener()
         def sm = machine({ smd ->
-            smd.step('work', { o, c, t -> throw new IllegalStateException('SECRET-MESSAGE') } as Action)
+            smd.step('work', { o, c, t -> throw new IllegalStateException('SECRET-MESSAGE') } as Step)
                .onAnyTransitionError('failed', listener)
         }, { t -> t.run('work') })
         capture = LogCapture.start('org.transflux.trace.transition')

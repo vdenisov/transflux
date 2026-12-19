@@ -29,7 +29,7 @@ import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.DefaultBranchDef
 import org.transflux.core.action.NoMatchBehavior
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -57,7 +57,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
     }
 
     /** Records which build's instance was created and which one actually ran. */
-    static class Recorder implements Action<Entity, TestContext> {
+    static class Recorder implements Step<Entity, TestContext> {
         static final List<Recorder> RAN = []
 
         @Override
@@ -66,7 +66,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         }
     }
 
-    static class TrailStep implements Action<Entity, TestContext> {
+    static class TrailStep implements Step<Entity, TestContext> {
         final String tag
 
         TrailStep(String tag) {
@@ -79,7 +79,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         }
     }
 
-    static class TrailWithCompStep implements Action<Entity, TestContext> {
+    static class TrailWithCompStep implements Step<Entity, TestContext> {
         final String tag
 
         TrailWithCompStep(String tag) {
@@ -98,7 +98,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         }
     }
 
-    static class ThrowingStep implements Action<Entity, TestContext> {
+    static class ThrowingStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
             throw new RuntimeException('boom')
@@ -513,7 +513,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('child-step', ChildCtx, { Entity e, ChildCtx c, Transition tr ->
                 seen << c.tag
-            } as Action)
+            } as Step)
             .mapper('child-from-parent', TestContext, ChildCtx,
                     { TestContext p -> new ChildCtx(tag: p.tag + '-mapped') } as ContextMapper)
             .state('s1')
@@ -548,7 +548,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('child-step', ChildCtx, { Entity e, ChildCtx c, Transition tr ->
                 seen << c.tag
-            } as Action)
+            } as Step)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->

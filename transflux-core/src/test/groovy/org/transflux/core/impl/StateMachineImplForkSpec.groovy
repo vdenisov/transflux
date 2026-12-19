@@ -20,12 +20,11 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -72,7 +71,7 @@ class StateMachineImplForkSpec extends Specification {
             smd.step('notify', { e, c, t ->
                 branchThread.add(Thread.currentThread().name)
                 done.countDown()
-            } as Action)
+            } as Step)
         }, { op -> op.fork('notify') })
 
         when:
@@ -92,7 +91,7 @@ class StateMachineImplForkSpec extends Specification {
             smd.step('slow', { e, c, t ->
                 release.await(WAIT_SECONDS, TimeUnit.SECONDS)
                 done.countDown()
-            } as Action)
+            } as Step)
         }, { op -> op.fork('slow') })
 
         when:
@@ -115,8 +114,8 @@ class StateMachineImplForkSpec extends Specification {
             smd.step('slow', { e, c, t ->
                 release.await(WAIT_SECONDS, TimeUnit.SECONDS)
                 order.add('branch')
-            } as Action)
-             .step('after', { e, c, t -> order.add('after') } as Action)
+            } as Step)
+             .step('after', { e, c, t -> order.add('after') } as Step)
         }, { op -> op.fork('slow').run('after') })
 
         when:
@@ -133,8 +132,8 @@ class StateMachineImplForkSpec extends Specification {
         given:
         def done = new CountDownLatch(1)
         sm = build({ smd ->
-            smd.step('notify', { e, c, t -> done.countDown() } as Action)
-             .step('sync', { e, c, t -> } as Action)
+            smd.step('notify', { e, c, t -> done.countDown() } as Step)
+             .step('sync', { e, c, t -> } as Step)
         }, { op -> op.run('sync').fork('notify') })
 
         when:
@@ -157,7 +156,7 @@ class StateMachineImplForkSpec extends Specification {
                 } finally {
                     done.countDown()
                 }
-            } as Action)
+            } as Step)
         }, { op -> op.fork('boom') })
 
         when:
@@ -173,8 +172,8 @@ class StateMachineImplForkSpec extends Specification {
         given: 'submission is the commitment point, so nothing un-submits it'
         def done = new CountDownLatch(1)
         sm = build({ smd ->
-            smd.step('notify', { e, c, t -> done.countDown() } as Action)
-             .step('fails', { e, c, t -> throw new IllegalStateException('sync failed') } as Action)
+            smd.step('notify', { e, c, t -> done.countDown() } as Step)
+             .step('fails', { e, c, t -> throw new IllegalStateException('sync failed') } as Step)
         }, { op -> op.fork('notify').run('fails') })
 
         when:
@@ -190,7 +189,7 @@ class StateMachineImplForkSpec extends Specification {
         def done = new CountDownLatch(1)
         def paths = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
-            smd.step('notify', { e, c, t -> } as Action)
+            smd.step('notify', { e, c, t -> } as Step)
              .onAnyActionComplete('watch', { e, c, execution ->
                  paths.add(execution.path().toString())
                  if (execution.path().toString().contains('notify')) {
@@ -215,7 +214,7 @@ class StateMachineImplForkSpec extends Specification {
             smd.step('notify', { e, c, t ->
                 branchThread.add(Thread.currentThread().name)
                 done.countDown()
-            } as Action)
+            } as Step)
         }, { op ->
             op.choice('route', { cs ->
                 cs.branch('only', { b ->
@@ -241,7 +240,7 @@ class StateMachineImplForkSpec extends Specification {
         def done = new CountDownLatch(1)
         def paths = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
-            smd.step('notify', { e, c, t -> } as Action)
+            smd.step('notify', { e, c, t -> } as Step)
              .onAnyActionComplete('watch', { e, c, execution ->
                  paths.add(execution.path().toString())
                  if (execution.path().toString().contains('notify')) {
@@ -272,8 +271,8 @@ class StateMachineImplForkSpec extends Specification {
             smd.step('notify', { e, c, t ->
                 branchThread.add(Thread.currentThread().name)
                 done.countDown()
-            } as Action)
-        }, { t -> t.step('commit', { e, c, tr -> } as Action).fork('notify') })
+            } as Step)
+        }, { t -> t.step('commit', { e, c, tr -> } as Step).fork('notify') })
 
         when:
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
@@ -293,7 +292,7 @@ class StateMachineImplForkSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
-            .step('notify', { e, c, t -> done.countDown() } as Action)
+            .step('notify', { e, c, t -> done.countDown() } as Step)
         smd.state('s1')
             .transition('t', 's1', 's2', { t -> t.fork('notify') })
         smd.state('s2')
@@ -315,11 +314,11 @@ class StateMachineImplForkSpec extends Specification {
         def done = new CountDownLatch(1)
         def branchThread = new ConcurrentLinkedQueue<String>()
         sm = build({ smd -> }, { op ->
-            op.step('commit', { e, c, t -> } as Action)
+            op.step('commit', { e, c, t -> } as Step)
                 .forkStep('notify', { e, c, t ->
                     branchThread.add(Thread.currentThread().name)
                     done.countDown()
-                } as Action)
+                } as Step)
         })
 
         when:
@@ -339,8 +338,8 @@ class StateMachineImplForkSpec extends Specification {
         def order = new ConcurrentLinkedQueue<String>()
         sm = build({ smd -> }, { op ->
             op.forkOperation('group', { OperationDef<Entity, Object> inner ->
-                inner.step('first', { e, c, t -> order.add('first'); done.countDown() } as Action)
-                    .step('second', { e, c, t -> order.add('second'); done.countDown() } as Action)
+                inner.step('first', { e, c, t -> order.add('first'); done.countDown() } as Step)
+                    .step('second', { e, c, t -> order.add('second'); done.countDown() } as Step)
             } as Consumer)
         })
 
@@ -365,11 +364,11 @@ class StateMachineImplForkSpec extends Specification {
                         .step('escalate', { e, c, t ->
                             taken.add('critical')
                             done.countDown()
-                        } as Action)
+                        } as Step)
                 } as Consumer)
                     .branch('routine', { b ->
                         b.condition('never', { e -> false } as Predicate)
-                            .step('ignore', { e, c, t -> taken.add('routine') } as Action)
+                            .step('ignore', { e, c, t -> taken.add('routine') } as Step)
                     } as Consumer)
             } as Consumer)
         })

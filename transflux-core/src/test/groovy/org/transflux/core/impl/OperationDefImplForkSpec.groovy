@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -41,7 +41,7 @@ class OperationDefImplForkSpec extends Specification {
         Object mapTo(Object parent) { return parent }
     }
 
-    static class NoopAction implements Action<Object, Object> {
+    static class NoopStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition view) {
         }
@@ -138,8 +138,8 @@ class OperationDefImplForkSpec extends Specification {
         def def_ = openOperation()
 
         when:
-        def_.step('first', new NoopAction())
-            .forkStep('second', new NoopAction())
+        def_.step('first', new NoopStep())
+            .forkStep('second', new NoopStep())
             .run('third')
 
         then:
@@ -162,7 +162,7 @@ class OperationDefImplForkSpec extends Specification {
 
         where:
         verb            || call
-        'forkStep'      || { it.forkStep('a', new NoopAction()) }
+        'forkStep'      || { it.forkStep('a', new NoopStep()) }
         'forkOperation' || { it.forkOperation('a', { op -> op } as Consumer) }
         'forkChoice'    || { it.forkChoice('a', branches) }
     }

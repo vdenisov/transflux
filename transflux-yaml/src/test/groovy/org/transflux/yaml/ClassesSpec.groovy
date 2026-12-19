@@ -19,7 +19,7 @@
 package org.transflux.yaml
 
 import org.transflux.core.ComponentFactory
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -40,11 +40,11 @@ class ClassesSpec extends Specification {
     def 'loads and instantiates a class named at a position'() {
         given:
         def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
-        def map = map("class: ${Step.name}\n")
+        def map = map("class: ${PlainStep.name}\n")
 
         expect:
-        classes.requiredClass(map, 'class', Action) == Step
-        classes.instantiate(map, 'class', Action) instanceof Step
+        classes.requiredClass(map, 'class', Step) == PlainStep
+        classes.instantiate(map, 'class', Step) instanceof PlainStep
     }
 
     def 'a nested class may be named as Java source spells it: #name'() {
@@ -52,11 +52,11 @@ class ClassesSpec extends Specification {
         def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
 
         expect:
-        classes.requiredClass(map("class: ${name}\n"), 'class', Action) == type
+        classes.requiredClass(map("class: ${name}\n"), 'class', Step) == type
 
         where:
         name                              || type
-        "${ClassesSpec.name}.Step"        || Step
+        "${ClassesSpec.name}.PlainStep"   || PlainStep
         "${ClassesSpec.name}.Outer.Inner" || Outer.Inner
     }
 
@@ -78,7 +78,7 @@ class ClassesSpec extends Specification {
         def classes = new Classes(getClass().classLoader, factory)
 
         when:
-        classes.instantiate(map("\nclass: ${name}\n"), 'class', Action)
+        classes.instantiate(map("\nclass: ${name}\n"), 'class', Step)
 
         then:
         def e = thrown(DefinitionLoadException)
@@ -87,15 +87,15 @@ class ClassesSpec extends Specification {
         e.problem() == problem
 
         where:
-        what                      | name            | factory                                || problem
-        'an unknown class'        | 'com.nope.Step' | ComponentFactory.reflective()          || 'class com.nope.Step cannot be loaded'
-        'the wrong type'          | String.name     | ComponentFactory.reflective()          || "class java.lang.String is not a subtype of ${Action.name}"
-        'no usable constructor'   | NoDefault.name  | ComponentFactory.reflective()          || "Cannot instantiate ${NoDefault.name}: it declares no no-argument constructor"
-        'a factory failure'       | Step.name       | { throw new TransfluxValidationException('no bean') } as ComponentFactory || 'no bean'
-        'a null from the factory' | Step.name       | { null } as ComponentFactory           || "the component factory returned null for class ${Step.name}"
-        'the wrong instance'      | Step.name       | { 'text' } as ComponentFactory         || "the component factory returned a java.lang.String for class ${Step.name}"
-        'a host factory failure'  | Step.name       | { throw new IllegalStateException('no bean') } as ComponentFactory || "the component factory failed for class ${Step.name}: java.lang.IllegalStateException"
-        'a failing initialiser'   | FailingStep.name | ComponentFactory.reflective()         || "Cannot instantiate ${FailingStep.name}: its static initialisation failed with java.lang.IllegalStateException"
+        what                      | name             | factory                                                                   || problem
+        'an unknown class'        | 'com.nope.Step'  | ComponentFactory.reflective()                                             || 'class com.nope.Step cannot be loaded'
+        'the wrong type'          | String.name      | ComponentFactory.reflective()                                             || "class java.lang.String is not a subtype of ${Step.name}"
+        'no usable constructor'   | NoDefault.name   | ComponentFactory.reflective()                                             || "Cannot instantiate ${NoDefault.name}: it declares no no-argument constructor"
+        'a factory failure'       | PlainStep.name   | { throw new TransfluxValidationException('no bean') } as ComponentFactory || 'no bean'
+        'a null from the factory' | PlainStep.name   | { null } as ComponentFactory                                              || "the component factory returned null for class ${PlainStep.name}"
+        'the wrong instance'      | PlainStep.name   | { 'text' } as ComponentFactory                                            || "the component factory returned a java.lang.String for class ${PlainStep.name}"
+        'a host factory failure'  | PlainStep.name   | { throw new IllegalStateException('no bean') } as ComponentFactory        || "the component factory failed for class ${PlainStep.name}: java.lang.IllegalStateException"
+        'a failing initialiser'   | FailingStep.name | ComponentFactory.reflective()                                             || "Cannot instantiate ${FailingStep.name}: its static initialisation failed with java.lang.IllegalStateException"
     }
 
     def 'classes are loaded through the class loader given'() {
@@ -103,7 +103,7 @@ class ClassesSpec extends Specification {
         def classes = new Classes(new URLClassLoader(new URL[0], (ClassLoader) null), ComponentFactory.reflective())
 
         when:
-        classes.requiredClass(map("class: ${Step.name}\n"), 'class', null)
+        classes.requiredClass(map("class: ${PlainStep.name}\n"), 'class', null)
 
         then:
         thrown(DefinitionLoadException)
@@ -123,37 +123,37 @@ class ClassesSpec extends Specification {
     def 'an absent optional class is null, a present one is loaded'() {
         given:
         def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
-        def map = map("class: ${Step.name}\n")
+        def map = map("class: ${PlainStep.name}\n")
 
         expect:
         classes.optionalClass(map, 'context', null) == null
-        classes.optionalClass(map, 'class', Action) == Step
+        classes.optionalClass(map, 'class', Step) == PlainStep
     }
 
     def 'type arguments the position refuses are reported at the line naming the class, before instantiating'() {
         given:
         def created = 0
-        def classes = new Classes(getClass().classLoader, { created++; new Step() } as ComponentFactory)
+        def classes = new Classes(getClass().classLoader, { created++; new PlainStep() } as ComponentFactory)
 
         when:
-        classes.instantiate(map("\nclass: ${Step.name}\n"), 'class', Action,
-            TypeArguments.Expected.superOf(Object), TypeArguments.Expected.exactly(String))
+        classes.instantiate(map("\nclass: ${PlainStep.name}\n"), 'class', Step,
+                            TypeArguments.Expected.superOf(Object), TypeArguments.Expected.exactly(String))
 
         then:
         def e = thrown(DefinitionLoadException)
         e.line() == 2
-        e.problem() == "class ${Step.name} declares Action's C as java.lang.Object, where this position needs java.lang.String"
+        e.problem() == "class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String"
         created == 0
     }
 
     def 'a factory may return a proxy usable at the position rather than an instance of the class'() {
         given:
-        def proxy = Proxy.newProxyInstance(getClass().classLoader, [Action] as Class[],
-            { p, method, args -> null } as InvocationHandler)
+        def proxy = Proxy.newProxyInstance(getClass().classLoader, [Step] as Class[],
+                                           { p, method, args -> null } as InvocationHandler)
         def classes = new Classes(getClass().classLoader, { proxy } as ComponentFactory)
 
         expect:
-        classes.instantiate(map("class: ${Step.name}\n"), 'class', Action).is(proxy)
+        classes.instantiate(map("class: ${PlainStep.name}\n"), 'class', Step).is(proxy)
     }
 
     def 'a class referring to an absent class through #where is reported at the line naming it'() {
@@ -206,19 +206,19 @@ class ClassesSpec extends Specification {
         return NodeMap.of(document, document.root(), null, 'the document')
     }
 
-    static class Step implements Action<Object, Object> {
+    static class PlainStep implements Step<Object, Object> {
         void execute(Object entity, Object context, Transition transition) {
         }
     }
 
     static class Outer {
-        static class Inner implements Action<Object, Object> {
+        static class Inner implements Step<Object, Object> {
             void execute(Object entity, Object context, Transition transition) {
             }
         }
     }
 
-    static class NoDefault implements Action<Object, Object> {
+    static class NoDefault implements Step<Object, Object> {
         NoDefault(String ignored) {
         }
 
@@ -226,7 +226,7 @@ class ClassesSpec extends Specification {
         }
     }
 
-    static class FailingStep implements Action<Object, Object> {
+    static class FailingStep implements Step<Object, Object> {
         static {
             if (true) {
                 throw new IllegalStateException('initialised')

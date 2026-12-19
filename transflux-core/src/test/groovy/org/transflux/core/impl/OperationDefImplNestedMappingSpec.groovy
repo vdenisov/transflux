@@ -21,14 +21,13 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ContextMapper
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
 import java.util.function.Consumer
-import java.util.function.Function
 
 class OperationDefImplNestedMappingSpec extends Specification {
 
@@ -51,7 +50,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
     }
 
     /** Reads `subscriptionId` from the child context and writes `activationResult` back. */
-    static class ChildOp implements Action<Entity, ChildCtx> {
+    static class ChildStep implements Step<Entity, ChildCtx> {
         @Override
         void execute(Entity entity, ChildCtx context, Transition transition) {
             context.activationResult = 'activated-' + context.subscriptionId
@@ -75,7 +74,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
     def 'registered ContextMapper instance bridges parent and child context via by-id mapper ref'() {
         given:
         def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildOp())
+            { smd -> smd.step('charge', ChildCtx, new ChildStep())
                 .mapper('parent-to-child', ParentCtx, ChildCtx, new ParentChildMapper()) },
             { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
                 c.run('charge', 'parent-to-child')
@@ -94,7 +93,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
     def 'a registered ContextMapper bridges parent and child context via by-id mapper ref'() {
         given:
         def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildOp())
+            { smd -> smd.step('charge', ChildCtx, new ChildStep())
                 .mapper('parent-to-child', ParentCtx, ChildCtx, new ParentChildMapper()) },
             { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
                 c.run('charge', 'parent-to-child')
@@ -113,7 +112,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
     def 'inline ContextMapper instance at the call site bridges parent and child context'() {
         given:
         def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildOp()) },
+            { smd -> smd.step('charge', ChildCtx, new ChildStep()) },
             { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
                 c.run('charge', new ParentChildMapper())
             }) })
@@ -136,7 +135,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
             return n
         }
         def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildOp()) },
+            { smd -> smd.step('charge', ChildCtx, new ChildStep()) },
             { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
                 c.run('charge', mapTo)
             }) })
@@ -154,7 +153,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
     def 'a registered mapper supplied as a lambda gets the default no-op mapFrom'() {
         given:
         def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildOp())
+            { smd -> smd.step('charge', ChildCtx, new ChildStep())
                 .mapper('parent-to-child', ParentCtx, ChildCtx, { ParentCtx p ->
                     def n = new ChildCtx()
                     n.subscriptionId = p.subscriptionId

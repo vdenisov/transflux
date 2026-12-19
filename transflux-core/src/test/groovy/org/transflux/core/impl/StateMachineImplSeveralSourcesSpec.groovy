@@ -22,7 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -54,7 +54,7 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .transition('cancel', ['active', 'suspended'], 'cancelled', { t -> t
                 .preCondition('probe', { e, c, tr -> seen << "pre:${tr.sourceStateId}"; true } as Condition)
                 .onComplete('done', { e, c, x -> seen << "complete:${x.transition().sourceStateId}" } as TransitionListener)
-                .step('work', { e, c, tr -> e.trail << tr.sourceStateId } as Action) }) })
+                .step('work', { e, c, tr -> e.trail << tr.sourceStateId } as Step) }) })
         def fromActive = new Entity('active')
         def fromSuspended = new Entity('suspended')
 

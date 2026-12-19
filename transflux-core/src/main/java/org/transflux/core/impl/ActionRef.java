@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
+import org.transflux.core.action.Step;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.Optional;
@@ -184,8 +184,8 @@ sealed interface ActionRef<T, C>
         return new ById<>(id, mapperRef);
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, Action<? super T, C> action, ActionKind kind) {
-        return new InlineInstance<>(id, action, kind);
+    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, C> step, ActionKind kind) {
+        return new InlineInstance<>(id, step, kind);
     }
 
     static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def) {
@@ -222,18 +222,18 @@ sealed interface ActionRef<T, C>
     }
 
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineInstance<T, C>(String id, Action<? super T, C> action, ActionKind kind)
+    record InlineInstance<T, C>(String id, Step<? super T, C> step, ActionKind kind)
         implements ActionRef<T, C> {
 
         public InlineInstance {
             requireNotBlank(id, "Action reference ID");
-            requireNotNull(action, "Inline action instance");
+            requireNotNull(step, "Step");
             requireNotNull(kind, "Inline action kind");
         }
 
         @Override
         public void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-            sink.registerInlineAction(id, action, kind);
+            sink.registerInlineAction(id, step, kind);
         }
     }
 

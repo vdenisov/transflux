@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.action.ActionKind
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -74,11 +74,11 @@ class ComponentSpec extends Specification {
     }
 
     private static BoundAction<Object, Object> step(String id) {
-        return BoundAction.of(id, { e, ctx, tr -> } as Action, ActionKind.STEP)
+        return BoundAction.of(id, { e, ctx, tr -> } as Step, ActionKind.STEP)
     }
 
     private static BoundAction<Object, Object> operation(String id) {
-        return BoundAction.of(id, { e, ctx, tr -> } as Action, ActionKind.OPERATION)
+        return BoundAction.of(id, { e, ctx, tr -> } as Step, ActionKind.OPERATION)
     }
 
     private static BoundCondition<Object, Object> condition(String id) {

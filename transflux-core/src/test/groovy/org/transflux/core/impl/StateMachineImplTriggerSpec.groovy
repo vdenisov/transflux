@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -41,7 +41,7 @@ class StateMachineImplTriggerSpec extends Specification {
         }
     }
 
-    static class FlaggingOperation implements Action<Entity, TestContext> {
+    static class FlaggingOperation implements Step<Entity, TestContext> {
         boolean executed = false
 
         @Override

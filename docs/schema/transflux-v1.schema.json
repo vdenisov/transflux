@@ -166,11 +166,11 @@
     },
 
     "stepRegistration": {
-      "description": "A step: an imperative action, a class implementing Action.",
+      "description": "A step: an imperative action, a class implementing Step.",
       "type": "object",
       "properties": {
         "id": {"description": "The step's id.", "$ref": "#/$defs/text"},
-        "class": {"description": "The Action class.", "$ref": "#/$defs/className"},
+        "class": {"description": "The Step class.", "$ref": "#/$defs/className"},
         "context": {"description": "The context class this runs against.", "$ref": "#/$defs/optionalClassName"}
       },
       "required": ["id", "class"],
@@ -240,7 +240,7 @@
       "type": "object",
       "properties": {
         "step": {"description": "The id this step claims.", "$ref": "#/$defs/text"},
-        "class": {"description": "The Action class.", "$ref": "#/$defs/className"},
+        "class": {"description": "The Step class.", "$ref": "#/$defs/className"},
         "run": {"type": "null"},
         "operation": {"type": "null"},
         "choice": {"type": "null"}

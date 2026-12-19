@@ -18,8 +18,6 @@
 
 package org.transflux.core.action;
 
-import org.transflux.core.transition.Transition;
-
 import java.util.function.Consumer;
 
 /**
@@ -27,9 +25,8 @@ import java.util.function.Consumer;
  * rather than as a Java body.
  * <p>
  * {@code OperationDef} is the counterpart to {@link StepDef}. Declaration order is execution
- * order: at build time the framework resolves each member and emits an {@link Action} that
- * invokes them in turn, passing the entity, context and per-execution {@link Transition} view
- * through. There is no body for a host to implement.
+ * order: at build time the framework resolves each member and synthesizes the executable that
+ * invokes them in turn. There is no body for a host to implement.
  *
  * <p>The member grammar itself - how a position names or declares an action - is declared once on
  * {@link ActionSequence}, which a choice's branches share. What this def adds is everything

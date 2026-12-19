@@ -18,7 +18,7 @@
 
 package org.transflux.yaml
 
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.yaml.source.ClasspathDefinitionSource
 import org.transflux.yaml.source.DefinitionResource
@@ -307,7 +307,7 @@ class YamlDefinitionLoaderSpec extends Specification {
         def trail = []
         def sm = YamlDefinitionLoader.builder(source(text)).build()
             .load('root.yml', Order)
-            .include({ d -> d.step('lib-step', { e, c, t -> trail << 'lib' } as Action) } as Consumer)
+            .include({ d -> d.step('lib-step', { e, c, t -> trail << 'lib' } as Step) } as Consumer)
             .build()
 
         when:

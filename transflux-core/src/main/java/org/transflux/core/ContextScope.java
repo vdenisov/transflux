@@ -22,7 +22,7 @@ import org.transflux.core.condition.Condition;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
-import org.transflux.core.action.Action;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
@@ -63,7 +63,7 @@ public interface ContextScope<T, C> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank, {@code step}
      *         is {@code null}, or another component is already registered under {@code id}
      */
-    ContextScope<T, C> step(String id, Action<? super T, C> step);
+    ContextScope<T, C> step(String id, Step<? super T, C> step);
 
     /**
      * Registers a step under {@code id} via a lambda configurer, tagged with this scope's context

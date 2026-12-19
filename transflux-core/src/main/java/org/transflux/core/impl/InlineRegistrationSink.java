@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
+import org.transflux.core.action.Step;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
 import java.util.Map;
@@ -53,12 +53,12 @@ final class InlineRegistrationSink<T, C> {
         this.conditionRegistry = conditionRegistry;
     }
 
-    void registerInlineAction(String id, Action<? super T, C> action, ActionKind kind) {
-        claimCanonical(canonical, id, action, label(kind));
+    void registerInlineAction(String id, Step<? super T, C> step, ActionKind kind) {
+        claimCanonical(canonical, id, step, label(kind));
         if (scope.get(id).isPresent()) {
             return;
         }
-        BoundAction<T, C> bound = BoundAction.of(id, action, kind);
+        BoundAction<T, C> bound = BoundAction.of(id, step, kind);
         scope.register(new Component.Action<>(id, contextType, bound));
     }
 

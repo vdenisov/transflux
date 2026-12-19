@@ -20,11 +20,11 @@ package org.transflux.yaml
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionExecution
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateChange
@@ -170,35 +170,35 @@ class LoaderFixtures {
         String chargeId = 'ch-1'
     }
 
-    static class RecordingStep implements Action<Order, Object> {
+    static class RecordingStep implements Step<Order, Object> {
         @Override
         void execute(Order entity, Object context, Transition transition) {
             TRAIL << 'step'
         }
     }
 
-    static class CtxStep implements Action<Order, Ctx> {
+    static class CtxStep implements Step<Order, Ctx> {
         @Override
         void execute(Order entity, Ctx context, Transition transition) {
             TRAIL << "ctx-step:${context.note}".toString()
         }
     }
 
-    static class ChildStep implements Action<Order, ChildCtx> {
+    static class ChildStep implements Step<Order, ChildCtx> {
         @Override
         void execute(Order entity, ChildCtx context, Transition transition) {
             TRAIL << "child-step:${context.note}".toString()
         }
     }
 
-    static class FailingStep implements Action<Object, Object> {
+    static class FailingStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
             throw new IllegalStateException('boom')
         }
     }
 
-    static class GenericStep<X> implements Action<X, Object> {
+    static class GenericStep<X> implements Step<X, Object> {
         @Override
         void execute(X entity, Object context, Transition transition) {
             TRAIL << 'generic-step'

@@ -22,7 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
@@ -102,7 +102,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         def seen = []
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .step('op', { e, c, tr -> seen.add(c) } as Action)
+                .step('op', { e, c, tr -> seen.add(c) } as Step)
                 .dataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })
         def ctx = new TestContext('ctx')
@@ -119,7 +119,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
         def fired = []
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .step('op', { e, c, tr -> fired.add(e) } as Action)
+                .step('op', { e, c, tr -> fired.add(e) } as Step)
                 .dataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })
         def entity = new Entity('s1')

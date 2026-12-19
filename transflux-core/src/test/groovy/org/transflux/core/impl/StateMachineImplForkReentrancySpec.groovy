@@ -20,8 +20,8 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -81,7 +81,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
                 } finally {
                     done.countDown()
                 }
-            } as Action)
+            } as Step)
         }, { op -> op.fork('reentrant') })
         handle.set(sm)
 
@@ -117,7 +117,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
                 } finally {
                     done.countDown()
                 }
-            } as Action)
+            } as Step)
         }, { op -> op.fork('reentrant') })
         handle.set(sm)
 
@@ -142,9 +142,9 @@ class StateMachineImplForkReentrancySpec extends Specification {
                 } finally {
                     done.countDown()
                 }
-            } as Action)
+            } as Step)
         }, { op -> op.fork('drives-other') })
-        other = build({ smd -> smd.step('noop', { e, c, t -> } as Action) }, { op -> op.run('noop') })
+        other = build({ smd -> smd.step('noop', { e, c, t -> } as Step) }, { op -> op.run('noop') })
         handle.set(other)
 
         when:
@@ -159,7 +159,7 @@ class StateMachineImplForkReentrancySpec extends Specification {
         given:
         def branchDone = new CountDownLatch(1)
         sm = build({ smd ->
-            smd.step('quiet', { e, c, t -> branchDone.countDown() } as Action)
+            smd.step('quiet', { e, c, t -> branchDone.countDown() } as Step)
         }, { op -> op.fork('quiet') })
 
         when: 'the same pool thread is reused for an ordinary host call afterwards'

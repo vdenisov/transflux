@@ -54,7 +54,7 @@ A `StateMachine<T>` handle (see §2.7) is safe for concurrent use across threads
 
 Concurrent transitions on the **same entity** are the host's responsibility to serialize; the framework does not lock or queue per-entity work. Hosts that need single-writer semantics must enforce them externally (database row locks, application-level mutexes, single-threaded executors, etc.).
 
-**Components are shared, so host-implemented contracts must tolerate concurrent invocation.** An `Action`, `Condition`, `ContextMapper`, `Compensation` or listener reaches the runtime as an instance — supplied directly in the Java DSL, or produced by the factory from a YAML `class:` reference — and one object normally serves every call site that reaches it; a host-supplied instance may be shared more widely than the framework can see. The framework makes no promise that a given invocation gets an object to itself.
+**Components are shared, so host-implemented contracts must tolerate concurrent invocation.** A `Step`, `Condition`, `ContextMapper`, `Compensation` or listener reaches the runtime as an instance — supplied directly in the Java DSL, or produced by the factory from a YAML `class:` reference — and one object normally serves every call site that reaches it; a host-supplied instance may be shared more widely than the framework can see. The framework makes no promise that a given invocation gets an object to itself.
 
 Invocations can overlap in time for two independent reasons: a host driving two transitions concurrently (which this section already permits), and a forked member (§4.5.3), which runs on another thread while the transition that spawned it carries on. Implementations must therefore be stateless, or thread-safe about whatever state they keep.
 
@@ -88,11 +88,11 @@ Business outcomes (failed conditions, failed actions, post-condition violations)
 
 #### 2.1.5 Action Result Mapping
 
-`Action<T, C>.execute(entity, context, transition)` returns `void`. Any data an action produces flows back to the caller through the user-provided context (which the host populated before invocation and reads after the transition completes). `TransitionResult<T>` carries only execution metadata, not domain output. `Action<T, C>` is a pure functional contract — identity lives on its corresponding def (see §2.2.5).
+`Step<T, C>.execute(entity, context, transition)` returns `void`. Any data an action produces flows back to the caller through the user-provided context (which the host populated before invocation and reads after the transition completes). `TransitionResult<T>` carries only execution metadata, not domain output. `Step<T, C>` is a pure functional contract — identity lives on its corresponding def (see §2.2.5).
 
 #### 2.1.6 Action Entity-Awareness
 
-Actions are entity-aware. Every action receives `(entity, context, transition)`. An action may mutate the entity, derive data from it, read from the context, and write results back to the context. Actions are reusable: the same class or instance can be registered under multiple ids and referenced from multiple call sites, and they are not entity-agnostic context manipulators. `Action<T, C>` carries no identity of its own — ids are declared at the registration or declaration site, not on the class.
+Actions are entity-aware. Every action receives `(entity, context, transition)`. An action may mutate the entity, derive data from it, read from the context, and write results back to the context. Actions are reusable: the same class or instance can be registered under multiple ids and referenced from multiple call sites, and they are not entity-agnostic context manipulators. `Step<T, C>` carries no identity of its own — ids are declared at the registration or declaration site, not on the class.
 
 This shapes the compensation contract too (see §2.2.11): a unified `Compensation<T, C>` interface receives `(entity, context)`, and any action may declare one.
 
@@ -100,7 +100,7 @@ This shapes the compensation contract too (see §2.2.11): a unified `Compensatio
 
 #### 2.2.1 Component Identification
 
-All components in Transflux (states, transitions, actions, conditions, triggers, and others) carry a stable identifier so they can be referenced, looked up, and reported in diagnostics. The identifier lives on the **definition** — the configuration object that declares how the component behaves (e.g., `StateDef`, `TransitionDef`, `StepDef`, `OperationDef`, the `step(id, ...)` and `condition(id, ...)` registrations on `StateMachineDef`, plus a condition declared in place). The runtime executables themselves (`Action<T, C>`, `Condition<T, C>`) are pure functional contracts and do **not** carry identity — the same class can be registered any number of times under different ids. At runtime the framework carries internal **bound records** (`BoundAction`, `BoundCondition`) that pair the pure executable with the framework-owned id; diagnostics and `executedPath` / `compensatedPath` pull from the bound side.
+All components in Transflux (states, transitions, actions, conditions, triggers, and others) carry a stable identifier so they can be referenced, looked up, and reported in diagnostics. The identifier lives on the **definition** — the configuration object that declares how the component behaves (e.g., `StateDef`, `TransitionDef`, `StepDef`, `OperationDef`, the `step(id, ...)` and `condition(id, ...)` registrations on `StateMachineDef`, plus a condition declared in place). The runtime executables themselves (`Step<T, C>`, `Condition<T, C>`) are pure functional contracts and do **not** carry identity — the same class can be registered any number of times under different ids. At runtime the framework carries internal **bound records** (`BoundAction`, `BoundCondition`) that pair the pure executable with the framework-owned id; diagnostics and `executedPath` / `compensatedPath` pull from the bound side.
 
 **Component ID:**
 - **Required property** on every component definition.
@@ -171,11 +171,11 @@ A transition declares no compensation of its own; rollback belongs to the action
 
 #### 2.2.5 Action
 
-The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the read-only `Transition` of §2.2.4.
+The unit of work executed during state transitions: a step, an operation or a choice. The one form a host implements is a step's body, `Step<T, C>`, a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the read-only `Transition` of §2.2.4.
 
 **Three authoring forms, mutually exclusive:**
-- **`StepDef`** — *imperative*: a Java body, supplied as an `Action<T, C>` instance. It is a leaf: it binds no children and runs no other action. Parallelism it needs it does itself, in Java, returning once the work is done.
-- **`OperationDef`** — *declarative*: an ordered list of members, where declaration order **is** execution order. There is no Java body; at build time the framework synthesizes the `Action<T, C>` that walks the members.
+- **`StepDef`** — *imperative*: a Java body, supplied as a `Step<T, C>` instance. It is a leaf: it binds no children and runs no other action. Parallelism it needs it does itself, in Java, returning once the work is done.
+- **`OperationDef`** — *declarative*: an ordered list of members, where declaration order **is** execution order. There is no Java body; at build time the framework synthesizes the executable that walks the members.
 - **`ChoiceDef`** — *declarative*: branches whose conditions are evaluated in declaration order, the first that holds running its members. Like an operation, it has no Java body.
 
 **Vocabulary:** a *step* is an imperative action, an *operation* is a declarative one, and a *choice* is a declarative one that runs the first of its branches whose condition holds. The distinction is what the author wrote, not what the runtime does — every form executes through one path (§2.4) and is dispatched identically. The authored form travels with the action as an `ActionKind` and surfaces in diagnostics so a message can name the thing the way its author wrote it.
@@ -188,7 +188,7 @@ The unit of work executed during state transitions. `Action<T, C>` is a **pure f
 - Error handling and compensation strategies.
 - Granular control through nesting: an operation or a choice contains other actions, recursively.
 
-`Action.execute` returns `void`; results flow through the context (see §2.1.5).
+`Step.execute` returns `void`; results flow through the context (see §2.1.5).
 
 ##### 2.2.5.1 The Member Grammar
 
@@ -1041,7 +1041,7 @@ triggers:
 
 ### 3.4 Action Definitions
 
-There is one runtime concept — an action — declared in one of three forms (§2.2.5). A **step** is imperative: a Java class implementing `Action`, with no bound children. An **operation** is declarative: an ordered `actions:` list, where declaration order *is* execution order and the framework synthesizes the executable that walks it. A **choice** is the declarative variant whose ordering rule is "first matching branch" rather than "all, in order".
+There is one runtime concept — an action — declared in one of three forms (§2.2.5). A **step** is imperative: a Java class implementing `Step`, with no bound children. An **operation** is declarative: an ordered `actions:` list, where declaration order *is* execution order and the framework synthesizes the executable that walks it. A **choice** is the declarative variant whose ordering rule is "first matching branch" rather than "all, in order".
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
@@ -1610,7 +1610,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
 
 Every kind has a typed form taking the context class the component was written against, and the same registrations are available grouped under `forContext(Class<C>, scope -> ...)` (§4.2). A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
 
-**Every position that accepts a host executable is contravariant in the entity type.** An `Action`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. The context type stays invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
+**Every position that accepts a host executable is contravariant in the entity type.** A `Step`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. The context type stays invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
 
 #### 4.1.2 References
 
@@ -1768,7 +1768,7 @@ either order, by the time the state machine is built.
 .transition("trial-to-active", "trial", "active", SubscriptionContext.class, t -> t
 
     // Operation
-    .step("activate", new ActivateSubscriptionAction())
+    .step("activate", new ActivateSubscriptionStep())
 
     // Pre/post conditions
     .preCondition("payment-method-valid", new PaymentMethodValidCondition())
@@ -1800,8 +1800,8 @@ condition's identity in diagnostics and for later reference.
 #### 4.4.1 Imperative Actions (Steps)
 
 ```java
-public class ActivateSubscriptionAction
-        implements Action<Subscription, SubscriptionContext> {
+public class ActivateSubscriptionStep
+        implements Step<Subscription, SubscriptionContext> {
 
     @Inject private BillingService billingService;
     @Inject private SubscriptionFeaturesService featuresService;
@@ -1830,7 +1830,7 @@ public class ActivateSubscriptionAction
 .transition("trial-active", "trial", "active", SubscriptionContext.class, t -> t
     .run("prepare-billing-actor")
     .run("validate-payment-method")
-    .step("activate-subscription", new ActivateSubscriptionAction()))
+    .step("activate-subscription", new ActivateSubscriptionStep()))
 ```
 
 > A step is a leaf: it does its work and returns, and running other actions is the definition's job, not the body's (§2.2.6). Any action may be declared directly on a transition, in either form, so there is no wrapper to author when the unit of work is a single Java body — nor when it is several, since a transition's body is an ordered list. Asynchronous dispatch is a property of a *member position*, so `fork(...)` is available wherever a member is declared (§4.4.2), a transition's body included: the members after a forked one do not wait for it, and the transition commits without it.
@@ -1845,21 +1845,21 @@ t.operation("complex-subscription-activation", c -> c
     .run("prepare-billing-actor")
 
     // ...or declare one inline, here
-    .step("validate-payment-method", new ValidatePaymentMethodAction())
+    .step("validate-payment-method", new ValidatePaymentMethodStep())
 
     // ...or declare a whole nested sequence in place, when a group belongs to one call
     // site. It is an operation like any other: it can carry its own compensation, and it
     // unwinds as a unit. Its inline ids are visible only inside its own subtree.
     .operation("provisioning", inner -> inner
         .run("allocate-quota")
-        .step("open-tenant", new OpenTenantAction()))
+        .step("open-tenant", new OpenTenantStep()))
 
     // Multi-branch choice. Every branch condition carries an id of its own, which is
     // what names it in diagnostics; only the expression form may have one derived for it.
     .choice("subscription-tier-routing", cs -> cs
         .branch("premium-tier", b -> b
             .condition("is-premium", new PremiumTierPredicate())
-            .step("premium-tier-processing", new PremiumTierAction())
+            .step("premium-tier-processing", new PremiumTierStep())
             .run("vip-notification")
 
             // A branch is a sequence, so it holds everything a container's member list
@@ -1872,18 +1872,18 @@ t.operation("complex-subscription-activation", c -> c
 
         .branch("standard-tier", b -> b
             .condition("is-standard", s -> "STANDARD".equals(s.getTier()) && s.getPriority() >= 5)
-            .step("standard-tier-processing", new StandardTierAction()))
+            .step("standard-tier-processing", new StandardTierStep()))
 
         .branch("enterprise-customer", b -> b
             .condition("is-enterprise", new EnterpriseCustomerPredicate())
-            .step("enterprise-processing", new EnterpriseProcessingAction())
+            .step("enterprise-processing", new EnterpriseProcessingStep())
             .run("account-manager-notification"))
 
         .defaultBranch(d -> d
-            .step("basic-processing", new BasicProcessingAction())
+            .step("basic-processing", new BasicProcessingStep())
             .run("standard-notification")))
 
-    .step("finalize", new FinalizeSubscriptionActivationAction())
+    .step("finalize", new FinalizeSubscriptionActivationStep())
 
     // Error handling: a route for the one failure worth treating specially, and an
     // unconditional fallback for everything else. The fallback is a property of the
@@ -1924,7 +1924,7 @@ The host is responsible for populating context before execution and reading resu
 ```java
 // The transition declares its context type and operation inside its configurer
 .transition("trial-active", "trial", "active", SubscriptionContext.class, t -> t
-    .step("activate-subscription", new ActivateSubscriptionAction()))
+    .step("activate-subscription", new ActivateSubscriptionStep()))
 
 // Application usage
 public void activateSubscription(Subscription entity) {
@@ -1951,7 +1951,7 @@ public void activateSubscription(Subscription entity) {
 
 A container's member is an action, in either authoring form; nesting is recursive and every position obeys the same call-site grammar.
 
-Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Action<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappers — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic and lets a single mapper bridge a parent / child pair across many call sites.
+Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Step<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappers — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic and lets a single mapper bridge a parent / child pair across many call sites.
 
 ##### 4.5.2.1 Definition Surface
 
@@ -1968,7 +1968,7 @@ Every by-id reference takes the same `(actionId, [mapperSpec])` grammar, at ever
 
 The two inline rows are one overload, not two. A read-only projection is a `ContextMapper` that leaves `mapFrom` alone, so a lambda supplies it directly; there is deliberately no separate `Function<C, ?>` overload, because the two carry the same descriptor and a lambda written at the call site would match both. The same reasoning already removed the `Function` form from mapper *registration*.
 
-An inline *declaration* that names no context of its own (`.step("id", Action<T, C>)`, `.choice("id", configurer)`) defines a member typed against the container's `C` and runs pass-through, needing no boundary mapping. One that declares a context of its own takes the same mapper grammar the by-id forms do.
+An inline *declaration* that names no context of its own (`.step("id", Step<T, C>)`, `.choice("id", configurer)`) defines a member typed against the container's `C` and runs pass-through, needing no boundary mapping. One that declares a context of its own takes the same mapper grammar the by-id forms do.
 
 The `ContextMapper<P, N>` interface:
 
@@ -2004,7 +2004,7 @@ The idiomatic mapper id follows the pattern `<child>-from-<parent>` (e.g. `payme
 A reusable `charge-card` action knows only `PaymentCtx`. Three different parent flows each have their own context shape and call into the same child via three different mappers, registered once on the state machine:
 
 ```java
-sm.step("charge-card", PaymentCtx.class, new ChargeCardAction());
+sm.step("charge-card", PaymentCtx.class, new ChargeCardStep());
 
 sm.mapper("payment-from-order",   OrderCtx.class,  PaymentCtx.class,
     o -> new PaymentCtx(o.total(), o.currency()));
@@ -2022,7 +2022,7 @@ subscrOperation.run("charge-card", "payment-from-subscr");
 One verb covers every reference, so the `(actionId, [mapperSpec])` grammar is the same whichever form the callee was authored in — the call sites above would be unchanged if `charge-card` were a declarative container instead of a step:
 
 ```java
-sm.step("validate-address", AddressCtx.class, new ValidateAddressAction());
+sm.step("validate-address", AddressCtx.class, new ValidateAddressStep());
 sm.mapper("address-from-order",  OrderCtx.class,  AddressCtx.class, OrderCtx::shippingAddress);
 
 orderOperation.run("validate-address", "address-from-order");
@@ -2040,7 +2040,7 @@ For every by-id reference declared inside a container - including inside a choic
 
 Component identifiers are unique **across the entire state machine** — uniqueness is a global property regardless of nesting depth. Two sibling containers cannot independently host an inline component with the same id under two different payloads; one must be renamed. The same instance or the same class registered under the same id in multiple places is treated idempotently and does not trigger a collision, provided each registration declares the same context type, none counting as `Object`: a second registration may not re-type the first.
 
-**Visibility, however, is lexical.** A component inline-declared inside a container (`op.step("foo", new FooAction())` and friends) is reachable only from inside that container's lexical subtree — its own member references and its choice branches. Sibling containers cannot resolve another's inline ids by reference: doing so raises a build-time error ("unknown action id in scope"). SM-level (root) registrations are reachable from every container via the parent-chain walk.
+**Visibility, however, is lexical.** A component inline-declared inside a container (`op.step("foo", new FooStep())` and friends) is reachable only from inside that container's lexical subtree — its own member references and its choice branches. Sibling containers cannot resolve another's inline ids by reference: doing so raises a build-time error ("unknown action id in scope"). SM-level (root) registrations are reachable from every container via the parent-chain walk.
 
 **A choice is a scope of its own**, nested inside whatever encloses it. A component declared inside one of its branches belongs to the choice rather than to the enclosing container, so *every* branch can reach it — a step several branches share is declared once, in whichever branch reads best — while nothing outside the choice can, including the enclosing container and its other members. Resolution from inside a branch still walks outwards, so a branch reaches the enclosing container's inline ids and the root's as before. The choice's *own* id is registered in the enclosing scope, not its own, so it can be named from either side: by a sibling of the choice, and by its own branches.
 
@@ -2152,15 +2152,15 @@ Two failures at the boundary are told apart deliberately. Host code that cannot 
 
 The policy is a property of the submission, and three parties can speak for one: the position that forks it (`fork(id, policy)`, for a by-id reference at a member position), the action's own def, and the state machine's default, most specific first. Some work knows how it must be treated and declares it on itself; some does not — a notification step is droppable in one flow and not in another — and only the flow that forks it can say. An inline forked declaration is its own position and declares on its own def. So `fork("audit")`, `fork("metrics", DROP)` and `fork("cache", FAIL)` in one sequence answer three different ways. Two of the four need a word about what they do not change. `BLOCK` waits inside the executor's own rejection handler, and so is available only on a pool the framework built — against a host-supplied executor it fails the build rather than degrading. It cannot wait where no wait would help: on a thread already running a branch of this state machine, which would be a worker waiting for a slot only it could free, and against a closed executor — the first runs inline, the second fails. The branch case is decided first, so a branch still finishing after `close()` runs its work inline rather than failing. `CALLER_RUNS` changes the thread and nothing else: the member is still its own branch, with its own rollback stack, its failure still logged rather than returned, still on neither reported path, and the thread running it is still barred from driving the state machine. It is the only policy that still runs the work after `close()` from any thread; `BLOCK` does so only from a branch thread, as above.
 
-### 4.6 Writing an Action
+### 4.6 Writing a Step
 
 #### 4.6.1 The Contract
 
-Actions are entity-aware and receive `(entity, context, transition)`. The optional `getCompensation` is captured before `execute` runs and receives the same references it will see:
+Steps are entity-aware and receive `(entity, context, transition)`. The optional `getCompensation` is captured before `execute` runs and receives the same references it will see:
 
 ```java
-public class PrepareEventActorAction
-        implements Action<Subscription, ActivationContext> {
+public class PrepareEventActorStep
+        implements Step<Subscription, ActivationContext> {
     
     @Inject private EventActorService eventActorService;
     
@@ -2180,8 +2180,8 @@ public class PrepareEventActorAction
     }
 }
 
-public class ValidatePrerequisitesAction
-        implements Action<Subscription, ActivationContext> {
+public class ValidatePrerequisitesStep
+        implements Step<Subscription, ActivationContext> {
     
     @Override
     public void execute(Subscription subscription, ActivationContext context,
@@ -2193,18 +2193,18 @@ public class ValidatePrerequisitesAction
 }
 ```
 
-#### 4.6.2 Configuring an Action
+#### 4.6.2 Configuring a Step
 
 ```java
 operation("complex-operation", c -> c
     // A compensation declared on the def; a lambda is a compensation too
     .step("validate-prerequisites", s -> s
-        .using(new ValidatePrerequisitesAction())
+        .using(new ValidatePrerequisitesStep())
         .withCompensation(new ValidationCompensation()))
 
     // The same, plus rollbacks for the failures worth telling apart
     .step("charge-card", s -> s
-        .using(new ChargeCardAction())
+        .using(new ChargeCardStep())
         .withCompensation(new RefundCompensation())
         .forException(GatewayTimeoutException.class, new ReconcileLaterCompensation())
         .forException(CardDeclinedException.class, new BlacklistCardCompensation())));
@@ -2383,7 +2383,7 @@ stateMachineDef
 // of a container. The listener then fires at every invocation of that action, from every call site.
 stateMachineDef
     .step("charge-card", BillingContext.class, s -> s
-        .using(new ChargeCardAction())
+        .using(new ChargeCardStep())
         .onError("charge-audit", new ChargeAuditListener()));
 
 // Global action listeners — they fire for every action at every nesting depth, after that
@@ -2402,7 +2402,7 @@ also run async. Listener ids are unique across the state machine, and all three
 categories share one namespace.
 
 Note the asymmetry the action category forces on the shorthand registrations: an action declared
-through `step(id, Action)` has no def behind it to hold an attachment, so a
+through `step(id, Step)` has no def behind it to hold an attachment, so a
 listener needs the configurer form. That holds at every position — the state-machine registry, a
 transition, a container member, and a choice's branch member — and is the same
 shorthand-versus-configurer split the rest of the DSL already makes.
@@ -2608,7 +2608,7 @@ The 1.0 release is the **smallest useful core** of Transflux: a programmatic and
 
 In-scope capabilities:
 
-- **Core abstractions** — `StateMachine`, `State`, `Transition`, `Action` (imperative "step" and declarative "operation" forms), `Context`, `Condition` (Pre/Post), `Trigger` (Manual, Event, host-driven Data), `Listener` (state entry/exit, transition start/complete/error, action start/complete/error), `Compensation`.
+- **Core abstractions** — `StateMachine`, `State`, `Transition`, `Step` (an action's Java body; operations and choices are declared), `Context`, `Condition` (Pre/Post), `Trigger` (Manual, Event, host-driven Data), `Listener` (state entry/exit, transition start/complete/error, action start/complete/error), `Compensation`.
 - **State resolver + applier** — host-supplied instances; a lambda is the idiomatic form.
 - **Both DSLs at parity** — programmatic builder and YAML DSL cover the same surface area, including listener types and condition descriptor forms.
 - **Component libraries** — reusable component definitions with imports (YAML) and `include(...)` (Java).

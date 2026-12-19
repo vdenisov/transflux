@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.Compensation;
+import org.transflux.core.action.Step;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
@@ -30,7 +30,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the step runs against
  */
-record StepExecutable<T, C>(Action<? super T, C> step) implements Executable<T, C> {
+record StepExecutable<T, C>(Step<? super T, C> step) implements Executable<T, C> {
 
     StepExecutable {
         requireNotNull(step, "Step");

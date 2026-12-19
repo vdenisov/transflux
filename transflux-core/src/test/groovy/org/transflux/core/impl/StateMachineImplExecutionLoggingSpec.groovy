@@ -22,16 +22,15 @@ import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
-import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.Consumer
-import java.util.function.Function
 import java.util.function.Predicate
 
 /**
@@ -55,13 +54,13 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
         String tag
     }
 
-    static class NoopStep implements Action<Entity, TestContext> {
+    static class NoopStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }
     }
 
-    static class ThrowingStep implements Action<Entity, TestContext> {
+    static class ThrowingStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
             throw new IllegalStateException('boom')
@@ -168,7 +167,7 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
-            .step('child', ChildCtx, { Entity e, ChildCtx c, Transition tr -> } as Action)
+            .step('child', ChildCtx, { Entity e, ChildCtx c, Transition tr -> } as Step)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> op ->

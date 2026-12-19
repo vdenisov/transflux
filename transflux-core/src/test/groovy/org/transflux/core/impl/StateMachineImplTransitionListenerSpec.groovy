@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.action.Compensation
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
@@ -89,7 +89,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
 
         where:
         stage              | configure
-        'the operation'    | { t -> t.step('op', { e, ctx, tr -> throw new IllegalStateException('boom') } as Action) }
+        'the operation'    | { t -> t.step('op', { e, ctx, tr -> throw new IllegalStateException('boom') } as Step) }
         'a post-condition' | { t -> t.postCondition('never', { e -> false } as Predicate) }
     }
 
@@ -168,7 +168,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
             .transition('t', 's1', 's2', { t -> t
                 .onStart('a', recorder(log, 'transition-start'))
                 .onComplete('b', recorder(log, 'transition-complete'))
-                .step('op', { e, ctx, tr -> log << 'operation' } as Action) })
+                .step('op', { e, ctx, tr -> log << 'operation' } as Step) })
             .state('s2', { st -> st.onEntry('enter', stateRecorder(log, 'state-entry')) }) })
 
         when:
@@ -234,7 +234,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
                 .onError('capture', capturing(captured))
                 .operation('op', { c -> c
                     .step('undoable', compensatingStep(rolledBack))
-                    .step('boom', { e, ctx, tr -> throw new IllegalStateException('boom') } as Action) }) })
+                    .step('boom', { e, ctx, tr -> throw new IllegalStateException('boom') } as Step) }) })
             .state('s2') })
 
         when:
@@ -293,7 +293,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         def stepRuns = []
         def entity = new Entity('s1')
         def sm = build({ d -> d
-            .step('side-effect', { e, ctx, tr -> stepRuns << 'ran' } as Action)
+            .step('side-effect', { e, ctx, tr -> stepRuns << 'ran' } as Step)
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .onStart('meddler', { e, ctx, ex ->
@@ -465,8 +465,8 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         return { e, ctx, change -> log << label } as StateListener
     }
 
-    private static Action<Entity, Object> compensatingStep(List rolledBack) {
-        return new Action<Entity, Object>() {
+    private static Step<Entity, Object> compensatingStep(List rolledBack) {
+        return new Step<Entity, Object>() {
             @Override
             void execute(Entity entity, Object context, Transition transition) {
             }

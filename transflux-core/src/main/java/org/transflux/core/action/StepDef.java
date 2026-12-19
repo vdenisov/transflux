@@ -24,18 +24,17 @@ import java.util.function.Consumer;
 
 /**
  * Def-side anchor for an <em>imperative</em> action - one authored as a Java body, supplied as an
- * {@link Action} instance.
+ * {@link Step} instance.
  * <p>
- * Pure {@code Action} executables carry no identity; identity and context type live here. At
- * build time the framework pairs the executable with this def's id so the runtime can report which
- * action ran without {@code Action} itself having to carry identity.
+ * A {@link Step} carries no identity; identity and context type live here. At build time the
+ * framework pairs the step with this def's id so the runtime can report which action ran.
  *
  * <p>This is the counterpart to {@link OperationDef}, which declares the other authoring form:
  * an ordered list of members rather than a body. A step and an operation are the same thing at
  * runtime and are dispatched identically; the distinction is what the author wrote, and it
  * survives only as metadata in diagnostics.
  *
- * <p>The {@code id} is mandatory. {@link #using(Action)} must be called before the enclosing state
+ * <p>The {@code id} is mandatory. {@link #using(Step)} must be called before the enclosing state
  * machine is built; calling it a second time overrides the prior choice.
  *
  * @param <T> the entity type the surrounding state machine manages
@@ -44,15 +43,15 @@ import java.util.function.Consumer;
 public interface StepDef<T, C> extends ActionDef<T, C> {
 
     /**
-     * Wires this def to a pre-constructed {@link Action} instance.
+     * Wires this def to a pre-constructed {@link Step} instance.
      *
-     * @param action the action to invoke; never {@code null}
+     * @param step the step to invoke; never {@code null}
      *
      * @return this def for chaining
      *
-     * @throws TransfluxValidationException if {@code action} is {@code null}
+     * @throws TransfluxValidationException if {@code step} is {@code null}
      */
-    StepDef<T, C> using(Action<? super T, C> action);
+    StepDef<T, C> using(Step<? super T, C> step);
 
     @Override
     StepDef<T, C> withCompensation(Compensation<? super T, C> compensation);

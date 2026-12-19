@@ -20,7 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.action.ActionKind
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
@@ -30,12 +30,12 @@ class RegistryImplSpec extends Specification {
 
     static class Ctx { }
 
-    static class NoopStep implements Action<Entity, Ctx> {
+    static class NoopStep implements Step<Entity, Ctx> {
         @Override
         void execute(Entity entity, Ctx context, Transition transition) { }
     }
 
-    static class NoopOp implements Action<Entity, Ctx> {
+    static class OtherNoopStep implements Step<Entity, Ctx> {
         @Override
         void execute(Entity entity, Ctx context, Transition transition) { }
     }
@@ -252,7 +252,7 @@ class RegistryImplSpec extends Specification {
 
         when:
         registry.register(new Component.Action<>('id-x', Ctx,
-            BoundAction.<Entity, Ctx> of('id-x', new NoopOp(), ActionKind.OPERATION)))
+            BoundAction.<Entity, Ctx> of('id-x', new OtherNoopStep(), ActionKind.OPERATION)))
 
         then:
         def e = thrown(TransfluxValidationException)

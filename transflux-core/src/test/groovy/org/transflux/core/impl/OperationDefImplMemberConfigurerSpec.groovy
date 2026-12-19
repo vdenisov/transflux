@@ -20,12 +20,12 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.BranchDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.DefaultBranchDef
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -92,7 +92,7 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
 
         where:
         position             | declare
-        'a container member' | { it.step('  ', { StepDef s -> s.using({ en, ctx, tr -> } as Action) } as Consumer) }
+        'a container member' | { it.step('  ', { StepDef s -> s.using({ en, ctx, tr -> } as Step) } as Consumer) }
     }
 
     def 'a null member configurer is rejected'() {
@@ -110,7 +110,7 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
 
     private static void containerMember(List log, OperationDef<Entity, Object> op) {
         op.step('member', { StepDef s ->
-            s.using({ e, ctx, tr -> log << 'body' } as Action)
+            s.using({ e, ctx, tr -> log << 'body' } as Step)
              .onStart('member-start', { e, ctx, x -> log << 'start' } as ActionListener)
         } as Consumer)
     }
@@ -120,7 +120,7 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
             c.branch('only', { BranchDef b ->
                 b.condition('always', { e -> true } as Predicate)
                  .step('member', { StepDef s ->
-                     s.using({ e, ctx, tr -> log << 'body' } as Action)
+                     s.using({ e, ctx, tr -> log << 'body' } as Step)
                       .onStart('member-start', { e, ctx, x -> log << 'start' } as ActionListener)
                  } as Consumer)
             } as Consumer)
@@ -131,11 +131,11 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
         op.choice('pick', { ChoiceDef c ->
             c.branch('never', { BranchDef b ->
                 b.condition('no', { e -> false } as Predicate)
-                 .step('unreached', { e, ctx, tr -> log << 'unreached' } as Action)
+                 .step('unreached', { e, ctx, tr -> log << 'unreached' } as Step)
             } as Consumer)
              .defaultBranch({ DefaultBranchDef db ->
                  db.step('member', { StepDef s ->
-                     s.using({ e, ctx, tr -> log << 'body' } as Action)
+                     s.using({ e, ctx, tr -> log << 'body' } as Step)
                       .onStart('member-start', { e, ctx, x -> log << 'start' } as ActionListener)
                  } as Consumer)
              } as Consumer)

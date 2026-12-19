@@ -21,8 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
-import org.transflux.core.action.Action
-import org.transflux.core.transition.Transition
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateChange
 import org.transflux.core.state.StateListener
@@ -70,7 +69,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         def sm = build({ d -> d
             .state('s1', { st -> st
                 .onExit('leave', recorder(log, 'exit')) })
-            .transition('t', 's1', 's2', { t -> t.step('op', { e, ctx, tr -> log << 'operation' } as Action) })
+            .transition('t', 's1', 's2', { t -> t.step('op', { e, ctx, tr -> log << 'operation' } as Step) })
             .state('s2', { st -> st.onEntry('enter', recorder(log, 'entry')) }) })
 
         when:
@@ -181,8 +180,8 @@ class StateMachineImplStateListenerSpec extends Specification {
         entity.state == 's1'
 
         where:
-        stage            | configure
-        'the operation'  | { t -> t.step('op', { e, ctx, tr -> throw new IllegalStateException('boom') } as Action) }
+        stage              | configure
+        'the operation'    | { t -> t.step('op', { e, ctx, tr -> throw new IllegalStateException('boom') } as Step) }
         'a post-condition' | { t -> t.postCondition('never', { e -> false } as Predicate) }
     }
 
@@ -267,7 +266,7 @@ class StateMachineImplStateListenerSpec extends Specification {
         def stepRuns = []
         def entity = new Entity('s1')
         def sm = build({ d -> d
-            .step('side-effect', { e, ctx, tr -> stepRuns << 'ran' } as org.transflux.core.action.Action)
+            .step('side-effect', { e, ctx, tr -> stepRuns << 'ran' } as Step)
             .state('s1', { st -> st
                 .onExit('meddler', { e, ctx, ch ->
                     try {

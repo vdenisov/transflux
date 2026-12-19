@@ -18,8 +18,8 @@
 
 package org.transflux.yaml
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
@@ -32,7 +32,7 @@ class TypeArgumentsSpec extends Specification {
 
     def '#type.simpleName is #verdict'() {
         expect:
-        TypeArguments.mismatch(type, Action, superOf(Order), exactly(Billing)) == problem
+        TypeArguments.mismatch(type, Step, superOf(Order), exactly(Billing)) == problem
 
         where:
         type               | verdict                                 || problem
@@ -42,22 +42,22 @@ class TypeArgumentsSpec extends Specification {
         InterfaceStep      | 'accepted through an interface'         || null
         DeepStep           | 'accepted through two generic levels'   || null
         RawGenericStep     | 'left to the runtime check'             || null
-        SubtypeStep        | 'refused: its entity is a subtype'      || "class ${SubtypeStep.name} declares Action's T as ${SpecialOrder.name}, where this position needs ${Order.name} or a supertype of it"
-        WrongContextStep   | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
-        ObjectContextStep  | 'refused: a context is invariant'       || "class ${ObjectContextStep.name} declares Action's C as java.lang.Object, where this position needs ${Billing.name}"
-        WrongInterfaceStep | 'refused through an interface'          || "class ${WrongInterfaceStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
-        DeepWrongStep      | 'refused through two generic levels'    || "class ${DeepWrongStep.name} declares Action's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        SubtypeStep        | 'refused: its entity is a subtype'      || "class ${SubtypeStep.name} declares Step's T as ${SpecialOrder.name}, where this position needs ${Order.name} or a supertype of it"
+        WrongContextStep   | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        ObjectContextStep  | 'refused: a context is invariant'       || "class ${ObjectContextStep.name} declares Step's C as java.lang.Object, where this position needs ${Billing.name}"
+        WrongInterfaceStep | 'refused through an interface'          || "class ${WrongInterfaceStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        DeepWrongStep      | 'refused through two generic levels'    || "class ${DeepWrongStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
     }
 
     def 'a parameterized argument is checked by its raw class'() {
         expect:
-        TypeArguments.mismatch(ParameterizedStep, Action, superOf(Order), exactly(List)) == null
-        TypeArguments.mismatch(ParameterizedStep, Action, superOf(Order), exactly(Collection)) != null
+        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), exactly(List)) == null
+        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), exactly(Collection)) != null
     }
 
     def 'a parameter the position leaves open is not checked'() {
         expect:
-        TypeArguments.mismatch(WrongContextStep, Action, superOf(Order), null) == null
+        TypeArguments.mismatch(WrongContextStep, Step, superOf(Order), null) == null
     }
 
     def 'both parameters of a mapper are invariant'() {
@@ -74,7 +74,7 @@ class TypeArgumentsSpec extends Specification {
 
     def 'an expectation list of the wrong length is a programming error'() {
         when:
-        TypeArguments.mismatch(DirectStep, Action, superOf(Order))
+        TypeArguments.mismatch(DirectStep, Step, superOf(Order))
 
         then:
         thrown(IllegalArgumentException)
@@ -95,12 +95,12 @@ class TypeArgumentsSpec extends Specification {
     static class Shipping {
     }
 
-    static class DirectStep implements Action<Order, Billing> {
+    static class DirectStep implements Step<Order, Billing> {
         void execute(Order entity, Billing context, Transition transition) {
         }
     }
 
-    static abstract class BaseStep<C> implements Action<Order, C> {
+    static abstract class BaseStep<C> implements Step<Order, C> {
     }
 
     static class InheritedStep extends BaseStep<Billing> {
@@ -108,7 +108,7 @@ class TypeArgumentsSpec extends Specification {
         }
     }
 
-    static interface BillingStep extends Action<Order, Billing> {
+    static interface BillingStep extends Step<Order, Billing> {
     }
 
     static class InterfaceStep implements BillingStep {
@@ -116,7 +116,7 @@ class TypeArgumentsSpec extends Specification {
         }
     }
 
-    static interface ShippingStep extends Action<Order, Shipping> {
+    static interface ShippingStep extends Step<Order, Shipping> {
     }
 
     static class WrongInterfaceStep implements ShippingStep {
@@ -137,32 +137,32 @@ class TypeArgumentsSpec extends Specification {
         }
     }
 
-    static class TraitStep implements Action<Trackable, Billing> {
+    static class TraitStep implements Step<Trackable, Billing> {
         void execute(Trackable entity, Billing context, Transition transition) {
         }
     }
 
-    static class RawGenericStep<T, C> implements Action<T, C> {
+    static class RawGenericStep<T, C> implements Step<T, C> {
         void execute(T entity, C context, Transition transition) {
         }
     }
 
-    static class ParameterizedStep implements Action<Order, List<String>> {
+    static class ParameterizedStep implements Step<Order, List<String>> {
         void execute(Order entity, List<String> context, Transition transition) {
         }
     }
 
-    static class SubtypeStep implements Action<SpecialOrder, Billing> {
+    static class SubtypeStep implements Step<SpecialOrder, Billing> {
         void execute(SpecialOrder entity, Billing context, Transition transition) {
         }
     }
 
-    static class WrongContextStep implements Action<Order, Shipping> {
+    static class WrongContextStep implements Step<Order, Shipping> {
         void execute(Order entity, Shipping context, Transition transition) {
         }
     }
 
-    static class ObjectContextStep implements Action<Order, Object> {
+    static class ObjectContextStep implements Step<Order, Object> {
         void execute(Order entity, Object context, Transition transition) {
         }
     }

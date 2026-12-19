@@ -264,7 +264,7 @@ final class ChoiceDefImpl<T, C>
 
     /**
      * First build pass: validates this choice's shape, resolves each branch's condition, and
-     * produces the {@link BoundAction} whose executable {@link Action} runs the matching branch
+     * produces the {@link BoundAction} whose executable runs the matching branch
      * against the supplied transition view. The branch members are filled in later, by
      * {@link #bindBranchMembers}.
      *

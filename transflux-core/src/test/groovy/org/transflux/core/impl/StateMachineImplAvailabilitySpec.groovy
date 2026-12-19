@@ -22,13 +22,12 @@ import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
@@ -211,7 +210,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
             .transition('t', 's1', 's2', { t -> t
                 .preCondition('probe', { e, c, tr -> seen << tr; true } as Condition)
                 .onStart('start', { e, c, x -> log << 'start' } as TransitionListener)
-                .step('work', { e, c, tr -> log << 'work' } as Action)
+                .step('work', { e, c, tr -> log << 'work' } as Step)
                 .manualTrigger('go') })
             .state('s2')
             .onAnyStateEntry('enter', { e, c, ch -> log << 'entry' } as StateListener) })

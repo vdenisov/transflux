@@ -20,7 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -35,7 +35,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
 
     static class Ctx {}
 
-    static class NoopOp implements Action<Object, Object> {
+    static class NoopStep implements Step<Object, Object> {
         @Override void execute(Object entity, Object context, Transition transition) {}
     }
 
@@ -71,7 +71,7 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
         when:
         smd.state(TRIAL.id)
             .transition('t-simple', TRIAL.id, ACTIVE.id, { t ->
-                t.step('op', new NoopOp())
+                t.step('op', new NoopStep())
                 t.preCondition('pre', { e -> true })
                 t.postCondition('post', { e -> true })
             })
@@ -102,11 +102,11 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
         e.message.contains("'t1'")
 
         where:
-        operation            || action
-        'step'               || { TransitionDef t -> t.step('op', new NoopOp()) }
-        'operation'          || { TransitionDef t -> t.operation('co', { c -> }) }
-        'preCondition'       || { TransitionDef t -> t.preCondition('p', { ent -> true }) }
-        'postCondition'      || { TransitionDef t -> t.postCondition('p', { ent -> true }) }
+        operation       || action
+        'step'          || { TransitionDef t -> t.step('op', new NoopStep()) }
+        'operation'     || { TransitionDef t -> t.operation('co', { c -> }) }
+        'preCondition'  || { TransitionDef t -> t.preCondition('p', { ent -> true }) }
+        'postCondition' || { TransitionDef t -> t.postCondition('p', { ent -> true }) }
     }
 
     def 'null configurer is rejected with a clear message'() {

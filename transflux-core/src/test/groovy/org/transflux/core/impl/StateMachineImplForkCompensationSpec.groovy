@@ -20,9 +20,9 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -78,11 +78,11 @@ class StateMachineImplForkCompensationSpec extends Specification {
         sm = build({ smd ->
             smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
                 op.step('first', { StepDef<Entity, Object> s ->
-                    s.using({ e, c, t -> trail.add('first') } as Action)
+                    s.using({ e, c, t -> trail.add('first') } as Step)
                      .withCompensation({ e, c, f -> trail.add('-first') } as Compensation)
                 } as Consumer)
                   .step('second', { StepDef<Entity, Object> s ->
-                      s.using({ e, c, t -> trail.add('second') } as Action)
+                      s.using({ e, c, t -> trail.add('second') } as Step)
                        .withCompensation({ e, c, f -> trail.add('-second') } as Compensation)
                   } as Consumer)
                   .step('boom', { StepDef<Entity, Object> s ->
@@ -92,7 +92,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
                           } finally {
                               done.countDown()
                           }
-                      } as Action)
+                      } as Step)
                   } as Consumer)
             } as Consumer)
         }, { op -> op.fork('inner') })
@@ -117,10 +117,10 @@ class StateMachineImplForkCompensationSpec extends Specification {
         sm = build({ smd ->
             smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
                 op.step('first', { StepDef<Entity, Object> s ->
-                    s.using({ e, c, t -> } as Action)
+                    s.using({ e, c, t -> } as Step)
                      .withCompensation({ e, c, f -> seen.add(f.message); received.countDown() } as Compensation)
                 } as Consumer)
-                  .step('boom', { e, c, t -> throw new IllegalStateException('branch failed') } as Action)
+                  .step('boom', { e, c, t -> throw new IllegalStateException('branch failed') } as Step)
             } as Consumer)
         }, { op -> op.fork('inner') })
 
@@ -138,14 +138,14 @@ class StateMachineImplForkCompensationSpec extends Specification {
         def branchDone = new CountDownLatch(1)
         sm = build({ smd ->
             smd.step('forked', { StepDef<Entity, Object> s ->
-                s.using({ e, c, t -> trail.add('forked'); branchDone.countDown() } as Action)
+                s.using({ e, c, t -> trail.add('forked'); branchDone.countDown() } as Step)
                  .withCompensation({ e, c, f -> trail.add('-forked') } as Compensation)
             } as Consumer)
              .step('sync', { StepDef<Entity, Object> s ->
-                 s.using({ e, c, t -> trail.add('sync') } as Action)
+                 s.using({ e, c, t -> trail.add('sync') } as Step)
                   .withCompensation({ e, c, f -> trail.add('-sync') } as Compensation)
              } as Consumer)
-             .step('fails', { e, c, t -> throw new IllegalStateException('sync failed') } as Action)
+             .step('fails', { e, c, t -> throw new IllegalStateException('sync failed') } as Step)
         }, { op -> op.run('sync').fork('forked').run('fails') })
 
         when:
@@ -171,7 +171,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
                     } finally {
                         done.countDown()
                     }
-                } as Action)
+                } as Step)
                  .withCompensation({ e, c, f -> trail.add('-fallback') } as Compensation)
                  .forException(TimeoutException, { e, c, f -> trail.add('-routed') } as Compensation)
             } as Consumer)
@@ -197,7 +197,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
                     } finally {
                         done.countDown()
                     }
-                } as Action)
+                } as Step)
                  .forException(TimeoutException, { e, c, f -> trail.add('-routed') } as Compensation)
             } as Consumer)
         }, { op -> op.fork('routed') })
@@ -218,7 +218,7 @@ class StateMachineImplForkCompensationSpec extends Specification {
         sm = build({ smd ->
             smd.operation('inner', Object, { OperationDef<Entity, Object> op ->
                 op.step('branch-work', { StepDef<Entity, Object> s ->
-                    s.using({ e, c, t -> trail.add('branch-work') } as Action)
+                    s.using({ e, c, t -> trail.add('branch-work') } as Step)
                      .withCompensation({ e, c, f -> trail.add('-branch-work') } as Compensation)
                 } as Consumer)
                   .step('branch-boom', { StepDef<Entity, Object> s ->
@@ -228,11 +228,11 @@ class StateMachineImplForkCompensationSpec extends Specification {
                           } finally {
                               branchDone.countDown()
                           }
-                      } as Action)
+                      } as Step)
                   } as Consumer)
             } as Consumer)
              .step('sync', { StepDef<Entity, Object> s ->
-                 s.using({ e, c, t -> trail.add('sync') } as Action)
+                 s.using({ e, c, t -> trail.add('sync') } as Step)
                   .withCompensation({ e, c, f -> trail.add('-sync') } as Compensation)
              } as Consumer)
         }, { op ->

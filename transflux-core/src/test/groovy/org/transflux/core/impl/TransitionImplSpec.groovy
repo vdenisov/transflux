@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -102,7 +102,7 @@ class TransitionImplSpec extends Specification {
         def stepRuns = []
         def entity = new Entity('s1')
         def sm = build({ d -> d
-            .step('audit', { e, c, tr -> stepRuns << 'ran' } as Action)
+            .step('audit', { e, c, tr -> stepRuns << 'ran' } as Step)
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .preConditionExpression("#transition.run('audit') == null") })

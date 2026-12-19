@@ -20,9 +20,9 @@ package org.transflux.core.impl
 
 import ch.qos.logback.classic.Level
 import org.transflux.core.TestContext
-import org.transflux.core.action.Action
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -48,7 +48,7 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
         }
     }
 
-    static class NoopStep implements Action<Entity, TestContext> {
+    static class NoopStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }

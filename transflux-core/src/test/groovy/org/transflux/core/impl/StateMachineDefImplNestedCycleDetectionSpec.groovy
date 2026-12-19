@@ -24,7 +24,7 @@ import org.transflux.core.action.BranchDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.DefaultBranchDef
 import org.transflux.core.action.OperationDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -43,7 +43,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
     static class Ctx { }
 
-    static class NoopStep implements Action<Entity, Ctx> {
+    static class NoopStep implements Step<Entity, Ctx> {
         @Override
         void execute(Entity entity, Ctx context, Transition transition) { }
     }
@@ -277,7 +277,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         given:
         def smd = baseDef()
         smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.step('leaf', { Entity e, Ctx c, t -> } as Action)
+            scope.step('leaf', { Entity e, Ctx c, t -> } as Step)
             scope.operation('b', { OperationDef<Entity, Ctx> c -> c.run('leaf') })
             scope.operation('a', { OperationDef<Entity, Ctx> c ->
                 c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('b') })

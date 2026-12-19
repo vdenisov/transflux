@@ -21,10 +21,10 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.exception.TransfluxValidationException
@@ -80,9 +80,9 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
                    release.await(WAIT_SECONDS, TimeUnit.SECONDS)
                    ran.add('hold')
                    allDone.countDown()
-               } as Action)
-               .step('queued', { e, c, t -> ran.add('queued'); allDone.countDown() } as Action)
-               .step('blocked', { e, c, t -> ran.add('blocked'); allDone.countDown() } as Action)
+               } as Step)
+               .step('queued', { e, c, t -> ran.add('queued'); allDone.countDown() } as Step)
+               .step('blocked', { e, c, t -> ran.add('blocked'); allDone.countDown() } as Step)
         }, { op -> op.fork('hold').fork('queued').fork('blocked') })
         capture = LogCapture.start('org.transflux.execution.async')
 
@@ -111,7 +111,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         given:
         sm = build({ smd ->
             smd.withAsyncPool(1, 1).withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
-               .step('notify', { e, c, t -> } as Action)
+               .step('notify', { e, c, t -> } as Step)
         }, { op -> op.fork('notify') })
         sm.close()
 
@@ -128,9 +128,9 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         def release = new CountDownLatch(1)
         sm = build({ smd ->
             smd.withAsyncPool(1, 1).withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
-               .step('hold', { e, c, t -> release.await(WAIT_SECONDS, TimeUnit.SECONDS) } as Action)
-               .step('queued', { e, c, t -> } as Action)
-               .step('blocked', { e, c, t -> } as Action)
+               .step('hold', { e, c, t -> release.await(WAIT_SECONDS, TimeUnit.SECONDS) } as Step)
+               .step('queued', { e, c, t -> } as Step)
+               .step('blocked', { e, c, t -> } as Step)
         }, { op -> op.fork('hold').fork('queued').fork('blocked') })
 
         when:
@@ -160,15 +160,15 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         def done = new CountDownLatch(3)
         sm = build({ smd ->
             smd.withAsyncPool(1, 1).withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
-               .step('first', { e, c, t -> ran.add('first'); done.countDown() } as Action)
-               .step('second', { e, c, t -> ran.add('second'); done.countDown() } as Action)
+               .step('first', { e, c, t -> ran.add('first'); done.countDown() } as Step)
+               .step('second', { e, c, t -> ran.add('second'); done.countDown() } as Step)
                .operation('outer', Object, { OperationDef<Entity, Object> op ->
                    // The first fork fills the only queue slot, and it cannot start until this
                    // container returns the one worker. Waiting for the second slot here would be
                    // waiting for work that only this thread could run.
                    op.fork('first')
                      .fork('second')
-                     .step('outer-body', { e, c, t -> ran.add('outer'); done.countDown() } as Action)
+                     .step('outer-body', { e, c, t -> ran.add('outer'); done.countDown() } as Step)
                } as Consumer)
         }, { op -> op.fork('outer') })
         capture = LogCapture.start('org.transflux.execution.async')
@@ -193,7 +193,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         build({ smd ->
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
-               .step('notify', { entity, ctx, tr -> } as Action)
+               .step('notify', { entity, ctx, tr -> } as Step)
         }, { op -> op.fork('notify') })
 
         then:
@@ -212,7 +212,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         when:
         build({ smd ->
             smd.withAsyncExecutor(hostPool)
-               .step('plain', { entity, ctx, tr -> } as Action)
+               .step('plain', { entity, ctx, tr -> } as Step)
                .onAnyTransitionComplete('audit', { l ->
                    l.using({ e, c, x -> } as TransitionListener)
                     .withAsync(AsyncRejectionPolicy.BLOCK)
@@ -236,7 +236,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         build({ smd ->
             smd.withAsyncExecutor(hostPool)
                .step('notify', { StepDef<Entity, Object> step ->
-                   step.using({ entity, ctx, tr -> } as Action)
+                   step.using({ entity, ctx, tr -> } as Step)
                        .withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
                } as Consumer)
         }, { op -> op.fork('notify') })
@@ -258,8 +258,8 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
                .step('hold', { e, c, t ->
                    release.await(WAIT_SECONDS, TimeUnit.SECONDS)
                    done.countDown()
-               } as Action)
-               .step('queued', { e, c, t -> done.countDown() } as Action)
+               } as Step)
+               .step('queued', { e, c, t -> done.countDown() } as Step)
         }, { op -> op.fork('hold').fork('queued') })
         capture = LogCapture.start('org.transflux.execution.async')
 
@@ -283,7 +283,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         sm = build({ smd ->
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(AsyncRejectionPolicy.CALLER_RUNS)
-               .step('notify', { e, c, t -> ranOn.add(Thread.currentThread().name) } as Action)
+               .step('notify', { e, c, t -> ranOn.add(Thread.currentThread().name) } as Step)
         }, { op -> op.fork('notify') })
         capture = LogCapture.start('org.transflux.execution.async')
 
@@ -303,7 +303,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         sm = build({ smd ->
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(AsyncRejectionPolicy.CALLER_RUNS)
-               .step('notify', { e, c, t -> throw new IllegalStateException('boom') } as Action)
+               .step('notify', { e, c, t -> throw new IllegalStateException('boom') } as Step)
         }, { op -> op.fork('notify') })
         capture = LogCapture.start('org.transflux.execution.async')
 
@@ -331,7 +331,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
                    } catch (Throwable ex) {
                        caught.add(ex)
                    }
-               } as Action)
+               } as Step)
         }, { op -> op.fork('notify') })
 
         when:
@@ -352,7 +352,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(machineDefault)
                .step('notify', { StepDef<Entity, Object> step ->
-                   step.using({ e, c, t -> } as Action)
+                   step.using({ e, c, t -> } as Step)
                    if (declared != null) {
                        step.withAsyncRejectionPolicy(declared)
                    }
@@ -386,7 +386,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(machineDefault)
                .step('notify', { StepDef<Entity, Object> step ->
-                   step.using({ e, c, t -> ranOn.add(Thread.currentThread().name) } as Action)
+                   step.using({ e, c, t -> ranOn.add(Thread.currentThread().name) } as Step)
                        .withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
                } as Consumer)
         }, { op -> op.fork('notify', atPosition) })
@@ -416,7 +416,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(AsyncRejectionPolicy.DROP)
                .mapper('same', Object, Object, { parent -> parent } as ContextMapper)
-               .step('notify', { e, c, t -> } as Action)
+               .step('notify', { e, c, t -> } as Step)
         }, members)
 
         when:
@@ -442,7 +442,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         when:
         build({ smd ->
             smd.withAsyncExecutor(hostPool)
-               .step('notify', { entity, ctx, tr -> } as Action)
+               .step('notify', { entity, ctx, tr -> } as Step)
         }, { op -> op.fork('notify', AsyncRejectionPolicy.BLOCK) })
 
         then: 'the message names the fork rather than the machine'
@@ -460,7 +460,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         sm = build({ smd ->
             smd.withAsyncExecutor(hostPool)
                .withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
-               .step('notify', { e, c, t -> } as Action)
+               .step('notify', { e, c, t -> } as Step)
         }, { op -> op.fork('notify') })
 
         when:
@@ -493,7 +493,7 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
         def done = new CountDownLatch(1)
         sm = build({ smd ->
             smd.withAsyncExecutor(hostPool)
-               .step('notify', { e, c, t -> done.countDown() } as Action)
+               .step('notify', { e, c, t -> done.countDown() } as Step)
         }, { op -> op.fork('notify') })
         def entity = new Entity('s1')
 

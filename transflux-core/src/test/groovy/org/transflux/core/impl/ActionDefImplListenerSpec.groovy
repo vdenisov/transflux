@@ -18,11 +18,11 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionExecution
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.ActionListenerDef
 import org.transflux.core.action.ActionPhase
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -93,7 +93,7 @@ class ActionDefImplListenerSpec extends Specification {
     def 'the listeners reach the bound action in declaration order'() {
         given:
         def def_ = step()
-        def_.using({ e, ctx, tr -> } as Action)
+        def_.using({ e, ctx, tr -> } as Step)
         def_.onStart('s1', new NoopListener())
             .onStart('s2', new NoopListener())
             .onError('e1', new NoopListener())
@@ -110,7 +110,7 @@ class ActionDefImplListenerSpec extends Specification {
     def 'an action declaring no listeners builds an empty listener set'() {
         given:
         def def_ = step()
-        def_.using({ e, ctx, tr -> } as Action)
+        def_.using({ e, ctx, tr -> } as Step)
 
         expect:
         with(def_.buildBoundAction().listeners()) {

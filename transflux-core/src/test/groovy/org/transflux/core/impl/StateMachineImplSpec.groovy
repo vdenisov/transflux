@@ -22,8 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
-import org.transflux.core.action.ActionListener
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -518,7 +517,7 @@ class StateMachineImplSpec extends Specification {
         view.executedPath*.toString() == ['flow', 'flow/stamp']
     }
 
-    static class ContextStampStep implements Action<TestEntity, TestContext> {
+    static class ContextStampStep implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
             context.tag = entity.id + ':stamped'
@@ -526,14 +525,14 @@ class StateMachineImplSpec extends Specification {
         }
     }
 
-    static class BumpCounterStep implements Action<TestEntity, TestContext> {
+    static class BumpCounterStep implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
             context.counter++
         }
     }
 
-    static class ThrowingStep implements Action<TestEntity, TestContext> {
+    static class ThrowingStep implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
             throw new IllegalStateException('step blew up')
@@ -576,7 +575,7 @@ class StateMachineImplSpec extends Specification {
         def appliedState = [:] as Map<TestEntity, String>
         def operation = { TestEntity entity, TestContext ctx, Transition tx ->
             ctx.tag = 'simple-ran'
-        } as Action<TestEntity, TestContext>
+        } as Step<TestEntity, TestContext>
 
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -646,8 +645,8 @@ class StateMachineImplSpec extends Specification {
         given: 'the slot held one action; the body holds a list, so a second declaration appends'
         def trail = []
         def sm = smWith({ t -> t
-            .step('first', { e, c, v -> trail << 'first' } as Action)
-            .step('second', { e, c, v -> trail << 'second' } as Action) })
+            .step('first', { e, c, v -> trail << 'first' } as Step)
+            .step('second', { e, c, v -> trail << 'second' } as Step) })
 
         when:
         def result = sm.entity(new TestEntity('e1', 'TRIAL')).transitionTo('ACTIVE', new TestContext())
@@ -663,12 +662,12 @@ class StateMachineImplSpec extends Specification {
         def trail = []
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('registered', TestContext, { e, c, v -> trail << 'registered' } as Action)
+            .step('registered', TestContext, { e, c, v -> trail << 'registered' } as Step)
         smd.state(TRIAL.id)
             .transition('trial-to-active', TRIAL.id, ACTIVE.id, TestContext, { t -> t
-                .step('inline', { e, c, v -> trail << 'inline' } as Action)
+                .step('inline', { e, c, v -> trail << 'inline' } as Step)
                 .run('registered')
-                .operation('group', { c -> c.step('nested', { e, ctx, v -> trail << 'nested' } as Action) }) })
+                .operation('group', { c -> c.step('nested', { e, ctx, v -> trail << 'nested' } as Step) }) })
         smd.state(ACTIVE.id)
 
         when:
@@ -770,7 +769,7 @@ class StateMachineImplSpec extends Specification {
         def smOp = { TestEntity entity, TestContext ctx, Transition tx ->
             captured << entity.id
             ctx.tag = 'sm-op-ran'
-        } as Action<TestEntity, TestContext>
+        } as Step<TestEntity, TestContext>
 
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -832,7 +831,7 @@ class StateMachineImplSpec extends Specification {
         // IdCtx and TestContext are unrelated types; an IdCtx-typed op cannot be attached to a
         // TestContext-typed transition (the SM-level op's required context is not assignable
         // from the transition's context).
-        def narrowOp = { TestEntity e, IdCtx b, Transition tx -> } as Action<TestEntity, IdCtx>
+        def narrowOp = { TestEntity e, IdCtx b, Transition tx -> } as Step<TestEntity, IdCtx>
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('narrow-op', IdCtx, narrowOp)

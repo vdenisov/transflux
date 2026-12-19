@@ -20,7 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachineDef
 import org.transflux.core.Transflux
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -43,7 +43,7 @@ class StateMachineDefImplIncludeSpec extends Specification {
     def 'include applies a library whose components a transition references, wherever it sits in the chain'() {
         given:
         def library = { StateMachineDef<Entity> d -> d
-            .step('lib-step', { e, c, t -> e.trail << 'lib' } as Action)
+            .step('lib-step', { e, c, t -> e.trail << 'lib' } as Step)
             .condition('lib-ready', { e, c, t -> true } as Condition)
         } as Consumer
         def sm = Transflux.defineStateMachine(Entity)

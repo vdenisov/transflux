@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -36,7 +36,7 @@ import java.util.function.Predicate
  */
 class ActionSequenceSinkSpec extends Specification {
 
-    static class NoopStep implements Action<Object, Object> {
+    static class NoopStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
         }
@@ -149,11 +149,11 @@ class ActionSequenceSinkSpec extends Specification {
         e.message == expected
 
         where:
-        bad            || call                                          || expected
-        'a blank id'   || { it.step('  ', new NoopStep(), false) }       || 'Step ID cannot be null or blank'
-        'a null id'    || { it.step(null, new NoopStep(), false) }       || 'Step ID cannot be null or blank'
-        'a null action'|| { it.step('a', (Action) null, false) }         || 'Step action cannot be null'
-        'forked, blank'|| { it.step('  ', new NoopStep(), true) }        || 'Step ID cannot be null or blank'
+        bad             || call                                     || expected
+        'a blank id'    || { it.step('  ', new NoopStep(), false) } || 'Step ID cannot be null or blank'
+        'a null id'     || { it.step(null, new NoopStep(), false) } || 'Step ID cannot be null or blank'
+        'a null step'   || { it.step('a', (Step) null, false) }     || 'Step cannot be null'
+        'forked, blank' || { it.step('  ', new NoopStep(), true) }  || 'Step ID cannot be null or blank'
     }
 
     @Unroll

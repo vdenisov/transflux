@@ -26,7 +26,7 @@ import org.transflux.core.action.BranchDef
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.DefaultBranchDef
 import org.transflux.core.action.NoMatchBehavior
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -42,7 +42,7 @@ class ChoiceDefImplSpec extends Specification {
     }
 
 
-    static class NoopStep implements Action<Entity, TestContext> {
+    static class NoopStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }

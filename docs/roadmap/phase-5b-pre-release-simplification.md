@@ -589,7 +589,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 24 | M1, M7 (2.2): a step is a leaf - `ExecutingTransition` goes, `execute` takes the read-only `Transition`, the no-argument `withAsyncPool()` goes; `Action` is renamed `Step` in the same series, so each implementation is touched once | L | - | ready |
+| 24 | M1, M7 (2.2): a step is a leaf - `ExecutingTransition` goes, `execute` takes the read-only `Transition`, the no-argument `withAsyncPool()` goes; `Action` is renamed `Step` in the same series, so each implementation is touched once | L | - | done |
 | 23 | C8 (2.5): `asyncActions` on a transition, in both DSLs; the `fork` verbs, the per-member `forked` flag and the action-def policy go | L | 24 | ready |
 | 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | ready |
 | 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | ready |

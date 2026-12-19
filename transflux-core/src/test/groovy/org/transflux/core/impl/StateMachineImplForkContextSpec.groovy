@@ -20,11 +20,11 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.ForkableContext
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -126,8 +126,8 @@ class StateMachineImplForkContextSpec extends Specification {
         def done = new CountDownLatch(2)
         def seen = new ConcurrentLinkedQueue<Object>()
         sm = build(ForkableCtx, { smd ->
-            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Action)
-             .step('two', { e, c, t -> seen.add(c); done.countDown() } as Action)
+            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Step)
+             .step('two', { e, c, t -> seen.add(c); done.countDown() } as Step)
         }, { op -> op.fork('one').fork('two') })
         def parent = new ForkableCtx('parent')
 
@@ -152,7 +152,7 @@ class StateMachineImplForkContextSpec extends Specification {
         def done = new CountDownLatch(1)
         def seen = new ConcurrentLinkedQueue<Object>()
         sm = build(ForkableCtx, { smd ->
-            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Action)
+            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Step)
         }, { op -> op.fork('one', new ToChild()) })
 
         when:
@@ -169,7 +169,7 @@ class StateMachineImplForkContextSpec extends Specification {
         def done = new CountDownLatch(1)
         def seen = new ConcurrentLinkedQueue<Object>()
         sm = build(PlainCtx, { smd ->
-            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Action)
+            smd.step('one', { e, c, t -> seen.add(c); done.countDown() } as Step)
         }, { op -> op.fork('one') })
         def parent = new PlainCtx('parent')
 
@@ -184,7 +184,7 @@ class StateMachineImplForkContextSpec extends Specification {
     def 'a fork that throws fails the transition that was about to spawn the branch'() {
         given:
         sm = build(ThrowingCtx, { smd ->
-            smd.step('one', { e, c, t -> } as Action)
+            smd.step('one', { e, c, t -> } as Step)
         }, { op -> op.fork('one') })
 
         when:
@@ -198,7 +198,7 @@ class StateMachineImplForkContextSpec extends Specification {
     def 'a mapTo that throws fails the transition'() {
         given:
         sm = build(PlainCtx, { smd ->
-            smd.step('one', { e, c, t -> } as Action)
+            smd.step('one', { e, c, t -> } as Step)
         }, { op -> op.fork('one', new ThrowingMapper()) })
 
         when:
@@ -213,7 +213,7 @@ class StateMachineImplForkContextSpec extends Specification {
         given:
         def ran = new AtomicInteger()
         sm = build(PlainCtx, { smd ->
-            smd.step('one', ChildCtx, { e, c, t -> ran.incrementAndGet() } as Action)
+            smd.step('one', ChildCtx, { e, c, t -> ran.incrementAndGet() } as Step)
         }, { op -> op.fork('one', new NullMapper()) })
 
         when:
@@ -231,7 +231,7 @@ class StateMachineImplForkContextSpec extends Specification {
         def done = new CountDownLatch(1)
         def compensated = new ConcurrentLinkedQueue<Object>()
         sm = build(ForkableCtx, { smd ->
-            smd.step('one', { e, c, t -> throw new IllegalStateException('branch failed') } as Action)
+            smd.step('one', { e, c, t -> throw new IllegalStateException('branch failed') } as Step)
         }, { op ->
             op.fork('one')
         })
@@ -256,7 +256,7 @@ class StateMachineImplForkContextSpec extends Specification {
 
     private StateMachine<Entity> buildWithCompensation(ConcurrentLinkedQueue<Object> compensated,
                                                        CountDownLatch done) {
-        def action = new Action<Entity, Object>() {
+        def action = new Step<Entity, Object>() {
             @Override
             void execute(Entity entity, Object context,
                          org.transflux.core.transition.Transition transition) {

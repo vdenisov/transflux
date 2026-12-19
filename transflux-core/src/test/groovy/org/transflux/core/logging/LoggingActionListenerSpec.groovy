@@ -19,7 +19,7 @@
 package org.transflux.core.logging
 
 import org.slf4j.event.Level
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.impl.LogCapture
 import spock.lang.Specification
 
@@ -40,7 +40,7 @@ class LoggingActionListenerSpec extends Specification {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).withTimings().actionListener()
         def sm = machine({ smd ->
-            smd.step('work', { o, c, t -> } as Action)
+            smd.step('work', { o, c, t -> } as Step)
                .onAnyActionStart('start', listener)
                .onAnyActionComplete('done', listener)
         }, { t -> t.run('work') })
@@ -58,7 +58,7 @@ class LoggingActionListenerSpec extends Specification {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).actionListener()
         def sm = machine({ smd ->
-            smd.step('inner', { o, c, t -> } as Action)
+            smd.step('inner', { o, c, t -> } as Step)
                .operation('outer', { op -> op.run('inner') } as Consumer)
                .onAnyActionComplete('done', listener)
         }, { t -> t.run('outer') })
@@ -75,7 +75,7 @@ class LoggingActionListenerSpec extends Specification {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).actionListener()
         def sm = machine({ smd ->
-            smd.step('work', { o, c, t -> throw new IllegalStateException('SECRET-MESSAGE') } as Action)
+            smd.step('work', { o, c, t -> throw new IllegalStateException('SECRET-MESSAGE') } as Step)
                .onAnyActionError('failed', listener)
         }, { t -> t.run('work') })
         capture = LogCapture.start('org.transflux.trace.action')

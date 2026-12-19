@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.action.Compensation;
+import org.transflux.core.action.Step;
 import org.transflux.core.transition.ActionPath;
 
 import java.util.List;
@@ -37,7 +38,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param routes the declared routes, tried in order; never {@code null}, possibly empty
  * @param fallback the compensation to use when no route matches: the one the def declared, or -
  *                 where it declared none - whatever the action's own
- *                 {@link org.transflux.core.action.Action#getCompensation(Object, Object)} returned,
+ *                 {@link Step#getCompensation(Object, Object)} returned,
  *                 folded in at push time by {@link #withFallback}. {@code null} when neither
  *                 supplied one, in which case a failure outside every route rolls this action back
  *                 not at all and it contributes nothing to the compensated path
@@ -55,7 +56,7 @@ record BoundCompensationRouter<T, C>(List<BoundCompensationRoute<T, C>> routes,
     /**
      * Builds the degenerate router for an action whose compensation applies to every failure - a
      * bare {@code withCompensation(...)} declaration, or one returned from
-     * {@link org.transflux.core.action.Action#getCompensation(Object, Object)}.
+     * {@link Step#getCompensation(Object, Object)}.
      *
      * @param compensation the unconditional compensation; never {@code null}
      * @param <T> the entity type
@@ -70,7 +71,7 @@ record BoundCompensationRouter<T, C>(List<BoundCompensationRoute<T, C>> routes,
 
     /**
      * Returns this table with {@code dynamic} installed as its fallback, for folding in what
-     * {@link org.transflux.core.action.Action#getCompensation(Object, Object)} returned.
+     * {@link Step#getCompensation(Object, Object)} returned.
      * <p>
      * A table that already declared a fallback keeps it - the def-side declaration is the more
      * specific statement, and it answers every failure anyway - and a {@code null} argument changes

@@ -19,18 +19,12 @@
 package org.transflux.core.impl
 
 import org.transflux.core.Transflux
-import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.ContextMapper
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
-
-import java.util.function.Consumer
-import java.util.function.Predicate
 
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.EXPIRED
@@ -291,7 +285,7 @@ class StateMachineDefImplSpec extends Specification {
             .withStateResolver({ e -> TRIAL.id } as StateResolver<Object>)
         smd.step('op', Object, { d ->
             captured = d
-            d.using({ e, c, t -> ran << 'op' } as Action)
+            d.using({ e, c, t -> ran << 'op' } as Step)
         })
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, { t ->
@@ -315,10 +309,10 @@ class StateMachineDefImplSpec extends Specification {
         given:
         def captured = null
         def smd = Transflux.defineStateMachine(Object)
-        smd.step('op', Object, { d -> captured = d; d.using({ e, c, t -> } as Action) })
+        smd.step('op', Object, { d -> captured = d; d.using({ e, c, t -> } as Step) })
 
         when:
-        captured.using({ e, c, t -> } as Action)
+        captured.using({ e, c, t -> } as Step)
 
         then:
         def e = thrown(TransfluxValidationException)

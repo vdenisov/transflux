@@ -20,7 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
@@ -31,7 +31,7 @@ import java.util.function.Predicate
 
 class StateMachineDefImplConditionRegistrationSpec extends Specification {
 
-    static final Action STEP = { en, ctx, tr -> } as Action
+    static final Step STEP = { en, ctx, tr -> } as Step
 
     static class TestEntity {
         int value

@@ -22,7 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.OperationDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.ActionPath
@@ -43,7 +43,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         }
     }
 
-    static class TrailStep implements Action<Entity, TestContext> {
+    static class TrailStep implements Step<Entity, TestContext> {
         final String tag
 
         TrailStep(String tag) {
@@ -56,7 +56,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         }
     }
 
-    static class CompTrailStep implements Action<Entity, TestContext> {
+    static class CompTrailStep implements Step<Entity, TestContext> {
         final String tag
 
         CompTrailStep(String tag) {
@@ -141,7 +141,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
                 c.operation('nested-op', { OperationDef<Entity, TestContext> n -> n
                     .run('comp-step')
-                    .step('boom', { e, ctx, tr -> throw new RuntimeException('nested-boom') } as Action) })
+                    .step('boom', { e, ctx, tr -> throw new RuntimeException('nested-boom') } as Step) })
             }) })
         def entity = new Entity('s1')
 

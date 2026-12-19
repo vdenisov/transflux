@@ -19,7 +19,6 @@
 package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionSequence;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.BranchDef;
@@ -28,6 +27,7 @@ import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.DefaultBranchDef;
 import org.transflux.core.action.NoMatchBehavior;
 import org.transflux.core.action.OperationDef;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.yaml.ConditionDescriptors.Target;
 import org.transflux.yaml.DeclarationSites.Namespace;
@@ -279,9 +279,9 @@ final class ActionEntries {
     }
 
     private void step(NodeMap within, StepDef<Object, Object> step, Class<?> context) {
-        Action<Object, Object> action = TypeArguments.overObjects(classes.instantiate(within, "class", Action.class,
+        Step<Object, Object> instance = TypeArguments.overObjects(classes.instantiate(within, "class", Step.class,
             Expected.superOf(entityType), context == null ? null : Expected.exactly(context)));
-        within.at(within.requiredNode("class"), () -> step.using(action));
+        within.at(within.requiredNode("class"), () -> step.using(instance));
         actionKeys.apply(within, step, context);
     }
 

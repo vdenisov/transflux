@@ -23,14 +23,13 @@ import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ContextMapper
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
 import java.util.function.Consumer
-import java.util.function.Function
 
 class OperationDefImplMemberMappingSpec extends Specification {
 
@@ -56,7 +55,7 @@ class OperationDefImplMemberMappingSpec extends Specification {
     }
 
     /** Reusable step that knows only PaymentCtx — never sees any parent. */
-    static class ChargeStep implements Action<Entity, PaymentCtx> {
+    static class ChargeStep implements Step<Entity, PaymentCtx> {
         @Override
         void execute(Entity entity, PaymentCtx context, Transition transition) {
             context.result = 'charged-' + context.reference + '-' + context.cents
@@ -199,7 +198,7 @@ class OperationDefImplMemberMappingSpec extends Specification {
         def seen = []
         ContextMapper<OrderCtx, Object> toNothing = { OrderCtx o -> null }
         def sm = build(
-            { smd -> smd.step('ignores-context', { e, c, tr -> seen << c } as Action) },
+            { smd -> smd.step('ignores-context', { e, c, tr -> seen << c } as Step) },
             { t -> t.run('ignores-context', toNothing) })
 
         when:

@@ -18,10 +18,9 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.ForkableContext
-import org.transflux.core.exception.TransfluxValidationException
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -45,7 +44,7 @@ class OperationDefImplForkValidationSpec extends Specification {
 
     static class PlainCtx {}
 
-    static class PlainAction implements Action<Entity, PlainCtx> {
+    static class PlainStep implements Step<Entity, PlainCtx> {
         @Override
         void execute(Entity e, PlainCtx ctx, Transition t) {
         }
@@ -56,7 +55,7 @@ class OperationDefImplForkValidationSpec extends Specification {
         ForkableCtx fork() { return new ForkableCtx() }
     }
 
-    static class NoopAction implements Action<Entity, Object> {
+    static class NoopStep implements Step<Entity, Object> {
         @Override
         void execute(Entity entity, Object context, Transition transition) {}
     }
@@ -148,7 +147,7 @@ class OperationDefImplForkValidationSpec extends Specification {
         when:
         def messages = buildCapturingValidation(
             PlainCtx,
-            { smd -> smd.step('other', new NoopAction()).mapper('projects', PlainCtx, Object, new MapToOnly()) },
+            { smd -> smd.step('other', new NoopStep()).mapper('projects', PlainCtx, Object, new MapToOnly()) },
             { op -> op.fork('send', 'projects').fork('other') })
 
         then: 'only the unmapped one is reported'
@@ -159,7 +158,7 @@ class OperationDefImplForkValidationSpec extends Specification {
     def 'an inline forked declaration warns exactly as a forked reference does'() {
         when: 'the member is declared here rather than named, but shares the same context'
         def messages = buildCapturingValidation(PlainCtx, { smd -> }, { op ->
-            op.forkStep('inline-send', new NoopAction())
+            op.forkStep('inline-send', new NoopStep())
         })
 
         then: 'the check keys on the fork flag, not on how the member was authored'
@@ -174,7 +173,7 @@ class OperationDefImplForkValidationSpec extends Specification {
     def 'an inline forked declaration with a mapper warns about nothing'() {
         when:
         def messages = buildCapturingValidation(PlainCtx, { smd -> }, { op ->
-            op.forkStep('inline-send', Object, new MapToOnly(), new NoopAction())
+            op.forkStep('inline-send', Object, new MapToOnly(), new NoopStep())
         })
 
         then: 'the mapper produces the branch context, so there is nothing left to share'
@@ -224,7 +223,7 @@ class OperationDefImplForkValidationSpec extends Specification {
         def messages = buildCapturingValidation(Object, { smd -> }, { op ->
             op.choice('route', { cs ->
                 cs.branch('never', { b ->
-                    b.condition('nope', { e -> false } as Predicate).step('unreached', new NoopAction())
+                    b.condition('nope', { e -> false } as Predicate).step('unreached', new NoopStep())
                 } as Consumer)
                   .defaultBranch({ d -> d.fork('send') } as Consumer)
             } as Consumer)
@@ -240,7 +239,7 @@ class OperationDefImplForkValidationSpec extends Specification {
     def "a choice declaring its own context owns it, and the warning names the choice"() {
         when: "the branches run against the choice's context, not the transition's"
         def messages = buildCapturingValidation(ForkableCtx, { smd ->
-            smd.step('narrow', PlainCtx, new PlainAction())
+            smd.step('narrow', PlainCtx, new PlainStep())
         }, { op ->
             op.choice('route', PlainCtx, { p -> new PlainCtx() } as ContextMapper, { cs ->
                 cs.branch('critical', { b ->
@@ -260,7 +259,7 @@ class OperationDefImplForkValidationSpec extends Specification {
     def 'a nested container declaring its own context owns it'() {
         when:
         def messages = buildCapturingValidation(ForkableCtx, { smd ->
-            smd.step('narrow', PlainCtx, new PlainAction())
+            smd.step('narrow', PlainCtx, new PlainStep())
         }, { op ->
             op.operation('inner', PlainCtx, { p -> new PlainCtx() } as ContextMapper, { n ->
                 n.fork('narrow')
@@ -316,7 +315,7 @@ class OperationDefImplForkValidationSpec extends Specification {
     private static void build(Class ctxType, Closure registrations, Closure members) {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         def builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-        builder.step('send', new NoopAction())
+        builder.step('send', new NoopStep())
         registrations.call(builder)
         builder.state('s1')
             .transition('t', 's1', 's2', ctxType, { t ->

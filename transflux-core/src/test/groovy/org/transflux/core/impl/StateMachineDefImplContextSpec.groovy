@@ -22,10 +22,10 @@ import org.transflux.core.ContextScope
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -139,7 +139,7 @@ class StateMachineDefImplContextSpec extends Specification {
 
     // ---- Explicit Class<C> overloads on the flat SMD surface ----
 
-    def 'step(id, Class<C>, Action) tags componentContextTypes identically to forContext scope'() {
+    def 'step(id, Class<C>, Step) tags componentContextTypes identically to forContext scope'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
@@ -177,10 +177,10 @@ class StateMachineDefImplContextSpec extends Specification {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .operation('op', { OperationDef op -> op.step('in-op', { e, c, tr -> e.trail << 'op' } as Action) })
+            .operation('op', { OperationDef op -> op.step('in-op', { e, c, tr -> e.trail << 'op' } as Step) })
             .choice('pick', { ChoiceDef c -> c.branch('always', { b -> b
                 .condition('yes', { e -> true } as Predicate)
-                .step('in-choice', { e, c2, tr -> e.trail << 'choice' } as Action) }) })
+                .step('in-choice', { e, c2, tr -> e.trail << 'choice' } as Step) }) })
             .state('s1')
             .transition('t', 's1', 's2', CtxA, { t -> t.run('op').run('pick') })
             .state('s2')
@@ -227,7 +227,7 @@ class StateMachineDefImplContextSpec extends Specification {
             .step('mixed', CtxA, new StepA())
 
         when:
-        smd.forContext(CtxB, { scope -> scope.step('mixed', new StepA() as Action<Entity, CtxB>) })
+        smd.forContext(CtxB, { scope -> scope.step('mixed', new StepA() as Step<Entity, CtxB>) })
 
         then:
         thrown(TransfluxValidationException)
@@ -773,7 +773,7 @@ class StateMachineDefImplContextSpec extends Specification {
         return { Entity e, CtxB ctx -> true } as BiPredicate
     }
 
-    static class AnyCtxStep implements Action<Entity, Object> {
+    static class AnyCtxStep implements Step<Entity, Object> {
         @Override
         void execute(Entity entity, Object context, Transition transition) {
         }
@@ -791,21 +791,21 @@ class StateMachineDefImplContextSpec extends Specification {
 
     static class CtxB { }
 
-    static class StepA implements Action<Entity, CtxA> {
+    static class StepA implements Step<Entity, CtxA> {
         @Override
         void execute(Entity entity, CtxA context, Transition transition) {
             entity.trail << 'step-a'
         }
     }
 
-    static class StepB implements Action<Entity, CtxB> {
+    static class StepB implements Step<Entity, CtxB> {
         @Override
         void execute(Entity entity, CtxB context, Transition transition) {
             entity.trail << 'step-b'
         }
     }
 
-    static class RecordAs implements Action<Entity, CtxB> {
+    static class RecordAs implements Step<Entity, CtxB> {
         private final String label
 
         RecordAs(String label) {

@@ -21,24 +21,17 @@ package org.transflux.core.action;
 import org.transflux.core.transition.Transition;
 
 /**
- * Pure executable contract for a unit of work that runs while a transition is in flight.
+ * A step: the Java body of an action, and the one action form a host implements. Operations and
+ * choices are declared, and the framework runs them.
  * <p>
- * An {@code Action} is entity-aware: it receives the entity under transition along with the
- * host-supplied context and the read-only {@link Transition} it runs inside. It is a leaf: it does
- * its work and returns, and cannot run other actions - what runs, and in what order, is declared
- * in the definition. Parallelism it needs it does itself, returning once it is done.
+ * A step is entity-aware: it receives the entity under transition along with the host-supplied
+ * context and the read-only {@link Transition} it runs inside. It is a leaf: it does its work and
+ * returns, and cannot run other actions - what runs, and in what order, is declared in the
+ * definition. Parallelism it needs it does itself, returning once it is done.
  *
- * <p>Actions carry no identity. Identity and declared context type live on the def side, which
- * pairs the executable with a framework-owned id. The same {@code Action} class or instance can
- * therefore be registered under multiple ids in the same state machine.
- *
- * <p>An action is authored in one of three forms, and the form is a property of the declaration
- * rather than of this interface. A <em>step</em> is imperative: a Java body, which is what
- * implementations of this interface are. An <em>operation</em> is declarative: an ordered child
- * list whose executable the framework synthesizes, so there is nothing for a host to implement.
- * A <em>choice</em> is declarative too: branches, the first whose condition holds running.
- * The authored form travels with the action as an {@link ActionKind} and surfaces in diagnostics;
- * it does not change how the action is executed.
+ * <p>A step carries no identity. Identity and declared context type live on the def side, which
+ * pairs the executable with a framework-owned id. The same class or instance can therefore be
+ * registered under multiple ids in the same state machine.
  *
  * <p>The method returns {@code void}: side effects on the entity and any results the caller
  * cares about flow through the host-supplied context object.
@@ -57,33 +50,32 @@ import org.transflux.core.transition.Transition;
  * @param <C> the host-supplied context type carried through transition execution
  */
 @FunctionalInterface
-public interface Action<T, C> {
+public interface Step<T, C> {
 
     /**
-     * Runs the action's business logic.
+     * Runs the step's business logic.
      *
      * @param entity the entity undergoing the transition; never {@code null}
      * @param context the host-supplied context for this execution; may be {@code null} when
      *                the caller opted not to attach one
-     * @param transition the transition this action is running inside
+     * @param transition the transition this step is running inside
      */
     void execute(T entity, C context, Transition transition);
 
     /**
-     * Returns the {@link Compensation} that rolls back this action's effects, or {@code null}
-     * when this action has nothing to roll back.
+     * Returns the {@link Compensation} that rolls back this step's effects, or {@code null}
+     * when this step has nothing to roll back.
      * <p>
      * The runtime invokes this method at most once per invocation, <em>before</em>
      * {@link #execute(Object, Object, Transition)} runs. The returned compensation is pushed
      * onto the per-execution LIFO rollback stack at that point; if the enclosing transition
-     * later fails (this action's own {@code execute} throws, or a subsequent one does), the
+     * later fails (this step's own {@code execute} throws, or a subsequent one does), the
      * stack is drained in reverse-push order and each compensation runs in turn.
      *
      * <p><b>This is the last of the three channels a compensation can come from, and it is
-     * consulted only when nothing more specific already answers every failure.</b> One action runs
+     * consulted only when nothing more specific already answers every failure.</b> One step runs
      * one compensation, so a compensation declared on the def through
-     * {@link org.transflux.core.action.ActionDef#withCompensation(Compensation)
-     * ActionDef.withCompensation(...)} suppresses this method entirely - it is the more specific
+     * {@link ActionDef#withCompensation(Compensation) ActionDef.withCompensation(...)} suppresses this method entirely - it is the more specific
      * statement, and it answers every failure anyway.
      * {@link ActionDef#forException(Class, Compensation) forException(...)}
      * routes do not suppress it: a route that misses has said nothing about the failure at hand, so
@@ -93,26 +85,26 @@ public interface Action<T, C> {
      * performed inside it stops happening the day someone declares a def-side compensation, with
      * no other change to this class.
      *
-     * <p>Capturing the compensation before {@code execute} is deliberate: an action that throws
+     * <p>Capturing the compensation before {@code execute} is deliberate: a step that throws
      * partway through producing side effects - created remote entities, inserted database rows,
      * published messages - should still have its compensation invoked so the partial work can
      * be cleaned up. The {@code entity} and {@code context} references handed in here are the
      * same references {@code execute} will see; the compensation is free to close over them and
      * read whatever state {@code execute} has accumulated by the time the rollback runs (for
-     * example, a list of created ids the action appends to as it goes).
+     * example, a list of created ids the step appends to as it goes).
      *
      * <p>If the compensation depends on completion-time state (e.g. a "before" snapshot of the
      * entity), write that state into the entity or context during {@code execute} and have the
      * returned compensation read it back at rollback time.
      *
-     * <p>Returning {@code null} means "no compensation registered for this action's effects" and
+     * <p>Returning {@code null} means "no compensation registered for this step's effects" and
      * leaves the rollback stack unchanged.
      *
-     * @param entity the entity this action is about to be invoked against; never {@code null}
-     * @param context the host-supplied context this action is about to be invoked against; may
+     * @param entity the entity this step is about to be invoked against; never {@code null}
+     * @param context the host-supplied context this step is about to be invoked against; may
      *                be {@code null} when the caller opted not to attach one
      *
-     * @return the compensation to register against this action's id, or {@code null}
+     * @return the compensation to register against this step's id, or {@code null}
      */
     default Compensation<T, C> getCompensation(T entity, C context) {
         return null;

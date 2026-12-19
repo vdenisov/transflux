@@ -30,7 +30,7 @@ import org.transflux.core.exception.TransfluxValidationException;
  * Each instance holds one slot and emits an override warning through the owner's logger whenever
  * a subsequent {@link #setInstance} replaces a previously-set value.
  *
- * @param <X> the executable type stored in the source (e.g. {@code Action<T, C>})
+ * @param <X> the executable type stored in the source (e.g. {@code Step<T, C>})
  */
 final class InstanceSource<X> {
 

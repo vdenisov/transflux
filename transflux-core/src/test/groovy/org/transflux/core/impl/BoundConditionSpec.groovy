@@ -22,8 +22,8 @@ import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
-import org.transflux.core.action.Action
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -49,7 +49,7 @@ class BoundConditionSpec extends Specification {
         }
     }
 
-    static class NoopStep implements Action<Entity, TestContext> {
+    static class NoopStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }

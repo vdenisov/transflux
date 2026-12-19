@@ -22,7 +22,7 @@ import org.transflux.core.ContextScope;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
-import org.transflux.core.action.Action;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
@@ -63,7 +63,7 @@ final class ContextScopeImpl<T, C> extends ConfigurableDefImpl implements Contex
     }
 
     @Override
-    public ContextScope<T, C> step(String id, Action<? super T, C> step) {
+    public ContextScope<T, C> step(String id, Step<? super T, C> step) {
         requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");

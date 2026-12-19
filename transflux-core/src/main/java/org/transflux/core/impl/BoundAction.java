@@ -18,8 +18,8 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
+import org.transflux.core.action.Step;
 
 import org.transflux.core.action.AsyncRejectionPolicy;
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -61,15 +61,15 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      * for - the shape produced wherever no def exists to carry either.
      *
      * @param id the action id
-     * @param action the host's step
+     * @param step the host's step
      * @param kind the authoring form
      * @param <T> the entity type
      * @param <C> the context type
      *
      * @return a fresh bound action with no listeners and no declared compensation
      */
-    static <T, C> BoundAction<T, C> of(String id, Action<? super T, C> action, ActionKind kind) {
-        return new BoundAction<>(id, new StepExecutable<>(action), kind,
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, C> step, ActionKind kind) {
+        return new BoundAction<>(id, new StepExecutable<>(step), kind,
                                  BoundActionListeners.none(), null, null);
     }
 
@@ -77,7 +77,7 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      * Convenience factory for a def-backed host step.
      *
      * @param id the action id
-     * @param action the host's step
+     * @param step the host's step
      * @param kind the authoring form
      * @param listeners the action's own listeners
      * @param compensationRouter the compensation table declared on the def, or {@code null}
@@ -87,11 +87,11 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @return a fresh bound action
      */
-    static <T, C> BoundAction<T, C> of(String id, Action<? super T, C> action, ActionKind kind,
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, C> step, ActionKind kind,
                                        BoundActionListeners<T, C> listeners,
                                        BoundCompensationRouter<T, C> compensationRouter,
                                        AsyncRejectionPolicy asyncRejectionPolicy) {
-        return new BoundAction<>(id, new StepExecutable<>(action), kind, listeners,
+        return new BoundAction<>(id, new StepExecutable<>(step), kind, listeners,
                                  compensationRouter, asyncRejectionPolicy);
     }
 }

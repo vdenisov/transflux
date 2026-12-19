@@ -21,7 +21,6 @@ package org.transflux.core.impl;
 import org.transflux.core.ContextScope;
 import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
@@ -31,6 +30,7 @@ import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.MapperDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.exception.TransfluxValidationException;
@@ -94,7 +94,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * SM-level imperative actions, whichever verb declared them. There is one map because there
      * is one id namespace; keeping two was only ever a way to tell the kinds apart inside it.
      */
-    private final Map<String, ActionRegistration<T>> actionRegistrations = new LinkedHashMap<>();
+    private final Map<String, StepRegistration<T>> stepRegistrations = new LinkedHashMap<>();
 
     private final Map<String, ConditionRegistration<T>> conditionRegistrations = new LinkedHashMap<>();
 
@@ -277,7 +277,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> step(String id, Action<? super T, ?> step) {
+    public StateMachineDef<T> step(String id, Step<? super T, ?> step) {
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
         registerStepInstance(id, step);
@@ -297,7 +297,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public <C> StateMachineDef<T> step(String id, Class<C> contextType, Action<? super T, C> step) {
+    public <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, C> step) {
         requireNotBlank(id, "Step ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(step, "Step");
@@ -317,13 +317,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private void registerStepDef(StepDefImpl<T, ?> def) {
         claimCanonical(componentIds, def.getId(), def, "Step");
-        actionRegistrations.put(def.getId(), ActionRegistration.ofDef(def));
+        stepRegistrations.put(def.getId(), StepRegistration.ofDef(def));
     }
 
-    private void registerStepInstance(String id, Action<? super T, ?> action) {
+    private void registerStepInstance(String id, Step<? super T, ?> step) {
         // The same instance registered again is one registration; the claim says so.
-        claimCanonical(componentIds, id, action, "Step");
-        actionRegistrations.putIfAbsent(id, ActionRegistration.ofInstance(action));
+        claimCanonical(componentIds, id, step, "Step");
+        stepRegistrations.putIfAbsent(id, StepRegistration.ofInstance(step));
     }
 
     /**
@@ -774,7 +774,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     Map<String, BoundAction<T, ?>> buildBoundActions() {
         Map<String, BoundAction<T, ?>> resolved = new LinkedHashMap<>();
-        for (Map.Entry<String, ActionRegistration<T>> e : actionRegistrations.entrySet()) {
+        for (Map.Entry<String, StepRegistration<T>> e : stepRegistrations.entrySet()) {
             resolved.put(e.getKey(), e.getValue().toBoundAction(e.getKey()));
         }
         return Collections.unmodifiableMap(resolved);
@@ -983,7 +983,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return smCompositeOperations.get(id);
     }
 
-    <C> void registerScopedStep(String id, Action<? super T, C> step, Class<C> contextType) {
+    <C> void registerScopedStep(String id, Step<? super T, C> step, Class<C> contextType) {
         registerStepInstance(id, step);
         tagContextType(id, contextType, "Step");
     }
@@ -1663,13 +1663,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * The three roots are what a def is reachable through - a registration, an SM-level container,
      * or a transition's body - and the recursion beneath each is the def's own. Registered steps
      * are a root of their own because a step declares no members and so is reachable nowhere else.
-     * A bare {@link org.transflux.core.action.Action} instance has no def and is correctly outside
+     * A bare {@link Step} instance has no def and is correctly outside
      * this walk.
      *
      * @param visitor receives each def exactly once
      */
     void visitActionDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {
-        for (ActionRegistration<T> registration : actionRegistrations.values()) {
+        for (StepRegistration<T> registration : stepRegistrations.values()) {
             if (registration.def() != null) {
                 registration.def().visitDefs(visitor);
             }
@@ -2643,14 +2643,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return transitionsById;
     }
 
-    private record ActionRegistration<T>(Action<? super T, ?> instance, StepDefImpl<T, ?> def) {
+    private record StepRegistration<T>(Step<? super T, ?> instance, StepDefImpl<T, ?> def) {
 
-        static <T> ActionRegistration<T> ofInstance(Action<? super T, ?> instance) {
-            return new ActionRegistration<>(instance, null);
+        static <T> StepRegistration<T> ofInstance(Step<? super T, ?> instance) {
+            return new StepRegistration<>(instance, null);
         }
 
-        static <T> ActionRegistration<T> ofDef(StepDefImpl<T, ?> def) {
-            return new ActionRegistration<>(null, def);
+        static <T> StepRegistration<T> ofDef(StepDefImpl<T, ?> def) {
+            return new StepRegistration<>(null, def);
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
@@ -2658,7 +2658,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             if (def != null) {
                 return def.buildBoundAction();
             }
-            return BoundAction.of(id, (Action) instance, ActionKind.STEP);
+            return BoundAction.of(id, (Step) instance, ActionKind.STEP);
         }
     }
 

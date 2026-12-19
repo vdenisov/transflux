@@ -21,9 +21,9 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.OperationDef
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
@@ -63,7 +63,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     def 'a definition that never forks builds no pool, and close does nothing'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
+        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
                        { op -> op.run('plain') }, { smd -> })
 
         when:
@@ -78,7 +78,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     def 'sizing a pool builds none when nothing in the definition is async'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
+        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
                        { op -> op.run('plain') }, { smd -> smd.withAsyncPool(2, 8) })
 
         when:
@@ -92,7 +92,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     def 'an async listener builds a pool, though nothing forks'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
+        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
                        { op -> op.run('plain') },
                        { smd ->
                            smd.onAnyStateEntry('audit', { l ->
@@ -110,7 +110,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     def 'a synchronous listener builds no pool'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
+        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
                        { op -> op.run('plain') },
                        { smd -> smd.onAnyStateEntry('audit', { e, c, change -> } as StateListener) })
 
@@ -169,7 +169,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                 threads.add(Thread.currentThread().name)
                 daemon.add(Thread.currentThread().daemon)
                 done.countDown()
-            } as Action)
+            } as Step)
         }, { op -> op.fork('notify') }, { smd -> })
 
         when:
@@ -276,7 +276,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         given: 'the fork walk has to descend into a choice to see this one'
         def done = new CountDownLatch(1)
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Action) },
+        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
                        { op ->
                            op.choice('route', { cs ->
                                cs.branch('only', { b ->
@@ -302,7 +302,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         given: 'the fork walk has to descend into a container declared in place to see this one'
         def done = new CountDownLatch(1)
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Action) },
+        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
                        { op ->
                            op.operation('nested', { nested -> nested.fork('notify') } as Consumer)
                        }, { smd -> })
@@ -326,7 +326,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture = LogCapture.start('org.transflux.execution.async')
         def sm = build({ smd -> },
                        { op ->
-                           op.forkStep('notify', { e, c, t -> done.countDown() } as Action)
+                           op.forkStep('notify', { e, c, t -> done.countDown() } as Step)
                        }, { smd -> })
 
         when:
@@ -349,7 +349,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
-        builder.step('notify', { e, c, t -> done.countDown() } as Action)
+        builder.step('notify', { e, c, t -> done.countDown() } as Step)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
                 t.choice('route', { cs ->
@@ -375,7 +375,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
     }
 
     private StateMachine<Entity> buildForking(CountDownLatch done, Closure asyncConfig) {
-        return build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Action) },
+        return build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
                      { op -> op.fork('notify') }, asyncConfig)
     }
 

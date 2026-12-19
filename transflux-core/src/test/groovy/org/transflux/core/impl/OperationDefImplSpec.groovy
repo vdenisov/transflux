@@ -24,13 +24,12 @@ import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ContextMapper
-import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
-import spock.lang.Unroll
 
 import java.util.function.Consumer
 import java.util.function.Predicate
@@ -273,7 +272,7 @@ class OperationDefImplSpec extends Specification {
     def 'mapTo failure surfaces as parent member failure — nested op never starts'() {
         given:
         def sm = buildNestedFail(
-            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildOp())
+            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep())
                 .mapper('failing-mapto', NestedFailParentCtx, NestedFailChildCtx, new FailingMapToMapper()) },
             { t -> t.operation('outer', { OperationDef<NestedFailEntity, NestedFailParentCtx> c ->
                 c.run('nested', 'failing-mapto')
@@ -298,7 +297,7 @@ class OperationDefImplSpec extends Specification {
     def 'mapFrom failure surfaces as parent failure — child completed but writeback blew up'() {
         given:
         def sm = buildNestedFail(
-            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildOp())
+            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep())
                 .mapper('failing-mapfrom', NestedFailParentCtx, NestedFailChildCtx, new FailingMapFromMapper()) },
             { t -> t.operation('outer', { OperationDef<NestedFailEntity, NestedFailParentCtx> c ->
                 c.run('nested', 'failing-mapfrom')
@@ -341,7 +340,7 @@ class OperationDefImplSpec extends Specification {
         }
     }
 
-    static class AppendStep implements Action<TestEntity, TestContext> {
+    static class AppendStep implements Step<TestEntity, TestContext> {
         final String tag
 
         AppendStep(String tag) {
@@ -354,7 +353,7 @@ class OperationDefImplSpec extends Specification {
         }
     }
 
-    static class FooStep implements Action<TestEntity, TestContext> {
+    static class FooStep implements Step<TestEntity, TestContext> {
         @Override
         void execute(TestEntity entity, TestContext context, Transition transition) {
             entity.trail << 'foo'
@@ -378,7 +377,7 @@ class OperationDefImplSpec extends Specification {
 
     static class NestedFailChildCtx { }
 
-    static class NestedFailChildOp implements Action<NestedFailEntity, NestedFailChildCtx> {
+    static class NestedFailChildStep implements Step<NestedFailEntity, NestedFailChildCtx> {
         @Override
         void execute(NestedFailEntity entity, NestedFailChildCtx context, Transition transition) {
             entity.trail << 'child-ran'

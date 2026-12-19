@@ -19,16 +19,16 @@
 package org.transflux.core.impl
 
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.Compensation
+import org.transflux.core.action.Step
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
 class StepDefImplSpec extends Specification {
 
-    static class NoopStep implements Action<Object, Object> {
+    static class NoopStep implements Step<Object, Object> {
         @Override
         void execute(Object entity, Object context, Transition transition) {
         }
@@ -114,7 +114,7 @@ class StepDefImplSpec extends Specification {
         def_.beginConfigurer()
 
         when:
-        def_.using((Action<Object, Object>) null)
+        def_.using((Step<Object, Object>) null)
 
         then:
         thrown(TransfluxValidationException)

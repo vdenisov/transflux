@@ -20,7 +20,7 @@ package org.transflux.core.impl
 
 import org.slf4j.event.Level
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.logging.ExecutionLogging
 import org.transflux.core.state.StateApplier
@@ -137,7 +137,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
-            .step('work', { e, c, t -> } as Action)
+            .step('work', { e, c, t -> } as Step)
         builder.state('s1')
             .transition('t', 's1', 's2', { t -> t.run('work') } as Consumer)
         builder.state('s2')

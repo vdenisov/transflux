@@ -22,7 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
@@ -157,7 +157,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def seen = []
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .step('op', { e, c, tr -> seen.add(c) } as Action)
+                .step('op', { e, c, tr -> seen.add(c) } as Step)
                 .eventTrigger('go', 'GO') })
             .state('s2') })
         def ctx = new TestContext('the-context')

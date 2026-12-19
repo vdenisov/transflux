@@ -23,7 +23,7 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.BranchDef
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ChoiceDef
-import org.transflux.core.action.Action
+import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
@@ -41,13 +41,13 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
         }
     }
 
-    static class NoOpStep implements Action<Entity, TestContext> {
+    static class NoOpStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }
     }
 
-    static class NoOpOperation implements Action<Entity, TestContext> {
+    static class OtherNoOpStep implements Step<Entity, TestContext> {
         @Override
         void execute(Entity entity, TestContext context, Transition transition) {
         }
@@ -56,7 +56,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
     def 'step id and operation id share one namespace: step-then-operation rejected'() {
         given:
         def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('shared', new NoOpOperation())
+            c.step('shared', new OtherNoOpStep())
         }) })
         smd.step('shared', new NoOpStep())
 
@@ -71,7 +71,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
     def 'step id and operation id share one namespace: operation-then-step rejected'() {
         given:
         def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('shared', new NoOpOperation())
+            c.step('shared', new OtherNoOpStep())
             c.step('s1', new NoOpStep())
         }) })
         smd.step('shared', new NoOpStep())
@@ -88,10 +88,10 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
         given:
         def smd = multiTransitionDef(
             { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', new NoOpOperation())
+                c.step('twin', new OtherNoOpStep())
             }) },
             { t -> t.operation('outer2', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', new NoOpOperation())
+                c.step('twin', new OtherNoOpStep())
             }) })
 
         when:
@@ -104,7 +104,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     def 'same operation id with the same instance across two composites is tolerated (idempotent)'() {
         given:
-        def shared = new NoOpOperation()
+        def shared = new OtherNoOpStep()
         def smd = multiTransitionDef(
             { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
                 c.step('twin', shared)
@@ -122,7 +122,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     def 'same operation id with the same instance across two composites is tolerated (idempotent)'() {
         given:
-        def twin = new NoOpOperation()
+        def twin = new OtherNoOpStep()
         def smd = multiTransitionDef(
             { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
                 c.step('twin', twin)
@@ -141,7 +141,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
     def 'choice-operation id colliding with operation id is rejected'() {
         given:
         def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('twin', new NoOpOperation())
+            c.step('twin', new OtherNoOpStep())
             c.choice('twin', { ChoiceDef<Entity, TestContext> cs ->
                 cs.branch('only', { BranchDef<Entity, TestContext> b ->
                     b.conditionExpression('true').run('inner-a')

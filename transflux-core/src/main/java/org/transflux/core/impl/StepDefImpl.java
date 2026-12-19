@@ -20,7 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.exception.TransfluxValidationException;
-import org.transflux.core.action.Action;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
@@ -35,7 +35,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * Default {@link StepDef} implementation - the imperative authoring form.
  * <p>
- * Holds the {@link Action} instance plus the declared context type, last-write-wins. The build
+ * Holds the {@link Step} instance plus the declared context type, last-write-wins. The build
  * resolves the held source into a {@link BoundAction} paired with this def's id.
  *
  * <p>An imperative action binds no children at definition time, so the scope-related hooks
@@ -46,7 +46,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type this action requires
  */
 final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> implements StepDef<T, C> {
-    private final InstanceSource<Action<? super T, C>> source;
+    private final InstanceSource<Step<? super T, C>> source;
 
     /**
      * Declares an action that names no context of its own, so it takes the enclosing position's.
@@ -68,10 +68,10 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    public StepDefImpl<T, C> using(Action<? super T, C> action) {
+    public StepDefImpl<T, C> using(Step<? super T, C> step) {
         requireConfigurerActive("using");
-        requireNotNull(action, "Step");
-        source.setInstance(action);
+        requireNotNull(step, "Step");
+        source.setInstance(step);
         return this;
     }
 

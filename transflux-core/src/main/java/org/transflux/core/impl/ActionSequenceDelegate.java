@@ -18,12 +18,12 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionSequence;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.OperationDef;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 
 import java.util.function.Consumer;
@@ -109,8 +109,8 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default SELF step(String id, Action<? super T, C> action) {
-        sequenceSink().step(id, action, false);
+    default SELF step(String id, Step<? super T, C> step) {
+        sequenceSink().step(id, step, false);
         return sequenceSelf();
     }
 
@@ -133,8 +133,8 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default SELF forkStep(String id, Action<? super T, C> action) {
-        sequenceSink().step(id, action, true);
+    default SELF forkStep(String id, Step<? super T, C> step) {
+        sequenceSink().step(id, step, true);
         return sequenceSelf();
     }
 
@@ -157,14 +157,14 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default <N> SELF step(String id, Class<N> contextType, Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.passThrough(), action, false);
+    default <N> SELF step(String id, Class<N> contextType, Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.passThrough(), step, false);
         return sequenceSelf();
     }
 
     @Override
-    default <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.inline(mapper), action, false);
+    default <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.inline(mapper), step, false);
         return sequenceSelf();
     }
 
@@ -208,15 +208,15 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default <N> SELF forkStep(String id, Class<N> contextType, Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.passThrough(), action, true);
+    default <N> SELF forkStep(String id, Class<N> contextType, Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.passThrough(), step, true);
         return sequenceSelf();
     }
 
     @Override
     default <N> SELF forkStep(String id, Class<N> contextType, ContextMapper<C, N> mapper,
-                              Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.inline(mapper), action, true);
+                              Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.inline(mapper), step, true);
         return sequenceSelf();
     }
 
@@ -260,8 +260,8 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default <N> SELF step(String id, Class<N> contextType, String mapperId, Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), action, false);
+    default <N> SELF step(String id, Class<N> contextType, String mapperId, Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), step, false);
         return sequenceSelf();
     }
 
@@ -285,8 +285,8 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default <N> SELF forkStep(String id, Class<N> contextType, String mapperId, Action<? super T, N> action) {
-        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), action, true);
+    default <N> SELF forkStep(String id, Class<N> contextType, String mapperId, Step<? super T, N> step) {
+        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), step, true);
         return sequenceSelf();
     }
 

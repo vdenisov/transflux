@@ -19,10 +19,10 @@
 package org.transflux.core.action;
 
 /**
- * The form an {@link Action} was authored in.
+ * The form an action was authored in: a {@link Step}, an operation or a choice.
  * <p>
- * There is one runtime type for a unit of work; this records which authoring form produced it,
- * so diagnostics can name the thing the way its author wrote it rather than flattening everything
+ * Every form runs through the same path; this records which one produced an action, so
+ * diagnostics can name the thing the way its author wrote it rather than flattening everything
  * to "action". The kind is metadata: it does not select an execution path,
  * and two actions of different kinds at the same position behave identically.
  */

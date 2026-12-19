@@ -18,7 +18,6 @@
 
 package org.transflux.core;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.AsyncRejectionPolicy;
@@ -26,6 +25,7 @@ import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.MapperDef;
 import org.transflux.core.action.OperationDef;
+import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.exception.TransfluxValidationException;
@@ -269,7 +269,7 @@ public interface StateMachineDef<T> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank, {@code step}
      *         is {@code null}, or another step is already registered under {@code id}
      */
-    StateMachineDef<T> step(String id, Action<? super T, ?> step);
+    StateMachineDef<T> step(String id, Step<? super T, ?> step);
 
     /**
      * Registers a step against this state machine via a lambda configurer, without a declared
@@ -301,7 +301,7 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      */
-    <C> StateMachineDef<T> step(String id, Class<C> contextType, Action<? super T, C> step);
+    <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, C> step);
 
     /**
      * Registers a step against this state machine via a lambda configurer, tagged with the supplied

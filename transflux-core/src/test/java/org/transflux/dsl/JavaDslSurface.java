@@ -23,7 +23,6 @@ import org.transflux.core.ComponentFactory;
 import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.Transflux;
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.Compensation;
@@ -31,6 +30,7 @@ import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.action.NoMatchBehavior;
+import org.transflux.core.action.Step;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.exception.TransfluxConditionException;
 import org.transflux.core.exception.TransfluxContextException;
@@ -183,7 +183,7 @@ public final class JavaDslSurface {
     }
 
     /** An action that ignores its context, so it can be declared against a widened one. */
-    public static final class IgnoresContext implements Action<Order, HasOrderId> {
+    public static final class IgnoresContext implements Step<Order, HasOrderId> {
         @Override
         public void execute(Order order, HasOrderId ctx, Transition t) {
             order.trail.add("widened:" + ctx.orderId());
@@ -210,14 +210,14 @@ public final class JavaDslSurface {
         }
     }
 
-    public static final class RecordingAction implements Action<Order, OrderCtx> {
+    public static final class RecordingStep implements Step<Order, OrderCtx> {
         @Override
         public void execute(Order order, OrderCtx ctx, Transition t) {
             order.trail.add("recording");
         }
     }
 
-    public static final class NotifyAction implements Action<Order, NotifyCtx> {
+    public static final class NotifyStep implements Step<Order, NotifyCtx> {
         @Override
         public void execute(Order order, NotifyCtx ctx, Transition t) {
             order.trail.add("notify:" + ctx.orderId);
@@ -245,8 +245,8 @@ public final class JavaDslSurface {
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
             .withAsyncPool(2, 8)
-            .step("record", new RecordingAction())
-            .step("notify", NotifyCtx.class, new NotifyAction())
+            .step("record", new RecordingStep())
+            .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
                     parent -> new NotifyCtx(parent.orderId))
             .state("s1")
@@ -276,8 +276,8 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
-            .step("notify", NotifyCtx.class, new NotifyAction())
+            .step("record", new RecordingStep())
+            .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
                     parent -> new NotifyCtx(parent.orderId))
             .state("s1")
@@ -291,14 +291,14 @@ public final class JavaDslSurface {
                             .run("notify", parent -> new NotifyCtx(parent.orderId))
                             .step("branch-instance", (order, ctx, view) -> order.trail.add("branch-inline"))
                             .step("branch-configured", step -> step
-                                .using(new RecordingAction()))
+                                .using(new RecordingStep()))
                             .fork("record")
                             .fork("notify", "notify-from-order")
                             .fork("notify", parent -> new NotifyCtx(parent.orderId))
                             .forkStep("branch-forked",
                                       (order, ctx, view) -> order.trail.add("branch-forked"))
                             .forkOperation("branch-forked-group", g -> g
-                                .step("branch-forked-member", new RecordingAction()))
+                                .step("branch-forked-member", new RecordingStep()))
                             .forkChoice("branch-forked-route", forked -> forked
                                 .branch("branch-forked-taken", branch -> branch
                                     .condition("branch-forked-always", (order, ctx) -> true)
@@ -313,12 +313,12 @@ public final class JavaDslSurface {
                             .run("notify", parent -> new NotifyCtx(parent.orderId))
                             .step("default-instance", (order, ctx, view) -> order.trail.add("default-inline"))
                             .step("default-configured", step -> step
-                                .using(new RecordingAction()))
+                                .using(new RecordingStep()))
                             .fork("record")
                             .forkStep("default-forked",
                                       (order, ctx, view) -> order.trail.add("default-forked"))
                             .forkOperation("default-forked-group", g -> g
-                                .step("default-forked-member", new RecordingAction()))
+                                .step("default-forked-member", new RecordingStep()))
                             .forkChoice("default-forked-route", forked -> forked
                                 .branch("default-forked-taken", branch -> branch
                                     .condition("default-forked-always", (order, ctx) -> true)
@@ -363,7 +363,7 @@ public final class JavaDslSurface {
                 .preCondition("scoped-bipredicate")
                 .preCondition("scoped-predicate")
                 .preCondition("scoped-expression")
-                .step("record", new RecordingAction()))
+                .step("record", new RecordingStep()))
             .state("s2")
             .build();
     }
@@ -379,7 +379,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             .choice("flat", OrderCtx.class, choice -> choice
                 .branch("always", b -> b
                     .condition("yes", (order, ctx) -> true)
@@ -418,7 +418,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .choice("route", choice -> choice
@@ -445,7 +445,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
@@ -502,9 +502,9 @@ public final class JavaDslSurface {
 
                     // mapped: the declared context is produced from the enclosing one
                     .step("mapped-instance", NotifyCtx.class, new NotifyFromOrder(),
-                          new NotifyAction())
+                          new NotifyStep())
                     .step("mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                          st -> st.using(new NotifyAction()))
+                          st -> st.using(new NotifyStep()))
                     .operation("mapped-op", NotifyCtx.class, new NotifyFromOrder(), inner -> inner
                         .step("mapped-op-step", (order, ctx, view) -> {
                             order.trail.add("mapped-op:" + ctx.orderId);
@@ -519,10 +519,10 @@ public final class JavaDslSurface {
                     // the same five, with an implicitly-typed lambda in the mapper slot: the
                     // shape a concrete mapper instance cannot prove resolves
                     .step("lambda-instance", NotifyCtx.class,
-                          parent -> new NotifyCtx(parent.orderId), new NotifyAction())
+                          parent -> new NotifyCtx(parent.orderId), new NotifyStep())
                     .step("lambda-configured", NotifyCtx.class,
                           parent -> new NotifyCtx(parent.orderId),
-                          st -> st.using(new NotifyAction()))
+                          st -> st.using(new NotifyStep()))
                     .operation("lambda-op", NotifyCtx.class,
                                parent -> new NotifyCtx(parent.orderId), inner -> inner
                         .step("lambda-op-step",
@@ -536,9 +536,9 @@ public final class JavaDslSurface {
                     .step("read-receipt", (order, ctx, view) -> order.trail.add("receipt:" + ctx.receipt))
 
                     // the same four, through a mapper registered on the state machine
-                    .step("registered-instance", NotifyCtx.class, "notify-from-order", new NotifyAction())
+                    .step("registered-instance", NotifyCtx.class, "notify-from-order", new NotifyStep())
                     .step("registered-configured", NotifyCtx.class, "notify-from-order",
-                          st -> st.using(new NotifyAction()))
+                          st -> st.using(new NotifyStep()))
                     .operation("registered-op", NotifyCtx.class, "notify-from-order", inner -> inner
                         .step("registered-op-step", (order, ctx, view) -> {
                             order.trail.add("registered-op:" + ctx.orderId);
@@ -569,7 +569,7 @@ public final class JavaDslSurface {
                 .operation("op", c -> c
                     .step("inline-instance", (order, ctx, view) -> order.trail.add("inline"))
                     .step("inline-configured", step -> step
-                        .using(new RecordingAction())
+                        .using(new RecordingStep())
                         .withCompensation(new RollbackCompensation())
                         .onStart("watch-start", (order, ctx, execution) -> { })
                         .onComplete("watch-done", (order, ctx, execution) -> { })
@@ -598,7 +598,7 @@ public final class JavaDslSurface {
                 .operation("op", c -> c
                     .withCompensation((order, ctx, failure) -> order.trail.add("-container"))
                     .step("charge", step -> step
-                        .using(new RecordingAction())
+                        .using(new RecordingStep())
                         .withCompensation(new RollbackCompensation())
                         .forException(IllegalStateException.class, (order, ctx, failure) -> order.trail.add("-illegal"))
                         .forException(RuntimeException.class, new RollbackCompensation()))))
@@ -619,7 +619,7 @@ public final class JavaDslSurface {
             .withExecutionLogging(ExecutionLogging.atLevel(Level.INFO)
                                       .withEntityLabel(Order::label)
                                       .withTimings())
-            .step("record", OrderCtx.class, new RecordingAction())
+            .step("record", OrderCtx.class, new RecordingStep())
             .state("s1", s -> s
                 .onExit("log-exit", ExecutionLogging.defaults().stateListener()))
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
@@ -648,7 +648,7 @@ public final class JavaDslSurface {
                 .using((order, ctx, execution) -> order.trail.add("transition-async"))
                 .withAsync(AsyncRejectionPolicy.CALLER_RUNS))
             .step("record", OrderCtx.class, step -> step
-                .using(new RecordingAction())
+                .using(new RecordingStep())
                 .onComplete("action-async", l -> l
                     .using((order, ctx, execution) -> order.trail.add("action-async"))
                     .withAsync(AsyncRejectionPolicy.BLOCK)))
@@ -677,12 +677,12 @@ public final class JavaDslSurface {
                 return thread;
             })
             .withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             // the policy declared where the work is, rather than where it is forked from
             .step("notify-async", OrderCtx.class, step -> step
-                .using(new RecordingAction())
+                .using(new RecordingStep())
                 .withAsyncRejectionPolicy(AsyncRejectionPolicy.DROP))
-            .step("notify", NotifyCtx.class, new NotifyAction())
+            .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
                     parent -> new NotifyCtx(parent.orderId))
             .state("s1")
@@ -711,8 +711,8 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
-            .step("notify", NotifyCtx.class, new NotifyAction())
+            .step("record", new RecordingStep())
+            .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
                     parent -> new NotifyCtx(parent.orderId))
             .state("s1")
@@ -724,12 +724,12 @@ public final class JavaDslSurface {
 
                 // declarations, inheriting the transition's context
                 .step("inline", (order, ctx, view) -> order.trail.add("inline:" + ctx.orderId))
-                .step("configured", st -> st.using(new RecordingAction()))
-                .operation("group", c -> c.step("grouped", new RecordingAction()))
+                .step("configured", st -> st.using(new RecordingStep()))
+                .operation("group", c -> c.step("grouped", new RecordingStep()))
                 .choice("route", choice -> choice
                     .branch("taken", b -> b
                         .condition("always", (order, ctx) -> true)
-                        .step("branch-member", new RecordingAction())))
+                        .step("branch-member", new RecordingStep())))
 
                 // declarations naming a context of their own, pass-through and mapped
                 .step("widened", HasOrderId.class,
@@ -745,7 +745,7 @@ public final class JavaDslSurface {
                 .fork("notify", parent -> new NotifyCtx(parent.orderId))
                 .forkStep("t-forked", (order, ctx, view) -> order.trail.add("t-forked"))
                 .forkOperation("t-forked-group", g -> g
-                    .step("t-forked-member", new RecordingAction()))
+                    .step("t-forked-member", new RecordingStep()))
                 .forkChoice("t-forked-route", choice -> choice
                     .branch("t-forked-taken", b -> b
                         .condition("t-forked-always", (order, ctx) -> true)
@@ -769,14 +769,14 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
                     // inheriting the enclosing context
                     .forkStep("f-instance", (order, ctx, view) -> order.trail.add("f-instance"))
                     .forkStep("f-configured", st -> st
-                        .using(new RecordingAction()))
+                        .using(new RecordingStep()))
                     .forkOperation("f-group", g -> g.run("record"))
                     .forkChoice("f-route", choice -> choice
                         .branch("f-taken", b -> b
@@ -798,9 +798,9 @@ public final class JavaDslSurface {
 
                     // declaring a context of their own, produced by a mapper written inline
                     .forkStep("f-mapped-instance", NotifyCtx.class,
-                              parent -> new NotifyCtx(parent.orderId), new NotifyAction())
+                              parent -> new NotifyCtx(parent.orderId), new NotifyStep())
                     .forkStep("f-mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                              st -> st.using(new NotifyAction()))
+                              st -> st.using(new NotifyStep()))
                     .forkOperation("f-mapped-group", NotifyCtx.class,
                                    parent -> new NotifyCtx(parent.orderId), g -> g
                         .step("f-mapped-member",
@@ -809,27 +809,27 @@ public final class JavaDslSurface {
                                 parent -> new NotifyCtx(parent.orderId), choice -> choice
                         .branch("f-mapped-taken", b -> b
                             .condition("f-mapped-always", (order, ctx) -> true)
-                            .step("f-mapped-branch-member", new NotifyAction())))
+                            .step("f-mapped-branch-member", new NotifyStep())))
 
                     // declaring a context of their own, produced by a registered mapper
                     .forkStep("f-registered-instance", NotifyCtx.class, "notify-from-order",
-                              new NotifyAction())
+                              new NotifyStep())
                     .forkStep("f-registered-configured", NotifyCtx.class, "notify-from-order",
-                              st -> st.using(new NotifyAction()))
+                              st -> st.using(new NotifyStep()))
                     .forkOperation("f-registered-group", NotifyCtx.class, "notify-from-order", g -> g
                         .step("f-registered-member",
                               (order, ctx, view) -> order.trail.add("f-registered:" + ctx.orderId)))
                     .forkChoice("f-registered-route", NotifyCtx.class, "notify-from-order", choice -> choice
                         .branch("f-registered-taken", b -> b
                             .condition("f-registered-always", (order, ctx) -> true)
-                            .step("f-registered-branch-member", new NotifyAction())))))
+                            .step("f-registered-branch-member", new NotifyStep())))))
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
             .state("s2")
             .build();
     }
 
     /** An action that answers for its own rollback, the dynamic compensation channel. */
-    public static final class SelfCompensatingAction implements Action<Order, OrderCtx> {
+    public static final class SelfCompensatingStep implements Step<Order, OrderCtx> {
         @Override
         public void execute(Order order, OrderCtx ctx, Transition t) {
             order.trail.add("self-compensating");
@@ -896,7 +896,7 @@ public final class JavaDslSurface {
     }
 
     /** An action against the shared trait, so a machine for either entity can register it. */
-    public static final class TrackStep implements Action<Trackable, Object> {
+    public static final class TrackStep implements Step<Trackable, Object> {
         @Override
         public void execute(Trackable entity, Object ctx, Transition view) {
             entity.trail().add("tracked");
@@ -1029,7 +1029,7 @@ public final class JavaDslSurface {
             .onAnyActionError("g-action-error-cfg", l -> l
                 .using((order, ctx, execution) -> order.trail.add("g-action-error-cfg")))
             .step("record", OrderCtx.class, step -> step
-                .using(new RecordingAction())
+                .using(new RecordingStep())
                 .onStart("a-start", new ActionAudit())
                 .onStart("a-start-cfg", l -> l.using(new ActionAudit()))
                 .onComplete("a-complete", new ActionAudit())
@@ -1067,14 +1067,14 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("notify", NotifyCtx.class, new NotifyAction())
+            .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-instance", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
             .mapper("notify-method-ref", OrderCtx.class, NotifyCtx.class, OrderCtx::asNotify)
             .mapperDef("notify-def", OrderCtx.class, NotifyCtx.class, m -> m
                 .using(new NotifyFromOrder()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .step("self-compensating", new SelfCompensatingAction())
+                .step("self-compensating", new SelfCompensatingStep())
                 .operation("routed", op -> op
                     .forException(IllegalStateException.class, JavaDslSurface::undoIllegal)
                     .withCompensation((order, ctx, failure) -> order.trail.add("-routed"))
@@ -1358,7 +1358,7 @@ public final class JavaDslSurface {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, next) -> o.state = next)
-            .step("record", new RecordingAction())
+            .step("record", new RecordingStep())
             // instance and configurer forms, untyped and typed
             .stateListener("state-audit", new StateAudit())
             .stateListener("state-configured", l -> l.using(new StateAudit()))
@@ -1396,7 +1396,7 @@ public final class JavaDslSurface {
                 .onComplete("scoped-transition-instance")
                 .onError("configured-transition")
                 .step("tracked", step -> step
-                    .using(new RecordingAction())
+                    .using(new RecordingStep())
                     .onStart("typed-action")
                     .onComplete("scoped-action")
                     .onComplete("scoped-action-instance")

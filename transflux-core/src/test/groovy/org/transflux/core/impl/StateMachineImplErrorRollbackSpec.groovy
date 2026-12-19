@@ -20,9 +20,9 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.Compensation
+import org.transflux.core.action.Step
 import org.transflux.core.action.StepDef
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -222,12 +222,12 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         sm?.close()
     }
 
-    private static Action<Entity, Object> noop() {
-        return { e, ctx, tr -> } as Action
+    private static Step<Entity, Object> noop() {
+        return { e, ctx, tr -> } as Step
     }
 
-    private static Action<Entity, Object> failingWith(Throwable failure) {
-        return { e, ctx, tr -> throw failure } as Action
+    private static Step<Entity, Object> failingWith(Throwable failure) {
+        return { e, ctx, tr -> throw failure } as Step
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
