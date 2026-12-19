@@ -113,7 +113,7 @@ class TransitionDefImplSpec extends Specification {
         memberIds(transitionDef) == ['op1']
 
         and: 'the configurer reached the member def, not the body'
-        transitionDef.actionDef.getMembers()[0].ref().def().buildBoundAction().action().step().is(body)
+        transitionDef.actionDef.getMembers()[0].def().buildBoundAction().action().step().is(body)
     }
 
     def 'step(id, Consumer) should reject null configurer'() {
@@ -141,7 +141,7 @@ class TransitionDefImplSpec extends Specification {
         then:
         returned.is(transitionDef)
         memberIds(transitionDef) == ['op1']
-        transitionDef.actionDef.getMembers()[0].ref() instanceof ActionRef.InlineOperation
+        transitionDef.actionDef.getMembers()[0] instanceof ActionRef.InlineOperation
     }
 
     def 'operation(id, Consumer) should reject null configurer'() {
@@ -211,7 +211,7 @@ class TransitionDefImplSpec extends Specification {
 
         then:
         memberIds(td) == ['my-registered-op']
-        td.actionDef.getMembers()[0].ref() instanceof ActionRef.ById
+        td.actionDef.getMembers()[0] instanceof ActionRef.ById
     }
 
     def 'run(null) and run(blank) are rejected'() {
@@ -250,11 +250,10 @@ class TransitionDefImplSpec extends Specification {
         when:
         td.step('first', new IdOverloadOp())
         td.run('second')
-        td.fork('third')
+        td.operation('third', { op -> op.run('x') } as Consumer)
 
         then:
         memberIds(td) == ['first', 'second', 'third']
-        td.actionDef.getMembers()*.forked() == [false, false, true]
     }
 
     def 'a member declared after the configurer returns is rejected, naming the transition'() {
@@ -319,6 +318,6 @@ class TransitionDefImplSpec extends Specification {
 
 
     private static List<String> memberIds(TransitionDefImpl<?, ?> td) {
-        return td.actionDef.getMembers()*.ref()*.id()
+        return td.actionDef.getMembers()*.id()
     }
 }

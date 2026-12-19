@@ -78,7 +78,7 @@ class StateMachineDefImplClassLoaderSpec extends Specification {
         'so a build that cannot see the type' | BLIND   | SIGHTED  || false
     }
 
-    def 'a branch condition on a forked member resolves through it on the pool worker'() {
+    def 'a branch condition in an async action resolves through it on the pool worker'() {
         given:
         def ran = new CountDownLatch(1)
         StateMachine<Order> sm = Transflux.defineStateMachine(Order)
@@ -87,8 +87,8 @@ class StateMachineDefImplClassLoaderSpec extends Specification {
             .withStateApplier { Order o, String s -> o.state = s }
             .state('a')
             .transition('t', 'a', 'b') { t ->
-                t.forkOperation('f') { op ->
-                    op.choice('c') { c -> c.branch('ok') { b -> b.conditionExpression(RULE).step('s') { e, ctx, tr -> ran.countDown() } } }
+                t.asyncActions { tail ->
+                    tail.choice('c') { c -> c.branch('ok') { b -> b.conditionExpression(RULE).step('s') { e, ctx, tr -> ran.countDown() } } }
                 }
             }
             .state('b')

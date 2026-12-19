@@ -293,14 +293,14 @@ class StateMachineSectionSpec extends Specification {
         e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, listeners"
     }
 
-    def 'config.async sizes the pool a fork runs on, or leaves it at the default'() {
+    def 'config.async sizes the pool async actions run on, or leaves it at the default'() {
         given:
         def events = capture('org.transflux.execution.async')
 
         when:
         def sm = loadDocument(document(
             listeners: "config:\n  async: ${async}",
-            transition: "actions:\n  - step: forked\n    class: ${RecordingStep.name}\n    fork: true")).build()
+            transition: "asyncActions:\n  - step: async\n    class: ${RecordingStep.name}")).build()
 
         then:
         events.appender.list*.formattedMessage.any { it.startsWith(created) }
@@ -331,24 +331,23 @@ class StateMachineSectionSpec extends Specification {
         release(events)
     }
 
-    def 'config.async.onRejection answers for a fork the executor refuses'() {
+    def 'config.async.onRejection does not change what refused async actions do: #async'() {
         given:
         def sm = loadDocument(document(
             listeners: "config:\n  async: ${async}",
-            transition: "actions:\n  - step: forked\n    class: ${RecordingStep.name}\n    fork: true")).build()
-        // A closed pool refuses every submission, which leaves the policy to answer for it.
+            transition: "asyncActions:\n  - step: async\n    class: ${RecordingStep.name}")).build()
+        // A closed pool refuses every submission.
         sm.close()
 
         when:
         def result = sm.entity(new Order()).transitionTo('b')
 
-        then:
-        result.success == success
+        then: 'they ran on the calling thread instead'
+        result.success
+        TRAIL == ['step']
 
         where:
-        async                      || success
-        '{onRejection: FAIL}'      || false
-        '{}'                       || true
+        async << ['{onRejection: FAIL}', '{}']
     }
 
     def 'config.logging attaches the shipped trace, at the level and with the details asked for'() {

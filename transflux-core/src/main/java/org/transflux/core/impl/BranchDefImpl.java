@@ -60,11 +60,11 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
         return branchCondition.descriptor();
     }
 
-    List<ActionSequenceSink.DeclaredMember<T, C>> getMembers() {
+    List<ActionRef<T, C>> getMembers() {
         return members.members();
     }
 
-    void visitMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+    void visitMembers(Consumer<ActionRef<T, C>> visitor) {
         members.visitAllMembers(visitor);
     }
 
@@ -73,13 +73,13 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
         members.collectMemberContexts(scopeContext, declaringScope, sink);
     }
 
-    void checkRefs(Class<?> scopeContext, String ownerLabel, String contextOwner,
-                   List<String> visibleScopes, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String ownerLabel, List<String> visibleScopes,
+                   StateMachineDefImpl<T> smDef) {
         // The gate runs against the branch's context, which is the choice's - and a
         // choice may have declared one of its own, so this is a real boundary.
         smDef.checkConditionRef(branchCondition.descriptor(), scopeContext, ownerLabel,
                                 "branch condition");
-        members.checkRefs(scopeContext, ownerLabel, contextOwner, visibleScopes, smDef);
+        members.checkRefs(scopeContext, ownerLabel, visibleScopes, smDef);
     }
 
     void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {

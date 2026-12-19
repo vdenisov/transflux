@@ -64,23 +64,6 @@ operations:
       - step: finalize
         class: com.example.actions.FinalizeActivationStep
 
-      # Forked members: submitted at this position, and not waited for
-      - run: async-notifications
-        fork: true
-
-      - run: external-integrations
-        fork: true
-        mapper: notification-from-activation
-        onRejection: CALLER_RUNS            # this position's answer to a refused submission (§3.8)
-
-      # The flag rides on a declaring entry too, so a one-off group can be
-      # declared where it is forked rather than registered and referenced
-      - operation: reconciliation-sweep
-        fork: true
-        actions:
-          - run: refresh-projections
-          - run: emit-audit-record
-
     # Unconditional rollback for this operation — the fallback when no route below answers
     compensation: com.example.compensations.GeneralCompensation
 

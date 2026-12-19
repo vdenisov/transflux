@@ -57,9 +57,6 @@ public interface StepDef<T, C> extends ActionDef<T, C> {
     StepDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
     @Override
-    StepDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
-
-    @Override
     StepDef<T, C> forException(Class<? extends Throwable> exceptionType,
                                Compensation<? super T, C> compensation);
 

@@ -74,6 +74,13 @@ class StateMachineImplAsyncActionsContextSpec extends Specification {
         }
     }
 
+    static class NullForkCtx implements ForkableContext<NullForkCtx> {
+        @Override
+        NullForkCtx fork() {
+            return null
+        }
+    }
+
     static class PlainCtx {
     }
 
@@ -200,6 +207,23 @@ class StateMachineImplAsyncActionsContextSpec extends Specification {
         result.success
         seen.isEmpty()
         capture.messagesAtOrAbove(Level.WARN).size() == 2
+    }
+
+    def 'a fork which returns null starts no async action, rather than running one without a context'() {
+        given:
+        capture = LogCapture.start('org.transflux.execution.async')
+        sm = build(NullForkCtx, { AsyncActionsDef tail -> tail.run('one').run('two') })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', new NullForkCtx())
+        settle()
+
+        then:
+        result.success
+        seen.isEmpty()
+        capture.messagesAtOrAbove(Level.WARN) == [
+            'Async action not started, path=one, errorType=org.transflux.core.exception.TransfluxContextException',
+            'Async action not started, path=two, errorType=org.transflux.core.exception.TransfluxContextException']
     }
 
     def 'a compensation inside an async action receives that action\'s context'() {

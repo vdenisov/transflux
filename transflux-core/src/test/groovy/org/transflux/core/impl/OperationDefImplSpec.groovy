@@ -79,10 +79,10 @@ class OperationDefImplSpec extends Specification {
             .step('c-id', { it.using(new AppendStep('c')) } as Consumer)
 
         expect:
-        composite.actionRefs.size() == 3
-        composite.actionRefs[0] instanceof ActionRef.InlineInstance
-        composite.actionRefs[1] instanceof ActionRef.ById
-        composite.actionRefs[2] instanceof ActionRef.InlineDef
+        composite.members.size() == 3
+        composite.members[0] instanceof ActionRef.InlineInstance
+        composite.members[1] instanceof ActionRef.ById
+        composite.members[2] instanceof ActionRef.InlineDef
     }
 
     def "build should iterate steps in declaration order"() {

@@ -12,7 +12,7 @@ Transflux is a lightweight microflow orchestration library designed to automate 
 See requirements.md for the full vision and scope.
 
 ## Project Status
-Phases 1 through 5 are complete: the programmatic builder, paired `StateResolver` / `StateApplier`, `TransitionResult` with executed/compensated action paths and timing metadata, actions with conditions and compensations, manual / event / data triggers, and state, transition and action listeners are all in place. Phase 4 added the compensation engine with exception-specific routing (`forException(...)`), forked members (`fork(...)`, fire-and-forget, with per-branch rollback), async listeners on the same executor, the framework's logging baseline together with the shipped `ExecutionLogging` listeners. Phase 4b interrupted it and shipped first: every position that holds an ordered list of actions — a declarative container, a choice's branch, its default branch, and a transition's body — now admits one member grammar, so a member may carry a call-site mapper, be declared in place as a step, an operation or a choice, and be forked in any of those forms. Phase 5 added the YAML DSL: a definition written in YAML, split into documents that import each other and read through a `DefinitionSource` the host chooses, loads to the same `StateMachineDef` the Java builder produces, and a running state machine can be handed a new definition with `replaceDefinition(...)`. Spring integration and release preparation are Phase 6.
+Phases 1 through 5 are complete: the programmatic builder, paired `StateResolver` / `StateApplier`, `TransitionResult` with executed/compensated action paths and timing metadata, actions with conditions and compensations, manual / event / data triggers, and state, transition and action listeners are all in place. Phase 4 added the compensation engine with exception-specific routing (`forException(...)`), fire-and-forget async work, each unit with its own rollback (since Phase 5b a transition's `asyncActions(...)`), async listeners on the same executor, the framework's logging baseline together with the shipped `ExecutionLogging` listeners. Phase 4b interrupted it and shipped first: every position that holds an ordered list of actions — a declarative container, a choice's branch, its default branch, and a transition's body — now admits one member grammar, so a member may carry a call-site mapper and be declared in place as a step, an operation or a choice. Phase 5 added the YAML DSL: a definition written in YAML, split into documents that import each other and read through a `DefinitionSource` the host chooses, loads to the same `StateMachineDef` the Java builder produces, and a running state machine can be handed a new definition with `replaceDefinition(...)`. Spring integration and release preparation are Phase 6.
 
 The project is in active design and the public API is unstable. **No releases are published before v1.0** — see `todo.md` for the phased roadmap.
 
@@ -77,7 +77,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own �
 | `org.transflux.execution.action` | per-action dispatch, nesting, call-site context mapping, id resolution |
 | `org.transflux.execution.condition` | pre-, post- and branch-condition evaluation |
 | `org.transflux.execution.compensation` | compensation capture and drain |
-| `org.transflux.execution.async` | executor lifecycle; forked-member submission and outcome; a transition's async actions, their submission and outcome |
+| `org.transflux.execution.async` | executor lifecycle; a transition's async actions, their submission and outcome; async listeners never started |
 | `org.transflux.execution.listener` | observer failures |
 | `org.transflux.trigger` | dispatch scans, filters, gates |
 | `org.transflux.yaml.source` | which definition source answered an identifier, and where a miss looked |
@@ -93,10 +93,10 @@ Transflux logs through SLF4J and ships no binding or configuration of its own �
 | Level | What to expect | Volume |
 | --- | --- | --- |
 | ERROR | Nothing. Failures are returned on `TransitionResult` or thrown. | — |
-| WARN | An observer threw and was swallowed; a compensation threw during a drain; a forked member or an async action failed or was never started; a definition-time setter overwrote a previous value; a forked member or an async action may share its context; a `WARN`-mode choice matched nothing. | rare |
+| WARN | An observer threw and was swallowed; a compensation threw during a drain; an async action failed or was never started; a definition-time setter overwrote a previous value; an async action may share its context; a `WARN`-mode choice matched nothing. | rare |
 | INFO | Build completion, executor lifecycle, and the start of a compensation drain. **Never per transition.** | per build / per rollback |
 | DEBUG | Per transition: outcome, pre- and post-condition results, the trigger scan and why each candidate was skipped, applier invocation, the submission of its async actions. Per build: phase boundaries, registry scoping, and each bound component and what it resolved to. | O(transitions) |
-| TRACE | Per action: entry and exit with the qualified path, and the call-site mapping decision. Per forked member or async action: its submission or preparation, how it obtained its context, and its completion. Per branch condition: the evaluated value. | O(actions) |
+| TRACE | Per action: entry and exit with the qualified path, and the call-site mapping decision. Per async action: its preparation, how it obtained its context, and its completion. Per branch condition: the evaluated value. | O(actions) |
 
 INFO staying off the per-transition path is the rule held hardest: a host running thousands of transitions a second did not ask for thousands of INFO lines, and the outcome is already on the returned `TransitionResult`.
 

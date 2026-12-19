@@ -6,7 +6,7 @@ imports:
 steps:
   - id: 42
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
-    onRejection: Null
+    compensation: Null
     listeners:
       onStart:
         - id: quoted-async
@@ -36,8 +36,6 @@ stateMachine:
       to: b
       actions:
         - run: 42
-          fork: true
-          onRejection: DROP
         - run: 42
           mapper:
-          fork: false
+      asyncActions:

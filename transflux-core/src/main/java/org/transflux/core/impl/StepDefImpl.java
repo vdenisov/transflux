@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
@@ -84,7 +83,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
      */
     BoundAction<T, C> buildBoundAction() {
         return BoundAction.of(getId(), source.resolve("Step"), ActionKind.STEP, buildBoundListeners(),
-                              buildCompensationRouter(), getAsyncRejectionPolicy());
+                              buildCompensationRouter());
     }
 
     @Override
@@ -93,8 +92,8 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, String contextOwner,
-                   List<String> visibleScopes, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
+                   StateMachineDefImpl<T> smDef) {
         // An imperative action declares no members, so there is nothing to check.
     }
 
@@ -119,11 +118,6 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     @Override
     void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
         // An imperative action declares no members, so nothing beneath it owns a scope.
-    }
-
-    @Override
-    boolean anyMember(Predicate<ActionSequenceSink.DeclaredMember<?, ?>> test) {
-        return false;
     }
 
     @Override

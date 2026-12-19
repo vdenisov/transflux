@@ -74,8 +74,8 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
         then:
         returned.is(td)
-        td.actionDef.members*.ref()*.id() == ['body-step']
-        td.asyncActionsDef.members*.ref()*.id() == ['first', 'second']
+        td.actionDef.members*.id() == ['body-step']
+        td.asyncActionsDef.members*.id() == ['first', 'second']
         td.sequenceDefs == [td.actionDef, td.asyncActionsDef]
     }
 
@@ -89,7 +89,7 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
         td.asyncActions({ AsyncActionsDef tail -> tail.run('second') } as Consumer)
 
         then:
-        td.asyncActionsDef.members*.ref()*.id() == ['first', 'second']
+        td.asyncActionsDef.members*.id() == ['first', 'second']
     }
 
     def 'a transition declaring no async actions has none to build'() {

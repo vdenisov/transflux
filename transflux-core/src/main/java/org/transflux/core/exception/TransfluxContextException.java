@@ -27,8 +27,9 @@ package org.transflux.core.exception;
  * fails the build with a {@link TransfluxValidationException}.
  *
  * <p>The subject is usually an action, and then this reaches the caller on the transition's result
- * like any other execution failure. The exception is an async listener whose context would not
- * fork: a listener never gates, so that one is logged and the notification dropped.
+ * like any other execution failure. The exceptions are async work, which runs after the transition
+ * has committed: an async action whose context could not be produced is not started, and an async
+ * listener whose context would not fork loses that notification, each with a warning.
  */
 public class TransfluxContextException extends TransfluxExecutionException {
 

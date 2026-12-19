@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -168,7 +167,7 @@ final class ChoiceDefImpl<T, C>
     List<String> branchByIdReferenceIds() {
         List<String> ids = new ArrayList<>();
         visitBranchMembers(member -> {
-            if (member.ref() instanceof ActionRef.ById<T, C> byId) {
+            if (member instanceof ActionRef.ById<T, C> byId) {
                 ids.add(byId.id());
             }
         });
@@ -181,7 +180,7 @@ final class ChoiceDefImpl<T, C>
      *
      * @param visitor receives each member, in declaration order
      */
-    void visitBranchMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+    void visitBranchMembers(Consumer<ActionRef<T, C>> visitor) {
         for (BranchDefImpl<T, C> branch : branches) {
             branch.visitMembers(visitor);
         }
@@ -197,25 +196,24 @@ final class ChoiceDefImpl<T, C>
      * @param scopeContext the enclosing operation's context type
      * @param ownLabel this choice's own full position label; each branch label extends it,
      *                 so a message locates the branch rather than only naming it
-     * @param contextOwner names the position the branches' context was declared on - this
-     *                     choice when it named one, otherwise whatever encloses it, since a
-     *                     branch never re-types
+     * @param visibleScopes the keys of the scopes a reference from here resolves through, innermost
+     *                      first
      * @param smDef the state-machine def whose component registrations the check consults
      */
     @Override
-    void checkRefs(Class<?> scopeContext, String ownLabel, String contextOwner,
-                   List<String> visibleScopes, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String ownLabel, List<String> visibleScopes,
+                   StateMachineDefImpl<T> smDef) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
         List<String> inside = inside(visibleScopes, scopeId());
 
         for (BranchDefImpl<T, C> branch : branches) {
             branch.checkRefs(effectiveScope,
                              branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"),
-                             contextOwner, inside, smDef);
+                             inside, smDef);
         }
         if (defaultBranch != null) {
             defaultBranch.checkRefs(effectiveScope, branchLabel(ownLabel, "default branch"),
-                                    contextOwner, inside, smDef);
+                                    inside, smDef);
         }
     }
 
@@ -320,21 +318,19 @@ final class ChoiceDefImpl<T, C>
         // being built, so an earlier machine's choice keeps the members it was built with.
         this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions);
         return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
-                                 buildCompensationRouter(), getAsyncRejectionPolicy());
+                                 buildCompensationRouter());
     }
 
-    private List<CompositeMember<T, C>> bindMembers(List<ActionSequenceSink.DeclaredMember<T, C>> declared,
+    private List<CompositeMember<T, C>> bindMembers(List<ActionRef<T, C>> declared,
                                                     StateMachineSnapshot<T> stateMachine,
                                                     StateMachineDefImpl<T> definition,
                                                     String ownerLabel) {
         Registry<T> scope = ownScope();
         List<CompositeMember<T, C>> bound = new ArrayList<>(declared.size());
-        for (ActionSequenceSink.DeclaredMember<T, C> member : declared) {
-            ActionRef<T, C> ref = member.ref();
+        for (ActionRef<T, C> ref : declared) {
             bound.add(CompositeMember.of(
                 ref.resolve(definition, scope, ownerLabel, scopeId()),
-                ref.mapperRef().resolve(stateMachine, getId()),
-                member));
+                ref.mapperRef().resolve(stateMachine, getId())));
 
             // Each nested form binds against its own scope. Recursing after the member is built
             // names the outer position first when a resolution fails.
@@ -435,9 +431,9 @@ final class ChoiceDefImpl<T, C>
     @Override
     void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
         visitBranchMembers(member -> {
-            if (member.ref() instanceof ActionRef.InlineOperation<T, C> inline) {
+            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
                 visitor.accept(inline.def());
-            } else if (member.ref() instanceof ActionRef.Choice<T, C> nested) {
+            } else if (member instanceof ActionRef.Choice<T, C> nested) {
                 visitor.accept(nested.def());
             }
         });
@@ -446,19 +442,12 @@ final class ChoiceDefImpl<T, C>
     @Override
     void collectNestedCycleNodes(BiConsumer<String, List<String>> sink) {
         visitBranchMembers(member -> {
-            if (member.ref() instanceof ActionRef.InlineOperation<T, C> inline) {
+            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
                 sink.accept(inline.id(), inline.def().ownByIdReferenceIds());
-            } else if (member.ref() instanceof ActionRef.Choice<T, C> nested) {
+            } else if (member instanceof ActionRef.Choice<T, C> nested) {
                 sink.accept(nested.id(), nested.def().ownByIdReferenceIds());
             }
         });
-    }
-
-    @Override
-    boolean anyMember(Predicate<ActionSequenceSink.DeclaredMember<?, ?>> test) {
-        boolean[] hit = {false};
-        visitBranchMembers(member -> hit[0] |= test.test(member));
-        return hit[0];
     }
 
     @Override

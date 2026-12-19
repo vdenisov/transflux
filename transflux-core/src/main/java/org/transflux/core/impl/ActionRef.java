@@ -154,7 +154,7 @@ sealed interface ActionRef<T, C>
      *
      * @param visitor receives each nested member, in declaration order
      */
-    default void visitNestedMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+    default void visitNestedMembers(Consumer<ActionRef<T, C>> visitor) {
         // only a choice nests a member list
     }
 
@@ -293,7 +293,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void visitNestedMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+        public void visitNestedMembers(Consumer<ActionRef<T, C>> visitor) {
             def.visitBranchMembers(visitor);
         }
     }
@@ -330,7 +330,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void visitNestedMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+        public void visitNestedMembers(Consumer<ActionRef<T, C>> visitor) {
             def.visitMembers(visitor);
         }
     }

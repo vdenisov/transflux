@@ -78,8 +78,8 @@ public final class JavaDslSurface {
     }
 
     /**
-     * The entity every fixture below transitions. The trail is concurrent because forked members
-     * write to it from the pool while the synchronous path is still writing from this thread.
+     * The entity every fixture below transitions. The trail is concurrent because async actions
+     * write to it from the pool while the caller may still be writing from its own thread.
      */
     public static final class Order implements Trackable {
         public String state = "s1";
@@ -148,7 +148,7 @@ public final class JavaDslSurface {
         String orderId();
     }
 
-    /** A context that can copy itself, so the fork boundary has something to fork. */
+    /** A context that can copy itself, so async work has something to fork. */
     public static final class OrderCtx implements ForkableContext<OrderCtx>, HasOrderId {
         public String orderId = "o-1";
         public String customerId = "c-1";
@@ -232,7 +232,7 @@ public final class JavaDslSurface {
     }
 
     /**
-     * Every mapper-bearing call shape on a container member, synchronous and forked.
+     * Every mapper-bearing call shape on a container member.
      * <p>
      * The lambda forms are the ones that broke: {@code ContextMapper} and any other single-method
      * interface of the same shape are indistinguishable to javac at an implicitly-typed lambda, so
@@ -244,7 +244,6 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .withAsyncPool(2, 8)
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
@@ -256,11 +255,7 @@ public final class JavaDslSurface {
                     .run("record")
                     // mapped: every shape that can carry a mapper
                     .run("notify", "notify-from-order")
-                    .run("notify", parent -> new NotifyCtx(parent.orderId))
-
-                    .fork("record")
-                    .fork("notify", "notify-from-order")
-                    .fork("notify", parent -> new NotifyCtx(parent.orderId))))
+                    .run("notify", parent -> new NotifyCtx(parent.orderId))))
             .state("s2")
             .build();
     }
@@ -292,17 +287,8 @@ public final class JavaDslSurface {
                             .step("branch-instance", (order, ctx, view) -> order.trail.add("branch-inline"))
                             .step("branch-configured", step -> step
                                 .using(new RecordingStep()))
-                            .fork("record")
-                            .fork("notify", "notify-from-order")
-                            .fork("notify", parent -> new NotifyCtx(parent.orderId))
-                            .forkStep("branch-forked",
-                                      (order, ctx, view) -> order.trail.add("branch-forked"))
-                            .forkOperation("branch-forked-group", g -> g
-                                .step("branch-forked-member", new RecordingStep()))
-                            .forkChoice("branch-forked-route", forked -> forked
-                                .branch("branch-forked-taken", branch -> branch
-                                    .condition("branch-forked-always", (order, ctx) -> true)
-                                    .run("record")))
+                            .operation("branch-group", g -> g
+                                .step("branch-member", new RecordingStep()))
                             .choice("nested-in-branch", inner -> inner
                                 .branch("deep", branch -> branch
                                     .condition("deep-condition", (order, ctx) -> true)
@@ -314,15 +300,8 @@ public final class JavaDslSurface {
                             .step("default-instance", (order, ctx, view) -> order.trail.add("default-inline"))
                             .step("default-configured", step -> step
                                 .using(new RecordingStep()))
-                            .fork("record")
-                            .forkStep("default-forked",
-                                      (order, ctx, view) -> order.trail.add("default-forked"))
-                            .forkOperation("default-forked-group", g -> g
-                                .step("default-forked-member", new RecordingStep()))
-                            .forkChoice("default-forked-route", forked -> forked
-                                .branch("default-forked-taken", branch -> branch
-                                    .condition("default-forked-always", (order, ctx) -> true)
-                                    .run("record")))
+                            .operation("default-group", g -> g
+                                .step("default-member", new RecordingStep()))
                             .choice("nested-in-default", inner -> inner
                                 .branch("deep-default", branch -> branch
                                     .condition("deep-default-condition", (order, ctx) -> true)
@@ -663,7 +642,7 @@ public final class JavaDslSurface {
     }
 
     /**
-     * Executor configuration in both ownership modes, plus the rejection policy.
+     * Executor configuration through a thread factory, plus the state machine's rejection policy.
      *
      * @return the built state machine, which owns a pool and must be closed
      */
@@ -678,23 +657,11 @@ public final class JavaDslSurface {
             })
             .withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
             .step("record", new RecordingStep())
-            // the policy declared where the work is, rather than where it is forked from
-            .step("notify-async", OrderCtx.class, step -> step
-                .using(new RecordingStep())
-                .withAsyncRejectionPolicy(AsyncRejectionPolicy.DROP))
-            .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .operation("op", c -> c
-                    .fork("record")
-                    .fork("notify-async")
-                    // the policy declared where the work is forked, in each by-id shape
-                    .fork("record", AsyncRejectionPolicy.CALLER_RUNS)
-                    .fork("notify", "notify-from-order", AsyncRejectionPolicy.DROP)
-                    .fork("notify", parent -> new NotifyCtx(parent.orderId),
-                          AsyncRejectionPolicy.DROP)))
+                .asyncActions(tail -> tail
+                    .step("thread", (order, ctx, view) -> order.trail.add(Thread.currentThread().getName()))
+                    .run("record")))
             .state("s2")
             .build();
     }
@@ -702,8 +669,8 @@ public final class JavaDslSurface {
     /**
      * The member grammar at a transition position. A transition's body is a sequence like any
      * other, so every form has to resolve here too - several members in a row, a call-site mapper,
-     * {@code fork} beside a synchronous member, and the context-declaring shapes. None of this was
-     * expressible while the transition held a single action.
+     * and the context-declaring shapes. None of this was expressible while the transition held a
+     * single action.
      *
      * @return the built state machine, which owns a pool and must be closed
      */
@@ -737,19 +704,7 @@ public final class JavaDslSurface {
                 .operation("mapped-group", NotifyCtx.class,
                            parent -> new NotifyCtx(parent.orderId), inner -> inner
                     .step("mapped-member", (order, ctx, view) ->
-                        order.trail.add("mapped:" + ctx.orderId)))
-
-                // and fork, beside a synchronous member rather than inside a wrapper
-                .fork("record")
-                .fork("notify", "notify-from-order")
-                .fork("notify", parent -> new NotifyCtx(parent.orderId))
-                .forkStep("t-forked", (order, ctx, view) -> order.trail.add("t-forked"))
-                .forkOperation("t-forked-group", g -> g
-                    .step("t-forked-member", new RecordingStep()))
-                .forkChoice("t-forked-route", choice -> choice
-                    .branch("t-forked-taken", b -> b
-                        .condition("t-forked-always", (order, ctx) -> true)
-                        .run("record"))))
+                        order.trail.add("mapped:" + ctx.orderId))))
             .state("s2")
             .build();
     }
@@ -783,80 +738,6 @@ public final class JavaDslSurface {
                             .step("a-branch-member", new RecordingStep())))
                     .step("a-mapped", NotifyCtx.class, parent -> new NotifyCtx(parent.orderId),
                           new NotifyStep())))
-            .state("s2")
-            .build();
-    }
-
-    /**
-     * Every inline forked declaration, in each of its three context shapes. They mirror
-     * {@link #declaredContextShapes()} verb for verb; what they add is that a declaration and a
-     * fork can be written as one thing, which needed a registered component and a reference before.
-     * <p>
-     * The lambda-mapper block is the load-bearing one again: {@code ContextMapper} and
-     * {@code Consumer} are indistinguishable to javac at an implicitly-typed lambda, which is why
-     * these are named verbs rather than {@code fork} overloads.
-     *
-     * @return the built state machine, which owns a pool and must be closed
-     */
-    public static StateMachine<Order> forkedDeclarationShapes() {
-        return Transflux.defineStateMachine(Order.class)
-            .withStateResolver(o -> o.state)
-            .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
-            .state("s1")
-            .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .operation("op", c -> c
-                    // inheriting the enclosing context
-                    .forkStep("f-instance", (order, ctx, view) -> order.trail.add("f-instance"))
-                    .forkStep("f-configured", st -> st
-                        .using(new RecordingStep()))
-                    .forkOperation("f-group", g -> g.run("record"))
-                    .forkChoice("f-route", choice -> choice
-                        .branch("f-taken", b -> b
-                            .condition("f-always", (order, ctx) -> true)
-                            .run("record")))
-
-                    // declaring a context of their own, pass-through
-                    .forkStep("f-pt-instance", HasOrderId.class,
-                              (order, ctx, view) -> order.trail.add("f-pt:" + ctx.orderId()))
-                    .forkStep("f-pt-configured", HasOrderId.class,
-                              st -> st.using(new IgnoresContext()))
-                    .forkOperation("f-pt-group", HasOrderId.class, g -> g
-                        .step("f-pt-member",
-                              (order, ctx, view) -> order.trail.add("f-pt-member")))
-                    .forkChoice("f-pt-route", HasOrderId.class, choice -> choice
-                        .branch("f-pt-taken", b -> b
-                            .condition("f-pt-always", (order, ctx) -> true)
-                            .step("f-pt-branch-member", new IgnoresContext())))
-
-                    // declaring a context of their own, produced by a mapper written inline
-                    .forkStep("f-mapped-instance", NotifyCtx.class,
-                              parent -> new NotifyCtx(parent.orderId), new NotifyStep())
-                    .forkStep("f-mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                              st -> st.using(new NotifyStep()))
-                    .forkOperation("f-mapped-group", NotifyCtx.class,
-                                   parent -> new NotifyCtx(parent.orderId), g -> g
-                        .step("f-mapped-member",
-                              (order, ctx, view) -> order.trail.add("f-mapped:" + ctx.orderId)))
-                    .forkChoice("f-mapped-route", NotifyCtx.class,
-                                parent -> new NotifyCtx(parent.orderId), choice -> choice
-                        .branch("f-mapped-taken", b -> b
-                            .condition("f-mapped-always", (order, ctx) -> true)
-                            .step("f-mapped-branch-member", new NotifyStep())))
-
-                    // declaring a context of their own, produced by a registered mapper
-                    .forkStep("f-registered-instance", NotifyCtx.class, "notify-from-order",
-                              new NotifyStep())
-                    .forkStep("f-registered-configured", NotifyCtx.class, "notify-from-order",
-                              st -> st.using(new NotifyStep()))
-                    .forkOperation("f-registered-group", NotifyCtx.class, "notify-from-order", g -> g
-                        .step("f-registered-member",
-                              (order, ctx, view) -> order.trail.add("f-registered:" + ctx.orderId)))
-                    .forkChoice("f-registered-route", NotifyCtx.class, "notify-from-order", choice -> choice
-                        .branch("f-registered-taken", b -> b
-                            .condition("f-registered-always", (order, ctx) -> true)
-                            .step("f-registered-branch-member", new NotifyStep())))))
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
             .state("s2")
             .build();
     }

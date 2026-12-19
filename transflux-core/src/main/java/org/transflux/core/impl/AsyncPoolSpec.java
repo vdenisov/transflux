@@ -56,7 +56,7 @@ record AsyncPoolSpec(int threads, int queueCapacity, ThreadFactory threadFactory
      * @return the default spec for that count
      */
     static AsyncPoolSpec defaultsFor(int processors) {
-        // Forked work is mostly waiting on I/O, so one thread per core would starve a small container.
+        // Async work is mostly waiting on I/O, so one thread per core would starve a small container.
         int threads = Math.max(4, 2 * processors);
         return new AsyncPoolSpec(threads, 10 * threads, null);
     }
@@ -75,8 +75,8 @@ record AsyncPoolSpec(int threads, int queueCapacity, ThreadFactory threadFactory
     /**
      * Builds the pool.
      * <p>
-     * Core threads time out, so a state machine that forks rarely holds no threads between bursts
-     * while one that forks constantly still gets the full width.
+     * Core threads time out, so a state machine with rare async work holds no threads between
+     * bursts while one with constant async work still gets the full width.
      * <p>
      * The queue is what bounds admission, and the supplied handler is what lets a caller wait for a
      * slot in it. The framework deliberately keeps no bound of its own alongside: a second copy of a

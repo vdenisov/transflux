@@ -49,8 +49,9 @@ package org.transflux.core.action;
  * host may be sharing it more widely still.
  *
  * <p>Invocations can also overlap in time. A host driving two transitions at once is enough for
- * that on its own, and a definition that forks (see {@link OperationDef#fork(String)}) produces it
- * inside a single transition - a synchronous call site and a forked one, or two sibling forks.
+ * that on its own, and a transition's async actions (see
+ * {@link org.transflux.core.transition.TransitionDef#asyncActions TransitionDef.asyncActions(...)})
+ * run while its caller goes on - beside that caller's next transition, or another one's async actions.
  * Implementations should therefore be stateless, or thread-safe about whatever state they keep.
  *
  * @param <T> the entity type the surrounding state machine manages
@@ -68,7 +69,7 @@ public interface Compensation<T, C> {
      *                passed to the original {@code execute(...)} call - the mapped child context
      *                where the call site mapped one - and may be {@code null}
      * @param failure the failure being rolled back - the one that ended the transition, or the
-     *                forked branch this unit of work ran on - which routes are matched against and
+     *                async action this unit of work ran in - which routes are matched against and
      *                which this unit of work need not have thrown; never {@code null}
      */
     void compensate(T entity, C context, Throwable failure);

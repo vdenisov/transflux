@@ -40,10 +40,9 @@ final class AsyncActionsTask<T> implements Runnable {
      *
      * @param view the member's own view, carrying its context and an empty rollback stack
      * @param action the member to run
-     * @param path the member's path, for diagnostics
      * @param <T> the entity type
      */
-    record Unit<T>(ExecutingTransitionImpl<T, Object> view, BoundAction<T, Object> action, ActionPath path) {
+    record Unit<T>(ExecutingTransitionImpl<T, Object> view, BoundAction<T, Object> action) {
     }
 
     private final StateMachineSnapshot<T> stateMachine;
@@ -56,28 +55,28 @@ final class AsyncActionsTask<T> implements Runnable {
 
     @Override
     public void run() {
-        stateMachine.enterAsyncBranch();
+        stateMachine.enterAsyncWork();
         try {
             for (Unit<T> unit : units) {
                 runUnit(unit);
             }
         } finally {
-            stateMachine.exitAsyncBranch();
+            stateMachine.exitAsyncWork();
         }
     }
 
     private static <T> void runUnit(Unit<T> unit) {
         try {
             unit.view().runAction(unit.action(), null);
-            Loggers.EXECUTION_ASYNC.trace("Async action completed, path={}", unit.path());
+            Loggers.EXECUTION_ASYNC.trace("Async action completed, path={}", unit.action().id());
         } catch (Exception | Error e) {
             // A non-fatal Error is contained as an exception is: the transition has committed and
             // returned, so there is nobody to rethrow it to, and the next member is independent.
             ThrowingUtils.rethrowIfFatal(e);
-            // The one place a member's failure is reported: nothing joins it.
-            Loggers.EXECUTION_ASYNC.warn("Async action failed, path={}, errorType={}",
-                                         unit.path(), e.getClass().getName());
-            CompensationDrain.forAsyncAction(unit.view(), unit.view().getEntity(), e, unit.path());
+            // A top-level member's path is its own id. The one place its failure is reported: nothing joins it.
+            ActionPath path = ActionPath.of(unit.action().id());
+            Loggers.EXECUTION_ASYNC.warn("Async action failed, path={}, errorType={}", path, e.getClass().getName());
+            CompensationDrain.forAsyncAction(unit.view(), unit.view().getEntity(), e, path);
         }
     }
 }

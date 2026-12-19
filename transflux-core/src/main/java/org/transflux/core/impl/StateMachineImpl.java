@@ -23,7 +23,6 @@ import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
-import org.transflux.core.transition.ActionPath;
 import org.transflux.core.transition.TransitionResult;
 
 import java.util.ArrayDeque;
@@ -44,24 +43,24 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * The handle is what a host holds for the lifetime of the JVM; what is behind it can change. Every
  * entry point captures the current snapshot once and runs against it, so a replacement never splits
  * an execution between two versions. Three things are the handle's rather than a snapshot's, because
- * they outlive any one definition: the executor forked members and async listeners run on, the
- * reentrancy guard, and the ban on driving this state machine from a branch it spawned.
+ * they outlive any one definition: the executor async actions and async listeners run on, the
+ * reentrancy guard, and the ban on driving this state machine from async work it submitted.
  *
  * @param <T> the type of entity managed by this state machine
  */
 class StateMachineImpl<T> implements StateMachine<T> {
-    // Thread-confined by construction, and deliberately not carried across a fork: capture and
-    // restore would make a branch a continuation of the transition that spawned it, which it is
-    // not - it outlives that transition, owns a different rollback stack, and reports to nobody.
-    // Branches are kept out of the machine altogether instead; see ASYNC_BRANCH below.
+    // Thread-confined by construction, and deliberately not carried to async work: that work is not
+    // a continuation of the transition that submitted it - it outlives that transition, owns a
+    // different rollback stack, and reports to nobody. It is kept out of the machine altogether
+    // instead; see ASYNC_WORK below.
     private static final ThreadLocal<Set<EntityKey>> IN_FLIGHT = ThreadLocal.withInitial(HashSet::new);
 
     /**
-     * The state machines whose branches the calling thread is currently running. Consulted to
-     * refuse a call back into one of them: a forked member is fire-and-forget, so a transition it
-     * drove would report its outcome to nobody.
+     * The state machines whose async work the calling thread is currently running. Consulted to
+     * refuse a call back into one of them: async work is fire-and-forget, so a transition it drove
+     * would report its outcome to nobody.
      */
-    private static final ThreadLocal<Deque<StateMachineImpl<?>>> ASYNC_BRANCH =
+    private static final ThreadLocal<Deque<StateMachineImpl<?>>> ASYNC_WORK =
         ThreadLocal.withInitial(ArrayDeque::new);
 
     // ponytail: fixed 10s drain window on close; make it configurable if a host ever needs longer.
@@ -85,14 +84,14 @@ class StateMachineImpl<T> implements StateMachine<T> {
     private volatile long generation;
 
     /**
-     * Where forked members run, and whether shutting it down is this state machine's business;
+     * Where async work runs, and whether shutting it down is this state machine's business;
      * {@code null} until a definition needs an executor, which may be the one built at
      * {@code build()} or a later one installed by a replacement. Set once, never replaced.
      *
      * <p>The executor belongs to the handle rather than to a snapshot, and the first definition that
      * needs one configures it for the handle's lifetime. A snapshot is never explicitly retired, so
      * a per-snapshot pool would either be shut down while an in-flight pre-swap transition could
-     * still fork into it - losing that branch - or be retained per generation forever.
+     * still submit to it - losing that work - or be retained per generation forever.
      */
     private volatile AsyncExecution async;
 
@@ -194,7 +193,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
         if (terminated) {
             Loggers.EXECUTION_ASYNC.info("Async pool shut down, terminated={}", true);
         } else {
-            // Never shutdownNow(): a branch interrupted mid-compensation leaves exactly the
+            // Never shutdownNow(): async work interrupted mid-compensation leaves exactly the
             // half-rolled-back state the compensation existed to prevent. That promise is this
             // method's alone - daemon workers still die where they stand at JVM exit, which is why
             // a host that cares registers this as a shutdown hook or supplies its own factory.
@@ -217,7 +216,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
     @Override
     public EntityBinding<T> entity(T entity) {
         requireNotNull(entity, "Entity");
-        rejectIfInsideAsyncBranch();
+        rejectIfInsideAsyncWork();
         return snapshot.entity(entity);
     }
 
@@ -231,7 +230,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
      * <p>
      * The first definition that needs an executor configures it; a later one that declares a
      * different configuration is told, once, that what it declared is not in force. Replacing the
-     * executor instead would leave an in-flight transition of the previous generation forking into
+     * executor instead would leave an in-flight transition of the previous generation submitting to
      * a pool nobody drains.
      *
      * @param def the definition being built or installed; never {@code null}
@@ -253,30 +252,9 @@ class StateMachineImpl<T> implements StateMachine<T> {
             // A fair queue only earns its lock where something actually waits on it.
             boolean blocks = def.declaresBlockingRejection();
             this.async = new AsyncExecution(
-                spec.newPool(new AsyncRejectionHandler(this::insideOwnAsyncBranch), blocks), spec, blocks);
+                spec.newPool(new AsyncRejectionHandler(this::insideOwnAsyncWork), blocks), spec, blocks);
             Loggers.EXECUTION_ASYNC.info("Async pool created, threads={}, queueCapacity={}",
                                          spec.threads(), spec.queueCapacity());
-        }
-    }
-
-    /**
-     * Hands one branch to the executor, and answers for a refusal.
-     *
-     * @param task the branch to run
-     * @param path the forked member's qualified path, for diagnostics
-     * @param policy the resolved rejection policy; never {@code null}
-     *
-     * @throws RejectedExecutionException under {@link AsyncRejectionPolicy#FAIL}, and under
-     *         {@link AsyncRejectionPolicy#BLOCK} when waiting cannot help, failing the transition
-     *         that was forking
-     */
-    void submitBranch(Runnable task, ActionPath path, AsyncRejectionPolicy policy) {
-        String lost = submitAsync(task, policy, path);
-        if (lost != null) {
-            // A branch that never starts is invisible everywhere else: no listener fires, and the
-            // transition's result is unchanged by design, so this line is the only trace of it.
-            Loggers.EXECUTION_ASYNC.warn("Async branch not started, path={}, errorType={}",
-                                         path, lost);
         }
     }
 
@@ -284,14 +262,14 @@ class StateMachineImpl<T> implements StateMachine<T> {
      * Gets one piece of async work running, and answers for an executor that cannot take it.
      * <p>
      * A refusal is an operational condition rather than a broken definition - the queue filled up,
-     * or the state machine has been closed - so what happens next is the declared
+     * or the state machine has been closed - so what happens next is the given
      * {@link AsyncRejectionPolicy} rather than a rule of the framework's. Losing the work is the
      * only outcome this method reports rather than acts on, because what to say about it differs
      * by caller.
      *
      * @param task the work to run
      * @param policy what to do when the executor cannot take it; never {@code null}
-     * @param subject what the work is, for diagnostics - an action path, or a listener id
+     * @param subject what the work is, for diagnostics - a transition's async actions, or a listener
      *
      * @return {@code null} when the work was handed over or run inline; otherwise the type of the
      *         refusal, for the caller to report as it sees fit
@@ -313,29 +291,16 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Refuses async work this state machine could never run as asked, before anything is spent
-     * preparing it.
-     *
-     * @param policy the resolved rejection policy; never {@code null}
-     * @param subject what the work is, for the message
-     *
-     * @throws TransfluxValidationException when this state machine has no executor, or when
-     *         {@link AsyncRejectionPolicy#BLOCK} is asked for against a host-supplied one
-     */
-    void requireAsyncAccepted(AsyncRejectionPolicy policy, Object subject) {
-        accepted(policy, subject);
-    }
-
-    /**
-     * {@link #requireAsyncAccepted}, returning the executor configuration it checked, so a caller
-     * submits to exactly what was validated.
+     * Refuses async work this state machine could never run as asked, returning the executor
+     * configuration it checked, so a caller submits to exactly what was validated.
      *
      * @param policy the resolved rejection policy; never {@code null}
      * @param subject what the work is, for the message
      *
      * @return the configuration in force
      *
-     * @throws TransfluxValidationException as {@link #requireAsyncAccepted} does
+     * @throws TransfluxValidationException when this state machine has no executor, or when
+     *         {@link AsyncRejectionPolicy#BLOCK} is asked for against a host-supplied one
      */
     private AsyncExecution accepted(AsyncRejectionPolicy policy, Object subject) {
         AsyncExecution current = async;
@@ -348,52 +313,53 @@ class StateMachineImpl<T> implements StateMachine<T> {
         // that could never be honoured failing at first use, not when the queue happens to fill.
         if (policy == AsyncRejectionPolicy.BLOCK && !current.owned()) {
             throw new TransfluxValidationException(
-                StateMachineDefImpl.blockUnavailable("the fork of '" + subject + "'"));
+                StateMachineDefImpl.blockUnavailable(String.valueOf(subject)));
         }
         return current;
     }
 
     /**
-     * Marks the calling thread as running a branch this state machine spawned. Paired with
-     * {@link #exitAsyncBranch()} in a {@code finally}, and nested rather than boolean so a branch
-     * that drives another state machine which forks onto the same thread stays correct.
+     * Marks the calling thread as running async work this state machine submitted. Paired with
+     * {@link #exitAsyncWork()} in a {@code finally}, and nested rather than boolean so async work
+     * that drives another state machine whose own async work runs inline on the same thread stays
+     * correct.
      */
-    void enterAsyncBranch() {
-        ASYNC_BRANCH.get().push(this);
+    void enterAsyncWork() {
+        ASYNC_WORK.get().push(this);
     }
 
     /**
-     * Clears the mark, and drops the thread-local entirely once the last branch on this thread has
-     * returned - a pooled thread must not go on holding a reference to a state machine, which is a
+     * Clears the mark, and drops the thread-local entirely once the last async work on this thread
+     * has returned - a pooled thread must not go on holding a reference to a state machine, which is a
      * reference to its whole definition graph and classloader.
      */
-    void exitAsyncBranch() {
-        Deque<StateMachineImpl<?>> stack = ASYNC_BRANCH.get();
+    void exitAsyncWork() {
+        Deque<StateMachineImpl<?>> stack = ASYNC_WORK.get();
         stack.pop();
         if (stack.isEmpty()) {
-            ASYNC_BRANCH.remove();
+            ASYNC_WORK.remove();
         }
     }
 
     /**
-     * Refuses a call into this state machine from inside a branch it spawned, for any entity.
+     * Refuses a call into this state machine from inside async work it submitted, for any entity.
      * <p>
-     * A forked member is fire-and-forget: nothing joins it and its outcome reaches no caller, so a
+     * Async work is fire-and-forget: nothing joins it and its outcome reaches no caller, so a
      * transition driven from there would report success or failure to nobody. Work that has to
      * drive a machine belongs on the synchronous path, or on an executor the host owns and watches.
-     * Other state machines are unaffected - only the one that spawned the branch is closed to it.
+     * Other state machines are unaffected - only the one that submitted the work is closed to it.
      *
-     * @throws TransfluxReentrancyException if the calling thread is running a branch of this
+     * @throws TransfluxReentrancyException if the calling thread is running async work of this
      *         state machine
      */
-    void rejectIfInsideAsyncBranch() {
+    void rejectIfInsideAsyncWork() {
         // No entity in the message, because the ban is not entity-scoped and there is nothing to
         // name - which also keeps the host's data out of the stack trace.
-        if (insideOwnAsyncBranch()) {
+        if (insideOwnAsyncWork()) {
             throw new TransfluxReentrancyException(
-                "Dispatch into this state machine rejected: the calling thread is running an async"
-                    + " branch it spawned, and a forked member may not drive the machine that"
-                    + " forked it");
+                "Dispatch into this state machine rejected: the calling thread is running async work"
+                    + " this state machine submitted - an async action or an async listener - which"
+                    + " may not drive it");
         }
     }
 
@@ -429,7 +395,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
      * @param entity the entity whose execution has finished
      */
     void exitTransition(Object entity) {
-        // The emptied set stays: it holds nothing of ours, unlike the branch deque, which names machines.
+        // The emptied set stays: it holds nothing of ours, unlike the async-work deque, which names machines.
         IN_FLIGHT.get().remove(new EntityKey(this, entity));
     }
 
@@ -568,7 +534,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
             case DROP -> rejection.getClass().getName();
             case CALLER_RUNS -> runInline(task, subject, "executor refused the submission");
             case BLOCK -> {
-                if (insideOwnAsyncBranch()) {
+                if (insideOwnAsyncWork()) {
                     yield runInline(task, subject, "waiting would deadlock the pool");
                 }
                 throw rejection;
@@ -579,8 +545,8 @@ class StateMachineImpl<T> implements StateMachine<T> {
 
     /**
      * Runs the work on the calling thread. Only the thread changes: the task is the one the
-     * executor would have run, so a branch keeps its own stack, its own drain and its own failure
-     * handling, and the caller is held under the ban on driving this state machine while it runs.
+     * executor would have run, so async actions keep their own stacks, drains and failure handling,
+     * and the caller is held under the ban on driving this state machine while it runs.
      */
     private String runInline(Runnable task, Object subject, String reason) {
         // Running inline is the policy working, not an anomaly, so it is DEBUG per occurrence and
@@ -600,10 +566,10 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Reports whether the calling thread is already running a branch this state machine spawned.
+     * Reports whether the calling thread is already running async work this state machine submitted.
      */
-    private boolean insideOwnAsyncBranch() {
-        return ASYNC_BRANCH.get().contains(this);
+    private boolean insideOwnAsyncWork() {
+        return ASYNC_WORK.get().contains(this);
     }
 
     private record EntityKey(StateMachineImpl<?> sm, Object entity) {
@@ -631,7 +597,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
      * The executor in force and how it came to be, written once as a whole so no reader can see
      * part of a configuration.
      *
-     * @param executor the executor forked members and async listeners run on
+     * @param executor the executor async actions and async listeners run on
      * @param poolSpec what built it, or {@code null} when the host supplied it
      * @param fair whether the pool was built with a fair queue, which only {@code BLOCK} needs
      */

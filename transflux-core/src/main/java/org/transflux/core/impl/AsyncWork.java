@@ -29,9 +29,8 @@ import org.transflux.core.action.AsyncRejectionPolicy;
  * the {@link Runnable} and nothing else.
  *
  * @param task the work itself
- * @param policy what to do when the executor cannot take it, already resolved against the state
- *               machine's default
- * @param subject what the work is, for diagnostics - an action path, or a listener id
+ * @param policy what to do when the executor cannot take it
+ * @param subject what the work is, for diagnostics - a transition's async actions, or a listener
  */
 record AsyncWork(Runnable task, AsyncRejectionPolicy policy, Object subject) implements Runnable {
 
@@ -49,7 +48,7 @@ record AsyncWork(Runnable task, AsyncRejectionPolicy policy, Object subject) imp
      * compared equal would let that remove the wrong one - refusing a queued submission while the
      * one being refused stays on a queue nobody drains, which is silent loss of work under the one
      * policy whose whole contract is that work is not lost. Structural equality holds only while
-     * every task is identity-equal, which is true of the branch task and is not a property to bet
+     * every task is identity-equal, which is true of every task submitted here and is not a property to bet
      * on: a submission is a unique event, so it is equal only to itself.
      */
     @Override

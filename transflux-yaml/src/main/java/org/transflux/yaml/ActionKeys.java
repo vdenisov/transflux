@@ -19,7 +19,6 @@
 package org.transflux.yaml;
 
 import org.transflux.core.action.ActionDef;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.Compensation;
 import org.transflux.yaml.ListenerEntries.Category;
 import org.transflux.yaml.ListenerEntries.Hook;
@@ -30,7 +29,7 @@ import java.util.List;
 
 /**
  * The keys every action declaration accepts around its own content, whatever its form: metadata,
- * compensation and its routes, the rejection policy, and listeners.
+ * compensation and its routes, and listeners.
  */
 final class ActionKeys {
 
@@ -56,11 +55,6 @@ final class ActionKeys {
     void apply(NodeMap map, ActionDef<Object, Object> def, Class<?> declared) {
         // What is declared on an action is typed against its def's context, which is Object when none was declared.
         Class<?> context = declared == null ? Object.class : declared;
-        AsyncRejectionPolicy policy = map.optionalEnum("onRejection", AsyncRejectionPolicy.class);
-        if (policy != null) {
-            map.at(map.requiredNode("onRejection"), () -> def.withAsyncRejectionPolicy(policy));
-        }
-
         if (map.optionalNode("compensation") != null) {
             Compensation<Object, Object> compensation = compensation(map, context);
             map.at(map.requiredNode("compensation"), () -> def.withCompensation(compensation));

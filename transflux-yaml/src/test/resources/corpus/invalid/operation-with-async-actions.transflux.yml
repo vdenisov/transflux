@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> operation-with-async-actions.transflux.yml:11:5: operation 'o': unknown key 'asyncActions'; expected one of id, context, onRejection, compensation, compensationRoutes, listeners, actions
+# error: root.transflux.yml -> operation-with-async-actions.transflux.yml:11:5: operation 'o': unknown key 'asyncActions'; expected one of id, context, compensation, compensationRoutes, listeners, actions
 # schema: /operations/0/asyncActions
 apiVersion: transflux/v1
 steps:

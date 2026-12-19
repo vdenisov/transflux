@@ -30,9 +30,8 @@ import java.util.function.Predicate
 
 /**
  * The member grammar's shared storage and guards, driven directly, plus the one thing that cannot
- * be checked from the sink alone: that all four owning defs reach it with the flag their verb
- * asked for. What each owner does with the grammar beyond that is covered by
- * {@code OperationDefImplSpec} and {@code ChoiceDefImplSpec}.
+ * be checked from the sink alone: that every owning def reaches it. What each owner does with the
+ * grammar beyond that is covered by {@code OperationDefImplSpec} and {@code ChoiceDefImplSpec}.
  */
 class ActionSequenceSinkSpec extends Specification {
 
@@ -56,30 +55,12 @@ class ActionSequenceSinkSpec extends Specification {
 
         when:
         sink.run('a')
-        sink.fork('b')
-        sink.step('c', new NoopStep(), false)
-        sink.choice('d', { cond -> cond }, false)
-        sink.operation('e', { op -> op }, false)
-        sink.step('f', new NoopStep(), true)
+        sink.step('b', new NoopStep())
+        sink.choice('c', { cond -> cond })
+        sink.operation('d', { op -> op })
 
         then:
-        sink.members()*.ref()*.id() == ['a', 'b', 'c', 'd', 'e', 'f']
-    }
-
-    def 'only a fork-declared member carries the flag'() {
-        given:
-        def owner = openOwner()
-        def sink = new ActionSequenceSink<Object, Object>(owner)
-
-        when: 'a reference and a declaration of each disposition'
-        sink.run('a')
-        sink.fork('b')
-        sink.step('c', new NoopStep(), false)
-        sink.step('d', new NoopStep(), true)
-        sink.operation('e', { op -> op }, true)
-
-        then: 'the flag belongs to the call site, whichever verb wrote the member'
-        sink.members()*.forked() == [false, true, false, true, true]
+        sink.members()*.id() == ['a', 'b', 'c', 'd']
     }
 
     def 'the member view is unmodifiable'() {
@@ -95,20 +76,17 @@ class ActionSequenceSinkSpec extends Specification {
         thrown(UnsupportedOperationException)
     }
 
-    def 'a call-site mapper rides on the member reference: #verb'() {
+    def 'a call-site mapper rides on the member reference'() {
         given:
         def owner = openOwner()
         def sink = new ActionSequenceSink<Object, Object>(owner)
 
         when:
-        sink."$verb"('a', 'mapper-id')
-        sink."$verb"('b', { parent -> parent } as ContextMapper)
+        sink.run('a', 'mapper-id')
+        sink.run('b', { parent -> parent } as ContextMapper)
 
         then:
-        sink.members()*.ref()*.mapperRef()*.getClass()*.simpleName == ['ById', 'InlineMapper']
-
-        where:
-        verb << ['run', 'fork']
+        sink.members()*.mapperRef()*.getClass()*.simpleName == ['ById', 'InlineMapper']
     }
 
     def 'every verb is gated by the configurer guard: #verb'() {
@@ -124,15 +102,11 @@ class ActionSequenceSinkSpec extends Specification {
         e.message.contains("owner 'o1'")
 
         where:
-        verb              | call
-        'run'             | { target -> target.run('a') }
-        'fork'            | { target -> target.fork('a') }
-        'step'            | { target -> target.step('a', new NoopStep(), false) }
-        'choice'     | { target -> target.choice('a', { cond -> cond }, false) }
-        'operation'       | { target -> target.operation('a', { op -> op }, false) }
-        'forkStep'        | { target -> target.step('a', new NoopStep(), true) }
-        'forkChoice' | { target -> target.choice('a', { cond -> cond }, true) }
-        'forkOperation'   | { target -> target.operation('a', { op -> op }, true) }
+        verb        | call
+        'run'       | { target -> target.run('a') }
+        'step'      | { target -> target.step('a', new NoopStep()) }
+        'choice'    | { target -> target.choice('a', { cond -> cond }) }
+        'operation' | { target -> target.operation('a', { op -> op }) }
     }
 
     @Unroll
@@ -149,49 +123,30 @@ class ActionSequenceSinkSpec extends Specification {
         e.message == expected
 
         where:
-        bad             || call                                     || expected
-        'a blank id'    || { it.step('  ', new NoopStep(), false) } || 'Step ID cannot be null or blank'
-        'a null id'     || { it.step(null, new NoopStep(), false) } || 'Step ID cannot be null or blank'
-        'a null step'   || { it.step('a', (Step) null, false) }     || 'Step cannot be null'
-        'forked, blank' || { it.step('  ', new NoopStep(), true) }  || 'Step ID cannot be null or blank'
+        bad           | call                              || expected
+        'a blank id'  | { it.step('  ', new NoopStep()) } || 'Step ID cannot be null or blank'
+        'a null id'   | { it.step(null, new NoopStep()) } || 'Step ID cannot be null or blank'
+        'a null step' | { it.step('a', (Step) null) }     || 'Step cannot be null'
     }
 
     @Unroll
-    def '#owner.name: #shape.name records a forked member'() {
+    def '#owner.name: #shape.name records its member on the owner\'s sink'() {
         given:
         def def_ = owner.open()
 
         when:
         shape.call(def_)
 
-        then: 'the flag is the verb\'s, at every position that inherits it'
-        owner.members(def_)*.ref()*.id() == ['a']
-        owner.members(def_)*.forked() == [true]
-
-        where:
-        [owner, shape] << [OWNERS, FORK_SHAPES].combinations()
-    }
-
-    @Unroll
-    def '#owner.name: #shape.name records a synchronous member'() {
-        given: 'the same twelve shapes without the fork prefix, so the pin cuts both ways'
-        def def_ = owner.open()
-
-        when:
-        shape.call(def_)
-
         then:
-        owner.members(def_)*.forked() == [false]
+        owner.members(def_)*.id() == ['a']
 
         where:
-        [owner, shape] << [OWNERS, SYNC_SHAPES].combinations()
+        [owner, shape] << [OWNERS, SHAPES].combinations()
     }
 
     /**
-     * The four positions that hold an ordered member list. Each hand-delegates all thirty verbs to
-     * a sink of its own, so an inherited signature proves nothing about the delegate behind it -
-     * which is what makes this cross-product the only thing standing between a copy-paste
-     * {@code false} and a member that silently runs in line.
+     * The five positions that hold an ordered member list. Each reaches a sink of its own through
+     * the shared delegate, so an inherited signature proves nothing about the sink behind it.
      */
     private static final List<Map> OWNERS = [
         [name    : 'operation',
@@ -206,41 +161,36 @@ class ActionSequenceSinkSpec extends Specification {
         [name    : 'transition body',
          open    : { def d = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object); d.beginConfigurer(); d },
          members : { it.getActionDef().getMembers() }],
+        [name    : 'async actions',
+         open    : {
+             def d = OperationDefImpl.<Object, Object> transitionAsyncActions('t1')
+             d.beginConfigurer()
+             new AsyncActionsDefImpl<Object, Object>(d)
+         },
+         members : { it.sequenceSink().members() }],
     ]
 
     private static final Consumer BRANCHES = { cs ->
         cs.branch('taken', { b -> b.condition('always', { e -> true } as Predicate) } as Consumer)
     } as Consumer
 
-    private static List<Map> shapes(String prefix) {
-        String stp = prefix ? prefix + 'Step' : 'step'
-        String opn = prefix ? prefix + 'Operation' : 'operation'
-        String cnd = prefix ? prefix + 'Choice' : 'choice'
-        return [
-            [name: "${stp}(id, action)", call: { it."$stp"('a', new NoopStep()) }],
-            [name: "${stp}(id, cfg)",
-             call: { it."$stp"('a', { s -> s.using(new NoopStep()) } as Consumer) }],
-            [name: "${stp}(id, ctx, action)", call: { it."$stp"('a', String, new NoopStep()) }],
-            [name: "${stp}(id, ctx, mapper, action)",
-             call: { it."$stp"('a', String, new PassThroughMapper(), new NoopStep()) }],
-            [name: "${stp}(id, ctx, cfg)",
-             call: { it."$stp"('a', String, { s -> s.using(new NoopStep()) } as Consumer) }],
-            [name: "${stp}(id, ctx, mapper, cfg)",
-             call: { it."$stp"('a', String, new PassThroughMapper(),
-                               { s -> s.using(new NoopStep()) } as Consumer) }],
-            [name: "${opn}(id, cfg)", call: { it."$opn"('a', { op -> op } as Consumer) }],
-            [name: "${opn}(id, ctx, cfg)", call: { it."$opn"('a', String, { op -> op } as Consumer) }],
-            [name: "${opn}(id, ctx, mapper, cfg)",
-             call: { it."$opn"('a', String, new PassThroughMapper(), { op -> op } as Consumer) }],
-            [name: "${cnd}(id, cfg)", call: { it."$cnd"('a', BRANCHES) }],
-            [name: "${cnd}(id, ctx, cfg)", call: { it."$cnd"('a', String, BRANCHES) }],
-            [name: "${cnd}(id, ctx, mapper, cfg)",
-             call: { it."$cnd"('a', String, new PassThroughMapper(), BRANCHES) }],
-        ]
-    }
-
-    private static final List<Map> FORK_SHAPES = shapes('fork')
-    private static final List<Map> SYNC_SHAPES = shapes('')
+    private static final List<Map> SHAPES = [
+        [name: 'step(id, action)', call: { it.step('a', new NoopStep()) }],
+        [name: 'step(id, cfg)', call: { it.step('a', { s -> s.using(new NoopStep()) } as Consumer) }],
+        [name: 'step(id, ctx, action)', call: { it.step('a', String, new NoopStep()) }],
+        [name: 'step(id, ctx, mapper, action)',
+         call: { it.step('a', String, new PassThroughMapper(), new NoopStep()) }],
+        [name: 'step(id, ctx, cfg)', call: { it.step('a', String, { s -> s.using(new NoopStep()) } as Consumer) }],
+        [name: 'step(id, ctx, mapper, cfg)',
+         call: { it.step('a', String, new PassThroughMapper(), { s -> s.using(new NoopStep()) } as Consumer) }],
+        [name: 'operation(id, cfg)', call: { it.operation('a', { op -> op } as Consumer) }],
+        [name: 'operation(id, ctx, cfg)', call: { it.operation('a', String, { op -> op } as Consumer) }],
+        [name: 'operation(id, ctx, mapper, cfg)',
+         call: { it.operation('a', String, new PassThroughMapper(), { op -> op } as Consumer) }],
+        [name: 'choice(id, cfg)', call: { it.choice('a', BRANCHES) }],
+        [name: 'choice(id, ctx, cfg)', call: { it.choice('a', String, BRANCHES) }],
+        [name: 'choice(id, ctx, mapper, cfg)', call: { it.choice('a', String, new PassThroughMapper(), BRANCHES) }],
+    ]
 
     static class PassThroughMapper implements ContextMapper<Object, Object> {
         @Override

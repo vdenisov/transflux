@@ -73,7 +73,7 @@ final class Loggers {
     static final Logger EXECUTION_LISTENER = LoggerFactory.getLogger("org.transflux.execution.listener");
 
     /**
-     * Executor lifecycle, and the outcome of forked members and of a transition's async actions -
+     * Executor lifecycle, and the outcome of a transition's async actions and async listeners -
      * what the listener SPI cannot show, since it sees actions rather than submissions and never
      * sees work refused before it started.
      */

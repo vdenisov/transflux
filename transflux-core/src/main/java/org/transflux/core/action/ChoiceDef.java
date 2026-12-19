@@ -56,9 +56,6 @@ public interface ChoiceDef<T, C> extends ActionDef<T, C> {
     ChoiceDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
     @Override
-    ChoiceDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
-
-    @Override
     ChoiceDef<T, C> forException(Class<? extends Throwable> exceptionType,
                                  Compensation<? super T, C> compensation);
 

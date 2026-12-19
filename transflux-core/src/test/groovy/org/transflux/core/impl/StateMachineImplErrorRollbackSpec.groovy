@@ -31,7 +31,6 @@ import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
@@ -190,25 +189,18 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         log == ["undo-first"]
     }
 
-    def "an Error on a forked branch rolls that branch back"() {
+    def "an Error in an async action rolls that action back"() {
         given:
         def released = new CountDownLatch(1)
-        // The rethrown Error ends the worker; the handler keeps its stack trace out of the build log.
-        ThreadFactory quiet = { Runnable r ->
-            def thread = new Thread(r)
-            thread.daemon = true
-            thread.uncaughtExceptionHandler = { th, ex -> } as Thread.UncaughtExceptionHandler
-            return thread
-        }
         StateMachine<Entity> sm = build({ d -> d
-            .withAsyncPool(1, 4, quiet)
+            .withAsyncPool(1, 4)
             .step("reserve", { StepDef s -> s
                 .using(noop())
                 .withCompensation({ e, c, f -> released.countDown() } as Compensation) } as Consumer)
             .step("assert", failingWith(new AssertionError("boom")))
             .state("s1")
             .transition("t", "s1", "s2", { t -> t
-                .forkOperation("branch", { op -> op.run("reserve").run("assert") }) })
+                .asyncActions({ tail -> tail.operation("async", { op -> op.run("reserve").run("assert") }) }) })
             .state("s2") })
 
         when:

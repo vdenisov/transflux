@@ -19,55 +19,39 @@
 package org.transflux.core.action;
 
 /**
- * What a state machine does when its executor cannot take async work right now - a full queue, or
- * a pool that has already been closed.
+ * What an async listener's delivery does when the state machine's executor cannot take it right
+ * now - a full queue, or a pool that has already been closed. A listener declares it on its own def,
+ * through {@code withAsync(policy)}, where {@link #FAIL} is refused: a listener can fail nothing.
  * <p>
- * The refusal happens on the submitting thread, before the work has started, which is what leaves
- * every answer below open. Which one is right is the host's to choose rather than the framework's
- * to assume, and three places can say so for one submission - the most specific wins. The position
- * that forks a registered action ({@code fork(id, policy)}), for work that does not know how this
- * flow treats it; the action's own def ({@code ActionDef.withAsyncRejectionPolicy(...)}), for work
- * that does know; and the state machine ({@code StateMachineDef.withAsyncRejectionPolicy(...)}) for
- * everything unsaid. A listener has no position and declares it on its own def, through
- * {@code withAsync(policy)}, where {@link #FAIL} is refused.
- *
- * <p>This covers only a refused submission. Host code that fails while producing a forked
- * branch's context - a throwing {@link ContextMapper#mapTo(Object) mapTo} or
- * {@link ForkableContext#fork() fork} - always fails the transition, whatever this says: that is
- * a broken definition rather than a saturated system. An async listener is the exception, since it
- * can fail nothing: it loses that notification instead.
+ * A transition's async actions are not governed by it: a refused submission of theirs runs on the
+ * submitting thread.
  */
 public enum AsyncRejectionPolicy {
 
     /**
-     * Lose the work. A warning is logged naming it, and the enclosing transition continues as
-     * though the submission had succeeded.
+     * Lose the notification. A warning is logged naming the listener.
      * <p>
-     * The default. Forked work is fire-and-forget by construction, and failing business
-     * transitions because a queue filled up turns back-pressure into an outage.
+     * The default.
      */
     DROP,
 
     /**
-     * Fail the enclosing transition. The rejection is raised on the submitting thread, so the
-     * transition unwinds and its compensations run like any other failure.
-     * <p>
-     * Choose this when losing the work silently is worse than losing the transition.
+     * Raise the rejection on the submitting thread. Refused on a listener, which has nothing to
+     * fail.
      */
     FAIL,
 
     /**
      * Wait for capacity, then submit. The submitting thread parks until a queue slot frees up,
-     * which makes the enclosing transition as slow as the executor is busy - back-pressure
-     * applied to the caller instead of to the work.
+     * which makes the transition as slow as the executor is busy - back-pressure applied to the
+     * caller instead of to the work.
      * <p>
      * There is no timeout, deliberately: the wait is bounded by the work already queued ahead.
-     * Two cases cannot wait and do something else instead. A thread already running a branch of
-     * this state machine runs the work inline like {@link #CALLER_RUNS} rather than parking, because
-     * a pool worker waiting on its own pool can be waiting for a slot only it could free. Otherwise a
-     * closed executor never frees a slot, so the submission is refused and the rejection is raised
-     * like {@link #FAIL}. The branch case is checked first, so a branch still finishing after
-     * {@code close()} runs its work inline rather than failing.
+     * Two cases cannot wait and do something else instead. A thread already running async work of
+     * this state machine runs the notification inline like {@link #CALLER_RUNS} rather than
+     * parking, because a pool worker waiting on its own pool can be waiting for a slot only it could
+     * free. Otherwise a closed executor never frees a slot, so the notification is lost. The first
+     * case is checked first, so async work still finishing after {@code close()} delivers inline.
      *
      * <p>Requires the pool the framework builds for itself. The wait happens inside that pool's
      * rejection handler, which is the only place a refusal can still be turned into an enqueue; a
@@ -78,18 +62,11 @@ public enum AsyncRejectionPolicy {
     BLOCK,
 
     /**
-     * Run the work on the submitting thread instead of an executor thread.
+     * Deliver the notification on the submitting thread instead of an executor thread.
      * <p>
-     * Only the thread changes. A forked member run this way is still its own branch - its own
-     * compensation stack, its own drain, its failure logged and swallowed rather than returned,
-     * and on neither reported path - and the thread running it is under the same ban on driving
-     * the state machine that a pool thread is. It is the one policy that still executes the work
-     * after {@link org.transflux.core.StateMachine#close()}, which is why it suits work that must
-     * happen even as an application shuts down.
-     *
-     * <p>The single exception to "only the thread changes": an {@link Error} raised by inline work
-     * propagates into the enclosing transition rather than dying on a pool worker. Everything the
-     * framework catches around async work is an {@link Exception}, deliberately.
+     * Only the thread changes: the listener's failure is still logged and swallowed, and the thread
+     * delivering it is under the same ban on driving the state machine that a pool thread is. It is
+     * the one policy that still delivers after {@link org.transflux.core.StateMachine#close()}.
      */
     CALLER_RUNS
 }

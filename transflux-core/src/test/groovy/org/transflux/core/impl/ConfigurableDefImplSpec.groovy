@@ -146,7 +146,6 @@ class ConfigurableDefImplSpec extends Specification {
         desc                  | mutator                  | factory                                         | action                                                                | label
         'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1') } | { it.run('s') }                                                       | "operation 'op1'"
         'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1') } | { it.run('o') }                                                       | "operation 'op1'"
-        'composite operation' | 'fork'                   | { new OperationDefImpl<Object, Object>('op1') } | { it.fork('f') }                                                      | "operation 'op1'"
         'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1') } | { it.choice('cc', {}) }                                               | "operation 'op1'"
         'composite operation' | 'step(ctx)'              | { new OperationDefImpl<Object, Object>('op1') } | { it.step('s', Object, OTHER_NOOP_STEP) }                             | "operation 'op1'"
         'composite operation' | 'operation(ctx,map)'     | { new OperationDefImpl<Object, Object>('op1') } | { it.operation('o', Object, IDENTITY, {}) }                           | "operation 'op1'"

@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionPhase;
@@ -31,7 +30,6 @@ import org.transflux.core.transition.Transition;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Iterator;
@@ -72,23 +70,6 @@ class ExecutingTransitionImpl<T, C> {
 
     ExecutingTransitionImpl(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
                             T entity, C context) {
-        this(stateMachine, boundTransition, entity, context, List.of());
-    }
-
-    /**
-     * Builds a view whose nesting is inherited rather than empty - the constructor a forked
-     * member's branch uses.
-     * <p>
-     * The inherited stack is <em>copied</em> at construction and never shared: the thread that
-     * spawned the branch keeps pushing and popping its own as it walks on, and a branch reading it
-     * would see its qualified paths change underneath it. Everything else starts empty, which is
-     * what makes the branch's rollback its own.
-     *
-     * @param nesting the enclosing action-nesting stack, outermost last, as
-     *                {@link Deque#iterator()} yields it
-     */
-    ExecutingTransitionImpl(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
-                            T entity, C context, Collection<String> nesting) {
         requireNotNull(stateMachine, "State machine");
         requireNotNull(boundTransition, "Bound transition");
 
@@ -97,9 +78,6 @@ class ExecutingTransitionImpl<T, C> {
         this.entity = entity;
         this.context = context;
         this.readOnly = TransitionImpl.of(boundTransition);
-
-        // addLast preserves head-to-tail order, so a copy of a push-built stack keeps its head.
-        this.operationStack.addAll(nesting);
     }
 
     /**
@@ -219,8 +197,8 @@ class ExecutingTransitionImpl<T, C> {
      * Runs an action, checking that a supplied mapper produced a context the callee can accept.
      * <p>
      * The type is a parameter rather than something {@link BoundAction} carries because it belongs
-     * to the registration, not to the action: a declared member resolves it at bind time. A branch
-     * passes {@code null}, having been checked at submission.
+     * to the registration, not to the action: a declared member resolves it at bind time. An async
+     * action passes {@code null}, having been checked when it was prepared.
      *
      * @param bound the bound action to run; never {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
@@ -328,58 +306,14 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Hands one forked member to the executor and returns without waiting for it.
-     * <p>
-     * Everything the branch needs is produced here, on this thread, before the submission: the
-     * context it will run against, and a view of its own carrying a copy of the nesting stack that
-     * describes where it sits. That ordering is what the memory model rests on - every write this
-     * method performs happens-before the branch starts, and nothing is shared afterwards.
-     *
-     * <p>Producing the context can fail, and when it does the failure is this transition's: the
-     * host's {@code mapTo} or {@code fork} threw at a position this transition was executing, and
-     * no branch exists yet to attribute it to. A refused <em>submission</em> is a different thing
-     * and answers to the state machine's async-rejection policy instead.
+     * Prepares one member of the transition's async actions to run detached: the context it runs
+     * against, and a view of its own whose rollback and nesting stacks start empty. Called on the
+     * submitting thread once the transition has committed, so every write here happens-before the
+     * member starts and nothing is shared afterwards.
      *
      * <p>What a mapper produced is checked here, against the context type the callee declared.
      * Unchecked, a mapper that produces the wrong type surfaces as a {@code ClassCastException} on
-     * a worker thread, where it is swallowed into a branch warning and never reaches the caller.
-     *
-     * @param action the member to run on the branch
-     * @param mapping the call site's context mapping
-     * @param policy what a refused submission does, or {@code null} for the machine's default
-     * @param calleeContext the context type the callee was declared for, or {@code null} to skip
-     *                      the check
-     */
-    void submitBranch(BoundAction<T, Object> action, ResolvedContextMapping mapping,
-                      AsyncRejectionPolicy policy, Class<?> calleeContext) {
-        ActionPath path = qualifyActionPath(action.id());
-        // Before the context is produced: host mapping or copying is wasted on a fork that is refused anyway.
-        stateMachine.requireAsyncAccepted(stateMachine.policyFor(policy), path);
-
-        Object active = getContext();
-        Object branchContext = acquireBranchContext(active, mapping, action.id());
-        if (calleeContext != null && !mapping.isPassThrough()) {
-            requireMappedContextAccepted(action.id(), calleeContext, branchContext);
-        }
-
-        ExecutingTransitionImpl<T, Object> branch = branchView(branchContext);
-
-        stateMachine.submitBranch(new AsyncBranchTask<>(stateMachine, branch, action, path), path,
-                                  policy);
-
-        // After the submit, not before: a refused branch reports itself, and a line claiming it was
-        // submitted would then be followed by one saying it never started.
-        if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
-            Loggers.EXECUTION_ASYNC.trace("Async branch submitted, path={}, context={}",
-                                          path, describeAcquisition(active, branchContext, mapping));
-        }
-    }
-
-    /**
-     * Prepares one member of the transition's async actions to run detached: the context it runs
-     * against, and a view of its own whose rollback stack starts empty. Called on the submitting
-     * thread once the transition has committed, so every write here happens-before the member
-     * starts and nothing is shared afterwards.
+     * a worker thread, naming neither the action nor the boundary.
      *
      * @param member a top-level member of the async actions
      *
@@ -392,34 +326,33 @@ class ExecutingTransitionImpl<T, C> {
     AsyncActionsTask.Unit<T> asyncActionUnit(CompositeMember<T, ?> member) {
         String id = member.action().id();
         Object active = getContext();
-        Object memberContext = acquireBranchContext(active, member.mapping(), id);
+        Object memberContext = acquireAsyncContext(active, member.mapping(), id);
         if (member.calleeContext() != null && !member.mapping().isPassThrough()) {
             requireMappedContextAccepted(id, member.calleeContext(), memberContext);
         }
 
-        ExecutingTransitionImpl<T, Object> view = branchView(memberContext);
-        ActionPath path = view.qualifyActionPath(id);
+        ExecutingTransitionImpl<T, Object> view = new ExecutingTransitionImpl<>(
+            stateMachine, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
         if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
-                                          path, describeAcquisition(active, memberContext, member.mapping()));
+                                          id, describeAcquisition(active, memberContext, member.mapping()));
         }
-        return new AsyncActionsTask.Unit<>(view, (BoundAction<T, Object>) (BoundAction) member.action(), path);
+        return new AsyncActionsTask.Unit<>(view, (BoundAction<T, Object>) (BoundAction) member.action());
     }
 
     /**
-     * Produces the context one branch runs against: the call site's mapper first, then the
-     * context's own {@link ForkableContext#fork() fork}, then the enclosing reference.
+     * Produces the context one async action runs against: the call site's mapper first, then the
+     * context's own {@link ForkableContext#fork() fork}, then the transition's reference.
      *
-     * @param parent the context active at the fork site
+     * @param parent the transition's context
      * @param mapping the call site's context mapping
-     * @param actionId the forked member's id, for the failure message
+     * @param actionId the async action's id, for the failure message
      *
-     * @return the branch's context
+     * @return the async action's context
      *
      * @throws TransfluxContextException if {@code fork()} returns {@code null}
      */
-    private Object acquireBranchContext(Object parent, ResolvedContextMapping mapping,
-                                        String actionId) {
+    private Object acquireAsyncContext(Object parent, ResolvedContextMapping mapping, String actionId) {
         if (!mapping.isPassThrough()) {
             return mapping.mapper().mapTo(parent);
         }
@@ -428,8 +361,8 @@ class ExecutingTransitionImpl<T, C> {
             Object forked = forkable.fork();
             if (forked == null) {
                 throw new TransfluxContextException(actionId,
-                    "ForkableContext returned null while forking action '" + actionId
-                        + "' in transition '" + getId() + "'; fork() must produce a context");
+                    "ForkableContext returned null for async action '" + actionId
+                        + "' of transition '" + getId() + "'; fork() must produce a context");
             }
             return forked;
         }
@@ -438,36 +371,21 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Builds the branch's own view, inheriting this one's nesting by copy.
+     * Names how an async action got its context, for the trace - the decision, never the value,
+     * since the context is the host's and may carry anything.
      *
-     * @param branchContext the context the branch runs against
-     *
-     * @return the branch's view
-     */
-    @SuppressWarnings("unchecked")
-    private ExecutingTransitionImpl<T, Object> branchView(Object branchContext) {
-        return new ExecutingTransitionImpl<>(stateMachine,
-                                             (BoundTransition<T, Object>) boundTransition,
-                                             entity, branchContext,
-                                             new ArrayList<>(operationStack));
-    }
-
-    /**
-     * Names how a branch got its context, for the submission trace - the decision, never the
-     * value, since the context is the host's and may carry anything.
-     *
-     * @param parent the context active at the fork site
-     * @param branchContext what the branch will run against
+     * @param parent the transition's context
+     * @param memberContext what the async action will run against
      * @param mapping the call site's context mapping
      *
      * @return {@code "mapped:<type>"}, {@code "forked"} or {@code "shared"}
      */
-    private static String describeAcquisition(Object parent, Object branchContext,
+    private static String describeAcquisition(Object parent, Object memberContext,
                                               ResolvedContextMapping mapping) {
         if (!mapping.isPassThrough()) {
-            return "mapped:" + describeType(branchContext);
+            return "mapped:" + describeType(memberContext);
         }
-        return branchContext == parent ? "shared" : "forked";
+        return memberContext == parent ? "shared" : "forked";
     }
 
     /**

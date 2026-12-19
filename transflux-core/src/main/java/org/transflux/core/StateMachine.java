@@ -69,23 +69,22 @@ public interface StateMachine<T> extends AutoCloseable {
      * Releases what this state machine owns - which is a thread pool, and only when it built one
      * for itself.
      * <p>
-     * A state machine whose definition never forks holds no resources, so closing it does nothing.
-     * One that forks against a host-supplied executor leaves that executor running: it was never
-     * this state machine's to shut down. Only a pool the framework built is shut down here, and
-     * then gracefully - already-submitted branches are given a bounded chance to finish rather
+     * A state machine whose definition declares no async work holds no resources, so closing it
+     * does nothing. One running against a host-supplied executor leaves that executor running: it
+     * was never this state machine's to shut down. Only a pool the framework built is shut down
+     * here, and then gracefully - already-submitted work is given a bounded chance to finish rather
      * than being interrupted mid-flight.
      *
-     * <p>Closing more than once is harmless. Forking after a close is refused like any other
-     * refused submission, so what happens is the declared
-     * {@link org.transflux.core.action.AsyncRejectionPolicy}: the work is lost, or the transition
-     * fails, or it runs on the calling thread. Either way the state machine keeps running
-     * transitions.
+     * <p>Closing more than once is harmless, and the state machine keeps running transitions. Async
+     * work submitted after a close is refused like any other refused submission: a transition's
+     * async actions then run on the calling thread, and an async listener's notification follows
+     * its {@link org.transflux.core.action.AsyncRejectionPolicy}.
      *
      * <p><b>JVM exit is a different matter, and this method does not govern it.</b> A pool the
      * framework builds uses daemon threads, so a host that never calls this and simply lets the
-     * process end can have a branch killed where it stands - mid-compensation, if that is where it
+     * process end can have async work killed where it stands - mid-compensation, if that is where it
      * was. The default favours the host who forgot: the alternative makes every exit wait on an
-     * idle pool. A host that wants the process to wait for its branches supplies non-daemon threads
+     * idle pool. A host that wants the process to wait for its async work supplies non-daemon threads
      * through {@link StateMachineDef#withAsyncPool(int, int, java.util.concurrent.ThreadFactory)},
      * and a host that wants this method called on the way out registers it as a shutdown hook.
      */

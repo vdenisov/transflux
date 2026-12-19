@@ -858,7 +858,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     /**
      * Records a pool spec, which competes with a host-supplied executor for the same slot: where
-     * forked members run. The later declaration wins, as it does for every other def-side setter.
+     * async work runs. The later declaration wins, as it does for every other def-side setter.
      *
      * @param spec the sizing to build from
      *
@@ -882,7 +882,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Returns the executor the host supplied for forked members.
+     * Returns the executor the host supplied for async work.
      *
      * @return the executor, or {@code null} when the state machine should build its own
      */
@@ -912,7 +912,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * Reports whether anything in this definition asks to wait for capacity, which decides whether
      * the pool is built with a fair queue.
      *
-     * @return {@code true} if the machine default, an action, a listener or a by-id fork declares
+     * @return {@code true} if the machine default or a listener declares
      *         {@link AsyncRejectionPolicy#BLOCK}
      */
     boolean declaresBlockingRejection() {
@@ -920,33 +920,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Returns what to do when a submission is refused.
-     *
-     * @return the policy; never {@code null}
-     */
-    AsyncRejectionPolicy getAsyncRejectionPolicy() {
-        return asyncRejectionPolicy != null ? asyncRejectionPolicy : AsyncRejectionPolicy.DROP;
-    }
-
-    /**
-     * Reports whether anything in this definition forks, which is what decides whether the state
-     * machine builds a pool at all.
-     * <p>
-     * The roots are exactly two - a container registered at SM level, or a transition's body -
-     * since every other container is declared inside one of them. Each root is then
-     * walked in full: {@link OperationDefImpl#declaresFork()} descends through any choice's
-     * branches and any container declared in place, since a member forks through the same path
-     * wherever it sits.
-     *
-     * @return whether any container declares a forked member
-     */
-    boolean definitionForks() {
-        return anyMember(ActionSequenceSink.DeclaredMember::forked);
-    }
-
-    /**
-     * Reports whether any listener in this definition runs async, which is the second reason to
-     * build a pool, beside a forked member.
+     * Reports whether any listener in this definition runs async, one of the two reasons to build
+     * a pool.
      *
      * @return whether any listener declared {@code withAsync}
      */
@@ -957,7 +932,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Reports whether any transition declares async actions, the third reason to build a pool.
+     * Reports whether any transition declares async actions, the other reason to build a pool.
      *
      * @return whether any transition's async actions hold a member
      */
@@ -972,28 +947,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @return whether the definition declares any async work
      */
     boolean declaresAsyncWork() {
-        return definitionForks() || declaresAsyncListener() || declaresAsyncActions();
-    }
-
-    /**
-     * Reports whether any declared member in this definition satisfies the test. The roots are
-     * exactly two - an SM-level container, or a transition's body - since every other sequence is
-     * declared inside one of them; each root walks its own subtree.
-     */
-    private boolean anyMember(Predicate<ActionSequenceSink.DeclaredMember<?, ?>> test) {
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            if (composite.anyMember(test)) {
-                return true;
-            }
-        }
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                if (op.anyMember(test)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return declaresAsyncListener() || declaresAsyncActions();
     }
 
     ActionDefImpl<T, ?, ?> getSmCompositeOperation(String id) {
@@ -1717,12 +1671,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * is a contradiction rather than a preference, and it is reported at build rather than
      * degrading silently at the first saturated queue.
      * <p>
-     * A def declaring it is rejected whether or not it is ever forked. What the declaration says
-     * about this state machine is wrong either way, and proving a def is never forked would cost a
-     * second walk to answer a question the author already got wrong.
-     * <p>
-     * This covers every position a policy can be declared at - the machine default, every def,
-     * every by-id fork.
+     * This covers every position a policy can be declared at - the machine default and every
+     * listener.
      */
     private void checkBlockingIsPossible() {
         String declaredOn = asyncExecutor == null ? null : firstBlockingDeclaration();
@@ -1733,35 +1683,22 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Finds the first position declaring {@link AsyncRejectionPolicy#BLOCK}: the machine default,
-     * an action, a listener, or a by-id fork.
+     * Finds the first position declaring {@link AsyncRejectionPolicy#BLOCK}: the machine default or
+     * a listener.
      *
-     * @return the position's label, such as {@code step 'notify'}, or {@code null} when none declares it
+     * @return the position's label, such as {@code ActionListenerDef 'audit'}, or {@code null} when
+     *         none declares it
      */
     String firstBlockingDeclaration() {
         if (asyncRejectionPolicy == AsyncRejectionPolicy.BLOCK) {
             return "StateMachineDef";
         }
         String[] found = {null};
-        visitActionDefs(def -> {
-            if (found[0] == null && def.getAsyncRejectionPolicy() == AsyncRejectionPolicy.BLOCK) {
-                found[0] = def.defLabel();
-            }
-        });
         visitListenerDefs(listener -> {
             if (found[0] == null && listener.getAsync() == AsyncRejectionPolicy.BLOCK) {
                 found[0] = listener.defLabel();
             }
         });
-        if (found[0] == null) {
-            anyMember(member -> {
-                if (member.policy() == AsyncRejectionPolicy.BLOCK) {
-                    found[0] = "a fork of action '" + member.ref().id() + "'";
-                    return true;
-                }
-                return false;
-            });
-        }
         return found[0];
     }
 
@@ -1783,7 +1720,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * The same message with the reason and the remedy spelled out by the caller. The build check
      * speaks about what the definition <i>declares</i>, because under handle ownership a
-     * definition's own executor is not necessarily the one that would run its forks; a replacement
+     * definition's own executor is not necessarily the one that would run its async work; a replacement
      * and the runtime refusals speak about the executor actually in force.
      *
      * @param ownerLabel what declared the policy
@@ -2117,7 +2054,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             Class<?> transitionContext = td.getContextType();
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 // The member lists name no context of their own, so the transition is what declares one.
-                op.checkRefs(transitionContext, bodyLabel(op), bodyLabel(op), List.of(), this);
+                op.checkRefs(transitionContext, bodyLabel(op), List.of(), this);
             }
             OperationDefImpl<T, ?> asyncActions = td.getAsyncActionsDef();
             if (asyncActions != null) {
@@ -2128,8 +2065,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkRegisteredTriggerConditionRefs();
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
             Class<?> scopeContext = componentContextTypes.get(e.getKey());
-            e.getValue().checkRefs(scopeContext, e.getValue().defLabel(),
-                                   e.getValue().defLabel(), List.of(), this);
+            e.getValue().checkRefs(scopeContext, e.getValue().defLabel(), List.of(), this);
         }
         detectCompositeCycles();
     }

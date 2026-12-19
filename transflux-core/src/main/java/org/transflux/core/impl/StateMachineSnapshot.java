@@ -47,7 +47,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -62,7 +61,7 @@ import static org.transflux.core.impl.ThrowingUtils.sneakyGet;
  * Everything here is immutable once construction returns, which is what lets
  * {@link StateMachineImpl} hand out a snapshot per call and replace it underneath without splitting
  * an execution between two versions. What is <i>not</i> per version - the executor, the reentrancy
- * guard and the ban on driving the machine from a branch - lives on the handle and is reached
+ * guard and the ban on driving the machine from its own async work - lives on the handle and is reached
  * through {@link #handle}.
  *
  * @param <T> the type of entity managed by this state machine
@@ -129,8 +128,6 @@ class StateMachineSnapshot<T> {
     private final String id;
     private final String version;
 
-    private final AsyncRejectionPolicy asyncRejectionPolicy;
-
     @SuppressWarnings({"unchecked", "rawtypes"})
     StateMachineSnapshot(StateMachineDefImpl<T> def, StateMachineImpl<T> handle) {
         this.handle = handle;
@@ -138,7 +135,6 @@ class StateMachineSnapshot<T> {
         this.version = def.getVersion();
         this.stateResolver = def.getStateResolver();
         this.stateApplier = def.getStateApplier();
-        this.asyncRejectionPolicy = def.getAsyncRejectionPolicy();
 
         this.states.putAll(def.getStates().values().stream()
                               .collect(Collectors.toMap(StateDefImpl::getId, StateImpl::new)));
@@ -268,59 +264,16 @@ class StateMachineSnapshot<T> {
     }
 
     /**
-     * Hands one branch to the executor the handle owns, filling in this definition's default policy
-     * when the forked action declared none.
-     *
-     * @param task the branch to run
-     * @param path the forked member's qualified path, for diagnostics
-     * @param declared the policy the forked action declared, or {@code null} to take this
-     *                 definition's default
-     *
-     * @throws java.util.concurrent.RejectedExecutionException under
-     *         {@link AsyncRejectionPolicy#FAIL}, and under {@link AsyncRejectionPolicy#BLOCK} when
-     *         waiting cannot help, failing the transition that was forking
+     * Marks the calling thread as running async work this state machine submitted. Paired with
+     * {@link #exitAsyncWork()} in a {@code finally}.
      */
-    void submitBranch(Runnable task, ActionPath path, AsyncRejectionPolicy declared) {
-        handle.submitBranch(task, path, policyFor(declared));
+    void enterAsyncWork() {
+        handle.enterAsyncWork();
     }
 
-    /**
-     * Resolves the policy in force for one piece of async work: what it declared, or this
-     * definition's default when it declared nothing.
-     *
-     * @param declared the declared policy, or {@code null}
-     *
-     * @return the policy to apply; never {@code null}
-     */
-    AsyncRejectionPolicy policyFor(AsyncRejectionPolicy declared) {
-        return declared != null ? declared : asyncRejectionPolicy;
-    }
-
-    /**
-     * Refuses async work the executor could never run as asked, before anything is spent preparing
-     * it.
-     *
-     * @param policy the resolved rejection policy; never {@code null}
-     * @param subject what the work is, for the message
-     *
-     * @throws TransfluxValidationException when no executor is configured, or when
-     *         {@link AsyncRejectionPolicy#BLOCK} is asked for against a host-supplied one
-     */
-    void requireAsyncAccepted(AsyncRejectionPolicy policy, Object subject) {
-        handle.requireAsyncAccepted(policy, subject);
-    }
-
-    /**
-     * Marks the calling thread as running a branch this state machine spawned. Paired with
-     * {@link #exitAsyncBranch()} in a {@code finally}.
-     */
-    void enterAsyncBranch() {
-        handle.enterAsyncBranch();
-    }
-
-    /** Clears the mark {@link #enterAsyncBranch()} set. */
-    void exitAsyncBranch() {
-        handle.exitAsyncBranch();
+    /** Clears the mark {@link #enterAsyncWork()} set. */
+    void exitAsyncWork() {
+        handle.exitAsyncWork();
     }
 
     /** @return the id the definition declared, or {@code null} */
@@ -739,7 +692,7 @@ class StateMachineSnapshot<T> {
     /**
      * Notifies one listener, in line or on the executor as it declared.
      * <p>
-     * An async notification is fire-and-forget like a forked branch, and runs under the same mark:
+     * An async notification is fire-and-forget like an async action, and runs under the same mark:
      * it may not drive this state machine, and a {@code BLOCK} submission from it runs inline
      * rather than parking a worker. Nothing about it can fail the transition - a context that will
      * not fork, or an executor that will not take the work, loses this one notification with a
@@ -769,19 +722,21 @@ class StateMachineSnapshot<T> {
         }
 
         Runnable task = () -> {
-            enterAsyncBranch();
+            enterAsyncWork();
             try {
                 notification.accept(listenerContext);
             } finally {
-                exitAsyncBranch();
+                exitAsyncWork();
             }
         };
 
         String lost;
         try {
             lost = handle.submitAsync(task, async, "listener '" + listenerId + "'");
-        } catch (RejectedExecutionException e) {
-            // BLOCK against a closed executor: a listener has no transition to fail, so it is lost.
+        } catch (Exception | Error e) {
+            // BLOCK against a closed executor, or a host executor failing outright: a listener has
+            // no transition to fail - which may have committed already - so it is lost.
+            ThrowingUtils.rethrowIfFatal(e);
             lost = e.getClass().getName();
         }
         if (lost != null) {
@@ -944,9 +899,9 @@ class StateMachineSnapshot<T> {
         String targetStateId = transition.targetStateId();
         String transitionId = transition.id();
 
-        // The backstop for an EntityBinding captured on the spawning thread and used inside the
-        // branch, which would otherwise have passed the check at entity(...) before the fork.
-        handle.rejectIfInsideAsyncBranch();
+        // The backstop for an EntityBinding captured on the submitting thread and used inside async
+        // work, which would otherwise have passed the check at entity(...) before the submission.
+        handle.rejectIfInsideAsyncWork();
         handle.enterTransition(entity, transitionId, targetStateId);
 
         C context = (C) firingContext;
@@ -1070,8 +1025,8 @@ class StateMachineSnapshot<T> {
             // Before the submission: a refused one runs inline and reports that itself.
             Loggers.EXECUTION_ASYNC.debug("Submitting async actions, transitionId={}, members={}",
                                           transition.id(), units.size());
-            // CALLER_RUNS: a refused submission runs here, so nothing is lost and saturation shows
-            // as back-pressure on the host's call.
+            // CALLER_RUNS whatever the machine's policy says: a refused submission runs here, so
+            // nothing is lost and saturation shows as back-pressure on the host's call.
             handle.submitAsync(new AsyncActionsTask<>(this, units), AsyncRejectionPolicy.CALLER_RUNS,
                                "async actions of transition '" + transition.id() + "'");
         } catch (Exception | Error e) {

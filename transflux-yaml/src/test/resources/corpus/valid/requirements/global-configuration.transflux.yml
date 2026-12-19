@@ -4,7 +4,7 @@ apiVersion: transflux/v1
 stateMachine:
   entityType: com.example.Subscription
   config:
-    # Where forked members and async listeners run, and what happens when the queue is full
+    # Where async actions and async listeners run
     async:
       threadPoolSize: 16       # both sizes or neither; neither is the current default:
       queueCapacity: 160       # 2 x processors threads (at least 4), 10 slots per thread

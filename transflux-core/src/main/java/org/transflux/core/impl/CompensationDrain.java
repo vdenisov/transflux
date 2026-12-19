@@ -28,9 +28,9 @@ import java.util.List;
  * Unwinds a rollback stack in LIFO order, asking each entry's routing table what answers for the
  * failure at hand.
  * <p>
- * Every stack unwinds this way and identically: a transition's own, an async action's and a forked
- * member's. They differ only in what the opening line calls the thing being rolled back, so the
- * entry points carry a message apiece and share everything below them.
+ * Both stacks unwind this way and identically: a transition's own, and an async action's. They
+ * differ only in what the opening line calls the thing being rolled back, so the two entry points
+ * carry a message apiece and share everything below them.
  */
 final class CompensationDrain {
 
@@ -61,30 +61,6 @@ final class CompensationDrain {
             Loggers.EXECUTION_COMPENSATION.info(
                 "Draining compensations, transitionId={}, candidates={}, errorType={}",
                 transitionId, drained.size(), failure.getClass().getName());
-        }
-        return run(drained, entity, failure);
-    }
-
-    /**
-     * Unwinds one forked member's stack after that branch failed. Nothing outside the branch is
-     * touched: the transition that spawned it has its own stack, and may well have completed.
-     *
-     * @param view the branch's view, whose stack is drained
-     * @param entity the entity the branch ran against
-     * @param failure the throwable that ended the branch
-     * @param branchPath the qualified path of the forked member, for diagnostics
-     * @param <T> the entity type
-     * @param <C> the branch's context type
-     *
-     * @return the paths that actually rolled back, in the order they did
-     */
-    static <T, C> List<ActionPath> forBranch(ExecutingTransitionImpl<T, C> view, T entity,
-                                             Throwable failure, ActionPath branchPath) {
-        List<BoundCompensation<T, C>> drained = view.drainCompensationsLifo();
-        if (!drained.isEmpty()) {
-            Loggers.EXECUTION_COMPENSATION.info(
-                "Draining branch compensations, branchPath={}, candidates={}, errorType={}",
-                branchPath, drained.size(), failure.getClass().getName());
         }
         return run(drained, entity, failure);
     }

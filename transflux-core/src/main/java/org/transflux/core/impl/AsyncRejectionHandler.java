@@ -52,7 +52,7 @@ import java.util.function.BooleanSupplier;
 final class AsyncRejectionHandler implements RejectedExecutionHandler {
 
     /**
-     * Reports whether the calling thread is running a branch of the state machine that owns this
+     * Reports whether the calling thread is running async work of the state machine that owns this
      * pool - the one case where waiting is a deadlock rather than back-pressure.
      */
     private final BooleanSupplier callerIsOwnWorker;

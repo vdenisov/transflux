@@ -22,7 +22,6 @@ import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.action.AsyncRejectionPolicy
-import org.transflux.core.action.OperationDef
 import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -34,10 +33,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
-import java.util.function.Predicate
 
 /**
  * Who owns the executor, and what closing the state machine does to it.
@@ -60,7 +57,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture?.stop()
     }
 
-    def 'a definition that never forks builds no pool, and close does nothing'() {
+    def 'a definition with no async work builds no pool, and close does nothing'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
         def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
@@ -89,7 +86,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture.messages().isEmpty()
     }
 
-    def 'an async listener builds a pool, though nothing forks'() {
+    def 'an async listener builds a pool, though no transition declares async actions'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
         def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Step) },
@@ -121,11 +118,11 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture.messages().isEmpty()
     }
 
-    def 'a definition that forks and sizes nothing builds a pool at the default sizing'() {
+    def 'a definition with async actions that sizes nothing builds a pool at the default sizing'() {
         given:
         def expected = AsyncPoolSpec.defaults()
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = buildForking(new CountDownLatch(1), { smd -> })
+        def sm = buildAsync(new CountDownLatch(1), { smd -> })
 
         when:
         sm.close()
@@ -137,11 +134,11 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         }
     }
 
-    def 'a framework pool is announced once at build, and a forking transition announces nothing'() {
+    def 'a framework pool is announced once at build, and a transition with async actions announces nothing'() {
         given:
         def done = new CountDownLatch(1)
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = buildForking(done, { smd -> smd.withAsyncPool(2, 8) })
+        def sm = buildAsync(done, { smd -> smd.withAsyncPool(2, 8) })
 
         when: 'the build line is the only INFO the async leaf ever emits'
         def atBuild = capture.messagesAtOrAbove(Level.INFO)
@@ -170,7 +167,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
                 daemon.add(Thread.currentThread().daemon)
                 done.countDown()
             } as Step)
-        }, { op -> op.fork('notify') }, { smd -> })
+        }, { t -> t.asyncActions({ tail -> tail.run('notify') } as Consumer) }, { smd -> })
 
         when:
         sm.entity(new Entity('s1')).transitionTo('s2')
@@ -188,7 +185,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         given:
         def done = new CountDownLatch(1)
         ExecutorService hostPool = Executors.newSingleThreadExecutor()
-        def sm = buildForking(done, { smd -> smd.withAsyncExecutor(hostPool) })
+        def sm = buildAsync(done, { smd -> smd.withAsyncExecutor(hostPool) })
 
         when:
         sm.close()
@@ -200,31 +197,32 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         hostPool.shutdownNow()
     }
 
-    def 'a rejected submission under DROP leaves the transition successful'() {
+    def 'a host executor which refuses leaves the async actions to the calling thread'() {
         given: 'a closed executor refuses everything'
         def done = new CountDownLatch(1)
         ExecutorService hostPool = Executors.newSingleThreadExecutor()
         hostPool.shutdown()
-        def sm = buildForking(done, { smd -> smd.withAsyncExecutor(hostPool) })
+        def sm = buildAsync(done, { smd -> smd.withAsyncExecutor(hostPool) })
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
-        then:
+        then: 'they already ran when the transition returned'
         result.success
-        capture.messages().any { it.contains('Async branch not started') && it.contains('op/notify') }
+        done.count == 0
+        capture.messages().any { it.startsWith('Async work running inline') }
 
         cleanup:
         sm.close()
     }
 
-    def 'a rejected submission under FAIL fails the transition'() {
+    def 'the state machine\'s rejection policy does not apply to async actions'() {
         given:
         def done = new CountDownLatch(1)
         ExecutorService hostPool = Executors.newSingleThreadExecutor()
         hostPool.shutdown()
-        def sm = buildForking(done, { smd ->
+        def sm = buildAsync(done, { smd ->
             smd.withAsyncExecutor(hostPool).withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
         })
 
@@ -232,8 +230,8 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
-        !result.success
-        result.error instanceof RejectedExecutionException
+        result.success
+        done.count == 0
 
         cleanup:
         sm.close()
@@ -246,7 +244,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         def done = new CountDownLatch(1)
 
         when:
-        def sm = buildForking(done, { smd -> smd.withAsyncExecutor(hostPool).withAsyncPool(1, 1) })
+        def sm = buildAsync(done, { smd -> smd.withAsyncExecutor(hostPool).withAsyncPool(1, 1) })
 
         then:
         capture.messages().any {
@@ -272,111 +270,9 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         e.message.contains('thread count must be positive')
     }
 
-    def 'a definition that forks only from inside a branch still builds a pool'() {
-        given: 'the fork walk has to descend into a choice to see this one'
-        def done = new CountDownLatch(1)
-        capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
-                       { op ->
-                           op.choice('route', { cs ->
-                               cs.branch('only', { b ->
-                                   b.condition('always', { e -> true } as Predicate).fork('notify')
-                               } as Consumer)
-                           } as Consumer)
-                       }, { smd -> })
-
-        when: 'without the descent there is no executor, and the branch fails at submission'
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
-
-        then:
-        result.success
-        done.count == 0
-        capture.messages().any { it.contains('Async pool created') }
-
-        cleanup:
-        sm.close()
-    }
-
-    def 'a definition that forks only from inside an inline container still builds a pool'() {
-        given: 'the fork walk has to descend into a container declared in place to see this one'
-        def done = new CountDownLatch(1)
-        capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
-                       { op ->
-                           op.operation('nested', { nested -> nested.fork('notify') } as Consumer)
-                       }, { smd -> })
-
-        when:
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
-
-        then:
-        result.success
-        done.count == 0
-        capture.messages().any { it.contains('Async pool created') }
-
-        cleanup:
-        sm.close()
-    }
-
-    def 'a definition whose only fork is an inline declaration still builds a pool'() {
-        given: 'nothing is registered to reference, so the walk has to see the declaration itself'
-        def done = new CountDownLatch(1)
-        capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> },
-                       { op ->
-                           op.forkStep('notify', { e, c, t -> done.countDown() } as Step)
-                       }, { smd -> })
-
-        when:
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
-
-        then:
-        result.success
-        done.count == 0
-        capture.messages().any { it.contains('Async pool created') }
-
-        cleanup:
-        sm.close()
-    }
-
-    def 'a definition that forks only from a transition-attached choice still builds a pool'() {
-        given: 'the fork walk reaches an attached choice, which is not an operation'
-        def done = new CountDownLatch(1)
-        capture = LogCapture.start('org.transflux.execution.async')
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
-        builder.step('notify', { e, c, t -> done.countDown() } as Step)
-        builder.state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.choice('route', { cs ->
-                    cs.branch('only', { b ->
-                        b.condition('always', { e -> true } as Predicate).fork('notify')
-                    } as Consumer)
-                } as Consumer)
-            } as Consumer)
-        builder.state('s2')
-        def sm = smd.build()
-
-        when:
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
-
-        then:
-        result.success
-        done.count == 0
-        capture.messages().any { it.contains('Async pool created') }
-
-        cleanup:
-        sm.close()
-    }
-
-    private StateMachine<Entity> buildForking(CountDownLatch done, Closure asyncConfig) {
+    private StateMachine<Entity> buildAsync(CountDownLatch done, Closure asyncConfig) {
         return build({ smd -> smd.step('notify', { e, c, t -> done.countDown() } as Step) },
-                     { op -> op.fork('notify') }, asyncConfig)
+                     { t -> t.asyncActions({ tail -> tail.run('notify') } as Consumer) }, asyncConfig)
     }
 
     private StateMachine<Entity> build(Closure registrations, Closure members, Closure asyncConfig) {
@@ -386,9 +282,7 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         asyncConfig.call(builder)
         registrations.call(builder)
         builder.state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.operation('op', { OperationDef<Entity, Object> op -> members.call(op) } as Consumer)
-            } as Consumer)
+            .transition('t', 's1', 's2', { t -> members.call(t) } as Consumer)
         builder.state('s2')
         return smd.build()
     }

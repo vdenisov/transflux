@@ -288,7 +288,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         reentrant.get() instanceof TransfluxReentrancyException
     }
 
-    def 'a branch forked under one generation may not drive the next'() {
+    def 'an async action submitted under one generation may not drive the next'() {
         given:
         def trail = []
         def rejected = new ConcurrentLinkedQueue()
@@ -299,7 +299,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         builder.withAsyncPool(1, 4)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
-                t.forkStep('branch', { e, c, tr ->
+                t.asyncActions({ tail -> tail.step('async', { e, c, tr ->
                     swapped.await(WAIT_SECONDS, TimeUnit.SECONDS)
                     try {
                         sm.entity(new Entity('s1')).transitionTo('s2')
@@ -308,7 +308,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
                     } finally {
                         done.countDown()
                     }
-                } as Step)
+                } as Step) } as Consumer)
             } as Consumer)
         builder.state('s2')
         sm = smd.build()
@@ -319,7 +319,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         swapped.countDown()
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
 
-        then: 'the ban is on the state machine, so a later generation is closed to the branch too'
+        then: 'the ban is on the state machine, so a later generation is closed to the async action too'
         done.count == 0
         rejected.size() == 1
         rejected.peek() instanceof TransfluxReentrancyException
@@ -328,30 +328,30 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     // --- the executor -------------------------------------------------------
 
     def 'a definition that needs an executor gets one at the swap'() {
-        given: 'generation 1 forks nothing, so no pool was built'
+        given: 'generation 1 declares no async work, so no pool was built'
         capture = LogCapture.start('org.transflux.execution.async')
         sm = definition('v1', []).build()
 
         and:
-        def forked = new CountDownLatch(1)
+        def ran = new CountDownLatch(1)
 
         when:
-        sm.replaceDefinition(forking(forked, { builder -> builder.withAsyncPool(1, 4) }))
+        sm.replaceDefinition(withAsyncActions(ran, { builder -> builder.withAsyncPool(1, 4) }))
         sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
-        forked.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        ran.await(WAIT_SECONDS, TimeUnit.SECONDS)
         capture.messages().any { it.contains('Async pool created') }
     }
 
     def 'a later definition does not re-configure the executor, and says so'() {
         given:
-        def forked = new CountDownLatch(1)
-        sm = forking(forked, { builder -> builder.withAsyncPool(1, 4) }).build()
+        def ran = new CountDownLatch(1)
+        sm = withAsyncActions(ran, { builder -> builder.withAsyncPool(1, 4) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(8, 64) }))
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(8, 64) }))
 
         then:
         def warnings = capture.messagesAtOrAbove(Level.WARN)
@@ -362,7 +362,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
     def 'a later definition that sizes a pool but has no async work says nothing'() {
         given: 'built fresh, the same definition would build no pool, so there is nothing to ignore'
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
         def sized = definition('v2', [])
         sized.withAsyncPool(8, 64)
@@ -376,11 +376,11 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
     def 'a later definition declaring the same pool size says nothing'() {
         given:
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }))
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }))
 
         then:
         capture.messagesAtOrAbove(Level.WARN).isEmpty()
@@ -389,11 +389,11 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     def 'a host executor in force is not replaced, and is not closed'() {
         given:
         hostExecutor = Executors.newSingleThreadExecutor()
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(2, 8) }))
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(2, 8) }))
         sm.close()
 
         then:
@@ -406,10 +406,10 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     def 'a replacement asking to block against a host executor is refused'() {
         given:
         hostExecutor = Executors.newSingleThreadExecutor()
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder ->
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder ->
             builder.withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
         }))
 
@@ -420,39 +420,14 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         sm.generation() == 1
     }
 
-    def 'a replacement blocking on one of its actions names the action, and advises what a replacement can do'() {
-        given:
-        hostExecutor = Executors.newSingleThreadExecutor()
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
-        def replacement = new StateMachineDefImpl<Entity>(Entity)
-        accessors(replacement)
-            .state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.forkStep('notify', { s -> s
-                    .using({ e, c, tr -> } as Step)
-                    .withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK) } as Consumer)
-            } as Consumer)
-            .state('s2')
-
-        when: 'the executor in force came from generation 1, so dropping withAsyncExecutor would change nothing'
-        sm.replaceDefinition(replacement)
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == ("Async rejection policy BLOCK is declared on step 'notify', but the executor in force is"
-            + " host-supplied and a replacement keeps it; waiting for capacity needs the rejection handler the"
-            + " framework installs on a pool it builds itself, so choose another policy")
-        sm.generation() == 1
-    }
-
     def 'a replacement blocking where it cannot is refused with what a replacement can do: #scenario'() {
         given:
         hostExecutor = Executors.newSingleThreadExecutor()
-        sm = forking(new CountDownLatch(1), firstConfig.curry(hostExecutor)).build()
+        sm = withAsyncActions(new CountDownLatch(1), firstConfig.curry(hostExecutor)).build()
         def other = Executors.newSingleThreadExecutor()
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), replacementConfig.curry(other)))
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), replacementConfig.curry(other)))
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -487,11 +462,11 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
     def 'a later definition introducing BLOCK on an unfair pool is reported'() {
         given: 'generation 1 declares no BLOCK, so its queue was not built fair'
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder ->
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder ->
             builder.withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
         }))
 
@@ -502,11 +477,11 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     }
 
     def 'a close racing a replacement waits for it, and shuts down the pool it adopted'() {
-        given: 'generation 1 forks nothing, so no executor is running'
+        given: 'generation 1 declares no async work, so no executor is running'
         sm = definition('v1', []).build()
         capture = LogCapture.start('org.transflux.execution.async')
         def parking = new ParkingDef()
-        forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }, parking)
+        withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }, parking)
 
         and: 'a replacement parked mid-build'
         def swap = new Thread({ sm.replaceDefinition(parking) })
@@ -530,8 +505,8 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
     def 'closing after a replacement shuts the one pool down'() {
         given:
         capture = LogCapture.start('org.transflux.execution.async')
-        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
-        sm.replaceDefinition(forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }))
+        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }))
 
         when:
         sm.close()
@@ -570,13 +545,13 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         } as Consumer)
     }
 
-    private static StateMachineDefImpl<Entity> forking(
+    private static StateMachineDefImpl<Entity> withAsyncActions(
         CountDownLatch done, Closure asyncConfig, StateMachineDefImpl<Entity> smd = new StateMachineDefImpl<>(Entity)) {
         StateMachineDef<Entity> builder = accessors(smd)
         asyncConfig.call(builder)
         builder.state('s1')
             .transition('t', 's1', 's2', { t ->
-                t.forkStep('branch', { e, c, tr -> done.countDown() } as Step)
+                t.asyncActions({ tail -> tail.step('async', { e, c, tr -> done.countDown() } as Step) } as Consumer)
             } as Consumer)
         builder.state('s2')
         return smd

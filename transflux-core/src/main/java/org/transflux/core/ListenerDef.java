@@ -86,8 +86,8 @@ public interface ListenerDef<L, SELF extends ListenerDef<L, SELF>> {
      * warning, {@code BLOCK} waits for capacity, {@code CALLER_RUNS} handles it on the notifying
      * thread. {@code BLOCK} needs the pool the framework builds and fails the build against a
      * host-supplied executor. After the state machine is closed it loses the notification, unless
-     * the notifying thread is itself running a branch of this state machine - an action listener on
-     * a branch still finishing - where it runs inline instead.
+     * the notifying thread is itself running this state machine's async work - an action listener
+     * on an async action still finishing - where it runs inline instead.
      *
      * @param policy what a refused submission does; never {@code null}
      *

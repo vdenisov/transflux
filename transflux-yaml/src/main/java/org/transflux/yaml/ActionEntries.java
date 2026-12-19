@@ -20,7 +20,6 @@ package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionSequence;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.BranchDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
@@ -217,27 +216,15 @@ final class ActionEntries {
             throw within.error(within.keyNode("listeners"), "'listeners' belongs on the declaration of action '" + id
                 + "'; a run: entry carries its callee's listeners with it");
         }
-        boolean forked = Boolean.TRUE.equals(within.optionalBoolean("fork"));
         Node mapper = within.optionalNode("mapper");
         Object resolved = mapper == null ? null
-            : callSiteMapper(within, mapper, noWriteBack(forked, async), Expected.exactly(context), null);
-        AsyncRejectionPolicy policy = within.optionalEnum("onRejection", AsyncRejectionPolicy.class);
-        if (policy != null && !forked) {
-            throw within.error(within.requiredNode("onRejection"),
-                "'onRejection' applies to a forked reference; add 'fork: true'");
-        }
+            : callSiteMapper(within, mapper, async, Expected.exactly(context), null);
 
         within.at(within.requiredNode("run"), () -> {
-            if (!forked) {
-                run(sequence, id, resolved);
-            } else if (policy == null) {
-                fork(sequence, id, resolved);
-            } else {
-                fork(sequence, id, resolved, policy);
-            }
+            run(sequence, id, resolved);
             return null;
         });
-        Loggers.YAML_BINDING.debug("Action referenced, id={}, forked={}, mapper={}", id, forked, mapperLabel(resolved));
+        Loggers.YAML_BINDING.debug("Action referenced, id={}, mapper={}", id, mapperLabel(resolved));
     }
 
     private void declaration(NodeMap within, String verb, ActionSequence<Object, Object, ?> sequence, String id,
@@ -248,43 +235,24 @@ final class ActionEntries {
             throw within.error(within.keyNode("mapper"),
                 "'mapper' produces the context this declaration runs against; name it with 'context'");
         }
-        boolean forked = Boolean.TRUE.equals(within.optionalBoolean("fork"));
         Object resolved = mapper == null ? null
-            : callSiteMapper(within, mapper, noWriteBack(forked, async), Expected.exactly(enclosing),
-                             Expected.exactly(declared));
+            : callSiteMapper(within, mapper, async, Expected.exactly(enclosing), Expected.exactly(declared));
         // A declaration naming no context of its own inherits the enclosing one.
         Class<?> context = declared == null ? enclosing : declared;
 
         within.at(within.requiredNode(verb), () -> {
             switch (verb) {
-                case "step" -> declareStep(sequence, forked, id, declared, resolved,
-                    step -> step(within, step, context));
-                case "operation" -> declareOperation(sequence, forked, id, declared, resolved,
+                case "step" -> declareStep(sequence, id, declared, resolved, step -> step(within, step, context));
+                case "operation" -> declareOperation(sequence, id, declared, resolved,
                     operation -> operation(within, operation, context));
-                default -> declareChoice(sequence, forked, id, declared, resolved,
-                    choice -> choice(within, id, choice, context));
+                default -> declareChoice(sequence, id, declared, resolved, choice -> choice(within, id, choice, context));
             }
             return null;
         });
         if (Loggers.YAML_BINDING.isDebugEnabled()) {
-            Loggers.YAML_BINDING.debug("Action declared, id={}, form={}, forked={}, context={}, mapper={}",
-                id, verb, forked, declared == null ? "inherited" : declared.getName(), mapperLabel(resolved));
+            Loggers.YAML_BINDING.debug("Action declared, id={}, form={}, context={}, mapper={}",
+                id, verb, declared == null ? "inherited" : declared.getName(), mapperLabel(resolved));
         }
-    }
-
-    /**
-     * Says why a write-back written at a call site could never run there.
-     *
-     * @param forked whether the entry is forked
-     * @param async whether the entry is a top-level member of a transition's async actions
-     *
-     * @return the reason, or {@code null} when a write-back can run
-     */
-    private static String noWriteBack(boolean forked, boolean async) {
-        if (forked) {
-            return "'mapFrom' never runs at a forked call site; a forked member cannot write back";
-        }
-        return async ? "'mapFrom' never runs for an async action; nothing waits to take its write-back" : null;
     }
 
     /**
@@ -292,7 +260,8 @@ final class ActionEntries {
      *
      * @param within the entry holding the key
      * @param mapper the key's value
-     * @param noWriteBack why a written write-back could never run here; {@code null} when it can
+     * @param async whether the entry is a top-level member of a transition's async actions, where a
+     *              written write-back could never run
      * @param parent what a mapper class must declare as its parent type; {@code null} leaves it unchecked
      * @param child what a mapper class must declare as its child type; {@code null} leaves it unchecked
      *
@@ -300,14 +269,15 @@ final class ActionEntries {
      *
      * @throws DefinitionLoadException when the block is not a mapper, or writes back where nothing takes it
      */
-    private Object callSiteMapper(NodeMap within, Node mapper, String noWriteBack, Expected parent, Expected child) {
+    private Object callSiteMapper(NodeMap within, Node mapper, boolean async, Expected parent, Expected child) {
         if (mapper instanceof ScalarNode) {
             return within.requiredString("mapper");
         }
         NodeMap block = within.requiredMap("mapper").within("mapper");
         // A registered or class mapper's write-back is invisible here; one written in the block is not.
-        if (noWriteBack != null && block.optionalNode("mapFrom") != null) {
-            throw block.error(block.keyNode("mapFrom"), noWriteBack);
+        if (async && block.optionalNode("mapFrom") != null) {
+            throw block.error(block.keyNode("mapFrom"),
+                "'mapFrom' never runs for an async action; nothing waits to take its write-back");
         }
         ContextMapper<?, ?> instance = mapper(block, parent, child);
         block.rejectUnknownKeys();
@@ -401,103 +371,40 @@ final class ActionEntries {
         }
     }
 
-    private static void fork(ActionSequence<Object, Object, ?> sequence, String id, Object mapper) {
-        if (mapper == null) {
-            sequence.fork(id);
-        } else if (mapper instanceof String mapperId) {
-            sequence.fork(id, mapperId);
-        } else {
-            sequence.fork(id, TypeArguments.<ContextMapper<Object, ?>>overObjects(mapper));
-        }
-    }
-
-    private static void fork(ActionSequence<Object, Object, ?> sequence, String id, Object mapper,
-                             AsyncRejectionPolicy policy) {
-        if (mapper == null) {
-            sequence.fork(id, policy);
-        } else if (mapper instanceof String mapperId) {
-            sequence.fork(id, mapperId, policy);
-        } else {
-            sequence.fork(id, TypeArguments.<ContextMapper<Object, ?>>overObjects(mapper), policy);
-        }
-    }
-
-    private static void declareStep(ActionSequence<Object, Object, ?> sequence, boolean forked, String id,
-                                    Class<Object> context, Object mapper, Consumer<StepDef<Object, Object>> body) {
+    private static void declareStep(ActionSequence<Object, Object, ?> sequence, String id, Class<Object> context,
+                                    Object mapper, Consumer<StepDef<Object, Object>> body) {
         if (context == null) {
-            if (forked) {
-                sequence.forkStep(id, body);
-            } else {
-                sequence.step(id, body);
-            }
+            sequence.step(id, body);
         } else if (mapper == null) {
-            if (forked) {
-                sequence.forkStep(id, context, body);
-            } else {
-                sequence.step(id, context, body);
-            }
+            sequence.step(id, context, body);
         } else if (mapper instanceof String mapperId) {
-            if (forked) {
-                sequence.forkStep(id, context, mapperId, body);
-            } else {
-                sequence.step(id, context, mapperId, body);
-            }
-        } else if (forked) {
-            sequence.forkStep(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
+            sequence.step(id, context, mapperId, body);
         } else {
             sequence.step(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
         }
     }
 
-    private static void declareOperation(ActionSequence<Object, Object, ?> sequence, boolean forked, String id,
-                                         Class<Object> context, Object mapper, Consumer<OperationDef<Object, Object>> body) {
+    private static void declareOperation(ActionSequence<Object, Object, ?> sequence, String id, Class<Object> context,
+                                         Object mapper, Consumer<OperationDef<Object, Object>> body) {
         if (context == null) {
-            if (forked) {
-                sequence.forkOperation(id, body);
-            } else {
-                sequence.operation(id, body);
-            }
+            sequence.operation(id, body);
         } else if (mapper == null) {
-            if (forked) {
-                sequence.forkOperation(id, context, body);
-            } else {
-                sequence.operation(id, context, body);
-            }
+            sequence.operation(id, context, body);
         } else if (mapper instanceof String mapperId) {
-            if (forked) {
-                sequence.forkOperation(id, context, mapperId, body);
-            } else {
-                sequence.operation(id, context, mapperId, body);
-            }
-        } else if (forked) {
-            sequence.forkOperation(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
+            sequence.operation(id, context, mapperId, body);
         } else {
             sequence.operation(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
         }
     }
 
-    private static void declareChoice(ActionSequence<Object, Object, ?> sequence, boolean forked, String id,
-                                      Class<Object> context, Object mapper, Consumer<ChoiceDef<Object, Object>> body) {
+    private static void declareChoice(ActionSequence<Object, Object, ?> sequence, String id, Class<Object> context,
+                                      Object mapper, Consumer<ChoiceDef<Object, Object>> body) {
         if (context == null) {
-            if (forked) {
-                sequence.forkChoice(id, body);
-            } else {
-                sequence.choice(id, body);
-            }
+            sequence.choice(id, body);
         } else if (mapper == null) {
-            if (forked) {
-                sequence.forkChoice(id, context, body);
-            } else {
-                sequence.choice(id, context, body);
-            }
+            sequence.choice(id, context, body);
         } else if (mapper instanceof String mapperId) {
-            if (forked) {
-                sequence.forkChoice(id, context, mapperId, body);
-            } else {
-                sequence.choice(id, context, mapperId, body);
-            }
-        } else if (forked) {
-            sequence.forkChoice(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
+            sequence.choice(id, context, mapperId, body);
         } else {
             sequence.choice(id, context, TypeArguments.<ContextMapper<Object, Object>>overObjects(mapper), body);
         }

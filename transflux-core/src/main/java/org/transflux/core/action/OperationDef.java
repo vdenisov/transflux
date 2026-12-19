@@ -43,9 +43,6 @@ public interface OperationDef<T, C> extends ActionDef<T, C>,
     OperationDef<T, C> withCompensation(Compensation<? super T, C> compensation);
 
     @Override
-    OperationDef<T, C> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
-
-    @Override
     OperationDef<T, C> forException(Class<? extends Throwable> exceptionType,
                                     Compensation<? super T, C> compensation);
 

@@ -16,7 +16,7 @@ stateMachine:
       actions:
         - run: activate-subscription
 
-      # Run once the transition has committed; nothing waits for them (§4.5.4). Optional.
+      # Run once the transition has committed; nothing waits for them (§4.5.3). Optional.
       asyncActions:
         - run: send-welcome-email
 

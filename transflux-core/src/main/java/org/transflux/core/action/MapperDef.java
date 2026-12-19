@@ -25,7 +25,7 @@ import org.transflux.core.exception.TransfluxValidationException;
  * parent / child type tokens.
  * <p>
  * Mappers are a first-class reusable component: a single {@code MapperDef} can be referenced by
- * id from any number of call sites — an operation's member, a forked member — without each call
+ * id from any number of call sites — an operation's member, an async action — without each call
  * site having to inline the mapping. The mandatory {@code parentType} / {@code childType} tokens
  * let the build pipeline verify that the mapper's {@code P} aligns with each call site's parent
  * context and the mapper's {@code N} matches the called step or operation's required context.

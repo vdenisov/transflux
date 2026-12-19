@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
  */
 class JavaDslSurfaceSpec extends Specification {
 
-    def 'every mapper-bearing call shape builds and runs, synchronous and forked'() {
+    def 'every mapper-bearing call shape builds and runs'() {
         given:
         def sm = JavaDslSurface.mapperCallSites()
         def order = new JavaDslSurface.Order()
@@ -42,13 +42,10 @@ class JavaDslSurfaceSpec extends Specification {
         when:
         def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
 
-        then: 'the three synchronous members ran, mapped ones against the mapped context'
+        then: 'the three members ran, mapped ones against the mapped context'
         result.success
         order.state == 's2'
-
-        and: 'at least the synchronous ones - the forked three add to this as they land'
-        order.trail.count { it == 'recording' } >= 1
-        order.trail.count { it == 'notify:o-1' } >= 2
+        order.trail == ['recording', 'notify:o-1', 'notify:o-1']
 
         cleanup:
         sm.close()
@@ -250,7 +247,7 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
-    def 'the executor configuration builds, forks, and closes'() {
+    def 'the executor configuration builds, runs async actions, and closes'() {
         given:
         def sm = JavaDslSurface.executorConfiguration()
         def order = new JavaDslSurface.Order()
@@ -261,8 +258,9 @@ class JavaDslSurfaceSpec extends Specification {
         then:
         result.success
 
-        and: 'the branch lands on a thread the host named'
+        and: 'the async actions land on a thread the host named'
         waitFor { order.trail.contains('recording') }
+        order.trail.first() == 'host-named-async'
 
         cleanup:
         sm.close()
@@ -289,14 +287,11 @@ class JavaDslSurfaceSpec extends Specification {
         paths.contains('group/grouped')
         paths.contains('route/branch-member')
 
-        and: 'the two synchronous notify references are on the path; the forked ones never are'
+        and: 'both notify references are on the path, as is the one record'
         paths.count { it == 'notify' } == 2
         paths.count { it == 'record' } == 1
-
-        and: 'the forked members still run, landing after the transition returned'
-        waitFor { order.trail.count { it == 'notify:o-1' } == 4 }
-        waitFor { order.trail.count { it == 'recording' } == 7 }
-        waitFor { order.trail.contains('t-forked') }
+        order.trail.count { it == 'notify:o-1' } == 2
+        order.trail.count { it == 'recording' } == 4
 
         cleanup:
         sm.close()
@@ -323,27 +318,6 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
-    def 'every inline forked declaration builds, and each one leaves the transition'() {
-        given:
-        def sm = JavaDslSurface.forkedDeclarationShapes()
-        def order = new JavaDslSurface.Order()
-
-        when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
-
-        then: 'only the container that holds them is on the path; sixteen members are not'
-        result.success
-        result.executedPath*.toString() == ['op']
-
-        and: 'one of each context shape lands on a branch'
-        waitFor { order.trail.contains('f-instance') }
-        waitFor { order.trail.contains('f-pt:o-1') }
-        waitFor { order.trail.contains('f-mapped:o-1') }
-        waitFor { order.trail.contains('f-registered:o-1') }
-
-        cleanup:
-        sm.close()
-    }
 
     def 'every host entry point runs from Java, and its result reads back'() {
         when:

@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Step
 import spock.lang.Specification
@@ -28,8 +27,8 @@ import java.util.function.Consumer
 
 /**
  * The member grammar is written once, on ActionSequenceDelegate: every verb records what it
- * declares on the position's sink, with the fork flag, rejection policy, call-site mapper and
- * declared context its signature asks for, and every position wires itself to that one grammar.
+ * declares on the position's sink, with the call-site mapper and declared context its signature
+ * asks for, and every position wires itself to that one grammar.
  */
 class ActionSequenceDelegateSpec extends Specification {
 
@@ -54,64 +53,39 @@ class ActionSequenceDelegateSpec extends Specification {
 
         and:
         def member = owner.sequenceSink().members().last()
-        member.ref().getClass().simpleName == ref
-        member.ref().id() == 'x'
-        member.forked() == forked
-        member.policy() == policy
-        member.ref().mapperRef().getClass().simpleName == mapper
-        member.ref().declaredContext() == context
+        member.getClass().simpleName == ref
+        member.id() == 'x'
+        member.mapperRef().getClass().simpleName == mapper
+        member.declaredContext() == context
 
         where:
-        verb                                       | call                                                    || ref               | forked | policy                    | mapper         | context
-        'run'                                      | { d -> d.run('x') }                                     || 'ById'            | false  | null                      | 'PassThrough'  | null
-        'run by mapper id'                         | { d -> d.run('x', 'm') }                                || 'ById'            | false  | null                      | 'ById'         | null
-        'run inline mapper'                        | { d -> d.run('x', MAPPER) }                             || 'ById'            | false  | null                      | 'InlineMapper' | null
-        'fork'                                     | { d -> d.fork('x') }                                    || 'ById'            | true   | null                      | 'PassThrough'  | null
-        'fork by mapper id'                        | { d -> d.fork('x', 'm') }                               || 'ById'            | true   | null                      | 'ById'         | null
-        'fork inline mapper'                       | { d -> d.fork('x', MAPPER) }                            || 'ById'            | true   | null                      | 'InlineMapper' | null
-        'fork with policy'                         | { d -> d.fork('x', AsyncRejectionPolicy.DROP) }         || 'ById'            | true   | AsyncRejectionPolicy.DROP | 'PassThrough'  | null
-        'fork by mapper id with policy'            | { d -> d.fork('x', 'm', AsyncRejectionPolicy.DROP) }    || 'ById'            | true   | AsyncRejectionPolicy.DROP | 'ById'         | null
-        'fork inline mapper with policy'           | { d -> d.fork('x', MAPPER, AsyncRejectionPolicy.DROP) } || 'ById'            | true   | AsyncRejectionPolicy.DROP | 'InlineMapper' | null
-        'step instance'                            | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | false  | null                      | 'PassThrough'  | null
-        'step configurer'                          | { d -> d.step('x', STEP) }                              || 'InlineDef'       | false  | null                      | 'PassThrough'  | null
-        'choice'                                   | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | false  | null                      | 'PassThrough'  | null
-        'operation'                                | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | false  | null                      | 'PassThrough'  | null
-        'forkStep instance'                        | { d -> d.forkStep('x', ACTION) }                        || 'InlineInstance'  | true   | null                      | 'PassThrough'  | null
-        'forkStep configurer'                      | { d -> d.forkStep('x', STEP) }                          || 'InlineDef'       | true   | null                      | 'PassThrough'  | null
-        'forkChoice'                               | { d -> d.forkChoice('x', CHOICE) }                      || 'Choice'          | true   | null                      | 'PassThrough'  | null
-        'forkOperation'                            | { d -> d.forkOperation('x', OPERATION) }                || 'InlineOperation' | true   | null                      | 'PassThrough'  | null
-        'step instance typed'                      | { d -> d.step('x', Ctx, ACTION) }                       || 'InlineDef'       | false  | null                      | 'PassThrough'  | Ctx
-        'step instance typed, inline mapper'       | { d -> d.step('x', Ctx, MAPPER, ACTION) }               || 'InlineDef'       | false  | null                      | 'InlineMapper' | Ctx
-        'step instance typed, mapper id'           | { d -> d.step('x', Ctx, 'm', ACTION) }                  || 'InlineDef'       | false  | null                      | 'ById'         | Ctx
-        'step configurer typed'                    | { d -> d.step('x', Ctx, STEP) }                         || 'InlineDef'       | false  | null                      | 'PassThrough'  | Ctx
-        'step configurer typed, inline mapper'     | { d -> d.step('x', Ctx, MAPPER, STEP) }                 || 'InlineDef'       | false  | null                      | 'InlineMapper' | Ctx
-        'step configurer typed, mapper id'         | { d -> d.step('x', Ctx, 'm', STEP) }                    || 'InlineDef'       | false  | null                      | 'ById'         | Ctx
-        'choice typed'                             | { d -> d.choice('x', Ctx, CHOICE) }                     || 'Choice'          | false  | null                      | 'PassThrough'  | Ctx
-        'choice typed, inline mapper'              | { d -> d.choice('x', Ctx, MAPPER, CHOICE) }             || 'Choice'          | false  | null                      | 'InlineMapper' | Ctx
-        'choice typed, mapper id'                  | { d -> d.choice('x', Ctx, 'm', CHOICE) }                || 'Choice'          | false  | null                      | 'ById'         | Ctx
-        'operation typed'                          | { d -> d.operation('x', Ctx, OPERATION) }               || 'InlineOperation' | false  | null                      | 'PassThrough'  | Ctx
-        'operation typed, inline mapper'           | { d -> d.operation('x', Ctx, MAPPER, OPERATION) }       || 'InlineOperation' | false  | null                      | 'InlineMapper' | Ctx
-        'operation typed, mapper id'               | { d -> d.operation('x', Ctx, 'm', OPERATION) }          || 'InlineOperation' | false  | null                      | 'ById'         | Ctx
-        'forkStep instance typed'                  | { d -> d.forkStep('x', Ctx, ACTION) }                   || 'InlineDef'       | true   | null                      | 'PassThrough'  | Ctx
-        'forkStep instance typed, inline mapper'   | { d -> d.forkStep('x', Ctx, MAPPER, ACTION) }           || 'InlineDef'       | true   | null                      | 'InlineMapper' | Ctx
-        'forkStep instance typed, mapper id'       | { d -> d.forkStep('x', Ctx, 'm', ACTION) }              || 'InlineDef'       | true   | null                      | 'ById'         | Ctx
-        'forkStep configurer typed'                | { d -> d.forkStep('x', Ctx, STEP) }                     || 'InlineDef'       | true   | null                      | 'PassThrough'  | Ctx
-        'forkStep configurer typed, inline mapper' | { d -> d.forkStep('x', Ctx, MAPPER, STEP) }             || 'InlineDef'       | true   | null                      | 'InlineMapper' | Ctx
-        'forkStep configurer typed, mapper id'     | { d -> d.forkStep('x', Ctx, 'm', STEP) }                || 'InlineDef'       | true   | null                      | 'ById'         | Ctx
-        'forkChoice typed'                         | { d -> d.forkChoice('x', Ctx, CHOICE) }                 || 'Choice'          | true   | null                      | 'PassThrough'  | Ctx
-        'forkChoice typed, inline mapper'          | { d -> d.forkChoice('x', Ctx, MAPPER, CHOICE) }         || 'Choice'          | true   | null                      | 'InlineMapper' | Ctx
-        'forkChoice typed, mapper id'              | { d -> d.forkChoice('x', Ctx, 'm', CHOICE) }            || 'Choice'          | true   | null                      | 'ById'         | Ctx
-        'forkOperation typed'                      | { d -> d.forkOperation('x', Ctx, OPERATION) }           || 'InlineOperation' | true   | null                      | 'PassThrough'  | Ctx
-        'forkOperation typed, inline mapper'       | { d -> d.forkOperation('x', Ctx, MAPPER, OPERATION) }   || 'InlineOperation' | true   | null                      | 'InlineMapper' | Ctx
-        'forkOperation typed, mapper id'           | { d -> d.forkOperation('x', Ctx, 'm', OPERATION) }      || 'InlineOperation' | true   | null                      | 'ById'         | Ctx
+        verb                                       | call                                                    || ref               | mapper         | context
+        'run'                                      | { d -> d.run('x') }                                     || 'ById'            | 'PassThrough'  | null
+        'run by mapper id'                         | { d -> d.run('x', 'm') }                                || 'ById'            | 'ById'         | null
+        'run inline mapper'                        | { d -> d.run('x', MAPPER) }                             || 'ById'            | 'InlineMapper' | null
+        'step instance'                            | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | 'PassThrough'  | null
+        'step configurer'                          | { d -> d.step('x', STEP) }                              || 'InlineDef'       | 'PassThrough'  | null
+        'choice'                                   | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | 'PassThrough'  | null
+        'operation'                                | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | 'PassThrough'  | null
+        'step instance typed'                      | { d -> d.step('x', Ctx, ACTION) }                       || 'InlineDef'       | 'PassThrough'  | Ctx
+        'step instance typed, inline mapper'       | { d -> d.step('x', Ctx, MAPPER, ACTION) }               || 'InlineDef'       | 'InlineMapper' | Ctx
+        'step instance typed, mapper id'           | { d -> d.step('x', Ctx, 'm', ACTION) }                  || 'InlineDef'       | 'ById'         | Ctx
+        'step configurer typed'                    | { d -> d.step('x', Ctx, STEP) }                         || 'InlineDef'       | 'PassThrough'  | Ctx
+        'step configurer typed, inline mapper'     | { d -> d.step('x', Ctx, MAPPER, STEP) }                 || 'InlineDef'       | 'InlineMapper' | Ctx
+        'step configurer typed, mapper id'         | { d -> d.step('x', Ctx, 'm', STEP) }                    || 'InlineDef'       | 'ById'         | Ctx
+        'choice typed'                             | { d -> d.choice('x', Ctx, CHOICE) }                     || 'Choice'          | 'PassThrough'  | Ctx
+        'choice typed, inline mapper'              | { d -> d.choice('x', Ctx, MAPPER, CHOICE) }             || 'Choice'          | 'InlineMapper' | Ctx
+        'choice typed, mapper id'                  | { d -> d.choice('x', Ctx, 'm', CHOICE) }                || 'Choice'          | 'ById'         | Ctx
+        'operation typed'                          | { d -> d.operation('x', Ctx, OPERATION) }               || 'InlineOperation' | 'PassThrough'  | Ctx
+        'operation typed, inline mapper'           | { d -> d.operation('x', Ctx, MAPPER, OPERATION) }       || 'InlineOperation' | 'InlineMapper' | Ctx
+        'operation typed, mapper id'               | { d -> d.operation('x', Ctx, 'm', OPERATION) }          || 'InlineOperation' | 'ById'         | Ctx
     }
 
     @Unroll
     def '#type declares no member verb of its own, so every position runs the one grammar'() {
         expect: 'a class method would beat the interface default and escape the table above'
         type.declaredMethods.findAll { !it.synthetic }*.name.toSet()
-            .intersect(['run', 'fork', 'step', 'choice', 'operation',
-                        'forkStep', 'forkChoice', 'forkOperation'].toSet()).isEmpty()
+            .intersect(['run', 'step', 'choice', 'operation'].toSet()).isEmpty()
 
         where:
         type << [OperationDefImpl, BranchDefImpl, DefaultBranchDefImpl, TransitionDefImpl, AsyncActionsDefImpl]
@@ -127,7 +101,7 @@ class ActionSequenceDelegateSpec extends Specification {
 
         then:
         returned.is(owner)
-        owner.sequenceSink().members()*.ref()*.id() == ['x']
+        owner.sequenceSink().members()*.id() == ['x']
 
         where:
         position           | open

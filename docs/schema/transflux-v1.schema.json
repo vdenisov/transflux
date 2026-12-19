@@ -78,10 +78,6 @@
     "actionKeys": {
       "description": "The keys every action declaration accepts, whatever its form.",
       "properties": {
-        "onRejection": {
-          "description": "What a refused submission does when this action is reached through a fork.",
-          "$ref": "#/$defs/rejectionPolicy"
-        },
         "compensation": {
           "description": "The compensation class run when no compensation route answers.",
           "$ref": "#/$defs/optionalClassName"
@@ -105,7 +101,7 @@
       "additionalProperties": false
     },
     "declarationKeys": {
-      "description": "The keys an action declared in an actions list adds: the context it runs against, and the fork flag.",
+      "description": "The keys an action declared in an actions list adds: the context it runs against, and the mapper producing it.",
       "properties": {
         "context": {
           "description": "The context this declaration runs against; the enclosing one when omitted.",
@@ -114,25 +110,10 @@
         "mapper": {
           "description": "Produces the declared context at this position; needs 'context'.",
           "anyOf": [{"$ref": "#/$defs/callSiteMapper"}, {"type": "null"}]
-        },
-        "fork": {"description": "Submit this member and do not wait for it.", "$ref": "#/$defs/flag"}
-      },
-      "allOf": [
-        {
-          "if": {"required": ["mapper"], "properties": {"mapper": {"not": {"type": "null"}}}},
-          "then": {"required": ["context"], "properties": {"context": {"not": {"type": "null"}}}}
-        },
-        {"$ref": "#/$defs/forkNoWriteBack"}
-      ]
-    },
-    "forkNoWriteBack": {
-      "description": "A forked member never writes back, so a mapper declared beside the fork may not carry mapFrom.",
-      "if": {"required": ["fork"], "properties": {"fork": {"const": true}}},
-      "then": {
-        "properties": {
-          "mapper": {"not": {"type": "object", "required": ["mapFrom"], "properties": {"mapFrom": {"not": {"type": "null"}}}}}
         }
-      }
+      },
+      "if": {"required": ["mapper"], "properties": {"mapper": {"not": {"type": "null"}}}},
+      "then": {"required": ["context"], "properties": {"context": {"not": {"type": "null"}}}}
     },
     "choiceBody": {
       "description": "What a choice holds besides the keys every action has.",
@@ -222,24 +203,12 @@
       "type": "object",
       "properties": {
         "run": {"description": "The id of the action run here.", "$ref": "#/$defs/text"},
-        "fork": {"description": "Submit this member and do not wait for it.", "$ref": "#/$defs/flag"},
         "mapper": {"description": "Maps the context at this call site.", "anyOf": [{"$ref": "#/$defs/callSiteMapper"}, {"type": "null"}]},
-        "onRejection": {
-          "description": "What a refused submission does at this position; needs fork: true.",
-          "$ref": "#/$defs/rejectionPolicy"
-        },
         "step": {"type": "null"},
         "operation": {"type": "null"},
         "choice": {"type": "null"}
       },
       "required": ["run"],
-      "allOf": [
-        {
-          "if": {"not": {"required": ["fork"], "properties": {"fork": {"const": true}}}},
-          "then": {"properties": {"onRejection": {"type": "null"}}}
-        },
-        {"$ref": "#/$defs/forkNoWriteBack"}
-      ],
       "additionalProperties": false
     },
     "stepEntry": {
@@ -541,7 +510,7 @@
       "properties": {
         "threadPoolSize": {"description": "Pool threads; given together with queueCapacity.", "$ref": "#/$defs/positiveInt"},
         "queueCapacity": {"description": "Queue slots; given together with threadPoolSize.", "$ref": "#/$defs/positiveInt"},
-        "onRejection": {"description": "The default for async work that declares none.", "$ref": "#/$defs/rejectionPolicy"}
+        "onRejection": {"description": "A default no submission consults; BLOCK still makes the pool fair and still needs one the framework builds.", "$ref": "#/$defs/rejectionPolicy"}
       },
       "allOf": [
         {

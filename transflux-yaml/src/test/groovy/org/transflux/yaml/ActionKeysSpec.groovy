@@ -130,22 +130,6 @@ class ActionKeysSpec extends Specification {
         sm?.close()
     }
 
-    def 'onRejection is accepted on an action, for a fork of it to read'() {
-        when:
-        def sm = machine(load("""\
-            steps:
-              - id: record
-                class: ${RecordingStep.name}
-                onRejection: CALLER_RUNS
-            """)) { it.run('record') }
-
-        then:
-        sm.entity(new Order()).transitionTo('b').success
-
-        cleanup:
-        sm?.close()
-    }
-
     def 'refuses #what'() {
         when:
         load(sections)
@@ -165,6 +149,6 @@ class ActionKeysSpec extends Specification {
         'an unknown hook'                    | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onEntry: []\n"                                                                                                                                                     || "root.yml:8:7: step 's': unknown key 'onEntry'; expected one of onStart, onComplete, onError"
         'an inline listener of another kind' | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${StateAudit.name}\n"                                                                                                  || "root.yml:10:18: step 's' > listener 'l': class ${StateAudit.name} is not a subtype of org.transflux.core.action.ActionListener"
         'an inline listener with a context'  | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    listeners:\n      onStart:\n        - id: l\n          class: ${ActionAudit.name}\n          context: ${Ctx.name}\n"                                                                 || "root.yml:11:11: step 's' > listener 'l': unknown key 'context'; expected one of id, class, async, onRejection"
-        'an unknown policy'                  | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    onRejection: RETRY\n"                                                                                                                                                                || "root.yml:7:18: step 's': 'onRejection' must be one of DROP, FAIL, BLOCK, CALLER_RUNS, not 'RETRY'"
+        'a rejection policy on an action'    | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n    onRejection: DROP\n"                                                                                                                                                                 || "root.yml:7:5: step 's': unknown key 'onRejection'; expected one of id, context, class, compensation, compensationRoutes, listeners"
     }
 }

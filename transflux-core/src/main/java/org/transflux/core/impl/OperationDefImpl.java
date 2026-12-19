@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 
 /**
  * Implementation of {@link OperationDef}.
@@ -137,36 +136,12 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Returns the composite's action references in declaration order.
-     *
-     * @return an unmodifiable view of the action ref list
-     */
-    List<ActionRef<T, C>> getActionRefs() {
-        return members.members().stream().map(ActionSequenceSink.DeclaredMember::ref).toList();
-    }
-
-    /**
-     * Returns this container's members in declaration order, each with the flag saying whether the
-     * position hands it to the executor.
+     * Returns this container's members in declaration order.
      *
      * @return an unmodifiable view of the member list
      */
-    List<ActionSequenceSink.DeclaredMember<T, C>> getMembers() {
+    List<ActionRef<T, C>> getMembers() {
         return members.members();
-    }
-
-    /**
-     * Reports whether any member of this container is forked, which is what tells the build
-     * whether an executor is needed at all. Members nested inside a choice's branches count:
-     * a branch member is dispatched through the same path a container member is.
-     *
-     * @return whether a forked member was declared anywhere in this container's subtree
-     */
-    @Override
-    boolean anyMember(Predicate<ActionSequenceSink.DeclaredMember<?, ?>> test) {
-        boolean[] hit = {false};
-        members.visitAllMembers(member -> hit[0] |= test.test(member));
-        return hit[0];
     }
 
     /**
@@ -187,7 +162,7 @@ final class OperationDefImpl<T, C>
     List<String> ownByIdReferenceIds() {
         List<String> ids = new ArrayList<>();
         members.visitAllMembers(member -> {
-            if (member.ref() instanceof ActionRef.ById<T, C> r) {
+            if (member instanceof ActionRef.ById<T, C> r) {
                 ids.add(r.id());
             }
         });
@@ -199,7 +174,7 @@ final class OperationDefImpl<T, C>
      *
      * @param visitor receives each member
      */
-    void visitMembers(Consumer<ActionSequenceSink.DeclaredMember<T, C>> visitor) {
+    void visitMembers(Consumer<ActionRef<T, C>> visitor) {
         members.visitAllMembers(visitor);
     }
 
@@ -227,8 +202,8 @@ final class OperationDefImpl<T, C>
         if (members.members().isEmpty()) {
             throw new TransfluxValidationException(
                 "OperationDef '" + getId()
-                    + "' has no members; call run(...), fork(...), step(...), operation(...) or"
-                    + " choice(...) at least once before build");
+                    + "' has no members; call run(...), step(...), operation(...) or choice(...)"
+                    + " at least once before build");
         }
 
         if (ownScope() == null) {
@@ -242,7 +217,7 @@ final class OperationDefImpl<T, C>
         this.executor = new CompositeOperationExecutor<>();
 
         return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
-                                 buildCompensationRouter(), getAsyncRejectionPolicy());
+                                 buildCompensationRouter());
     }
 
     @Override
@@ -252,10 +227,9 @@ final class OperationDefImpl<T, C>
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, String contextOwner,
-                   List<String> visibleScopes, StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, scopeLabel, contextOwner, inside(visibleScopes, scopeId()),
-                          smDef);
+    void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
+                   StateMachineDefImpl<T> smDef) {
+        members.checkRefs(scopeContext, scopeLabel, inside(visibleScopes, scopeId()), smDef);
     }
 
     /**
@@ -278,11 +252,10 @@ final class OperationDefImpl<T, C>
         }
 
         List<CompositeMember<T, C>> bound = new ArrayList<>(members.members().size());
-        for (ActionSequenceSink.DeclaredMember<T, C> member : members.members()) {
-            ActionRef<T, C> ref = member.ref();
+        for (ActionRef<T, C> ref : members.members()) {
             Component.Action<T, ?> action = ref.resolve(definition, ownScope(), positionLabel, scopeId());
             ResolvedContextMapping mapping = ref.mapperRef().resolve(stateMachine, getId());
-            bound.add(CompositeMember.of(action, mapping, member));
+            bound.add(CompositeMember.of(action, mapping));
 
             // Recursing after the member is built names the outer position first when a
             // resolution fails.
@@ -351,9 +324,9 @@ final class OperationDefImpl<T, C>
     void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
         // visitAllMembers is transitive, so one pass reaches every depth and every position.
         members.visitAllMembers(member -> {
-            if (member.ref() instanceof ActionRef.InlineOperation<T, C> inline) {
+            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
                 visitor.accept(inline.def());
-            } else if (member.ref() instanceof ActionRef.Choice<T, C> choice) {
+            } else if (member instanceof ActionRef.Choice<T, C> choice) {
                 visitor.accept(choice.def());
             }
         });
@@ -364,9 +337,9 @@ final class OperationDefImpl<T, C>
         // visitAllMembers is transitive, so one pass reaches every depth and every position.
         // Each id deposited here is registered in some scope, so something can name it.
         members.visitAllMembers(member -> {
-            if (member.ref() instanceof ActionRef.InlineOperation<T, C> inline) {
+            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
                 sink.accept(inline.id(), inline.def().ownByIdReferenceIds());
-            } else if (member.ref() instanceof ActionRef.Choice<T, C> choice) {
+            } else if (member instanceof ActionRef.Choice<T, C> choice) {
                 sink.accept(choice.id(), choice.def().branchByIdReferenceIds());
             }
         });

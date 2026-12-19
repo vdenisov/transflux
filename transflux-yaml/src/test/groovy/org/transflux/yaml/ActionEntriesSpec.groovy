@@ -352,64 +352,6 @@ class ActionEntriesSpec extends Specification {
         e.message.contains('Context type mismatch')
     }
 
-    // ---- fork ----
-
-    def 'fork: true hands a #verb member to the executor and leaves it off the path'() {
-        given:
-        def sm = loadDocument(document(
-            sections: """\
-                steps:
-                  - id: record
-                    class: ${RecordingStep.name}
-                """,
-            body: entry)).build()
-
-        when:
-        def result = sm.entity(new Order()).transitionTo('b')
-
-        then:
-        result.success
-        result.executedPath*.toString() == []
-        new PollingConditions(timeout: 5).eventually {
-            assert TRAIL == ['step']
-        }
-
-        cleanup:
-        sm?.close()
-
-        where:
-        verb        | entry
-        'run'       | '- run: record\n  fork: true\n  onRejection: CALLER_RUNS'
-        'step'      | "- step: forked\n  fork: true\n  onRejection: CALLER_RUNS\n  class: ${RecordingStep.name}"
-        'operation' | '- operation: forked\n  fork: true\n  actions:\n    - run: record'
-        'choice'    | "- choice: forked\n  fork: true\n  branches:\n    - id: always\n      condition:\n        expression: 'true'\n      actions:\n        - run: record"
-    }
-
-    def 'a forked declaration maps into a context of its own'() {
-        given:
-        def sm = loadDocument(document(
-            sections: """\
-                mappers:
-                  - id: child-from-ctx
-                    parentType: ${Ctx.name}
-                    childType: ${ChildCtx.name}
-                    class: ${ChildMapper.name}
-                """,
-            context: Ctx.name,
-            body: "- step: forked\n  fork: true\n  context: ${ChildCtx.name}\n  mapper: child-from-ctx\n  class: ${ChildStep.name}")).build()
-
-        when:
-        sm.entity(new Order()).transitionTo('b', new Ctx())
-
-        then:
-        new PollingConditions(timeout: 5).eventually {
-            assert TRAIL == ['child-step:mapped-from-parent']
-        }
-
-        cleanup:
-        sm?.close()
-    }
-
     // ---- asyncActions ----
 
     def 'asyncActions: runs a #verb member once the transition has committed, off its path'() {
@@ -500,7 +442,7 @@ class ActionEntriesSpec extends Specification {
         when:
         def result = sm.entity(new Order(priority: 9)).transitionTo('b', new Ctx())
 
-        then: 'the synchronous members ran in order, the high-priority branch taken; forked ones are off the path'
+        then: 'the members ran in order, the high-priority branch taken; the async actions are off the path'
         result.success
         result.executedPath*.toString() == [
             'complex-activation',
@@ -527,28 +469,22 @@ class ActionEntriesSpec extends Specification {
         dispatched("{run: a${entry}}") == [overload]
 
         where:
-        entry                                                                   || overload
-        ''                                                                      || 'run(String)'
-        ', mapper: m'                                                           || 'run(String, String)'
-        ", mapper: {class: ${ChildMapper.name}}"                                || 'run(String, ContextMapper)'
-        ', fork: true'                                                          || 'fork(String)'
-        ', fork: true, mapper: m'                                               || 'fork(String, String)'
-        ", fork: true, mapper: {class: ${ChildMapper.name}}"                    || 'fork(String, ContextMapper)'
-        ', fork: true, onRejection: DROP'                                       || 'fork(String, AsyncRejectionPolicy)'
-        ', fork: true, onRejection: DROP, mapper: m'                            || 'fork(String, String, AsyncRejectionPolicy)'
-        ", fork: true, onRejection: DROP, mapper: {class: ${ChildMapper.name}}" || 'fork(String, ContextMapper, AsyncRejectionPolicy)'
+        entry                                    || overload
+        ''                                       || 'run(String)'
+        ', mapper: m'                            || 'run(String, String)'
+        ", mapper: {class: ${ChildMapper.name}}" || 'run(String, ContextMapper)'
     }
 
-    def "a '#verb:' entry #shape, forked: #forked, reaches #overload"() {
+    def "a '#verb:' entry #shape reaches #overload"() {
         given:
-        def entry = "{${verb}: d" + (forked ? ', fork: true' : '') + SHAPES[shape].entry + '}'
+        def entry = "{${verb}: d" + SHAPES[shape].entry + '}'
 
         expect:
         dispatched(entry) == [overload]
 
         where:
-        [verb, shape, forked] << [['step', 'operation', 'choice'], SHAPES.keySet(), [false, true]].combinations()
-        overload = (forked ? 'fork' + verb.capitalize() : verb) + '(' + SHAPES[shape].parameters + ')'
+        [verb, shape] << [['step', 'operation', 'choice'], SHAPES.keySet()].combinations()
+        overload = verb + '(' + SHAPES[shape].parameters + ')'
     }
 
     // ---- refusals ----
@@ -565,14 +501,11 @@ class ActionEntriesSpec extends Specification {
         where:
         what                                  | body                                                                                                                  || path                             | problem
         'two verbs'                           | '- run: a\n  step: b'                                                                                                 || ''                               | "exactly one of 'run', 'step', 'operation', 'choice' is allowed; found both 'run' and 'step'"
-        'no verb'                             | '- fork: true'                                                                                                        || ''                               | "exactly one of 'run', 'step', 'operation', 'choice' is required"
+        'no verb'                             | '- mapper: m'                                                                                                         || ''                               | "exactly one of 'run', 'step', 'operation', 'choice' is required"
         'listeners on a reference'            | '- run: a\n  listeners:\n    onStart: [x]'                                                                            || " > run 'a'"                     | "'listeners' belongs on the declaration of action 'a'"
         'a context on a reference'            | "- run: a\n  context: ${Ctx.name}"                                                                                    || " > run 'a'"                     | "unknown key 'context'"
-        'onRejection on an in-line reference' | '- run: a\n  onRejection: DROP'                                                                                       || " > run 'a'"                     | "'onRejection' applies to a forked reference; add 'fork: true'"
         'a mapper with no context'            | "- step: s\n  mapper: m\n  class: ${RecordingStep.name}"                                                              || " > step 's'"                    | "'mapper' produces the context this declaration runs against"
         'mapFrom beside a mapper class'       | "- run: a\n  mapper: {class: ${ChildMapper.name}, mapFrom: {}}"                                                       || " > run 'a' > mapper"            | "'mapFrom' needs 'mapTo' beside it"
-        'mapFrom at a forked reference'       | "- run: a\n  fork: true\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"                                                  || " > run 'a' > mapper"            | "'mapFrom' never runs at a forked call site"
-        'mapFrom at a forked declaration'     | "- step: s\n  fork: true\n  context: java.lang.Object\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"                    || " > step 's' > mapper"           | "'mapFrom' never runs at a forked call site"
         'types on a call-site mapper'         | "- run: a\n  mapper: {mapTo: 'null', parentType: x}"                                                                  || " > run 'a' > mapper"            | "unknown key 'parentType'"
         'a mapper over another parent'        | "- run: a\n  mapper: {class: ${ChildMapper.name}}"                                                                    || " > run 'a' > mapper"            | "class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs java.lang.Object"
         'a step class for another context'    | "- step: s\n  class: ${CtxStep.name}"                                                                                 || " > step 's'"                    | "class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs java.lang.Object"

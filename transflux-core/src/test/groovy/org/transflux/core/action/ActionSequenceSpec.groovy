@@ -60,28 +60,6 @@ class ActionSequenceSpec extends Specification {
             'choice(java.lang.String,java.lang.Class<N>,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, N>>)',
             'choice(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, N>>)',
             'choice(java.lang.String,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, C>>)',
-            'fork(java.lang.String)',
-            'fork(java.lang.String,java.lang.String)',
-            'fork(java.lang.String,java.lang.String,org.transflux.core.action.AsyncRejectionPolicy)',
-            'fork(java.lang.String,org.transflux.core.action.AsyncRejectionPolicy)',
-            'fork(java.lang.String,org.transflux.core.action.ContextMapper<C, ?>)',
-            'fork(java.lang.String,org.transflux.core.action.ContextMapper<C, ?>,org.transflux.core.action.AsyncRejectionPolicy)',
-            'forkChoice(java.lang.String,java.lang.Class<N>,java.lang.String,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, N>>)',
-            'forkChoice(java.lang.String,java.lang.Class<N>,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, N>>)',
-            'forkChoice(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, N>>)',
-            'forkChoice(java.lang.String,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, C>>)',
-            'forkOperation(java.lang.String,java.lang.Class<N>,java.lang.String,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
-            'forkOperation(java.lang.String,java.lang.Class<N>,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
-            'forkOperation(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
-            'forkOperation(java.lang.String,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, C>>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,java.lang.String,java.util.function.Consumer<org.transflux.core.action.StepDef<T, N>>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,java.lang.String,org.transflux.core.action.Step<? super T, N>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,java.util.function.Consumer<org.transflux.core.action.StepDef<T, N>>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,java.util.function.Consumer<org.transflux.core.action.StepDef<T, N>>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,org.transflux.core.action.Step<? super T, N>)',
-            'forkStep(java.lang.String,java.lang.Class<N>,org.transflux.core.action.Step<? super T, N>)',
-            'forkStep(java.lang.String,java.util.function.Consumer<org.transflux.core.action.StepDef<T, C>>)',
-            'forkStep(java.lang.String,org.transflux.core.action.Step<? super T, C>)',
             'operation(java.lang.String,java.lang.Class<N>,java.lang.String,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
             'operation(java.lang.String,java.lang.Class<N>,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
             'operation(java.lang.String,java.lang.Class<N>,org.transflux.core.action.ContextMapper<C, N>,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, N>>)',
@@ -111,8 +89,7 @@ class ActionSequenceSpec extends Specification {
     def '#type declares no member form of its own'() {
         expect: 'the grammar lives in exactly one place, so the five cannot drift'
         type.declaredMethods*.name.toSet()
-            .intersect(['run', 'fork', 'step', 'choice', 'operation',
-                        'forkStep', 'forkChoice', 'forkOperation'].toSet()).isEmpty()
+            .intersect(['run', 'step', 'choice', 'operation'].toSet()).isEmpty()
 
         where:
         type << SEQUENCES

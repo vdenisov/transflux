@@ -22,7 +22,6 @@ import org.transflux.core.action.ActionDef;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.Compensation;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
@@ -32,10 +31,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
-
-import static org.transflux.core.Preconditions.requireNotNull;
-import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 
 /**
  * Sealed base for concrete {@link ActionDef} implementations.
@@ -44,7 +39,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * setters return the precise subclass type covariantly.
  *
  * <p>The abstract dispatch methods ({@link #buildBound}, {@link #checkRefs},
- * {@link #bindMembers}, {@link #bindScope}, {@link #visitScopeOwners}, {@link #declaresFork},
+ * {@link #bindMembers}, {@link #bindScope}, {@link #visitScopeOwners},
  * {@link #ownByIdReferenceIds}, {@link #collectNestedCycleNodes}) let the state-machine build
  * pipeline drive every authoring form uniformly. {@link StepDefImpl} no-ops the ones that walk
  * children, since an imperative action binds none at definition time.
@@ -74,12 +69,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     private final ActionListenerSink<T, C, SELF> listeners = new ActionListenerSink<>(this, self());
 
     private final CompensationSink<T, C, SELF> compensation = new CompensationSink<>(this, self());
-
-    /**
-     * What a fork of this action does when the executor cannot take it. {@code null} until
-     * declared, which is what lets the state machine's own default apply instead.
-     */
-    private AsyncRejectionPolicy asyncRejectionPolicy;
 
     /**
      * The context this action was declared against, or {@code null} when its declaration site
@@ -163,8 +152,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     /**
      * Resolves the context <em>object</em> this declaration's members are handed at runtime. The
      * passes reasoning about the live object ask this one: whether a pass-through boundary is legal
-     * ({@link #boundaryIsLegal}), what a by-id reference made from inside can be handed, and what a
-     * forked member would share. {@link #effectiveContext} answers the type question instead.
+     * ({@link #boundaryIsLegal}), and what a by-id reference made from inside can be handed.
+     * {@link #effectiveContext} answers the type question instead.
      * <p>
      * Three rules, in order. A declaration that names no context, or restates the enclosing one,
      * runs against the enclosing one. A <em>mapped</em> declaration runs against what it named,
@@ -217,27 +206,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     @Override
     public SELF withCompensation(Compensation<? super T, C> compensation) {
         return this.compensation.withCompensationInstance(compensation);
-    }
-
-    @Override
-    public SELF withAsyncRejectionPolicy(AsyncRejectionPolicy policy) {
-        requireConfigurerActive("withAsyncRejectionPolicy");
-        requireNotNull(policy, "Async rejection policy");
-        warnIfSet(this.asyncRejectionPolicy != null, "Async rejection policy", defLabel(),
-                  Loggers.BUILD_VALIDATION);
-
-        this.asyncRejectionPolicy = policy;
-        return self();
-    }
-
-    /**
-     * Returns the policy declared for forks of this action.
-     *
-     * @return the policy, or {@code null} when this def declared none and the state machine's own
-     *         applies
-     */
-    final AsyncRejectionPolicy getAsyncRejectionPolicy() {
-        return asyncRejectionPolicy;
     }
 
     @Override
@@ -399,15 +367,12 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
      * @param scopeContext the call site's enclosing context type
      * @param scopeLabel a human-readable label for the call site (e.g. {@code "transition 't1'"}),
      *                   used in error messages
-     * @param contextOwner names the position {@code scopeContext} was declared on, which is not
-     *                     always the call site: a member that declares no context of its own is
-     *                     handed the enclosing one, so the position to fix is further out
      * @param visibleScopes the keys of the scopes a reference from here resolves through, innermost
      *                      first - an inline id outside them is not this position's to judge
      * @param smDef the state-machine def whose registries the check consults
      */
-    abstract void checkRefs(Class<?> scopeContext, String scopeLabel, String contextOwner,
-                            List<String> visibleScopes, StateMachineDefImpl<T> smDef);
+    abstract void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
+                            StateMachineDefImpl<T> smDef);
 
     /**
      * Build-time hook: resolves every member this action declares - its own, and those inside any
@@ -565,28 +530,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
         return !scopeId().equals(excludingScopeId) && scopeRegistry != null
             && scopeRegistry.get(id).isPresent();
     }
-
-    /**
-     * Reports whether anything in this action's subtree is forked, which is what tells the build
-     * whether an executor is needed at all. The imperative variant answers {@code false}: it
-     * declares no members.
-     *
-     * @return whether a forked member is declared anywhere beneath this action
-     */
-    final boolean declaresFork() {
-        return anyMember(ActionSequenceSink.DeclaredMember::forked);
-    }
-
-    /**
-     * Reports whether any member declared beneath this action - at any depth, a choice's
-     * branches included - satisfies the test. The one walk behind every "does this definition
-     * anywhere declare ..." question, so a new question cannot reach a position the others miss.
-     *
-     * @param test the property to look for
-     *
-     * @return {@code true} if some member has it
-     */
-    abstract boolean anyMember(Predicate<ActionSequenceSink.DeclaredMember<?, ?>> test);
 
     /**
      * Returns the ids this action reaches by reference - its outgoing edges for cycle detection.

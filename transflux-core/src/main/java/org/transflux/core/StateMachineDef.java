@@ -128,7 +128,7 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> withStateApplier(StateApplier<? super T> stateApplier);
 
     /**
-     * Supplies the executor that forked members run on, in place of the one this state machine
+     * Supplies the executor that async work runs on, in place of the one this state machine
      * would otherwise build for itself.
      * <p>
      * The executor stays the host's: {@link StateMachine#close()} leaves it running, because a
@@ -142,7 +142,7 @@ public interface StateMachineDef<T> {
      * builds itself, and a host's executor is not ours to reconfigure. A host that wants that
      * back-pressure installs its own blocking handler on its own pool.
      *
-     * @param executor the executor to submit forked members to; never {@code null}
+     * @param executor the executor to submit async work to; never {@code null}
      *
      * @return this state machine def for chaining
      *
@@ -151,8 +151,8 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> withAsyncExecutor(ExecutorService executor);
 
     /**
-     * Sizes the pool this state machine builds for its async work - forked members and async
-     * listeners. A definition declaring neither builds no pool, sized or not, and a supplied
+     * Sizes the pool this state machine builds for its async work - transitions' async actions and
+     * async listeners. A definition declaring neither builds no pool, sized or not, and a supplied
      * executor takes the pool's place.
      * <p>
      * Unsized, the pool currently scales with {@link Runtime#availableProcessors()}: twice the
@@ -178,7 +178,7 @@ public interface StateMachineDef<T> {
      * <p>
      * This is also where a host decides what JVM exit does to work in flight. The default factory
      * makes daemon threads, so a process that ends without {@link StateMachine#close()} takes any
-     * running branch down with it; supplying non-daemon threads here makes the process wait for
+     * running async work down with it; supplying non-daemon threads here makes the process wait for
      * them instead, at the cost of an exit that waits on an idle pool. The third option needs no
      * factory at all - register {@code close()} as a shutdown hook and it drains within its own
      * bounded window.
@@ -195,14 +195,12 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> withAsyncPool(int threads, int queueCapacity, ThreadFactory threadFactory);
 
     /**
-     * Decides what happens when the executor cannot take async work - a full queue, or a pool that
-     * has already been closed. Defaults to {@link AsyncRejectionPolicy#DROP}.
-     * <p>
-     * This is the fallback for work that does not state its own. An individual action declares one
-     * with {@code ActionDef.withAsyncRejectionPolicy(...)}, which is the right grain when a machine
-     * forks both a metrics ping and an audit write.
+     * Declares a default answer for an executor that cannot take async work. No submission consults
+     * it: a transition's async actions run on the calling thread when refused, and an async listener
+     * carries its own policy. Declaring {@link AsyncRejectionPolicy#BLOCK} still makes the
+     * framework's pool fair, and still fails the build against a host-supplied executor.
      *
-     * @param policy the policy for async work that declares none of its own; never {@code null}
+     * @param policy the policy; never {@code null}
      *
      * @return this state machine def for chaining
      *
@@ -684,7 +682,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers a {@link ContextMapper} instance against this state machine under the given id,
      * with explicit parent and child type tokens. The registered mapper can be referenced by id
-     * from any call site (an operation's member, a forked member) where its parent type is
+     * from any call site (an operation's member, an async action) where its parent type is
      * assignable from the call site's context and its child type matches the called step or
      * operation's required context.
      *

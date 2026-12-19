@@ -19,7 +19,6 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionKind;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
@@ -38,10 +37,10 @@ import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
  * Storage and validation for the member grammar every ordered action list exposes - a declarative
- * container, a choice's branch, its default branch, and a transition's body. Each position holds
- * one sink, and {@link ActionSequenceDelegate} writes its public verbs over it once, so validation
- * order, argument labels and the configurer guard live here alone. The owner is typed as
- * {@link ConfigurableDefImpl}, the closest ancestor the positions share, which supplies the
+ * container, a choice's branch, its default branch, a transition's body and its async actions. Each
+ * position holds one sink, and {@link ActionSequenceDelegate} writes its public verbs over it once,
+ * so validation order, argument labels and the configurer guard live here alone. The owner is typed
+ * as {@link ConfigurableDefImpl}, the closest ancestor the positions share, which supplies the
  * configurer guard, the def label and {@link ConfigurableDefImpl#runConfigurer}.
  *
  * @param <T> the entity type the surrounding state machine manages
@@ -51,7 +50,7 @@ final class ActionSequenceSink<T, C> {
 
     private final ConfigurableDefImpl owner;
 
-    private final List<DeclaredMember<T, C>> members = new ArrayList<>();
+    private final List<ActionRef<T, C>> members = new ArrayList<>();
 
     /**
      * Creates a sink for one member list.
@@ -63,143 +62,101 @@ final class ActionSequenceSink<T, C> {
     }
 
     void run(String id) {
-        reference("run", id, false, null);
+        owner.requireConfigurerActive("run");
+        members.add(ActionRef.byId(id));
     }
 
     void run(String id, String mapperId) {
-        reference("run", id, mapperId, false, null);
+        owner.requireConfigurerActive("run");
+        requireNotBlank(id, "Action reference ID");
+        requireNotBlank(mapperId, "Mapper reference ID");
+        members.add(ActionRef.byId(id, MapperRef.byId(mapperId)));
     }
 
     void run(String id, ContextMapper<C, ?> inlineMapper) {
-        reference("run", id, inlineMapper, false, null);
+        owner.requireConfigurerActive("run");
+        requireNotBlank(id, "Action reference ID");
+        requireNotNull(inlineMapper, "Inline mapper instance");
+        members.add(ActionRef.byId(id, MapperRef.inline(inlineMapper)));
     }
 
-    void fork(String id) {
-        reference("fork", id, true, null);
-    }
-
-    void fork(String id, String mapperId) {
-        reference("fork", id, mapperId, true, null);
-    }
-
-    void fork(String id, ContextMapper<C, ?> inlineMapper) {
-        reference("fork", id, inlineMapper, true, null);
-    }
-
-    void fork(String id, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        reference("fork", id, true, policy);
-    }
-
-    void fork(String id, String mapperId, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        reference("fork", id, mapperId, true, policy);
-    }
-
-    void fork(String id, ContextMapper<C, ?> inlineMapper, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        reference("fork", id, inlineMapper, true, policy);
-    }
-
-    void step(String id, Step<? super T, C> step, boolean forked) {
-        owner.requireConfigurerActive(verb("step", forked));
+    void step(String id, Step<? super T, C> step) {
+        owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
-        members.add(new DeclaredMember<>(ActionRef.inline(id, step, ActionKind.STEP), forked));
+        members.add(ActionRef.inline(id, step, ActionKind.STEP));
     }
 
-    void step(String id, Consumer<StepDef<T, C>> configurer, boolean forked) {
-        owner.requireConfigurerActive(verb("step", forked));
+    void step(String id, Consumer<StepDef<T, C>> configurer) {
+        owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(configurer, "Step configurer");
         StepDefImpl<T, C> def = new StepDefImpl<>(id);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.inline(id, def), forked));
+        members.add(ActionRef.inline(id, def));
     }
 
-    <N> void step(String id, Class<N> contextType, MapperRef mapperRef, Step<? super T, N> step,
-               boolean forked) {
-        typedStep(id, contextType, mapperRef, def -> def.using(step), forked);
+    <N> void step(String id, Class<N> contextType, MapperRef mapperRef, Step<? super T, N> step) {
+        typedStep(id, contextType, mapperRef, def -> def.using(step));
     }
 
-    <N> void step(String id, Class<N> contextType, MapperRef mapperRef,
-               Consumer<StepDef<T, N>> configurer, boolean forked) {
+    <N> void step(String id, Class<N> contextType, MapperRef mapperRef, Consumer<StepDef<T, N>> configurer) {
         requireNotNull(configurer, "Step configurer");
-        typedStep(id, contextType, mapperRef, configurer, forked);
+        typedStep(id, contextType, mapperRef, configurer);
     }
 
-    void choice(String id, Consumer<ChoiceDef<T, C>> configurer,
-             boolean forked) {
-        owner.requireConfigurerActive(verb("choice", forked));
+    void choice(String id, Consumer<ChoiceDef<T, C>> configurer) {
+        owner.requireConfigurerActive("choice");
         requireNotBlank(id, "Choice ID");
         requireNotNull(configurer, "Choice configurer");
 
         ChoiceDefImpl<T, C> def = new ChoiceDefImpl<>(id);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.choice(id, def), forked));
-
+        members.add(ActionRef.choice(id, def));
     }
 
-    <N> void choice(String id, Class<N> contextType, MapperRef mapperRef,
-                 Consumer<ChoiceDef<T, N>> configurer, boolean forked) {
-        owner.requireConfigurerActive(verb("choice", forked));
+    <N> void choice(String id, Class<N> contextType, MapperRef mapperRef, Consumer<ChoiceDef<T, N>> configurer) {
+        owner.requireConfigurerActive("choice");
         requireNotBlank(id, "Choice ID");
         requireNotNull(contextType, "Choice context type");
         requireNotNull(configurer, "Choice configurer");
 
         ChoiceDefImpl<T, N> def = new ChoiceDefImpl<>(id, contextType);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.choice(id, erase(def), mapperRef),
-                                         forked));
-
+        members.add(ActionRef.choice(id, erase(def), mapperRef));
     }
 
-    void operation(String id, Consumer<OperationDef<T, C>> configurer, boolean forked) {
-        owner.requireConfigurerActive(verb("operation", forked));
+    void operation(String id, Consumer<OperationDef<T, C>> configurer) {
+        owner.requireConfigurerActive("operation");
         requireNotBlank(id, "Operation ID");
         requireNotNull(configurer, "Operation configurer");
 
         OperationDefImpl<T, C> def = new OperationDefImpl<>(id);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.operation(id, def), forked));
-
+        members.add(ActionRef.operation(id, def));
     }
 
     <N> void operation(String id, Class<N> contextType, MapperRef mapperRef,
-                    Consumer<OperationDef<T, N>> configurer, boolean forked) {
-        owner.requireConfigurerActive(verb("operation", forked));
+                       Consumer<OperationDef<T, N>> configurer) {
+        owner.requireConfigurerActive("operation");
         requireNotBlank(id, "Operation ID");
         requireNotNull(contextType, "Operation context type");
         requireNotNull(configurer, "Operation configurer");
 
         OperationDefImpl<T, N> def = new OperationDefImpl<>(id, contextType);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.operation(id, erase(def), mapperRef),
-                                         forked));
-
+        members.add(ActionRef.operation(id, erase(def), mapperRef));
     }
 
     private <N> void typedStep(String id, Class<N> contextType, MapperRef mapperRef,
-                            Consumer<StepDef<T, N>> configurer, boolean forked) {
-        owner.requireConfigurerActive(verb("step", forked));
+                               Consumer<StepDef<T, N>> configurer) {
+        owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(contextType, "Step context type");
 
         StepDefImpl<T, N> def = new StepDefImpl<>(id, contextType);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        members.add(new DeclaredMember<>(ActionRef.inline(id, erase(def), mapperRef), forked));
-
-    }
-
-    /**
-     * Names the verb a declaration was written with, so the configurer guard rejects the call the
-     * host actually made rather than its synchronous twin. The two spellings of one authoring form
-     * differ in nothing but the flag.
-     */
-    private static String verb(String form, boolean forked) {
-        return forked
-            ? "fork" + Character.toUpperCase(form.charAt(0)) + form.substring(1)
-            : form;
+        members.add(ActionRef.inline(id, erase(def), mapperRef));
     }
 
     /**
@@ -221,7 +178,7 @@ final class ActionSequenceSink<T, C> {
      *
      * @return an unmodifiable view of the member list
      */
-    List<DeclaredMember<T, C>> members() {
+    List<ActionRef<T, C>> members() {
         return Collections.unmodifiableList(members);
     }
 
@@ -237,10 +194,10 @@ final class ActionSequenceSink<T, C> {
      *
      * @param visitor receives each member, in declaration order, outermost first
      */
-    void visitAllMembers(Consumer<DeclaredMember<T, C>> visitor) {
-        for (DeclaredMember<T, C> member : members) {
+    void visitAllMembers(Consumer<ActionRef<T, C>> visitor) {
+        for (ActionRef<T, C> member : members) {
             visitor.accept(member);
-            member.ref().visitNestedMembers(visitor);
+            member.visitNestedMembers(visitor);
         }
     }
 
@@ -252,8 +209,8 @@ final class ActionSequenceSink<T, C> {
      * @param sink receives each inline declaration
      */
     void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        for (DeclaredMember<T, C> member : members) {
-            member.ref().collectInlineRegistrations(sink);
+        for (ActionRef<T, C> member : members) {
+            member.collectInlineRegistrations(sink);
         }
     }
 
@@ -263,8 +220,8 @@ final class ActionSequenceSink<T, C> {
      * @param visitor receives each def declared in this sequence
      */
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {
-        for (DeclaredMember<T, C> member : members) {
-            member.ref().visitDefs(visitor);
+        for (ActionRef<T, C> member : members) {
+            member.visitDefs(visitor);
         }
     }
 
@@ -295,8 +252,7 @@ final class ActionSequenceSink<T, C> {
                                InlineContextSink sink) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
-        for (DeclaredMember<T, C> member : members) {
-            ActionRef<T, C> ref = member.ref();
+        for (ActionRef<T, C> ref : members) {
             if (ref instanceof ActionRef.ById) {
                 continue;
             }
@@ -315,25 +271,20 @@ final class ActionSequenceSink<T, C> {
     }
 
     /**
-     * Build-time check over every member: that a by-id reference's context crossing is legal,
-     * that a nested choice's branches are checked too, and that a forked member is not
-     * silently sharing a context it cannot copy.
+     * Build-time check over every member: that a by-id reference's context crossing is legal, and
+     * that a nested declaration's members are checked too.
      *
      * @param scopeContext the enclosing context type; {@code null} is read as {@code Object}
      * @param scopeLabel names this sequence in a rejection message
-     * @param contextOwner names the position whose context the members run against, which is not
-     *                     always this sequence: a declaration that names no context of its own
-     *                     inherits the enclosing one, and so does every branch of a choice
      * @param visibleScopes the keys of the scopes a reference from here resolves through, innermost
      *                      first
      * @param smDef the state-machine def whose component registrations the check consults
      */
-    void checkRefs(Class<?> scopeContext, String scopeLabel, String contextOwner,
-                   List<String> visibleScopes, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
+                   StateMachineDefImpl<T> smDef) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
-        for (DeclaredMember<T, C> member : members) {
-            ActionRef<T, C> ref = member.ref();
+        for (ActionRef<T, C> ref : members) {
             if (ref instanceof ActionRef.ById<T, ?> byId) {
                 Class<?> componentCtx = smDef.componentContextTypeOrDefault(byId.id(),
                                                                             visibleScopes);
@@ -341,25 +292,15 @@ final class ActionSequenceSink<T, C> {
                                                  byId.id(), componentCtx, smDef.getMapperRegistrations());
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
                 Class<?> own = memberContext(ref, choice.def(), effectiveScope, scopeLabel, smDef);
-                String label = scopeLabel + " > " + choice.def().defLabel();
-                choice.def().checkRefs(own, label,
-                                       ownerBeneath(ref.declaredContext(), own, contextOwner,
-                                                    label),
-                                       visibleScopes, smDef);
+                choice.def().checkRefs(own, scopeLabel + " > " + choice.def().defLabel(), visibleScopes,
+                                       smDef);
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
                 Class<?> own = memberContext(ref, nested.def(), effectiveScope, scopeLabel, smDef);
-                String label = scopeLabel + " > " + nested.def().defLabel();
-                nested.def().checkRefs(own, label,
-                                       ownerBeneath(ref.declaredContext(), own, contextOwner,
-                                                    label),
-                                       visibleScopes, smDef);
+                nested.def().checkRefs(own, scopeLabel + " > " + nested.def().defLabel(), visibleScopes,
+                                       smDef);
             } else if (ref instanceof ActionRef.InlineDef<T, C> step) {
                 // A step owns no members, so the boundary is all there is to check.
                 memberContext(ref, step.def(), effectiveScope, scopeLabel, smDef);
-            }
-
-            if (member.forked()) {
-                checkForkBoundary(ref, effectiveScope, contextOwner, scopeLabel);
             }
         }
     }
@@ -370,8 +311,7 @@ final class ActionSequenceSink<T, C> {
      * <p>
      * The answer comes from {@link ActionDefImpl#handedDownContext}; this method adds only the
      * rejections. It is the live object that matters here - what the declaration's own members are
-     * handed in turn, what a by-id reference from inside them can be given, and what a forked
-     * member would share.
+     * handed in turn, and what a by-id reference from inside them can be given.
      */
     private Class<?> memberContext(ActionRef<T, C> ref, ActionDefImpl<T, ?, ?> def,
                                    Class<?> effectiveScope, String scopeLabel,
@@ -393,86 +333,6 @@ final class ActionSequenceSink<T, C> {
         return def.handedDownContext(effectiveScope, mapped);
     }
 
-    private void reference(String verb, String id, boolean forked, AsyncRejectionPolicy policy) {
-        owner.requireConfigurerActive(verb);
-        members.add(new DeclaredMember<>(ActionRef.byId(id), forked, policy));
-    }
-
-    private void reference(String verb, String id, String mapperId, boolean forked,
-                        AsyncRejectionPolicy policy) {
-        owner.requireConfigurerActive(verb);
-        requireNotBlank(id, "Action reference ID");
-        requireNotBlank(mapperId, "Mapper reference ID");
-        members.add(new DeclaredMember<>(ActionRef.byId(id, MapperRef.byId(mapperId)), forked,
-                                         policy));
-    }
-
-    private void reference(String verb, String id, ContextMapper<C, ?> inlineMapper, boolean forked,
-                        AsyncRejectionPolicy policy) {
-        owner.requireConfigurerActive(verb);
-        requireNotBlank(id, "Action reference ID");
-        requireNotNull(inlineMapper, "Inline mapper instance");
-        members.add(new DeclaredMember<>(ActionRef.byId(id, MapperRef.inline(inlineMapper)), forked,
-                                         policy));
-    }
-
-    /**
-     * Reports the position a nested declaration's members should blame for their context: itself
-     * when it named the context they actually run against, otherwise whoever the enclosing
-     * sequence was already blaming.
-     * <p>
-     * The test is {@code declared == own} rather than "did it declare anything", because the two
-     * differ for a declaration that names {@link Object} and runs pass-through: it named a context,
-     * but its members are handed the enclosing one, so the enclosing position is still what a host
-     * would have to change. Restating the enclosing type is the opposite case - the declaration is
-     * the nearest place the context is written, so it is the one to name.
-     * <p>
-     * {@code Object} never takes ownership even when it is what the enclosing position runs against,
-     * which is the default a transition declaring no context gets. Naming {@code Object} says
-     * nothing about what flows, so there is no context written at that position to point a host at:
-     * the advice would be to declare one where declaring one unmapped is a build error, since a real
-     * type cannot accept {@code Object}. The position to change is further out either way.
-     */
-    private static String ownerBeneath(Class<?> declared, Class<?> own, String contextOwner,
-                                       String ownLabel) {
-        return declared == own && own != Object.class ? ownLabel : contextOwner;
-    }
-
-    /**
-     * Warns when a forked member would share the context it was declared against. Nothing is
-     * rejected: a shared context may be exactly what the author intended, and the framework
-     * cannot tell.
-     * <p>
-     * {@code contextOwner} names the position that declared the context at stake, which is what
-     * the advice is actionable against - it is not necessarily where the member was written, since
-     * a choice's branches, and any declaration naming no context, inherit one from further
-     * out. {@code declaredIn} names the position the member was written at.
-     */
-    private void checkForkBoundary(ActionRef<T, C> ref, Class<?> scopeContext,
-                                   String contextOwner, String declaredIn) {
-        // A mapper produces the branch's own context, so there is nothing left to share.
-        if (!(ref.mapperRef() instanceof MapperRef.PassThrough)
-                || scopeContext == Void.class
-                || ForkableContext.class.isAssignableFrom(scopeContext)) {
-            return;
-        }
-
-        if (scopeContext == Object.class) {
-            Loggers.BUILD_VALIDATION.warn(
-                "Forked member may share the enclosing context; no context type is declared where"
-                    + " it runs, so forkability cannot be checked - declare one on the position"
-                    + " that owns it, implement ForkableContext, or map at the call site,"
-                    + " contextOwner={}, declaredIn={}, actionId={}",
-                contextOwner, declaredIn, ref.id());
-            return;
-        }
-
-        Loggers.BUILD_VALIDATION.warn(
-            "Forked member shares the enclosing context; implement ForkableContext or map at the"
-                + " call site, contextOwner={}, declaredIn={}, actionId={}, contextType={}",
-            contextOwner, declaredIn, ref.id(), scopeContext.getName());
-    }
-
     /**
      * Warns for each member of a transition's async actions which would share the transition's
      * context with the host, which goes on using it once the transition returns. Nothing is
@@ -482,8 +342,7 @@ final class ActionSequenceSink<T, C> {
      * @param transitionId the transition's id
      */
     void warnSharedAsyncContexts(Class<?> scopeContext, String transitionId) {
-        for (DeclaredMember<T, C> member : members) {
-            ActionRef<T, C> ref = member.ref();
+        for (ActionRef<T, C> ref : members) {
             // A mapper produces the member's own context, so there is nothing left to share.
             if (!(ref.mapperRef() instanceof MapperRef.PassThrough)
                     || scopeContext == Void.class
@@ -503,29 +362,6 @@ final class ActionSequenceSink<T, C> {
                         + " at the call site, transitionId={}, actionId={}, contextType={}",
                     transitionId, ref.id(), scopeContext.getName());
             }
-        }
-    }
-
-    /**
-     * A member as declared: the reference itself, and whether the declaring verb was an
-     * asynchronous one.
-     * <p>
-     * The flag rides beside the reference rather than inside it because forking is a property of
-     * the call site, exactly as the call-site mapper is - the same registered action is forked at
-     * one position and run in line at another.
-     *
-     * @param ref the member reference
-     * @param forked whether this position hands the member to the executor
-     * @param policy what a refused hand-over does, when this position said so; {@code null} when it
-     *               did not, leaving the referenced def and then the state machine to answer. Only
-     *               a by-id fork can carry one - an inline declaration is its own def
-     * @param <T> the entity type the surrounding state machine manages
-     * @param <C> the host-supplied context type carried through transition execution
-     */
-    record DeclaredMember<T, C>(ActionRef<T, C> ref, boolean forked, AsyncRejectionPolicy policy) {
-
-        DeclaredMember(ActionRef<T, C> ref, boolean forked) {
-            this(ref, forked, null);
         }
     }
 }

@@ -1,4 +1,5 @@
-# The specification's complex-activation operation, its classes swapped for fixtures.
+# The specification's complex-activation operation, its classes swapped for fixtures, and the work
+# nothing waits for as the async actions of the transition running it.
 apiVersion: transflux/v1
 
 steps:
@@ -103,20 +104,6 @@ operations:
       - step: finalize
         class: org.transflux.yaml.LoaderFixtures$CtxStep
 
-      - run: async-notifications
-        fork: true
-
-      - run: external-integrations
-        fork: true
-        mapper: notification-from-activation
-        onRejection: CALLER_RUNS
-
-      - operation: reconciliation-sweep
-        fork: true
-        actions:
-          - run: refresh-projections
-          - run: emit-audit-record
-
     compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
 
     compensationRoutes:
@@ -142,3 +129,11 @@ stateMachine:
       context: org.transflux.yaml.LoaderFixtures$Ctx
       actions:
         - run: complex-activation
+      asyncActions:
+        - run: async-notifications
+        - run: external-integrations
+          mapper: notification-from-activation
+        - operation: reconciliation-sweep
+          actions:
+            - run: refresh-projections
+            - run: emit-audit-record
