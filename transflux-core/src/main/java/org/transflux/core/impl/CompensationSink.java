@@ -44,7 +44,7 @@ final class CompensationSink<T, C, D> {
     private final ConfigurableDefImpl owner;
     private final D self;
 
-    private final InstanceSource<Compensation<? super T, C>> fallback;
+    private final InstanceSource<Compensation<? super T, ? super C>> fallback;
     private final List<BoundCompensationRoute<T, C>> routes = new ArrayList<>();
 
     /**
@@ -60,7 +60,7 @@ final class CompensationSink<T, C, D> {
                                                     owner.defLabel());
     }
 
-    D withCompensationInstance(Compensation<? super T, C> compensation) {
+    D withCompensationInstance(Compensation<? super T, ? super C> compensation) {
         owner.requireConfigurerActive("withCompensation");
         requireNotNull(compensation, "Compensation");
         if (routes.stream().anyMatch(route -> route.exceptionType() == Throwable.class)) {
@@ -70,7 +70,7 @@ final class CompensationSink<T, C, D> {
         return self;
     }
 
-    D forException(Class<? extends Throwable> exceptionType, Compensation<? super T, C> compensation) {
+    D forException(Class<? extends Throwable> exceptionType, Compensation<? super T, ? super C> compensation) {
         owner.requireConfigurerActive("forException");
         requireNotNull(exceptionType, "Compensation route exception type");
         requireNotNull(compensation, "Compensation route compensation");
@@ -105,7 +105,7 @@ final class CompensationSink<T, C, D> {
      * @return the table, or {@code null} when the def declared nothing at all
      */
     BoundCompensationRouter<T, C> buildRouter() {
-        Compensation<? super T, C> declaredFallback = fallback.resolveOptional("Compensation");
+        Compensation<? super T, ? super C> declaredFallback = fallback.resolveOptional("Compensation");
 
         if (routes.isEmpty()) {
             return declaredFallback == null ? null : BoundCompensationRouter.always(declaredFallback);

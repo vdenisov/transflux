@@ -125,7 +125,7 @@ What it costs: work which loops over actions or fans out, and can't be written w
 - **In place:** declared and run at one position. It takes the enclosing context, keeps its compensation, listeners and loop, and nothing can reference it. Its id is a path segment, unique among the declarations of its sequence.
 - **Registered:** at state-machine level only (or in a library, 4.2). It declares the type it runs against, its id is unique state-machine-wide, and it is reached through `run`.
 - A step used twice inside one operation and nowhere else is registered, or the same instance is given to two in-place steps, which is how BPMN reuses a delegate.
-- The in-place instance form takes `Step<? super T, ? super C>`, so a step written against a wider context is declared in place as it is.
+- A step is taken as `Step<? super T, ? super C>` wherever it is passed - the in-place instance form, `using(...)` and the typed instance registrations - and a compensation as `Compensation<? super T, ? super C>` at `withCompensation(...)` and `forException(...)`, so a step written against a wider context is used as it is, with a compensation written against the same. In YAML a step's `class:` and a `compensation:` may declare the enclosing context or a supertype of it.
 
 What `? super C` means: the *step* is written against the wider type and is handed the narrower one, an object which has everything the step expects and more. The reverse stays rejected. It is the rule the entity already follows with `? super T`.
 
@@ -592,7 +592,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | 24 | M1, M7 (2.2): a step is a leaf - `ExecutingTransition` goes, `execute` takes the read-only `Transition`, the no-argument `withAsyncPool()` goes; `Action` is renamed `Step` in the same series, so each implementation is touched once | L | - | done |
 | 23 | C8 (2.5): `asyncActions` on a transition, in both DSLs; the `fork` verbs, the per-member `forked` flag and the action-def policy go | L | 24 | done |
 | 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | done |
-| 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | ready |
+| 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | done |
 | 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | ready |
 | 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place id is unique within its sequence | L | 24, 16 | ready |
 | 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | - | ready |

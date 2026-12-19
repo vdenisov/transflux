@@ -1,0 +1,14 @@
+# error: root.transflux.yml -> declaration-mapper.transflux.yml:14:9: operation 'o' > operation 'inner': unknown key 'mapper'; expected one of operation, compensation, compensationRoutes, listeners, actions
+# schema: /operations/0/actions/0/mapper
+# rule: operationEntry /operations/0/actions/0
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+operations:
+  - id: o
+    actions:
+      - operation: inner
+        actions:
+          - run: s
+        mapper: m

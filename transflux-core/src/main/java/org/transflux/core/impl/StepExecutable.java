@@ -30,7 +30,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the step runs against
  */
-record StepExecutable<T, C>(Step<? super T, C> step) implements Executable<T, C> {
+record StepExecutable<T, C>(Step<? super T, ? super C> step) implements Executable<T, C> {
 
     StepExecutable {
         requireNotNull(step, "Step");
@@ -42,7 +42,7 @@ record StepExecutable<T, C>(Step<? super T, C> step) implements Executable<T, C>
     }
 
     @Override
-    public Compensation<? super T, C> compensation(T entity, C context) {
+    public Compensation<? super T, ? super C> compensation(T entity, C context) {
         return step.getCompensation(entity, context);
     }
 }

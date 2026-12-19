@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> class-type-argument-mismatch.transflux.yml:5:12: step 's': class org.transflux.yaml.LoaderFixtures$CtxStep declares Step's C as org.transflux.yaml.LoaderFixtures$Ctx, where this position needs org.transflux.yaml.LoaderFixtures$ChildCtx
+# error: root.transflux.yml -> class-type-argument-mismatch.transflux.yml:5:12: step 's': class org.transflux.yaml.LoaderFixtures$CtxStep declares Step's C as org.transflux.yaml.LoaderFixtures$Ctx, where this position needs org.transflux.yaml.LoaderFixtures$ChildCtx or a supertype of it
 apiVersion: transflux/v1
 steps:
   - id: s

@@ -284,7 +284,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, C> step) {
+    public <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, ? super C> step) {
         requireNotBlank(id, "Step ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(step, "Step");
@@ -930,7 +930,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return smCompositeOperations.get(id);
     }
 
-    <C> void registerScopedStep(String id, Step<? super T, C> step, Class<C> contextType) {
+    <C> void registerScopedStep(String id, Step<? super T, ? super C> step, Class<C> contextType) {
         registerStepInstance(id, step);
         tagContextType(id, contextType, "Step");
     }

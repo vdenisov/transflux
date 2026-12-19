@@ -156,12 +156,12 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
         where:
         shape          | context     | member                                          || warning                 | expected
-        'pass-through' | PlainCtx    | { tail -> tail.run('noop') }                    || 'that it shares'        | ["Async action shares the transition's context; implement ForkableContext or map at the call site, transitionId=t, actionId=noop, contextType=${PlainCtx.name}".toString()]
-        'pass-through' | Object      | { tail -> tail.run('noop') }                    || 'that it may share'     | ["Async action may share the transition's context; the transition declares no context type, so forkability cannot be checked - declare one, implement ForkableContext, or map at the call site, transitionId=t, actionId=noop"]
+        'pass-through' | PlainCtx    | { tail -> tail.run('noop') }                    || 'that it shares'        | ["Async action shares the transition's context; implement ForkableContext, or register the action and map at a run call site, transitionId=t, actionId=noop, contextType=${PlainCtx.name}".toString()]
+        'pass-through' | Object      | { tail -> tail.run('noop') }                    || 'that it may share'     | ["Async action may share the transition's context; the transition declares no context type, so forkability cannot be checked - declare one, implement ForkableContext, or register the action and map at a run call site, transitionId=t, actionId=noop"]
         'pass-through' | ForkableCtx | { tail -> tail.run('noop') }                    || 'nothing'               | []
         'pass-through' | Void        | { tail -> tail.run('noop') }                    || 'nothing'               | []
         'a mapper'     | PlainCtx    | { tail -> tail.run('child', new ToChild()) }    || 'nothing'               | []
-        'in place'     | PlainCtx    | { tail -> tail.step('own', NOOP) }              || 'that it shares'        | ["Async action shares the transition's context; implement ForkableContext or map at the call site, transitionId=t, actionId=own, contextType=${PlainCtx.name}".toString()]
+        'in place'     | PlainCtx    | { tail -> tail.step('own', NOOP) }              || 'that it shares'        | ["Async action shares the transition's context; implement ForkableContext, or register the action and map at a run call site, transitionId=t, actionId=own, contextType=${PlainCtx.name}".toString()]
     }
 
     def 'a member of the body never warns'() {

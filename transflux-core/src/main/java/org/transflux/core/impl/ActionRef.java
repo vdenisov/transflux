@@ -39,12 +39,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * String) resolve} that hands back a {@link BoundAction}; the composite executor never has to ask
  * what kind of member it is holding.
  * <p>
- * References carry a {@link MapperRef} capturing the call-site mapper choice (pass-through,
- * registered by id, or an inline mapper instance). An inline declaration that names no context of
- * its own carries {@link MapperRef#passThrough()}: it is declared against the enclosing sequence's
- * context type and needs no boundary mapping. One that does name a context may carry a mapper for
- * the same reason a by-id reference may - the boundary is a property of the call site, and here the
- * call site and the declaration site are the same place.
+ * A by-id reference carries a {@link MapperRef} capturing the call-site mapper choice
+ * (pass-through, registered by id, or an inline mapper instance). An inline declaration runs
+ * against the enclosing sequence's context and needs no boundary mapping.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -56,24 +53,13 @@ sealed interface ActionRef<T, C>
     String id();
 
     /**
-     * Returns the call-site mapper reference for this member. By-id references override; inline
-     * declarations default to {@link MapperRef#passThrough()}.
+     * Returns the call-site mapper reference for this member. By-id references override; an inline
+     * declaration is always {@link MapperRef#passThrough()}.
      *
      * @return the mapper reference; never {@code null}
      */
     default MapperRef mapperRef() {
         return MapperRef.passThrough();
-    }
-
-    /**
-     * Returns the context this member was declared against, or {@code null} when it inherits the
-     * enclosing sequence's. Only the three inline forms that carry a def can name one; a by-id
-     * reference takes its callee's, which the registry knows rather than the call site.
-     *
-     * @return the declared context, or {@code null}
-     */
-    default Class<?> declaredContext() {
-        return null;
     }
 
     /**
@@ -184,34 +170,20 @@ sealed interface ActionRef<T, C>
         return new ById<>(id, mapperRef);
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, C> step, ActionKind kind) {
+    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, ActionKind kind) {
         return new InlineInstance<>(id, step, kind);
     }
 
     static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def) {
-        return new InlineDef<>(id, def, MapperRef.passThrough());
-    }
-
-    static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def, MapperRef mapperRef) {
-        return new InlineDef<>(id, def, mapperRef);
+        return new InlineDef<>(id, def);
     }
 
     static <T, C> ActionRef<T, C> choice(String id, ChoiceDefImpl<T, C> def) {
-        return new Choice<>(id, def, MapperRef.passThrough());
-    }
-
-    static <T, C> ActionRef<T, C> choice(String id, ChoiceDefImpl<T, C> def,
-                                         MapperRef mapperRef) {
-        return new Choice<>(id, def, mapperRef);
+        return new Choice<>(id, def);
     }
 
     static <T, C> ActionRef<T, C> operation(String id, OperationDefImpl<T, C> def) {
-        return new InlineOperation<>(id, def, MapperRef.passThrough());
-    }
-
-    static <T, C> ActionRef<T, C> operation(String id, OperationDefImpl<T, C> def,
-                                            MapperRef mapperRef) {
-        return new InlineOperation<>(id, def, mapperRef);
+        return new InlineOperation<>(id, def);
     }
 
     record ById<T, C>(String id, MapperRef mapperRef) implements ActionRef<T, C> {
@@ -222,7 +194,7 @@ sealed interface ActionRef<T, C>
     }
 
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineInstance<T, C>(String id, Step<? super T, C> step, ActionKind kind)
+    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, ActionKind kind)
         implements ActionRef<T, C> {
 
         public InlineInstance {
@@ -242,18 +214,12 @@ sealed interface ActionRef<T, C>
      * has a def behind it and can therefore carry listeners and a compensation.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineDef<T, C>(String id, StepDefImpl<T, C> def, MapperRef mapperRef)
+    record InlineDef<T, C>(String id, StepDefImpl<T, C> def)
         implements ActionRef<T, C> {
 
         public InlineDef {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(def, "Inline step def");
-            requireNotNull(mapperRef, "Mapper reference");
-        }
-
-        @Override
-        public Class<?> declaredContext() {
-            return def.declaredContext();
         }
 
         @Override
@@ -268,18 +234,12 @@ sealed interface ActionRef<T, C>
     }
 
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record Choice<T, C>(String id, ChoiceDefImpl<T, C> def, MapperRef mapperRef)
+    record Choice<T, C>(String id, ChoiceDefImpl<T, C> def)
         implements ActionRef<T, C> {
 
         public Choice {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(def, "Choice def");
-            requireNotNull(mapperRef, "Mapper reference");
-        }
-
-        @Override
-        public Class<?> declaredContext() {
-            return def.declaredContext();
         }
 
         @Override
@@ -305,18 +265,12 @@ sealed interface ActionRef<T, C>
      * children into the enclosing scope first.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineOperation<T, C>(String id, OperationDefImpl<T, C> def, MapperRef mapperRef)
+    record InlineOperation<T, C>(String id, OperationDefImpl<T, C> def)
         implements ActionRef<T, C> {
 
         public InlineOperation {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(def, "Inline operation def");
-            requireNotNull(mapperRef, "Mapper reference");
-        }
-
-        @Override
-        public Class<?> declaredContext() {
-            return def.declaredContext();
         }
 
         @Override

@@ -181,7 +181,15 @@ public final class JavaDslSurface {
         }
     }
 
-    /** An action that ignores its context, so it can be declared against a widened one. */
+    /** A compensation written against an interface the context implements. */
+    public static final class WideUndo implements Compensation<Order, HasOrderId> {
+        @Override
+        public void compensate(Order order, HasOrderId ctx, Throwable failure) {
+            order.trail.add("wide-undo:" + ctx.orderId());
+        }
+    }
+
+    /** A step written against an interface the context implements, so it is declared as it is. */
     public static final class IgnoresContext implements Step<Order, HasOrderId> {
         @Override
         public void execute(Order order, HasOrderId ctx, Transition t) {
@@ -451,83 +459,44 @@ public final class JavaDslSurface {
     }
 
     /**
-     * Every shape for declaring a context where the action is declared: the pass-through form that
-     * widens, and the mapped form that reaches a context the enclosing one cannot widen to. Each of
-     * the three declaration verbs, in each of its authoring forms.
+     * A step written against a supertype of the enclosing context, declared as it is: the instance
+     * form and {@code using(...)} at each position that holds a sequence, and the typed
+     * registrations.
      *
      * @return the built state machine
      */
-    public static StateMachine<Order> declaredContextShapes() {
+    public static StateMachine<Order> widerContextShapes() {
+        Step<Object, Object> ignoresAll = (entity, ctx, view) -> ((Order) entity).trail.add("object");
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
+            .step("registered", OrderCtx.class, new IgnoresContext())
+            .step("registered-configured", OrderCtx.class, st -> st.using(new IgnoresContext()))
+            .forContext(OrderCtx.class, scope -> scope.step("scoped", new IgnoresContext()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .operation("op", c -> c
-                    // pass-through: the declared context widens, so nothing maps
-                    .step("pt-instance", HasOrderId.class,
-                          (order, ctx, view) -> order.trail.add("pt:" + ctx.orderId()))
-                    .step("pt-configured", HasOrderId.class,
-                          st -> st.using(new IgnoresContext()))
-                    .operation("pt-op", HasOrderId.class, inner -> inner
-                        .step("pt-op-step",
-                              (order, ctx, view) -> order.trail.add("pt-op:" + ctx.orderId())))
-                    .choice("pt-choice", HasOrderId.class, choice -> choice
-                        .branch("pt-taken", b -> b
-                            .condition("pt-always", (order, ctx) -> true)
-                            .step("pt-choice-step",
-                                  (order, ctx, view) -> order.trail.add("pt-choice:" + ctx.orderId()))))
-
-                    // mapped: the declared context is produced from the enclosing one
-                    .step("mapped-instance", NotifyCtx.class, new NotifyFromOrder(),
-                          new NotifyStep())
-                    .step("mapped-configured", NotifyCtx.class, new NotifyFromOrder(),
-                          st -> st.using(new NotifyStep()))
-                    .operation("mapped-op", NotifyCtx.class, new NotifyFromOrder(), inner -> inner
-                        .step("mapped-op-step", (order, ctx, view) -> {
-                            order.trail.add("mapped-op:" + ctx.orderId);
-                            ctx.receipt = "r-1";
-                        }))
-                    .choice("mapped-choice", NotifyCtx.class, new NotifyFromOrder(), choice -> choice
-                        .branch("mapped-taken", b -> b
-                            .condition("mapped-always", (order, ctx) -> true)
-                            .step("mapped-choice-step",
-                                  (order, ctx, view) -> order.trail.add("mapped-choice:" + ctx.orderId))))
-
-                    // the same five, with an implicitly-typed lambda in the mapper slot: the
-                    // shape a concrete mapper instance cannot prove resolves
-                    .step("lambda-instance", NotifyCtx.class,
-                          parent -> new NotifyCtx(parent.orderId), new NotifyStep())
-                    .step("lambda-configured", NotifyCtx.class,
-                          parent -> new NotifyCtx(parent.orderId),
-                          st -> st.using(new NotifyStep()))
-                    .operation("lambda-op", NotifyCtx.class,
-                               parent -> new NotifyCtx(parent.orderId), inner -> inner
-                        .step("lambda-op-step",
-                              (order, ctx, view) -> order.trail.add("lambda-op:" + ctx.orderId)))
-                    .choice("lambda-choice", NotifyCtx.class,
-                                 parent -> new NotifyCtx(parent.orderId), choice -> choice
-                        .branch("lambda-taken", b -> b
-                            .condition("lambda-always", (order, ctx) -> true)
-                            .step("lambda-choice-step",
-                                  (order, ctx, view) -> order.trail.add("lambda-choice:" + ctx.orderId))))
-                    .step("read-receipt", (order, ctx, view) -> order.trail.add("receipt:" + ctx.receipt))
-
-                    // the same four, through a mapper registered on the state machine
-                    .step("registered-instance", NotifyCtx.class, "notify-from-order", new NotifyStep())
-                    .step("registered-configured", NotifyCtx.class, "notify-from-order",
-                          st -> st.using(new NotifyStep()))
-                    .operation("registered-op", NotifyCtx.class, "notify-from-order", inner -> inner
-                        .step("registered-op-step", (order, ctx, view) -> {
-                            order.trail.add("registered-op:" + ctx.orderId);
-                            ctx.receipt = "r-2";
-                        }))
-                    .choice("registered-choice", NotifyCtx.class, "notify-from-order", choice -> choice
-                        .branch("registered-taken", b -> b
-                            .condition("registered-always", (order, ctx) -> true)
-                            .step("registered-choice-step",
-                                  (order, ctx, view) -> order.trail.add("registered-choice:" + ctx.orderId))))))
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
+                .step("body", new IgnoresContext())
+                .step("body-object", ignoresAll)
+                .step("body-configured", st -> st
+                    .using(new IgnoresContext())
+                    .withCompensation(new WideUndo())
+                    .forException(IllegalStateException.class, new WideUndo()))
+                .step("body-inferred", (order, ctx, view) -> order.trail.add("inferred:" + ctx.customerId))
+                .run("registered")
+                .run("registered-configured")
+                .run("scoped")
+                .operation("op", op -> op
+                    .withCompensation(new WideUndo())
+                    .step("in-op", new IgnoresContext()))
+                .choice("route", choice -> choice
+                    .branch("taken", b -> b
+                        .condition("always", (order, ctx) -> true)
+                        .step("in-branch", new IgnoresContext())))
+                .choice("fallback", choice -> choice
+                    .branch("skipped", b -> b
+                        .condition("never", (order, ctx) -> false)
+                        .step("in-skipped", new IgnoresContext()))
+                    .defaultBranch(d -> d.step("in-default", new IgnoresContext()))))
             .state("s2")
             .build();
     }
@@ -696,13 +665,8 @@ public final class JavaDslSurface {
                         .condition("always", (order, ctx) -> true)
                         .step("branch-member", new RecordingStep())))
 
-                // declarations naming a context of their own, pass-through and mapped
-                .step("widened", HasOrderId.class,
-                      (order, ctx, view) -> order.trail.add("widened:" + ctx.orderId()))
-                .operation("mapped-group", NotifyCtx.class,
-                           parent -> new NotifyCtx(parent.orderId), inner -> inner
-                    .step("mapped-member", (order, ctx, view) ->
-                        order.trail.add("mapped:" + ctx.orderId))))
+                // a step written against a supertype of the transition's context
+                .step("widened", new IgnoresContext()))
             .state("s2")
             .build();
     }
@@ -734,8 +698,7 @@ public final class JavaDslSurface {
                         .branch("a-taken", b -> b
                             .condition("a-always", (order, ctx) -> true)
                             .step("a-branch-member", new RecordingStep())))
-                    .step("a-mapped", NotifyCtx.class, parent -> new NotifyCtx(parent.orderId),
-                          new NotifyStep())))
+                    .step("a-widened", new IgnoresContext())))
             .state("s2")
             .build();
     }

@@ -53,11 +53,11 @@ import java.util.function.Consumer;
 public interface ChoiceDef<T, C> extends ActionDef<T, C> {
 
     @Override
-    ChoiceDef<T, C> withCompensation(Compensation<? super T, C> compensation);
+    ChoiceDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
 
     @Override
     ChoiceDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                                 Compensation<? super T, C> compensation);
+                                 Compensation<? super T, ? super C> compensation);
 
     /**
      * Defines a regular choice branch. The supplied configurer must set exactly one

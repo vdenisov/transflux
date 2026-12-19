@@ -24,6 +24,7 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.ChoiceDef
+import org.transflux.core.action.Compensation
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
@@ -269,198 +270,6 @@ class StateMachineDefImplContextSpec extends Specification {
         e.message.contains('s')
     }
 
-    @Unroll
-    def 'an inline #form declaring a narrower context without a mapper is rejected at build'() {
-        given: 'it runs pass-through, so a declared context may widen but never narrow'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> declare.call(c) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-        e.message.contains(label)
-        e.message.contains(CtxB.name)
-
-        where:
-        form        | label               | declare
-        'operation' | "operation 'inner'" | narrowOperation(null)
-        'step'      | "step 'inner'"      | narrowStep(null)
-        'choice'    | "choice 'inner'"    | narrowChoice(null)
-    }
-
-    def 'an inline container widening to Object is accepted'() {
-        given: 'Object accepts the enclosing context, which is what pass-through requires'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.operation('inner', Object, { OperationDef<Entity, Object> nested ->
-                    nested.step('s', new StepA())
-                })
-            })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        noExceptionThrown()
-    }
-
-    @Unroll
-    def 'an inline #form declaring a narrower context with a mapper is accepted'() {
-        given: 'the mapper produces the declared context, so nothing has to widen'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> declare.call(c) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        noExceptionThrown()
-
-        where:
-        form        | declare
-        'operation' | narrowOperation(aToB())
-        'step'      | narrowStep(aToB())
-        'choice'    | narrowChoice(aToB())
-    }
-
-    @Unroll
-    def 'an inline #form declaring a narrower context through a registered mapper is accepted'() {
-        given: 'the mapper is named by id, so the build reads its types off the registration'
-        def smd = baseDef()
-        smd.mapper('b-from-a', CtxA, CtxB, aToB())
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> declare.call(c) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        noExceptionThrown()
-
-        where:
-        form        | declare
-        'operation' | narrowOperation('b-from-a')
-        'step'      | narrowStep('b-from-a')
-        'choice'    | narrowChoice('b-from-a')
-    }
-
-    @Unroll
-    def 'an inline declaration through a registered mapper is rejected at build when #problem'() {
-        given:
-        def smd = baseDef()
-        smd.mapper('b-from-a', parent, child, { p -> null } as ContextMapper)
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> narrowStep(mapperId).call(c) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains(message)
-
-        where:
-        problem                                    | mapperId   | parent | child || message
-        'the mapper is not registered'             | 'nope'     | CtxA   | CtxB  || "references unknown mapper 'nope' at action 'inner'"
-        'its parent does not accept the enclosing' | 'b-from-a' | CtxB   | CtxB  || "Mapper 'b-from-a' parent type ${CtxB.name}"
-        'its child is not the declared context'    | 'b-from-a' | CtxA   | CtxA  || "Mapper 'b-from-a' child type ${CtxA.name}"
-    }
-
-    def 'a registered mapper named at a declaration maps at every position that holds a sequence'() {
-        given: 'a transition body, a branch and a default branch, each declaring through the mapper'
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .mapper('b-from-a', CtxA, CtxB, new BFromA())
-            .state('s1')
-            .state('s2')
-            .transition('t', 's1', 's2', CtxA, { t -> t
-                .step('in-body', CtxB, 'b-from-a', new RecordAs('body'))
-                .choice('route', { ch -> ch
-                    .branch('taken', { b -> b
-                        .condition('always', { Entity e, CtxA c -> true } as BiPredicate)
-                        .step('in-branch', CtxB, 'b-from-a', new RecordAs('branch')) }) })
-                .choice('fallback', { ch -> ch
-                    .branch('skipped', { b -> b
-                        .condition('never', { Entity e, CtxA c -> false } as BiPredicate)
-                        .step('never-runs', new StepA()) })
-                    .defaultBranch({ d -> d.step('in-default', CtxB, 'b-from-a', new RecordAs('default')) }) }) })
-        def entity = new Entity('s1')
-
-        when:
-        def result = smd.build().entity(entity).transitionTo('s2', new CtxA())
-
-        then: 'each member ran against the context the mapper produced'
-        result.success
-        entity.trail == ["body:${CtxB.simpleName}", "branch:${CtxB.simpleName}", "default:${CtxB.simpleName}"]*.toString()
-    }
-
-    def 'a by-id reference to an inline member declaring its own context is checked against it'() {
-        given: 'an inline id reaches no registration, so nothing else could supply its context'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .step('narrow', CtxB, aToB(), new StepB())
-                .run('narrow') })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-        e.message.contains("'narrow'")
-        e.message.contains(CtxB.name)
-    }
-
-    def 'a by-id reference out of a nested context to an enclosing inline member is checked too'() {
-        given: 'the member takes the outer context, and the reference is made from the inner one'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .step('outer-step', new StepA())
-                .operation('inner', CtxB, aToB(), { OperationDef<Entity, CtxB> n ->
-                    n.run('outer-step')
-                }) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-        e.message.contains("'outer-step'")
-        e.message.contains(CtxA.name)
-    }
-
-    def 'a by-id reference to an inline member with a mapper across the same boundary is accepted'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .step('narrow', CtxB, aToB(), new StepB())
-                .run('narrow', aToB()) })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        noExceptionThrown()
-    }
-
     def 'a by-id reference to an inline member sharing the enclosing context stays legal'() {
         given: 'the common case - neither declares a context, so both take the scope it was opened for'
         def smd = baseDef()
@@ -477,52 +286,13 @@ class StateMachineDefImplContextSpec extends Specification {
         noExceptionThrown()
     }
 
-    def 'a mapped inline container declaring Object runs its members against Object'() {
-        given: 'the mapper produces the declared context, so nothing has to widen to reach it'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.operation('inner', Object, { CtxA a -> new Object() } as ContextMapper,
-                            { OperationDef<Entity, Object> n ->
-                                n.step('s', new AnyCtxStep()).run('s')
-                            })
-            })
-        })
-
-        when:
-        smd.build()
-
-        then: "the member's context is what 'inner' named, not what encloses it"
-        noExceptionThrown()
-    }
-
-    def "a member of a container declaring Object is recorded against Object, not the enclosing context"() {
-        given: 'the container runs pass-through, but javac typed its members from OperationDef<T, Object>'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.operation('mid', Object, { OperationDef<Entity, Object> mid -> mid
-                    .step('leaf', new AnyCtxStep())
-                    .operation('deep', CtxB, aToB(), { OperationDef<Entity, CtxB> d ->
-                        d.run('leaf')
-                    }) })
-            })
-        })
-
-        when:
-        smd.build()
-
-        then: "CtxA is written nowhere near 'leaf', so it cannot be what a reference to it is checked against"
-        noExceptionThrown()
-    }
-
     def 'a by-id reference to an inline id in an unreachable nested scope reports visibility'() {
-        given: 'no mapper can make it resolve, so answering on context would be wrong advice'
+        given:
         def smd = baseDef()
         smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
             scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .operation('inner', CtxB, aToB(), { OperationDef<Entity, CtxB> n ->
-                    n.step('buried', new StepB())
+                .operation('inner', { OperationDef<Entity, CtxA> n ->
+                    n.step('buried', new StepA())
                 })
                 .run('buried') })
         })
@@ -534,25 +304,20 @@ class StateMachineDefImplContextSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains("unknown action id 'buried'")
         e.message.contains("registered in operation 'inner'")
-        !e.message.contains('Context type mismatch')
     }
 
     def "a branch condition is checked against the choice's own context"() {
-        given: 'a choice may cross a boundary its branches then sit behind'
+        given: 'a registered choice runs against the context it declared, whoever references it'
         def smd = baseDef()
         smd.condition('a-cond', CtxA, { Entity e, CtxA a -> true } as BiPredicate)
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.choice('cond', CtxB, aToB(), { ChoiceDef<Entity, CtxB> cs ->
-                    cs.branch('b', { b -> b.condition('a-cond').step('s', new StepB()) })
-                })
-            })
+        smd.choice('cond', CtxB, { ChoiceDef<Entity, CtxB> cs ->
+            cs.branch('b', { b -> b.condition('a-cond').step('s', new StepB()) })
         })
 
         when:
         smd.build()
 
-        then: 'a condition takes no mapper, so there is no way to bridge it'
+        then:
         def e = thrown(TransfluxValidationException)
         e.message.contains('Context type mismatch')
         e.message.contains("branch condition 'a-cond'")
@@ -563,12 +328,8 @@ class StateMachineDefImplContextSpec extends Specification {
         given:
         def smd = baseDef()
         smd.condition('b-cond', CtxB, { Entity e, CtxB b -> true } as BiPredicate)
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.choice('cond', CtxB, aToB(), { ChoiceDef<Entity, CtxB> cs ->
-                    cs.branch('b', { b -> b.condition('b-cond').step('s', new StepB()) })
-                })
-            })
+        smd.choice('cond', CtxB, { ChoiceDef<Entity, CtxB> cs ->
+            cs.branch('b', { b -> b.condition('b-cond').step('s', new StepB()) })
         })
 
         when:
@@ -579,22 +340,19 @@ class StateMachineDefImplContextSpec extends Specification {
     }
 
     def 'an id declared in two scopes is answered from the one the reference resolves through'() {
-        given: 'the same step declared in two containers, referenced across a boundary inside one'
+        given: 'the same step declared in two containers of different contexts, referenced inside one'
         def shared = new StepA()
         def smd = baseDef()
         smd.operation('holder', CtxA, { OperationDef<Entity, CtxA> op -> op
             .step('shared-step', shared)
-            .operation('inner', CtxB, aToB(), { OperationDef<Entity, CtxB> n -> n.run('shared-step') }) })
+            .operation('inner', { OperationDef<Entity, CtxA> n -> n.run('shared-step') }) })
         smd.operation('other', CtxB, { OperationDef<Entity, CtxB> op -> op.step('shared-step', shared) })
 
         when:
         smd.build()
 
         then: "the entry consulted is holder's, not a flattened one the other declaration muddied"
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-        e.message.contains("'shared-step'")
-        e.message.contains(CtxA.name)
+        noExceptionThrown()
     }
 
     def 'a duplicate inline id is reported as a duplicate, not as a context mismatch'() {
@@ -672,23 +430,34 @@ class StateMachineDefImplContextSpec extends Specification {
         noExceptionThrown()
     }
 
-    def "a member declared on a transition against its own context runs pass-through"() {
-        given: 'the declaration verbs carry their context shapes here too'
+    def 'a step and a compensation written against a supertype of the context are handed the enclosing context'() {
+        given: 'the instance form and the configurer, in place and registered'
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-        smd.state('s1')
+            .step('registered', CtxA, new WideStep('registered'))
+            .state('s1')
             .transition('t', 's1', 's2', CtxA, { t -> t
-                .step('widened', Object, new AnyCtxStep())
-                .operation('mapped', CtxB, aToB(), { OperationDef<Entity, CtxB> n ->
-                    n.step('inner', new StepB())
-                }) })
-        smd.state('s2')
+                .step('instance', new WideStep('instance'))
+                .step('configured', { d -> d.using(new WideStep('configured')) } as Consumer)
+                .step('declared', { d -> d
+                    .using({ e, c, v -> e.trail << 'declared' } as Step)
+                    .withCompensation(new WideUndo('declared')) } as Consumer)
+                .step('routed', { d -> d
+                    .using({ e, c, v -> e.trail << 'routed' } as Step)
+                    .forException(IllegalStateException, new WideUndo('routed')) } as Consumer)
+                .run('registered')
+                .step('boom', { e, c, v -> throw new IllegalStateException('boom') } as Step) })
+            .state('s2')
+        def entity = new Entity('s1')
 
         when:
-        smd.build()
+        def result = smd.build().entity(entity).transitionTo('s2', new CtxA())
 
         then:
-        noExceptionThrown()
+        !result.success
+        entity.trail == ['instance:CtxA', 'configured:CtxA', 'declared', 'routed', 'registered:CtxA',
+                         'undo-registered:CtxA', 'undo-routed:CtxA', 'undo-declared:CtxA',
+                         'undo-configured:CtxA', 'undo-instance:CtxA']
     }
 
     def 'an inline id duplicating a registered one is reported as a duplicate, not as the reference mismatching the registration'() {
@@ -747,46 +516,6 @@ class StateMachineDefImplContextSpec extends Specification {
         return { CtxA parent -> new CtxB() } as ContextMapper
     }
 
-    private static Closure narrowOperation(Object mapper) {
-        def body = { OperationDef<Entity, CtxB> n -> n.step('s', new StepB()) }
-        return mapper == null
-            ? { c -> c.operation('inner', CtxB, body) }
-            : { c -> c.operation('inner', CtxB, mapper, body) }
-    }
-
-    private static Closure narrowStep(Object mapper) {
-        return mapper == null
-            ? { c -> c.step('inner', CtxB, new StepB()) }
-            : { c -> c.step('inner', CtxB, mapper, new StepB()) }
-    }
-
-    private static Closure narrowChoice(Object mapper) {
-        def body = { ChoiceDef<Entity, CtxB> n ->
-            n.branch('b', { b -> b.condition('always', alwaysTrue()).step('s', new StepB()) })
-        }
-        return mapper == null
-            ? { c -> c.choice('inner', CtxB, body) }
-            : { c -> c.choice('inner', CtxB, mapper, body) }
-    }
-
-    private static BiPredicate<Entity, CtxB> alwaysTrue() {
-        return { Entity e, CtxB ctx -> true } as BiPredicate
-    }
-
-    static class AnyCtxStep implements Step<Entity, Object> {
-        @Override
-        void execute(Entity entity, Object context, Transition transition) {
-        }
-    }
-
-    // A class, not a coerced closure: `as ContextMapper` would override mapFrom with the one-argument body.
-    static class BFromA implements ContextMapper<CtxA, CtxB> {
-        @Override
-        CtxB mapTo(CtxA parent) {
-            return new CtxB()
-        }
-    }
-
     static class CtxA { }
 
     static class CtxB { }
@@ -805,16 +534,34 @@ class StateMachineDefImplContextSpec extends Specification {
         }
     }
 
-    static class RecordAs implements Step<Entity, CtxB> {
+    static class WideUndo implements Compensation<Entity, Object> {
         private final String label
 
-        RecordAs(String label) {
+        WideUndo(String label) {
             this.label = label
         }
 
         @Override
-        void execute(Entity entity, CtxB context, Transition transition) {
+        void compensate(Entity entity, Object context, Throwable failure) {
+            entity.trail << "undo-${label}:${context.class.simpleName}".toString()
+        }
+    }
+
+    static class WideStep implements Step<Entity, Object> {
+        private final String label
+
+        WideStep(String label) {
+            this.label = label
+        }
+
+        @Override
+        void execute(Entity entity, Object context, Transition transition) {
             entity.trail << "${label}:${context.class.simpleName}".toString()
+        }
+
+        @Override
+        Compensation<Entity, Object> getCompensation(Entity entity, Object context) {
+            return { Entity en, Object c, Throwable f -> en.trail << "undo-${label}:${c.class.simpleName}".toString() } as Compensation
         }
     }
 

@@ -47,7 +47,7 @@ interface Executable<T, C> {
      *
      * @return the compensation, or {@code null} when the action supplies none
      */
-    default Compensation<? super T, C> compensation(T entity, C context) {
+    default Compensation<? super T, ? super C> compensation(T entity, C context) {
         return null;
     }
 }

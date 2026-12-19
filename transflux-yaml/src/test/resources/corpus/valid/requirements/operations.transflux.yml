@@ -2,6 +2,12 @@
 apiVersion: transflux/v1
 
 operations:
+  - id: notify-flow
+    context: com.example.contexts.NotificationContext
+    actions:
+      - run: prepare-notifications
+      - run: send-notifications
+
   - id: complex-activation
     context: com.example.contexts.ComplexActivationContext
 
@@ -20,13 +26,9 @@ operations:
           onError:
             - lock-failure-audit
 
-      # Declared in place, against a context of its own, mapped into at this position (§3.5.1)
-      - operation: notify-flow
-        context: com.example.contexts.NotificationContext
+      # Registered against a context of its own, so this position maps into it (§3.5.2)
+      - run: notify-flow
         mapper: notification-from-activation
-        actions:
-          - run: prepare-notifications
-          - run: send-notifications
 
       - choice: priority-routing
         branches:

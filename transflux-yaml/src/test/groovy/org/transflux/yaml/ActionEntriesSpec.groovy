@@ -260,29 +260,19 @@ class ActionEntriesSpec extends Specification {
 
     // ---- context shapes ----
 
-    def 'a declaration inherits the enclosing context, widens it, or maps it through #form'() {
+    def 'a declaration inherits the enclosing context, and its step class may be written against a supertype of it'() {
         given:
         def sm = loadDocument(document(
-            sections: """\
-                mappers:
-                  - id: child-from-ctx
-                    parentType: ${Ctx.name}
-                    childType: ${ChildCtx.name}
-                    class: ${ChildMapper.name}
-                """,
             context: Ctx.name,
             body: """\
                 - step: inherits
                   class: ${CtxStep.name}
                 - step: widens
-                  context: java.lang.Object
                   class: ${RecordingStep.name}
-                - operation: mapped
-                  context: ${ChildCtx.name}
-                  mapper: ${mapper}
+                - operation: group
                   actions:
-                    - step: child
-                      class: ${ChildStep.name}
+                    - step: nested
+                      class: ${CtxStep.name}
                 """)).build()
 
         when:
@@ -290,15 +280,10 @@ class ActionEntriesSpec extends Specification {
 
         then:
         result.success
-        TRAIL == ['ctx-step:from-parent', 'step', 'child-step:mapped-from-parent']
+        TRAIL == ['ctx-step:from-parent', 'step', 'ctx-step:from-parent']
 
         cleanup:
         sm?.close()
-
-        where:
-        form                  | mapper
-        'a registered mapper' | 'child-from-ctx'
-        'a class block'       | "{ class: ${ChildMapper.name} }"
     }
 
     def 'a run entry maps through #form, and writes back when it runs in line'() {
@@ -338,20 +323,6 @@ class ActionEntriesSpec extends Specification {
         'an expression block' | "{ mapTo: \"new ${ChildCtx.name}()\", mapFrom: { chargeId: \"chargeId\" } }"
     }
 
-    def 'a declaration narrowing the enclosing context without a mapper is refused at build'() {
-        given:
-        def definition = loadDocument(document(
-            context: Ctx.name,
-            body: "- step: narrows\n  context: ${ChildCtx.name}\n  class: ${ChildStep.name}"))
-
-        when:
-        definition.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-    }
-
     // ---- asyncActions ----
 
     def 'asyncActions: runs a #verb member once the transition has committed, off its path'() {
@@ -385,7 +356,7 @@ class ActionEntriesSpec extends Specification {
         'choice'    | "- choice: async\n  branches:\n    - id: always\n      condition:\n        expression: 'true'\n      actions:\n        - run: record"
     }
 
-    def 'an async action maps into a context of its own'() {
+    def 'an async action maps into the context of the action it runs'() {
         given:
         def sm = loadDocument(document(
             sections: """\
@@ -394,9 +365,13 @@ class ActionEntriesSpec extends Specification {
                     parentType: ${Ctx.name}
                     childType: ${ChildCtx.name}
                     class: ${ChildMapper.name}
+                steps:
+                  - id: child
+                    context: ${ChildCtx.name}
+                    class: ${ChildStep.name}
                 """,
             context: Ctx.name,
-            async: "- step: async\n  context: ${ChildCtx.name}\n  mapper: child-from-ctx\n  class: ${ChildStep.name}")).build()
+            async: '- run: child\n  mapper: child-from-ctx')).build()
 
         when:
         sm.entity(new Order()).transitionTo('b', new Ctx())
@@ -420,9 +395,8 @@ class ActionEntriesSpec extends Specification {
         e.problem() == "'mapFrom' never runs for an async action; nothing waits to take its write-back"
 
         where:
-        form       | entry
-        "run 'a'"  | "- run: a\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"
-        "step 's'" | "- step: s\n  context: java.lang.Object\n  mapper: {mapTo: 'null', mapFrom: {x: y}}\n  class: ${RecordingStep.name}"
+        form      | entry
+        "run 'a'" | "- run: a\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"
     }
 
     def 'a member nested in an async action may still write back, into the action it sits in'() {
@@ -504,11 +478,12 @@ class ActionEntriesSpec extends Specification {
         'no verb'                             | '- mapper: m'                                                                                                         || ''                               | "exactly one of 'run', 'step', 'operation', 'choice' is required"
         'listeners on a reference'            | '- run: a\n  listeners:\n    onStart: [x]'                                                                            || " > run 'a'"                     | "'listeners' belongs on the declaration of action 'a'"
         'a context on a reference'            | "- run: a\n  context: ${Ctx.name}"                                                                                    || " > run 'a'"                     | "unknown key 'context'"
-        'a mapper with no context'            | "- step: s\n  mapper: m\n  class: ${RecordingStep.name}"                                                              || " > step 's'"                    | "'mapper' produces the context this declaration runs against"
+        'a context on a declaration'          | "- step: s\n  context: ${Ctx.name}\n  class: ${RecordingStep.name}"                                                   || " > step 's'"                    | "unknown key 'context'"
+        'a mapper on a declaration'           | "- operation: o\n  mapper: m\n  actions: [{run: a}]"                                                                  || " > operation 'o'"               | "unknown key 'mapper'"
         'mapFrom beside a mapper class'       | "- run: a\n  mapper: {class: ${ChildMapper.name}, mapFrom: {}}"                                                       || " > run 'a' > mapper"            | "'mapFrom' needs 'mapTo' beside it"
         'types on a call-site mapper'         | "- run: a\n  mapper: {mapTo: 'null', parentType: x}"                                                                  || " > run 'a' > mapper"            | "unknown key 'parentType'"
         'a mapper over another parent'        | "- run: a\n  mapper: {class: ${ChildMapper.name}}"                                                                    || " > run 'a' > mapper"            | "class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs java.lang.Object"
-        'a step class for another context'    | "- step: s\n  class: ${CtxStep.name}"                                                                                 || " > step 's'"                    | "class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs java.lang.Object"
+        'a step class for another context'    | "- step: s\n  class: ${CtxStep.name}"                                                                                 || " > step 's'"                    | "class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs java.lang.Object or a supertype of it"
         'an operation with no actions'        | '- operation: o'                                                                                                      || " > operation 'o'"               | "'actions' is required"
         'a choice with no branches'           | '- choice: c'                                                                                                         || " > choice 'c'"                  | "'branches' is required"
         'a branch with no condition'          | '- choice: c\n  branches: [{id: b, actions: [{run: a}]}]'                                                             || " > choice 'c' > branch 'b'"     | "'condition' is required"
@@ -516,14 +491,9 @@ class ActionEntriesSpec extends Specification {
         'a default with a context'            | '- choice: c\n  branches: [{id: b, condition: x, actions: [{run: a}]}]\n  default: {context: x, actions: [{run: a}]}' || " > choice 'c' > default branch" | "unknown key 'context'"
     }
 
-    /** How a declaration's context is written, and the parameters of the overload each shape reaches. */
+    /** How a declaration is written, and the parameters of the overload it reaches. */
     private static final Map<String, Map<String, String>> SHAPES = [
-        'inheriting its context'             : [entry: '', parameters: 'String, Consumer'],
-        'declaring a context'                : [entry: ", context: ${ChildCtx.name}", parameters: 'String, Class, Consumer'],
-        'mapping by a registered id'         : [entry: ", context: ${ChildCtx.name}, mapper: m",
-                                                parameters: 'String, Class, String, Consumer'],
-        'mapping through a class'            : [entry: ", context: ${ChildCtx.name}, mapper: {class: ${ChildMapper.name}}",
-                                                parameters: 'String, Class, ContextMapper, Consumer']]
+        'inheriting its context': [entry: '', parameters: 'String, Consumer']]
 
     /**
      * Reads one {@code actions:} entry onto a sequence that records each call it receives, the

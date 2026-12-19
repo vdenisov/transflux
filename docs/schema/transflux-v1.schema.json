@@ -99,21 +99,6 @@
       "required": ["exception", "compensation"],
       "additionalProperties": false
     },
-    "declarationKeys": {
-      "description": "The keys an action declared in an actions list adds: the context it runs against, and the mapper producing it.",
-      "properties": {
-        "context": {
-          "description": "The context this declaration runs against; the enclosing one when omitted.",
-          "$ref": "#/$defs/optionalClassName"
-        },
-        "mapper": {
-          "description": "Produces the declared context at this position; needs 'context'.",
-          "anyOf": [{"$ref": "#/$defs/callSiteMapper"}, {"type": "null"}]
-        }
-      },
-      "if": {"required": ["mapper"], "properties": {"mapper": {"not": {"type": "null"}}}},
-      "then": {"required": ["context"], "properties": {"context": {"not": {"type": "null"}}}}
-    },
     "choiceBody": {
       "description": "What a choice holds besides the keys every action has.",
       "properties": {
@@ -191,7 +176,7 @@
       ]
     },
     "asyncActionEntry": {
-      "description": "A member of a transition's async actions: any member, except that nothing takes its write-back, so a mapper written here may not carry mapFrom.",
+      "description": "A member of a transition's async actions: any member, except that nothing takes its write-back, so a run: entry's mapper written here may not carry mapFrom.",
       "$ref": "#/$defs/actionEntry",
       "properties": {
         "mapper": {"not": {"type": "object", "required": ["mapFrom"], "properties": {"mapFrom": {"not": {"type": "null"}}}}}
@@ -221,7 +206,7 @@
         "choice": {"type": "null"}
       },
       "required": ["step", "class"],
-      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/declarationKeys"}],
+      "$ref": "#/$defs/actionKeys",
       "unevaluatedProperties": false
     },
     "operationEntry": {
@@ -235,7 +220,7 @@
         "choice": {"type": "null"}
       },
       "required": ["operation", "actions"],
-      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/declarationKeys"}],
+      "$ref": "#/$defs/actionKeys",
       "unevaluatedProperties": false
     },
     "choiceEntry": {
@@ -248,7 +233,7 @@
         "operation": {"type": "null"}
       },
       "required": ["choice"],
-      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/declarationKeys"}, {"$ref": "#/$defs/choiceBody"}],
+      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/choiceBody"}],
       "unevaluatedProperties": false
     },
 

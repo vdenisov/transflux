@@ -27,8 +27,8 @@ import java.util.function.Consumer
 
 /**
  * The member grammar is written once, on ActionSequenceDelegate: every verb records what it
- * declares on the position's sink, with the call-site mapper and declared context its signature
- * asks for, and every position wires itself to that one grammar.
+ * declares on the position's sink, with the call-site mapper its signature asks for, and every
+ * position wires itself to that one grammar.
  */
 class ActionSequenceDelegateSpec extends Specification {
 
@@ -56,29 +56,16 @@ class ActionSequenceDelegateSpec extends Specification {
         member.getClass().simpleName == ref
         member.id() == 'x'
         member.mapperRef().getClass().simpleName == mapper
-        member.declaredContext() == context
 
         where:
-        verb                                       | call                                                    || ref               | mapper         | context
-        'run'                                      | { d -> d.run('x') }                                     || 'ById'            | 'PassThrough'  | null
-        'run by mapper id'                         | { d -> d.run('x', 'm') }                                || 'ById'            | 'ById'         | null
-        'run inline mapper'                        | { d -> d.run('x', MAPPER) }                             || 'ById'            | 'InlineMapper' | null
-        'step instance'                            | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | 'PassThrough'  | null
-        'step configurer'                          | { d -> d.step('x', STEP) }                              || 'InlineDef'       | 'PassThrough'  | null
-        'choice'                                   | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | 'PassThrough'  | null
-        'operation'                                | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | 'PassThrough'  | null
-        'step instance typed'                      | { d -> d.step('x', Ctx, ACTION) }                       || 'InlineDef'       | 'PassThrough'  | Ctx
-        'step instance typed, inline mapper'       | { d -> d.step('x', Ctx, MAPPER, ACTION) }               || 'InlineDef'       | 'InlineMapper' | Ctx
-        'step instance typed, mapper id'           | { d -> d.step('x', Ctx, 'm', ACTION) }                  || 'InlineDef'       | 'ById'         | Ctx
-        'step configurer typed'                    | { d -> d.step('x', Ctx, STEP) }                         || 'InlineDef'       | 'PassThrough'  | Ctx
-        'step configurer typed, inline mapper'     | { d -> d.step('x', Ctx, MAPPER, STEP) }                 || 'InlineDef'       | 'InlineMapper' | Ctx
-        'step configurer typed, mapper id'         | { d -> d.step('x', Ctx, 'm', STEP) }                    || 'InlineDef'       | 'ById'         | Ctx
-        'choice typed'                             | { d -> d.choice('x', Ctx, CHOICE) }                     || 'Choice'          | 'PassThrough'  | Ctx
-        'choice typed, inline mapper'              | { d -> d.choice('x', Ctx, MAPPER, CHOICE) }             || 'Choice'          | 'InlineMapper' | Ctx
-        'choice typed, mapper id'                  | { d -> d.choice('x', Ctx, 'm', CHOICE) }                || 'Choice'          | 'ById'         | Ctx
-        'operation typed'                          | { d -> d.operation('x', Ctx, OPERATION) }               || 'InlineOperation' | 'PassThrough'  | Ctx
-        'operation typed, inline mapper'           | { d -> d.operation('x', Ctx, MAPPER, OPERATION) }       || 'InlineOperation' | 'InlineMapper' | Ctx
-        'operation typed, mapper id'               | { d -> d.operation('x', Ctx, 'm', OPERATION) }          || 'InlineOperation' | 'ById'         | Ctx
+        verb                | call                                     || ref               | mapper
+        'run'               | { d -> d.run('x') }                      || 'ById'            | 'PassThrough'
+        'run by mapper id'  | { d -> d.run('x', 'm') }                 || 'ById'            | 'ById'
+        'run inline mapper' | { d -> d.run('x', MAPPER) }              || 'ById'            | 'InlineMapper'
+        'step instance'     | { d -> d.step('x', ACTION) }             || 'InlineInstance'  | 'PassThrough'
+        'step configurer'   | { d -> d.step('x', STEP) }               || 'InlineDef'       | 'PassThrough'
+        'choice'            | { d -> d.choice('x', CHOICE) }           || 'Choice'          | 'PassThrough'
+        'operation'         | { d -> d.operation('x', OPERATION) }     || 'InlineOperation' | 'PassThrough'
     }
 
     @Unroll

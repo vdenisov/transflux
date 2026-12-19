@@ -63,7 +63,7 @@ public interface ContextScope<T, C> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank, {@code step}
      *         is {@code null}, or another component is already registered under {@code id}
      */
-    ContextScope<T, C> step(String id, Step<? super T, C> step);
+    ContextScope<T, C> step(String id, Step<? super T, ? super C> step);
 
     /**
      * Registers a step under {@code id} via a lambda configurer, tagged with this scope's context

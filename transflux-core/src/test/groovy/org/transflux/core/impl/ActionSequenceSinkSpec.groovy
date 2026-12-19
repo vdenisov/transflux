@@ -177,25 +177,9 @@ class ActionSequenceSinkSpec extends Specification {
     private static final List<Map> SHAPES = [
         [name: 'step(id, action)', call: { it.step('a', new NoopStep()) }],
         [name: 'step(id, cfg)', call: { it.step('a', { s -> s.using(new NoopStep()) } as Consumer) }],
-        [name: 'step(id, ctx, action)', call: { it.step('a', String, new NoopStep()) }],
-        [name: 'step(id, ctx, mapper, action)',
-         call: { it.step('a', String, new PassThroughMapper(), new NoopStep()) }],
-        [name: 'step(id, ctx, cfg)', call: { it.step('a', String, { s -> s.using(new NoopStep()) } as Consumer) }],
-        [name: 'step(id, ctx, mapper, cfg)',
-         call: { it.step('a', String, new PassThroughMapper(), { s -> s.using(new NoopStep()) } as Consumer) }],
         [name: 'operation(id, cfg)', call: { it.operation('a', { op -> op } as Consumer) }],
-        [name: 'operation(id, ctx, cfg)', call: { it.operation('a', String, { op -> op } as Consumer) }],
-        [name: 'operation(id, ctx, mapper, cfg)',
-         call: { it.operation('a', String, new PassThroughMapper(), { op -> op } as Consumer) }],
         [name: 'choice(id, cfg)', call: { it.choice('a', BRANCHES) }],
-        [name: 'choice(id, ctx, cfg)', call: { it.choice('a', String, BRANCHES) }],
-        [name: 'choice(id, ctx, mapper, cfg)', call: { it.choice('a', String, new PassThroughMapper(), BRANCHES) }],
     ]
-
-    static class PassThroughMapper implements ContextMapper<Object, Object> {
-        @Override
-        Object mapTo(Object parent) { return parent }
-    }
 
     private static Owner openOwner() {
         def owner = new Owner()

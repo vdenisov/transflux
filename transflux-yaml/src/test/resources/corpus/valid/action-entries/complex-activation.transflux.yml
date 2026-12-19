@@ -45,6 +45,12 @@ listeners:
     class: org.transflux.yaml.LoaderFixtures$ActionAudit
 
 operations:
+  - id: notify-flow
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    actions:
+      - run: prepare-notifications
+      - run: send-notifications
+
   - id: complex-activation
     context: org.transflux.yaml.LoaderFixtures$Ctx
 
@@ -61,12 +67,8 @@ operations:
           onError:
             - lock-failure-audit
 
-      - operation: notify-flow
-        context: org.transflux.yaml.LoaderFixtures$ChildCtx
+      - run: notify-flow
         mapper: notification-from-activation
-        actions:
-          - run: prepare-notifications
-          - run: send-notifications
 
       - choice: priority-routing
         branches:

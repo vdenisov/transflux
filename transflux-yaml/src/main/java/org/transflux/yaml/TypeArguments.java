@@ -38,7 +38,8 @@ final class TypeArguments {
      *
      * @param type the expected class
      * @param contravariant whether a supertype of {@code type} is accepted, as for an entity
-     *        argument, rather than {@code type} alone, as for a context
+     *        argument or the context of a step or a compensation, rather than {@code type} alone, as
+     *        for any other context
      */
     record Expected(Class<?> type, boolean contravariant) {
 

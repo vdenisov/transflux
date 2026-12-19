@@ -40,11 +40,11 @@ public interface OperationDef<T, C> extends ActionDef<T, C>,
                                           ActionSequence<T, C, OperationDef<T, C>> {
 
     @Override
-    OperationDef<T, C> withCompensation(Compensation<? super T, C> compensation);
+    OperationDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
 
     @Override
     OperationDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                                    Compensation<? super T, C> compensation);
+                                    Compensation<? super T, ? super C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.

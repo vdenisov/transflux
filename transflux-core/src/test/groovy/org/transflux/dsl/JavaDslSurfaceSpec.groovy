@@ -51,44 +51,21 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
-    def 'every shape for declaring a context at the declaration site builds and runs'() {
+    def 'a step written against a supertype of the context is declared and registered as it is'() {
         given:
-        def sm = JavaDslSurface.declaredContextShapes()
+        def sm = JavaDslSurface.widerContextShapes()
         def order = new JavaDslSurface.Order()
-        def ctx = new JavaDslSurface.OrderCtx()
 
         when:
-        def result = sm.entity(order).transitionTo('s2', ctx)
+        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
 
-        then:
+        then: 'every position handed the enclosing context to the wider step'
         result.success
+        order.trail.count { it == 'widened:o-1' } == 8
+        order.trail.contains('object')
 
-        and: 'a pass-through declaration widens, so the member receives the enclosing context itself'
-        order.trail.count { it == 'pt:o-1' } == 1
-        order.trail.count { it == 'widened:o-1' } == 1
-        order.trail.contains('pt-op:o-1')
-        order.trail.contains('pt-choice:o-1')
-
-        and: 'a mapped declaration runs against the context its own mapper produced'
-        order.trail.count { it == 'notify:o-1' } == 6
-        order.trail.contains('mapped-op:o-1')
-        order.trail.contains('mapped-choice:o-1')
-
-        and: 'an implicitly-typed lambda in the mapper slot resolves to the same overloads'
-        order.trail.contains('lambda-op:o-1')
-        order.trail.contains('lambda-choice:o-1')
-
-        and: 'a registered mapper named by id maps each of the four the same way'
-        order.trail.contains('registered-op:o-1')
-        order.trail.contains('registered-choice:o-1')
-
-        and: "mapFrom writes back once the member completes, as at a mapped by-id call site"
-        order.trail.contains('receipt:r-1')
-        ctx.receipt == 'r-2'
-
-        and: 'a declared context changes nothing about the reported path'
-        result.executedPath*.toString().contains('op/mapped-op/mapped-op-step')
-        result.executedPath*.toString().contains('op/mapped-choice/mapped-choice-step')
+        and: 'an implicitly-typed lambda is still typed against the enclosing context'
+        order.trail.contains('inferred:c-1')
 
         cleanup:
         sm.close()
@@ -278,7 +255,6 @@ class JavaDslSurfaceSpec extends Specification {
         result.success
         order.state == 's2'
         order.trail.indexOf('inline:o-1') < order.trail.indexOf('widened:o-1')
-        order.trail.contains('mapped:o-1')
 
         and: 'each member is a root of the executed path; only a container adds a level'
         def paths = result.executedPath*.toString()
@@ -312,7 +288,7 @@ class JavaDslSurfaceSpec extends Specification {
         and: 'one worker runs them in the order written'
         waitFor { order.trail.size() == 9 }
         order.trail == ['commit', 'recording', 'notify:o-1', 'notify:o-1', 'a-inline:o-1', 'recording',
-                        'recording', 'recording', 'notify:o-1']
+                        'recording', 'recording', 'widened:o-1']
 
         cleanup:
         sm.close()

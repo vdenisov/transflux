@@ -279,7 +279,7 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      */
-    <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, C> step);
+    <C> StateMachineDef<T> step(String id, Class<C> contextType, Step<? super T, ? super C> step);
 
     /**
      * Registers a step against this state machine via a lambda configurer, tagged with the supplied

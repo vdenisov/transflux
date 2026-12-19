@@ -51,14 +51,14 @@ public interface StepDef<T, C> extends ActionDef<T, C> {
      *
      * @throws TransfluxValidationException if {@code step} is {@code null}
      */
-    StepDef<T, C> using(Step<? super T, C> step);
+    StepDef<T, C> using(Step<? super T, ? super C> step);
 
     @Override
-    StepDef<T, C> withCompensation(Compensation<? super T, C> compensation);
+    StepDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
 
     @Override
     StepDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                               Compensation<? super T, C> compensation);
+                               Compensation<? super T, ? super C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.

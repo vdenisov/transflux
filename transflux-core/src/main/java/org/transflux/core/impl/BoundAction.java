@@ -64,7 +64,7 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @return a fresh bound action with no listeners and no declared compensation
      */
-    static <T, C> BoundAction<T, C> of(String id, Step<? super T, C> step, ActionKind kind) {
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step, ActionKind kind) {
         return new BoundAction<>(id, new StepExecutable<>(step), kind, BoundActionListeners.none(), null);
     }
 
@@ -81,7 +81,7 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @return a fresh bound action
      */
-    static <T, C> BoundAction<T, C> of(String id, Step<? super T, C> step, ActionKind kind,
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step, ActionKind kind,
                                        BoundActionListeners<T, C> listeners,
                                        BoundCompensationRouter<T, C> compensationRouter) {
         return new BoundAction<>(id, new StepExecutable<>(step), kind, listeners, compensationRouter);

@@ -151,7 +151,7 @@ The contrasting anti-pattern, shown and explained: doing the second hand-off fro
 | YAML | Libraries `components/escrow.yml`, `components/disputes.yml`, `components/notifications.yml`; three contract roots and the milestone root import them. Diamond imports occur naturally. |
 | Java | `EscrowComponents.register(def)` and siblings — a method taking the definition, attached with `include(EscrowComponents::register)` (§4.1.3 of the spec). |
 
-Components shared across entity types — the escrow set serves `Offer` and `Milestone` — are written against an interface the entities share (`Escrowed`) and registered as they are: registrations accept `Step<? super T, C>` and its counterparts (Phase 5 §5.4).
+Components shared across entity types — the escrow set serves `Offer` and `Milestone` — are written against an interface the entities share (`Escrowed`) and registered as they are: registrations accept `Step<? super T, ? super C>` and its counterparts (Phase 5 §5.4).
 
 Java variants are one method, `ContractMachines.define(ContractType)`, which registers the shared set and adds the variant's states and transitions.
 

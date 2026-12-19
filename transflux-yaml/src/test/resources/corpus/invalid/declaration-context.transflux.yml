@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> declaration-mapper-without-context.transflux.yml:13:9: operation 'o' > step 't': 'mapper' produces the context this declaration runs against; name it with 'context'
+# error: root.transflux.yml -> declaration-context.transflux.yml:13:9: operation 'o' > step 't': unknown key 'context'; expected one of step, class, compensation, compensationRoutes, listeners
 # schema: /operations/0/actions/0/context
 # rule: stepEntry /operations/0/actions/0
 apiVersion: transflux/v1
@@ -10,4 +10,4 @@ operations:
     actions:
       - step: t
         class: org.transflux.yaml.LoaderFixtures$RecordingStep
-        mapper: m
+        context: org.transflux.yaml.LoaderFixtures$Ctx

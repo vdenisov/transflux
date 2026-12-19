@@ -95,7 +95,7 @@ public interface ActionDef<T, C> {
      *         {@code null}, a route for {@code Throwable} - which leaves it nothing to answer - is
      *         declared, or if the configurer has already returned
      */
-    ActionDef<T, C> withCompensation(Compensation<? super T, C> compensation);
+    ActionDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
 
     /**
      * Declares a compensation route: a rollback that applies to one kind of failure rather than to
@@ -145,7 +145,7 @@ public interface ActionDef<T, C> {
      *         declared, or if the configurer has already returned
      */
     ActionDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                                 Compensation<? super T, C> compensation);
+                                 Compensation<? super T, ? super C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.

@@ -45,7 +45,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type this action requires
  */
 final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> implements StepDef<T, C> {
-    private final InstanceSource<Step<? super T, C>> source;
+    private final InstanceSource<Step<? super T, ? super C>> source;
 
     /**
      * Declares an action that names no context of its own, so it takes the enclosing position's.
@@ -67,7 +67,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    public StepDefImpl<T, C> using(Step<? super T, C> step) {
+    public StepDefImpl<T, C> using(Step<? super T, ? super C> step) {
         requireConfigurerActive("using");
         requireNotNull(step, "Step");
         source.setInstance(step);

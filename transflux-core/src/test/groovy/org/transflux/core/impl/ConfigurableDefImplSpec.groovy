@@ -21,7 +21,6 @@ package org.transflux.core.impl
 
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Compensation
-import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.NoMatchBehavior
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.Step
@@ -34,7 +33,6 @@ import java.util.function.Consumer
 class ConfigurableDefImplSpec extends Specification {
 
     static final Step<Object, Object> OTHER_NOOP_STEP = { e, c, t -> } as Step
-    static final ContextMapper<Object, Object> IDENTITY = { p -> p } as ContextMapper
     static final Step<Object, Object> NOOP_STEP = { e, c, t -> } as Step
     static final Compensation<Object, Object> NOOP_COMP = { e, c, f -> } as Compensation
 
@@ -147,8 +145,6 @@ class ConfigurableDefImplSpec extends Specification {
         'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1') } | { it.run('s') }                                                       | "operation 'op1'"
         'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1') } | { it.run('o') }                                                       | "operation 'op1'"
         'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1') } | { it.choice('cc', {}) }                                               | "operation 'op1'"
-        'composite operation' | 'step(ctx)'              | { new OperationDefImpl<Object, Object>('op1') } | { it.step('s', Object, OTHER_NOOP_STEP) }                             | "operation 'op1'"
-        'composite operation' | 'operation(ctx,map)'     | { new OperationDefImpl<Object, Object>('op1') } | { it.operation('o', Object, IDENTITY, {}) }                           | "operation 'op1'"
         'composite operation' | 'withCompensation'       | { new OperationDefImpl<Object, Object>('op1') } | { it.withCompensation(NOOP_COMP) }                                    | "operation 'op1'"
         'composite operation' | 'forException'           | { new OperationDefImpl<Object, Object>('op1') } | { it.forException(RuntimeException, NOOP_COMP) }                      | "operation 'op1'"
         'step'                | 'using'                  | { new StepDefImpl<Object, Object>('op1') }      | { it.using(OTHER_NOOP_STEP) }                                         | "step 'op1'"

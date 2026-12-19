@@ -35,7 +35,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 record BoundCompensationRoute<T, C>(Class<? extends Throwable> exceptionType,
-                                    Compensation<? super T, C> compensation) {
+                                    Compensation<? super T, ? super C> compensation) {
 
     BoundCompensationRoute {
         requireNotNull(exceptionType, "Compensation route exception type");

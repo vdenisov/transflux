@@ -53,14 +53,15 @@ operations:
           mapFrom:
             note: "note"
       - step: inline-step
-        class: org.transflux.yaml.LoaderFixtures$ChildStep
-        context: org.transflux.yaml.LoaderFixtures$ChildCtx
-        mapper: child-from-ctx
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep
+        compensation: org.transflux.yaml.LoaderFixtures$Undo
+        compensationRoutes:
+          - exception: java.lang.IllegalStateException
+            compensation: org.transflux.yaml.LoaderFixtures$RouteUndo
       - operation: nested
         actions:
           - run: ctx-step
       - choice: nested-choice
-        context: org.transflux.yaml.LoaderFixtures$Ctx
         branches:
           - id: when-ready
             condition: ready
@@ -77,12 +78,6 @@ operations:
           onStart: [action-audit]
           onComplete: [action-audit]
           onError: [action-audit]
-      - operation: mapped-group
-        context: org.transflux.yaml.LoaderFixtures$ChildCtx
-        mapper:
-          class: org.transflux.yaml.LoaderFixtures$ChildMapper
-        actions:
-          - run: child
       - operation: audited-group
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         compensationRoutes:
@@ -92,17 +87,15 @@ operations:
           onStart: [action-audit]
         actions:
           - run: ctx-step
-      - choice: mapped-choice
-        context: org.transflux.yaml.LoaderFixtures$ChildCtx
-        mapper: child-from-ctx
+      - choice: defaulted-choice
         branches:
-          - id: mapped-branch
+          - id: ready-branch
             condition: ready
             actions:
-              - run: child
+              - run: ctx-step
         default:
           actions:
-            - run: child
+            - run: ctx-step
       - choice: audited-choice
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         compensationRoutes:

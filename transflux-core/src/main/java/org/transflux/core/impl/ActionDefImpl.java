@@ -71,9 +71,9 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     private final CompensationSink<T, C, SELF> compensation = new CompensationSink<>(this, self());
 
     /**
-     * The context this action was declared against, or {@code null} when its declaration site
-     * supplied none - an action declared inline takes the enclosing position's, which is not known
-     * until the scope-binding pass runs.
+     * The context this action's registration declared, or {@code null} when it declared none or the
+     * action is declared in place - which takes the enclosing position's, not known until the
+     * scope-binding pass runs.
      */
     private final Class<C> declaredContextType;
 
@@ -126,16 +126,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     }
 
     /**
-     * Resolves the context <em>type</em> this declaration named: its own when the declaration site
-     * supplied one, {@link Object} included, the enclosing position's otherwise. This is the type
-     * javac typed the members from, and every pass that has to agree with javac asks this one - the
-     * registry tag, and the pass that records what a by-id reference to an inline id is checked
-     * against.
-     * <p>
-     * What the members are <em>handed</em> at runtime is a different question, and
-     * {@link #handedDownContext} answers it. The two differ for exactly one shape - an unmapped
-     * declaration naming {@code Object} - and a pass asking one of them while reading the other's
-     * answer is how a legal definition gets rejected against a type nobody wrote.
+     * Resolves the context this action runs against: the one its registration declared, the
+     * enclosing position's for an action declared in place.
      *
      * @param inheritedContext the enclosing position's context, or {@code null} at a root
      *
@@ -149,68 +141,14 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
         return (Class<C>) (inheritedContext != null ? inheritedContext : Object.class);
     }
 
-    /**
-     * Resolves the context <em>object</em> this declaration's members are handed at runtime. The
-     * passes reasoning about the live object ask this one: whether a pass-through boundary is legal
-     * ({@link #boundaryIsLegal}), and what a by-id reference made from inside can be handed.
-     * {@link #effectiveContext} answers the type question instead.
-     * <p>
-     * Three rules, in order. A declaration that names no context, or restates the enclosing one,
-     * runs against the enclosing one. A <em>mapped</em> declaration runs against what it named,
-     * whatever that is - the mapper produces it, so nothing has to be assignable. An unmapped
-     * declaration naming {@link Object} is handed the enclosing object unchanged: it accepts
-     * anything, so pass-through changes nothing about what arrives. Anything else runs against what
-     * it named, and {@link #boundaryIsLegal} is what rejects the cases where it could not legally
-     * reach it.
-     *
-     * @param inheritedContext the enclosing position's context; {@code null} is read as
-     *                         {@code Object}
-     * @param mapped whether the call site that declared this action supplied a mapper
-     *
-     * @return the context this action's members are handed; never {@code null}
-     */
-    final Class<?> handedDownContext(Class<?> inheritedContext, boolean mapped) {
-        Class<?> enclosing = inheritedContext != null ? inheritedContext : Object.class;
-        if (declaredContextType == null || declaredContextType == enclosing) {
-            return enclosing;
-        }
-        if (mapped) {
-            return declaredContextType;
-        }
-        if (declaredContextType == Object.class) {
-            return enclosing;
-        }
-        return declaredContextType;
-    }
-
-    /**
-     * Reports whether an unmapped declaration could legally reach the context it named. Only a
-     * pass-through declaration can fail: it is handed the enclosing context verbatim, so what it
-     * named has to accept that - it may widen, never narrow.
-     *
-     * @param inheritedContext the enclosing position's context; {@code null} is read as
-     *                         {@code Object}
-     * @param mapped whether the call site supplied a mapper
-     *
-     * @return whether the boundary is legal
-     */
-    final boolean boundaryIsLegal(Class<?> inheritedContext, boolean mapped) {
-        Class<?> enclosing = inheritedContext != null ? inheritedContext : Object.class;
-        if (mapped || declaredContextType == null || declaredContextType == enclosing
-                || declaredContextType == Object.class) {
-            return true;
-        }
-        return declaredContextType.isAssignableFrom(enclosing);
-    }
-
     @Override
-    public SELF withCompensation(Compensation<? super T, C> compensation) {
+    public SELF withCompensation(Compensation<? super T, ? super C> compensation) {
         return this.compensation.withCompensationInstance(compensation);
     }
 
     @Override
     public SELF forException(Class<? extends Throwable> exceptionType,
-                             Compensation<? super T, C> routed) {
+                             Compensation<? super T, ? super C> routed) {
         return compensation.forException(exceptionType, routed);
     }
 
@@ -392,21 +330,18 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
                               String positionLabel);
 
     /**
-     * Records the context type every action declared inline beneath this one is written against,
-     * with the scope that declares it and the declaration itself.
+     * Records the context every action declared inline beneath this one runs against, with the
+     * scope that declares it and the declaration itself.
      * <p>
      * A by-id reference is checked against its callee's context, and for a registered component
-     * that context comes from the registration. An inline declaration has no registration, so
-     * without this pass a reference to one would be checked against the {@code Object} default and
-     * admitted whatever the contexts were - which is only safe while every action in a subtree
-     * shares one context, and stops being true as soon as a declaration can name its own.
+     * that context comes from the registration. An inline declaration has no registration, so this
+     * pass supplies the context a reference to one is checked against.
      *
      * <p>It runs before {@link #checkRefs}, over the whole definition, because a member may
      * reference an id declared after it or in an enclosing scope.
      *
-     * @param scopeContext the context type this action's own members are written against - its
-     *                     {@link #effectiveContext}, not what they are handed; {@code null} is read
-     *                     as {@code Object}
+     * @param scopeContext the context type this action's own members run against - its
+     *                     {@link #effectiveContext}; {@code null} is read as {@code Object}
      * @param sink receives each inline declaration, with the scope that holds it
      */
     abstract void collectMemberContexts(Class<?> scopeContext, InlineContextSink sink);

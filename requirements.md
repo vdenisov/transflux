@@ -785,7 +785,7 @@ The loader then checks what javac would have checked for a Java host, as far as 
 
 | The class declares | Checked |
 | --- | --- |
-| concrete type arguments on the position's interface, directly or through a superclass | at load: the entity argument is `entityType` or a supertype of it (§4.1); a context argument is exactly the context the position runs against; a mapper's are exactly its `parentType` and `childType` |
+| concrete type arguments on the position's interface, directly or through a superclass | at load: the entity argument is `entityType` or a supertype of it (§4.1); a step's or a compensation's context argument is the context the position runs against or a supertype of it, any other context argument exactly that context; a mapper's are exactly its `parentType` and `childType` |
 | a type variable there — a generic class named raw | at runtime: the framework's context checks at dispatch; an entity mismatch surfaces as a `ClassCastException` from inside the component |
 
 A component registered without `context:` is registered against `Object`, as the untyped Java registration is, and its context argument is not checked. What is declared on it — its compensation, its listeners, a trigger's conditions — runs against `Object` and is checked against it, as the Java configurer it maps to would check it; so is a transition or action listener registered without `context:`, since the untyped Java registration takes one typed against `Object`.
@@ -1046,7 +1046,7 @@ There is one runtime concept — an action — declared in one of three forms (�
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body or its async actions, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
-Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `context` (§3.5.1), `compensation` and `compensationRoutes` (§3.4.2), and `listeners` (§3.7).
+Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `compensation` and `compensationRoutes` (§3.4.2), and `listeners` (§3.7). A registration also accepts `context` (§3.5.1); a declaration in place runs against the enclosing list's context and takes none.
 
 #### 3.4.1 Steps
 
@@ -1072,6 +1072,12 @@ A reference says nothing about the form of the thing it names: `run: notificatio
 <!-- corpus: operations -->
 ```yaml
 operations:
+  - id: notify-flow
+    context: com.example.contexts.NotificationContext
+    actions:
+      - run: prepare-notifications
+      - run: send-notifications
+
   - id: complex-activation
     context: com.example.contexts.ComplexActivationContext
 
@@ -1090,13 +1096,9 @@ operations:
           onError:
             - lock-failure-audit
 
-      # Declared in place, against a context of its own, mapped into at this position (§3.5.1)
-      - operation: notify-flow
-        context: com.example.contexts.NotificationContext
+      # Registered against a context of its own, so this position maps into it (§3.5.2)
+      - run: notify-flow
         mapper: notification-from-activation
-        actions:
-          - run: prepare-notifications
-          - run: send-notifications
 
       - choice: priority-routing
         branches:
@@ -1227,9 +1229,8 @@ A context is a plain host class, and `context:` names it — a bare class name a
 | --- | --- |
 | a transition | the type a firing must supply (§3.3.1) |
 | a registered component — any kind | the type it was written against (§3.1.1) |
-| an inline `step:` / `operation:` / `choice:` | the type *this* action runs against, where that differs from the enclosing list's |
 
-An inline declaration comes in three shapes, as it does in Java (§4.5.2). Without `context:` it inherits the enclosing list's context. With `context:` alone it declares its own and receives the enclosing one as it is, which requires the declared type to accept it — widening is fine, narrowing is a build error. With `context:` and `mapper:` it declares its own and the mapper produces it at this position.
+A `step:` / `operation:` / `choice:` declared in an `actions:` list takes no `context:`: it runs against the enclosing list's context, as in Java (§4.5.2). An in-place step's `class:`, and any `compensation:`, may be written against that context or a supertype of it — an interface the context implements, or `Object` — and is handed the enclosing context as it is. An action that needs a context of its own is registered with `context:` and referenced with `run:`, through a `mapper:` where the enclosing context does not fit (§3.5.2).
 
 #### 3.5.2 Mappers
 
@@ -1586,7 +1587,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
 
 Every kind has a typed form taking the context class the component was written against, and the same registrations are available grouped under `forContext(Class<C>, scope -> ...)` (§4.2). A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
 
-**Every position that accepts a host executable is contravariant in the entity type.** A `Step`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. The context type stays invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
+**Every position that accepts a host executable is contravariant in the entity type.** A `Step`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. A `Step` and a `Compensation` are also taken as `? super C` - a step in place, at `using(...)` and at the typed registrations, a compensation at `withCompensation(...)` and `forException(...)` - so one written against an interface the context implements is used as it is; the def it sits on still declares the context it runs against. Every other position keeps the context invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
 
 #### 4.1.2 References
 
@@ -1879,7 +1880,7 @@ t.asyncActions(tail -> tail
 
 > **An operation is always synchronous.** Its members run in order and it waits for each. Work nothing waits for is the transition's async actions, which take the same grammar and start once the transition has committed (§4.5.3).
 
-> **One verb per authored form.** A **reference** is `run(...)`, in three call shapes — bare, through a registered mapper id, or through an inline `ContextMapper`. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`. Each declaring verb comes in three context shapes (§4.5.2.3), the mapped one taking an inline `ContextMapper` or a registered mapper's id. They cannot collapse into one verb, because a `ContextMapper` and a `Consumer<...Def>` are both applicable to an implicitly-typed lambda. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it.
+> **One verb per authored form.** A **reference** is `run(...)`, in three call shapes — bare, through a registered mapper id, or through an inline `ContextMapper`. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`. A declaration runs against the enclosing context; an action that needs one of its own is registered and referenced (§4.5.2.1). The declaring verbs cannot collapse into one, because `Consumer<StepDef<T, C>>` and `Consumer<OperationDef<T, C>>` erase to the same signature. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it.
 
 #### 4.4.3 Choices
 
@@ -1940,7 +1941,7 @@ Every by-id reference takes the same `(actionId, [mapperSpec])` grammar, at ever
 
 The two inline rows are one overload, not two. A read-only projection is a `ContextMapper` that leaves `mapFrom` alone, so a lambda supplies it directly; there is deliberately no separate `Function<C, ?>` overload, because the two carry the same descriptor and a lambda written at the call site would match both. The same reasoning already removed the `Function` form from mapper *registration*.
 
-An inline *declaration* that names no context of its own (`.step("id", Step<T, C>)`, `.choice("id", configurer)`) defines a member typed against the container's `C` and runs pass-through, needing no boundary mapping. One that declares a context of its own takes the same mapper grammar the by-id forms do.
+An inline *declaration* (`.step("id", step)`, `.operation("id", configurer)`, `.choice("id", configurer)`) runs against the container's `C` and needs no boundary mapping. A step - an instance, or the one `using(...)` names - may be written against `C` or a supertype of it, `Step<? super T, ? super C>`, and is handed the container's context as it is. An action that needs a context of its own is registered with it and reached through a by-id reference, mapped where `C` does not fit.
 
 The `ContextMapper<P, N>` interface:
 
@@ -2078,7 +2079,7 @@ A definition that declares async actions has an executor built for it (§2.7.6).
 
 Each top-level member's context is produced on the submitting thread, before the transition returns. The host owns the context type, so Transflux imposes no concurrency model on it: two opt-in paths give a member a context of its own, and a documented fallback covers the rest.
 
-1. **A call-site mapper** produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: the member runs with the mapping already done and no mapper to write back with, so the write-back call is unreachable for it. A mapper that overrides `mapFrom` is therefore accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. Where the YAML loader can see a written write-back — a `mapFrom:` in a top-level member's call-site block — it refuses it at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
+1. **A call-site mapper** on a `run` member produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: the member runs with the mapping already done and no mapper to write back with, so the write-back call is unreachable for it. A mapper that overrides `mapFrom` is therefore accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. Where the YAML loader can see a written write-back — a `mapFrom:` in a top-level member's call-site block — it refuses it at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
 2. **`ForkableContext`.** A context implementing it gives each member a copy of its own:
 
    ```java
@@ -2090,7 +2091,7 @@ Each top-level member's context is produced on the submitting thread, before the
    `fork()` is called once per member, so the members' copies are independent of each other as well as of the host's. The host owns the copy strategy — deep, shallow, copy-on-write, or whatever suits the context. Transflux does not deep-copy reflectively: lazy proxies, transient fields, captured singletons and framework-managed handles make an implicit copy a worse default than an explicit one. A convenience adapter copying through a JSON round-trip is **not shipped**: it needs a databinder that is not a dependency, and a host that wants one writes it in a few lines against the mapper it already configures. The same interface isolates an async listener's notification (§2.2.10).
 3. **Otherwise the member shares the transition's context** with the host, which goes on using it once the transition returns. That is legitimate for work that only reads — notifications and audit writes mostly do.
 
-The third is reported at definition time as a **warning** (not an error) per top-level member — one may be mapped and its neighbour not — naming the transition and the action. It is not emitted for a mapped member, a `Void` context, or a context type implementing `ForkableContext`. Where the transition declares no context type, and its context is therefore `Object`, nothing can be established about the runtime object, and the warning says so with a message of its own naming the three ways out: declare a context type, implement `ForkableContext`, or map at the call site. A host that shares on purpose silences either through logging configuration.
+The third is reported at definition time as a **warning** (not an error) per top-level member — one may be mapped and its neighbour not — naming the transition and the action. It is not emitted for a mapped member, a `Void` context, or a context type implementing `ForkableContext`. Where the transition declares no context type, and its context is therefore `Object`, nothing can be established about the runtime object, and the warning says so with a message of its own naming the three ways out: declare a context type, implement `ForkableContext`, or register the action and map at a `run` call site. A host that shares on purpose silences either through logging configuration.
 
 Host code that cannot produce a member's context — a `mapTo` or a `fork()` that throws, or a mapper producing `null` or the wrong type for a callee that declared its context — leaves that member unstarted, with a warning; the transition has committed, so nothing is rolled back, and the other members still run.
 

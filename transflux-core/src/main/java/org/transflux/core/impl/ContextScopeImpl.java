@@ -63,7 +63,7 @@ final class ContextScopeImpl<T, C> extends ConfigurableDefImpl implements Contex
     }
 
     @Override
-    public ContextScope<T, C> step(String id, Step<? super T, C> step) {
+    public ContextScope<T, C> step(String id, Step<? super T, ? super C> step) {
         requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");

@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 /**
  * The member grammar every position holding an ordered member list shares, written once: each
  * verb records its member on the position's {@link ActionSequenceSink} and returns the position,
- * so the call-site mapper and declared context of a form cannot differ between positions.
+ * so the call-site mapper of a form cannot differ between positions.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the members run against
@@ -72,7 +72,7 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default SELF step(String id, Step<? super T, C> step) {
+    default SELF step(String id, Step<? super T, ? super C> step) {
         sequenceSink().step(id, step);
         return sequenceSelf();
     }
@@ -92,82 +92,6 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     @Override
     default SELF operation(String id, Consumer<OperationDef<T, C>> configurer) {
         sequenceSink().operation(id, configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, Step<? super T, N> step) {
-        sequenceSink().step(id, contextType, MapperRef.passThrough(), step);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper, Step<? super T, N> step) {
-        sequenceSink().step(id, contextType, MapperRef.inline(mapper), step);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, Consumer<StepDef<T, N>> configurer) {
-        sequenceSink().step(id, contextType, MapperRef.passThrough(), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, ContextMapper<C, N> mapper,
-                          Consumer<StepDef<T, N>> configurer) {
-        sequenceSink().step(id, contextType, MapperRef.inline(mapper), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF choice(String id, Class<N> contextType, Consumer<ChoiceDef<T, N>> configurer) {
-        sequenceSink().choice(id, contextType, MapperRef.passThrough(), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF choice(String id, Class<N> contextType, ContextMapper<C, N> mapper,
-                            Consumer<ChoiceDef<T, N>> configurer) {
-        sequenceSink().choice(id, contextType, MapperRef.inline(mapper), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF operation(String id, Class<N> contextType, Consumer<OperationDef<T, N>> configurer) {
-        sequenceSink().operation(id, contextType, MapperRef.passThrough(), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF operation(String id, Class<N> contextType, ContextMapper<C, N> mapper,
-                               Consumer<OperationDef<T, N>> configurer) {
-        sequenceSink().operation(id, contextType, MapperRef.inline(mapper), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, String mapperId, Step<? super T, N> step) {
-        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), step);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF step(String id, Class<N> contextType, String mapperId, Consumer<StepDef<T, N>> configurer) {
-        sequenceSink().step(id, contextType, MapperRef.byId(mapperId), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF choice(String id, Class<N> contextType, String mapperId, Consumer<ChoiceDef<T, N>> configurer) {
-        sequenceSink().choice(id, contextType, MapperRef.byId(mapperId), configurer);
-        return sequenceSelf();
-    }
-
-    @Override
-    default <N> SELF operation(String id, Class<N> contextType, String mapperId,
-                               Consumer<OperationDef<T, N>> configurer) {
-        sequenceSink().operation(id, contextType, MapperRef.byId(mapperId), configurer);
         return sequenceSelf();
     }
 }
