@@ -15,8 +15,10 @@ stateMachine:
       # The body: an ordered member list in the grammar of §3.1.2. Optional.
       actions:
         - run: activate-subscription
+
+      # Run once the transition has committed; nothing waits for them (§4.5.4). Optional.
+      asyncActions:
         - run: send-welcome-email
-          fork: true
 
       preConditions:
         - payment-method-valid

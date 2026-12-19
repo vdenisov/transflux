@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.condition.Condition;
 import org.transflux.core.exception.TransfluxValidationException;
+import org.transflux.core.transition.AsyncActionsDef;
 import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionDef;
 import org.transflux.core.transition.TransitionListener;
@@ -67,6 +68,9 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      * in all but name - the name being the point, since it reports itself as the transition.
      */
     private final OperationDefImpl<T, C> body;
+
+    /** The members run once the transition has committed; built and checked as the body is. */
+    private final OperationDefImpl<T, C> asyncActions;
 
     private final Class<C> contextType;
 
@@ -119,6 +123,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         this.contextType = contextType;
         this.inPlaceListenerIds = new InPlaceListenerIds(smd, "transition '" + id + "'");
         this.body = OperationDefImpl.transitionBody(id);
+        this.asyncActions = OperationDefImpl.transitionAsyncActions(id);
     }
 
     /**
@@ -186,6 +191,43 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     ActionDefImpl<T, C, ?> getActionDef() {
         return body.hasMembers() ? body : null;
+    }
+
+    /**
+     * Package-private hook used by {@link BoundTransition} to materialize this transition's async
+     * actions, or {@code null} when none were declared.
+     *
+     * @return the bound async actions, or {@code null}
+     */
+    BoundAction<T, C> buildBoundAsyncActions() {
+        return asyncActions.hasMembers() ? asyncActions.buildBound() : null;
+    }
+
+    /**
+     * Returns the member lists the build passes walk: the body and the async actions, each only
+     * when it holds members. Both are roots against the transition's context, and each passes
+     * every check the other does.
+     *
+     * @return the non-empty member lists, body first
+     */
+    List<ActionDefImpl<T, C, ?>> getSequenceDefs() {
+        List<ActionDefImpl<T, C, ?>> sequences = new ArrayList<>(2);
+        if (body.hasMembers()) {
+            sequences.add(body);
+        }
+        if (asyncActions.hasMembers()) {
+            sequences.add(asyncActions);
+        }
+        return sequences;
+    }
+
+    /**
+     * Returns the async actions' member list when it holds members.
+     *
+     * @return the async actions, or {@code null}
+     */
+    OperationDefImpl<T, C> getAsyncActionsDef() {
+        return asyncActions.hasMembers() ? asyncActions : null;
     }
 
     /**
@@ -277,6 +319,20 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
 
     @Override
     public TransitionDef<T, C> sequenceSelf() {
+        return this;
+    }
+
+    @Override
+    public TransitionDef<T, C> asyncActions(Consumer<AsyncActionsDef<T, C>> configurer) {
+        requireConfigurerActive("asyncActions");
+        requireNotNull(configurer, "Async actions configurer");
+        // Its own guard, open for this lambda alone: a tail held past it is inert, as any def is.
+        asyncActions.beginConfigurer();
+        try {
+            configurer.accept(new AsyncActionsDefImpl<>(asyncActions));
+        } finally {
+            asyncActions.endConfigurer();
+        }
         return this;
     }
 

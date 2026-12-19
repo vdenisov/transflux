@@ -47,6 +47,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *                    ({@code Object.class} when untyped, {@code Void.class} when null-only)
  * @param boundAction the resolved executable for the transition's body; {@code null} when the
  *                    transition declares no members
+ * @param boundAsyncActions the bound async actions, whose members run once the transition has
+ *                          committed; {@code null} when the transition declares none
  * @param boundPreConditions the resolved pre-conditions, in declaration order
  * @param boundPostConditions the resolved post-conditions, in declaration order
  * @param boundListeners the resolved listeners for each hook, already in notification order
@@ -59,6 +61,7 @@ record BoundTransition<T, C>(String id,
                              String targetStateId,
                              Class<C> contextType,
                              BoundAction<T, C> boundAction,
+                             BoundAction<T, C> boundAsyncActions,
                              List<BoundCondition<T, C>> boundPreConditions,
                              List<BoundCondition<T, C>> boundPostConditions,
                              BoundTransitionListeners<T, C> boundListeners) {
@@ -86,7 +89,8 @@ record BoundTransition<T, C>(String id,
      */
     BoundTransition<T, C> leaving(String source) {
         return new BoundTransition<>(id, source, sourceStateIds, targetStateId, contextType, boundAction,
-                                     boundPreConditions, boundPostConditions, boundListeners);
+                                     boundAsyncActions, boundPreConditions, boundPostConditions,
+                                     boundListeners);
     }
 
     /**
@@ -117,6 +121,7 @@ record BoundTransition<T, C>(String id,
             def.getTargetStateId(),
             def.getContextType(),
             def.buildBoundAction(),
+            def.buildBoundAsyncActions(),
             def.buildBoundPreConditions(conditionRegistry, evaluator),
             def.buildBoundPostConditions(conditionRegistry, evaluator),
             listeners);

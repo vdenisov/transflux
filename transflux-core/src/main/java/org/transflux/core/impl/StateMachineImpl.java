@@ -248,7 +248,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
             this.async = new AsyncExecution(supplied, null, false);
             Loggers.EXECUTION_ASYNC.info("Async executor supplied by host, executorType={}",
                                          supplied.getClass().getName());
-        } else if (def.definitionForks() || def.declaresAsyncListener()) {
+        } else if (def.declaresAsyncWork()) {
             AsyncPoolSpec spec = def.getAsyncPoolSpec();
             // A fair queue only earns its lock where something actually waits on it.
             boolean blocks = def.declaresBlockingRejection();
@@ -524,7 +524,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
         }
 
         // Sizing alone builds nothing, so a definition with no async work has no pool to ignore.
-        if (!def.declaresAsyncPool() || !(def.definitionForks() || def.declaresAsyncListener())) {
+        if (!def.declaresAsyncPool() || !def.declaresAsyncWork()) {
             return;
         }
 

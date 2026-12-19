@@ -69,23 +69,23 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         java.outcomes[8..10]*.compensated == [['reserve'], ['reserve'], ['reserve']]
         java.inline.findAll { it in ['route-undo', 'release', 'argument-undo'] } ==
             ['route-undo', 'release', 'argument-undo']
-        java.forked.findAll { it.startsWith('audit:') } == ['audit:e', 'audit:p1', 'audit:p4', 'audit:p7']
+        java.async.findAll { it.startsWith('audit:') } == ['audit:e', 'audit:p1', 'audit:p4', 'audit:p7']
 
         and: 'every listener category delivered'
         java.inline.containsAll(LISTENED)
     }
 
     /**
-     * Runs every scenario against a machine and closes it, which waits for its forked branches.
+     * Runs every scenario against a machine and closes it, which waits for its async actions.
      *
      * @param sm the machine
      *
      * @return what each scenario returned, the machine's id and version, and what the listeners
-     *         and components recorded: in order on the driving thread, sorted from a branch
+     *         and components recorded: in order on the driving thread, sorted from the executor
      */
     private static Map<String, Object> drive(StateMachine<Account> sm) {
         ParityMachine.INLINE.clear()
-        ParityMachine.FORKED.clear()
+        ParityMachine.ASYNC.clear()
         ParityMachine.driver = Thread.currentThread()
         List<Map<String, Object>> outcomes = []
         Map<String, Object> metadata
@@ -120,7 +120,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
             sm.close()
         }
         return [outcomes: outcomes, metadata: metadata, inline: ParityMachine.INLINE.toList(),
-                forked: ParityMachine.FORKED.toList().sort()]
+                async: ParityMachine.ASYNC.toList().sort()]
     }
 
     private static Map<String, Object> describe(TransitionResult<Account> result) {

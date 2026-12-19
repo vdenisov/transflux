@@ -210,6 +210,13 @@
         {"$ref": "#/$defs/choiceEntry"}
       ]
     },
+    "asyncActionEntry": {
+      "description": "A member of a transition's async actions: any member, except that nothing takes its write-back, so a mapper written here may not carry mapFrom.",
+      "$ref": "#/$defs/actionEntry",
+      "properties": {
+        "mapper": {"not": {"type": "object", "required": ["mapFrom"], "properties": {"mapFrom": {"not": {"type": "null"}}}}}
+      }
+    },
     "runEntry": {
       "description": "References an action declared elsewhere.",
       "type": "object",
@@ -589,6 +596,11 @@
           "description": "The body: members run in order.",
           "type": ["array", "null"],
           "items": {"$ref": "#/$defs/actionEntry"}
+        },
+        "asyncActions": {
+          "description": "Run once the transition has committed, in order, on the state machine's executor; nothing waits for them.",
+          "type": ["array", "null"],
+          "items": {"$ref": "#/$defs/asyncActionEntry"}
         },
         "preConditions": {"description": "Checked before the body runs.", "$ref": "#/$defs/conditions"},
         "postConditions": {"description": "Checked after the body ran; a rejection rolls it back.", "$ref": "#/$defs/conditions"},

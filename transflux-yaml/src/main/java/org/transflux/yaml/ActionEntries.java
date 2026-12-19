@@ -29,6 +29,7 @@ import org.transflux.core.action.NoMatchBehavior;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
+import org.transflux.core.transition.TransitionDef;
 import org.transflux.yaml.ConditionDescriptors.Target;
 import org.transflux.yaml.DeclarationSites.Namespace;
 import org.transflux.yaml.TypeArguments.Expected;
@@ -137,8 +138,27 @@ final class ActionEntries {
     void list(NodeMap owner, ActionSequence<?, ?, ?> sequence, Class<?> context) {
         List<Node> entries = owner.optionalList("actions");
         if (entries != null) {
-            entries.forEach(entry -> member(owner, entry, sequence, context));
+            entries.forEach(entry -> member(owner, entry, sequence, context, false));
         }
+    }
+
+    /**
+     * Reads a transition's optional {@code asyncActions:} list onto its async actions.
+     *
+     * @param owner the transition's mapping
+     * @param transition the transition's def, inside its configurer
+     * @param context the transition's context
+     *
+     * @throws DefinitionLoadException when an entry is not valid, or writes back
+     */
+    void asyncActions(NodeMap owner, TransitionDef<?, ?> transition, Class<?> context) {
+        List<Node> entries = owner.optionalList("asyncActions");
+        if (entries == null || entries.isEmpty()) {
+            return;
+        }
+        NodeMap tail = owner.within("async actions");
+        TransitionDef<Object, Object> typed = TypeArguments.overObjects(transition);
+        typed.asyncActions(def -> entries.forEach(entry -> member(tail, entry, def, context, true)));
     }
 
     /**
@@ -164,21 +184,34 @@ final class ActionEntries {
         return expressions.mapper(block);
     }
 
-    private void member(NodeMap owner, Node node, ActionSequence<?, ?, ?> sequence, Class<?> context) {
+    /**
+     * Reads one entry of an {@code actions:} list.
+     *
+     * @param owner the mapping the entry's declaration path is taken from
+     * @param node the entry
+     * @param sequence the sequence's def, inside its configurer
+     * @param context the context the sequence's members run against
+     * @param async whether the entry is a top-level member of a transition's async actions, which
+     *              never writes back
+     *
+     * @throws DefinitionLoadException when the entry is neither a reference nor a declaration
+     */
+    private void member(NodeMap owner, Node node, ActionSequence<?, ?, ?> sequence, Class<?> context, boolean async) {
         NodeMap entry = NodeMap.of(owner.document(), node, owner.declarationPath(), "an action entry");
         String verb = entry.exactlyOneOf(VERBS.toArray(String[]::new));
         String id = entry.requiredString(verb);
         NodeMap within = entry.within(verb + " '" + id + "'");
         ActionSequence<Object, Object, ?> typed = TypeArguments.overObjects(sequence);
         if (verb.equals("run")) {
-            reference(within, typed, id, context);
+            reference(within, typed, id, context, async);
         } else {
-            declaration(within, verb, typed, id, context);
+            declaration(within, verb, typed, id, context, async);
         }
         within.rejectUnknownKeys();
     }
 
-    private void reference(NodeMap within, ActionSequence<Object, Object, ?> sequence, String id, Class<?> context) {
+    private void reference(NodeMap within, ActionSequence<Object, Object, ?> sequence, String id, Class<?> context,
+                           boolean async) {
         // A reference carries its callee's listeners, so the key belongs on the callee's declaration.
         if (within.holds("listeners")) {
             throw within.error(within.keyNode("listeners"), "'listeners' belongs on the declaration of action '" + id
@@ -187,7 +220,7 @@ final class ActionEntries {
         boolean forked = Boolean.TRUE.equals(within.optionalBoolean("fork"));
         Node mapper = within.optionalNode("mapper");
         Object resolved = mapper == null ? null
-            : callSiteMapper(within, mapper, forked, Expected.exactly(context), null);
+            : callSiteMapper(within, mapper, noWriteBack(forked, async), Expected.exactly(context), null);
         AsyncRejectionPolicy policy = within.optionalEnum("onRejection", AsyncRejectionPolicy.class);
         if (policy != null && !forked) {
             throw within.error(within.requiredNode("onRejection"),
@@ -208,7 +241,7 @@ final class ActionEntries {
     }
 
     private void declaration(NodeMap within, String verb, ActionSequence<Object, Object, ?> sequence, String id,
-                             Class<?> enclosing) {
+                             Class<?> enclosing, boolean async) {
         Class<Object> declared = TypeArguments.overObjects(classes.optionalClass(within, "context", null));
         Node mapper = within.optionalNode("mapper");
         if (mapper != null && declared == null) {
@@ -217,7 +250,8 @@ final class ActionEntries {
         }
         boolean forked = Boolean.TRUE.equals(within.optionalBoolean("fork"));
         Object resolved = mapper == null ? null
-            : callSiteMapper(within, mapper, forked, Expected.exactly(enclosing), Expected.exactly(declared));
+            : callSiteMapper(within, mapper, noWriteBack(forked, async), Expected.exactly(enclosing),
+                             Expected.exactly(declared));
         // A declaration naming no context of its own inherits the enclosing one.
         Class<?> context = declared == null ? enclosing : declared;
 
@@ -239,27 +273,41 @@ final class ActionEntries {
     }
 
     /**
+     * Says why a write-back written at a call site could never run there.
+     *
+     * @param forked whether the entry is forked
+     * @param async whether the entry is a top-level member of a transition's async actions
+     *
+     * @return the reason, or {@code null} when a write-back can run
+     */
+    private static String noWriteBack(boolean forked, boolean async) {
+        if (forked) {
+            return "'mapFrom' never runs at a forked call site; a forked member cannot write back";
+        }
+        return async ? "'mapFrom' never runs for an async action; nothing waits to take its write-back" : null;
+    }
+
+    /**
      * Reads a call site's {@code mapper:} - a registered mapper's id, or a block declaring one.
      *
      * @param within the entry holding the key
      * @param mapper the key's value
-     * @param forked whether the entry is forked, where a written write-back could never run
+     * @param noWriteBack why a written write-back could never run here; {@code null} when it can
      * @param parent what a mapper class must declare as its parent type; {@code null} leaves it unchecked
      * @param child what a mapper class must declare as its child type; {@code null} leaves it unchecked
      *
      * @return the registered mapper's id, or the mapper the block declares
      *
-     * @throws DefinitionLoadException when the block is not a mapper, or writes back at a fork
+     * @throws DefinitionLoadException when the block is not a mapper, or writes back where nothing takes it
      */
-    private Object callSiteMapper(NodeMap within, Node mapper, boolean forked, Expected parent, Expected child) {
+    private Object callSiteMapper(NodeMap within, Node mapper, String noWriteBack, Expected parent, Expected child) {
         if (mapper instanceof ScalarNode) {
             return within.requiredString("mapper");
         }
         NodeMap block = within.requiredMap("mapper").within("mapper");
-        // A registered or class mapper's write-back is invisible here; one written beside the fork is not.
-        if (forked && block.optionalNode("mapFrom") != null) {
-            throw block.error(block.keyNode("mapFrom"),
-                "'mapFrom' never runs at a forked call site; a forked member cannot write back");
+        // A registered or class mapper's write-back is invisible here; one written in the block is not.
+        if (noWriteBack != null && block.optionalNode("mapFrom") != null) {
+            throw block.error(block.keyNode("mapFrom"), noWriteBack);
         }
         ContextMapper<?, ?> instance = mapper(block, parent, child);
         block.rejectUnknownKeys();
@@ -332,7 +380,7 @@ final class ActionEntries {
      * @throws DefinitionLoadException when the list is absent or empty, or an entry is not valid
      */
     private void members(NodeMap owner, ActionSequence<?, ?, ?> sequence, Class<?> context) {
-        owner.requiredNonEmptyList("actions", "action").forEach(entry -> member(owner, entry, sequence, context));
+        owner.requiredNonEmptyList("actions", "action").forEach(entry -> member(owner, entry, sequence, context, false));
     }
 
     private Class<?> registeredContext(NodeMap within) {

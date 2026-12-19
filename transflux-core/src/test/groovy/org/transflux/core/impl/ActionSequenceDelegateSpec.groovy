@@ -114,7 +114,7 @@ class ActionSequenceDelegateSpec extends Specification {
                         'forkStep', 'forkChoice', 'forkOperation'].toSet()).isEmpty()
 
         where:
-        type << [OperationDefImpl, BranchDefImpl, DefaultBranchDefImpl, TransitionDefImpl]
+        type << [OperationDefImpl, BranchDefImpl, DefaultBranchDefImpl, TransitionDefImpl, AsyncActionsDefImpl]
     }
 
     @Unroll
@@ -135,5 +135,12 @@ class ActionSequenceDelegateSpec extends Specification {
         'a branch'         | { new BranchDefImpl<Object, Object>('b').tap { beginConfigurer() } }
         'a default branch' | { new DefaultBranchDefImpl<Object, Object>().tap { beginConfigurer() } }
         'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't', ['a'], 'b', Object).tap { beginConfigurer() } }
+        'async actions'    | { asyncActions() }
+    }
+
+    private static AsyncActionsDefImpl<Object, Object> asyncActions() {
+        def members = OperationDefImpl.<Object, Object> transitionAsyncActions('t')
+        members.beginConfigurer()
+        return new AsyncActionsDefImpl<Object, Object>(members)
     }
 }

@@ -376,6 +376,37 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
+     * Prepares one member of the transition's async actions to run detached: the context it runs
+     * against, and a view of its own whose rollback stack starts empty. Called on the submitting
+     * thread once the transition has committed, so every write here happens-before the member
+     * starts and nothing is shared afterwards.
+     *
+     * @param member a top-level member of the async actions
+     *
+     * @return the prepared unit
+     *
+     * @throws TransfluxContextException if host code produced no context where one is needed, or
+     *         one the callee cannot accept
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    AsyncActionsTask.Unit<T> asyncActionUnit(CompositeMember<T, ?> member) {
+        String id = member.action().id();
+        Object active = getContext();
+        Object memberContext = acquireBranchContext(active, member.mapping(), id);
+        if (member.calleeContext() != null && !member.mapping().isPassThrough()) {
+            requireMappedContextAccepted(id, member.calleeContext(), memberContext);
+        }
+
+        ExecutingTransitionImpl<T, Object> view = branchView(memberContext);
+        ActionPath path = view.qualifyActionPath(id);
+        if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
+            Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
+                                          path, describeAcquisition(active, memberContext, member.mapping()));
+        }
+        return new AsyncActionsTask.Unit<>(view, (BoundAction<T, Object>) (BoundAction) member.action(), path);
+    }
+
+    /**
      * Produces the context one branch runs against: the call site's mapper first, then the
      * context's own {@link ForkableContext#fork() fork}, then the enclosing reference.
      *

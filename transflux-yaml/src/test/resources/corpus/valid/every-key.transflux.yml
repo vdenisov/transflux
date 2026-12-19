@@ -259,6 +259,12 @@ stateMachine:
       context: org.transflux.yaml.LoaderFixtures$Ctx
       actions:
         - run: flow
+      asyncActions:
+        - run: ctx-step
+        - run: child
+          mapper: child-from-ctx
+        - step: t-async-step
+          class: org.transflux.yaml.LoaderFixtures$CtxStep
       preConditions:
         - ctx-bi
         - expression: "priority >= 0"

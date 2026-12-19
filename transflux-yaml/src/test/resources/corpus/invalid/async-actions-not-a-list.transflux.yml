@@ -1,0 +1,11 @@
+# error: async-actions-not-a-list.transflux.yml:11:9: state machine > transition 't': 'asyncActions' must be a list
+# schema: /stateMachine/transitions/0/asyncActions
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  transitions:
+    - id: t
+      from: a
+      to: b
+      asyncActions:
+        run: s

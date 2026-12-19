@@ -49,10 +49,10 @@ public final class ParityMachine {
     /** What ran on the thread driving the machine, in order. */
     public static final List<String> INLINE = Collections.synchronizedList(new ArrayList<>());
 
-    /** What ran on a forked branch, in whatever order the pool ran it. */
-    public static final List<String> FORKED = Collections.synchronizedList(new ArrayList<>());
+    /** What ran on the executor, in whatever order the pool ran it. */
+    public static final List<String> ASYNC = Collections.synchronizedList(new ArrayList<>());
 
-    /** The thread driving the machine; anything recorded elsewhere ran on a branch. */
+    /** The thread driving the machine; anything recorded elsewhere ran on the executor. */
     public static volatile Thread driver;
 
     private ParityMachine() {
@@ -111,7 +111,8 @@ public final class ParityMachine {
                 .run("prepare")
                 .run("charge", "billing-from-activation")
                 .run("notification-flow")
-                .fork("audit"))
+                .asyncActions(tail -> tail
+                    .run("audit")))
             .transition("suspend", "active", "suspended", transition -> transition
                 .eventTrigger("overdue", trigger -> trigger
                     .onEvent("OVERDUE")
@@ -133,7 +134,7 @@ public final class ParityMachine {
     }
 
     static void record(String entry) {
-        (Thread.currentThread() == driver ? INLINE : FORKED).add(entry);
+        (Thread.currentThread() == driver ? INLINE : ASYNC).add(entry);
     }
 
     /** The entity: its state, a priority the conditions read, and the failure {@link Explode} raises. */
@@ -171,7 +172,7 @@ public final class ParityMachine {
         }
     }
 
-    /** The context an activation runs against; a forked member gets a copy. */
+    /** The context an activation runs against; an async action gets a copy. */
     public static final class Activation implements ForkableContext<Activation> {
         public String note;
         public String chargeId;

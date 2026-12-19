@@ -474,6 +474,39 @@ final class ActionSequenceSink<T, C> {
     }
 
     /**
+     * Warns for each member of a transition's async actions which would share the transition's
+     * context with the host, which goes on using it once the transition returns. Nothing is
+     * rejected: a shared context may be exactly what the author intended.
+     *
+     * @param scopeContext the transition's context type
+     * @param transitionId the transition's id
+     */
+    void warnSharedAsyncContexts(Class<?> scopeContext, String transitionId) {
+        for (DeclaredMember<T, C> member : members) {
+            ActionRef<T, C> ref = member.ref();
+            // A mapper produces the member's own context, so there is nothing left to share.
+            if (!(ref.mapperRef() instanceof MapperRef.PassThrough)
+                    || scopeContext == Void.class
+                    || ForkableContext.class.isAssignableFrom(scopeContext)) {
+                continue;
+            }
+
+            if (scopeContext == Object.class) {
+                Loggers.BUILD_VALIDATION.warn(
+                    "Async action may share the transition's context; the transition declares no"
+                        + " context type, so forkability cannot be checked - declare one, implement"
+                        + " ForkableContext, or map at the call site, transitionId={}, actionId={}",
+                    transitionId, ref.id());
+            } else {
+                Loggers.BUILD_VALIDATION.warn(
+                    "Async action shares the transition's context; implement ForkableContext or map"
+                        + " at the call site, transitionId={}, actionId={}, contextType={}",
+                    transitionId, ref.id(), scopeContext.getName());
+            }
+        }
+    }
+
+    /**
      * A member as declared: the reference itself, and whether the declaring verb was an
      * asynchronous one.
      * <p>

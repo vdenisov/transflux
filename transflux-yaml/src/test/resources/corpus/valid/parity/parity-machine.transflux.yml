@@ -111,8 +111,8 @@ stateMachine:
         - run: charge
           mapper: billing-from-activation
         - run: notification-flow
+      asyncActions:
         - run: audit
-          fork: true
 
     - id: suspend
       from: active

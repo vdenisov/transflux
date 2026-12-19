@@ -410,6 +410,87 @@ class ActionEntriesSpec extends Specification {
         sm?.close()
     }
 
+    // ---- asyncActions ----
+
+    def 'asyncActions: runs a #verb member once the transition has committed, off its path'() {
+        given:
+        def sm = loadDocument(document(
+            sections: """\
+                steps:
+                  - id: record
+                    class: ${RecordingStep.name}
+                """,
+            async: entry)).build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b')
+
+        then:
+        result.success
+        result.executedPath*.toString() == []
+        new PollingConditions(timeout: 5).eventually {
+            assert TRAIL == ['step']
+        }
+
+        cleanup:
+        sm?.close()
+
+        where:
+        verb        | entry
+        'run'       | '- run: record'
+        'step'      | "- step: async\n  class: ${RecordingStep.name}"
+        'operation' | '- operation: async\n  actions:\n    - run: record'
+        'choice'    | "- choice: async\n  branches:\n    - id: always\n      condition:\n        expression: 'true'\n      actions:\n        - run: record"
+    }
+
+    def 'an async action maps into a context of its own'() {
+        given:
+        def sm = loadDocument(document(
+            sections: """\
+                mappers:
+                  - id: child-from-ctx
+                    parentType: ${Ctx.name}
+                    childType: ${ChildCtx.name}
+                    class: ${ChildMapper.name}
+                """,
+            context: Ctx.name,
+            async: "- step: async\n  context: ${ChildCtx.name}\n  mapper: child-from-ctx\n  class: ${ChildStep.name}")).build()
+
+        when:
+        sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        new PollingConditions(timeout: 5).eventually {
+            assert TRAIL == ['child-step:mapped-from-parent']
+        }
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'refuses mapFrom written at a top-level async #form'() {
+        when:
+        loadDocument(document(async: entry))
+
+        then:
+        def e = thrown(DefinitionLoadException)
+        e.declarationPath() == "state machine > transition 't' > async actions > ${form} > mapper".toString()
+        e.problem() == "'mapFrom' never runs for an async action; nothing waits to take its write-back"
+
+        where:
+        form       | entry
+        "run 'a'"  | "- run: a\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"
+        "step 's'" | "- step: s\n  context: java.lang.Object\n  mapper: {mapTo: 'null', mapFrom: {x: y}}\n  class: ${RecordingStep.name}"
+    }
+
+    def 'a member nested in an async action may still write back, into the action it sits in'() {
+        when:
+        loadDocument(document(async: "- operation: o\n  actions:\n    - run: a\n      mapper: {mapTo: 'null', mapFrom: {x: y}}"))
+
+        then:
+        noExceptionThrown()
+    }
+
     // ---- the specification's own example ----
 
     def "the specification's complex-activation operation loads, builds and runs"() {
@@ -539,7 +620,8 @@ class ActionEntriesSpec extends Specification {
      * them, resolved and applied through {@code state}.
      *
      * @param parts any of {@code sections} (above {@code stateMachine:}), {@code context} (the
-     *        transition's) and {@code body} (its {@code actions:} list)
+     *        transition's), {@code body} (its {@code actions:} list) and {@code async} (its
+     *        {@code asyncActions:} list)
      *
      * @return the document
      */
@@ -553,7 +635,8 @@ class ActionEntriesSpec extends Specification {
             '  states:\n    - id: a\n    - id: b\n' +
             '  transitions:\n    - id: t\n      from: a\n      to: b\n' +
             (parts.context ? "      context: ${parts.context}\n" : '') +
-            (parts.body ? '      actions:\n' + indent(parts.body, 8) + '\n' : '')
+            (parts.body ? '      actions:\n' + indent(parts.body, 8) + '\n' : '') +
+            (parts.async ? '      asyncActions:\n' + indent(parts.async, 8) + '\n' : '')
     }
 
     private static String indent(String text, int spaces) {

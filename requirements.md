@@ -192,9 +192,9 @@ The unit of work executed during state transitions: a step, an operation or a ch
 
 ##### 2.2.5.1 The Member Grammar
 
-Four things hold an ordered list of actions: a declarative container, a choice's branch, its default branch, and a transition's body. Every one admits the same ways of filling a position — reference an action by id, optionally through a call-site mapper (§4.5.2), or declare one in place as a step, an operation or a choice. In Java that invariant is one self-typed interface, `ActionSequence<T, C, SELF>`, which the four def types extend, so each member form is declared exactly once and a chain keeps the concrete type it started on; it is also the type a generic caller walking a member list is written against. Every verb has a forked twin, because whether the enclosing sequence waits for a member is a property of the position rather than of the action named there (§4.4.2).
+Five things hold an ordered list of actions: a declarative container, a choice's branch, its default branch, a transition's body and a transition's async actions (§4.5.4). Every one admits the same ways of filling a position — reference an action by id, optionally through a call-site mapper (§4.5.2), or declare one in place as a step, an operation or a choice. In Java that invariant is one self-typed interface, `ActionSequence<T, C, SELF>`, which the five def types extend, so each member form is declared exactly once and a chain keeps the concrete type it started on; it is also the type a generic caller walking a member list is written against. Every verb has a forked twin, because whether the enclosing sequence waits for a member is a property of the position rather than of the action named there (§4.4.2).
 
-What differs between the four is what the enclosing thing *is*, not what a member may be. A container is also an action, so it carries an id, a context type, compensation and listeners. A transition carries its states, conditions, triggers and the state commit, and is not an action at all. **A branch is not an operation**: it has a condition, belongs to its choice, is not independently referenceable, and is not an action — so it shares the member grammar without sharing the contract, which is why a branch has no compensation of its own and no id in the action namespace.
+What differs between the five is what the enclosing thing *is*, not what a member may be. A container is also an action, so it carries an id, a context type, compensation and listeners. A transition carries its states, conditions, triggers and the state commit, and is not an action at all; its async actions carry nothing beyond their members. **A branch is not an operation**: it has a condition, belongs to its choice, is not independently referenceable, and is not an action — so it shares the member grammar without sharing the contract, which is why a branch has no compensation of its own and no id in the action namespace.
 
 #### 2.2.6 Action Invocation
 
@@ -368,8 +368,9 @@ StateMachine
 6. **Post-condition Evaluation** — validate successful completion. On failure, run registered compensations in LIFO order; the entity's state field is **not** updated.
 7. **State Application** — invoke the `StateApplier<T>` to write the new state to the entity. The transition is now considered committed.
 8. **Listener Notification (complete)** — notify registered `onComplete` listeners, then source-state `onExit` listeners, then target-state `onEntry` listeners; an async listener is submitted here rather than run.
+9. **Async Actions** — submit the transition's async actions, if it declares any, as the last thing before control returns to the host (§4.5.4). Nothing waits for them, and nothing they do changes the result.
 
-A transition that fails at any point from step 5 onwards notifies registered `onError` listeners instead of `onComplete`, after its compensations have run, and notifies neither state hook: the entity never left its state. Steps 4 and 8 pair up: every start notification is followed by exactly one of the two terminal ones (see §2.2.10).
+A transition that fails at any point from step 5 onwards notifies registered `onError` listeners instead of `onComplete`, after its compensations have run, notifies neither state hook — the entity never left its state — and starts none of its async actions. Steps 4 and 8 pair up: every start notification is followed by exactly one of the two terminal ones (see §2.2.10).
 
 ### 2.5 Error Handling and Compensation
 
@@ -502,7 +503,7 @@ public interface StateMachine<T> {
 
 The executor forked members and async listeners run on belongs to the **handle**, not to a snapshot, and the first definition that needs one configures it for the handle's lifetime.
 
-- A definition needs an executor when it declares a forked member or an async listener, or supplies one through `withAsyncExecutor(...)`; `withAsyncPool(...)` only sizes the pool such a definition gets. If the handle has none at that point, it takes one — a pool of its own, or the host's executor — exactly as `build()` would have. A generation-1 definition that forks nothing therefore leaves the handle without an executor, and a generation-2 definition that forks gets one at the swap.
+- A definition needs an executor when it declares a forked member, a transition's async actions or an async listener, or supplies one through `withAsyncExecutor(...)`; `withAsyncPool(...)` only sizes the pool such a definition gets. If the handle has none at that point, it takes one — a pool of its own, or the host's executor — exactly as `build()` would have. A generation-1 definition that forks nothing therefore leaves the handle without an executor, and a generation-2 definition that forks gets one at the swap.
 - A later definition's async configuration is **reported and ignored**: a pool of a different size, or a different host executor, is logged as ignored and the one in force keeps running. A host that has to resize builds a new handle.
 - `close()` shuts down exactly one executor, and only when the framework built it. A host-supplied executor is left running, as always. Work forked after a close meets a refusal from the shut-down pool, answered by the declared `AsyncRejectionPolicy`.
 - **A closed state machine refuses a replacement.** Closing ends a handle's life: a definition installed afterwards would either declare async work against no executor at all — a refusal no policy can answer, because nothing refused it — or have a pool built for it that nothing would ever shut down. A host that needs another definition builds another handle.
@@ -933,8 +934,10 @@ transitions:
     # The body: an ordered member list in the grammar of §3.1.2. Optional.
     actions:
       - run: activate-subscription
+
+    # Run once the transition has committed; nothing waits for them (§4.5.4). Optional.
+    asyncActions:
       - run: send-welcome-email
-        fork: true
 
     preConditions:
       - payment-method-valid
@@ -2151,6 +2154,48 @@ A forked member is **fire-and-forget**, and every consequence below follows from
 Two failures at the boundary are told apart deliberately. Host code that cannot *produce* the branch's context — a throwing `mapTo` or `fork()` — fails the enclosing transition, per §4.5.2.7's attribution rule; nothing has been submitted, and a definition that cannot build its context is broken rather than merely busy. A *refused submission* — a full queue, or a state machine that has been closed — is an operational condition, and what happens is the declared policy: lose that member with a warning (`DROP`, the default), fail the transition (`FAIL`), wait for a slot (`BLOCK`), or run it on the submitting thread (`CALLER_RUNS`).
 
 The policy is a property of the submission, and three parties can speak for one: the position that forks it (`fork(id, policy)`, for a by-id reference at a member position), the action's own def, and the state machine's default, most specific first. Some work knows how it must be treated and declares it on itself; some does not — a notification step is droppable in one flow and not in another — and only the flow that forks it can say. An inline forked declaration is its own position and declares on its own def. So `fork("audit")`, `fork("metrics", DROP)` and `fork("cache", FAIL)` in one sequence answer three different ways. Two of the four need a word about what they do not change. `BLOCK` waits inside the executor's own rejection handler, and so is available only on a pool the framework built — against a host-supplied executor it fails the build rather than degrading. It cannot wait where no wait would help: on a thread already running a branch of this state machine, which would be a worker waiting for a slot only it could free, and against a closed executor — the first runs inline, the second fails. The branch case is decided first, so a branch still finishing after `close()` runs its work inline rather than failing. `CALLER_RUNS` changes the thread and nothing else: the member is still its own branch, with its own rollback stack, its failure still logged rather than returned, still on neither reported path, and the thread running it is still barred from driving the state machine. It is the only policy that still runs the work after `close()` from any thread; `BLOCK` does so only from a branch thread, as above.
+
+#### 4.5.4 A Transition's Async Actions
+
+A transition holds two member lists: its body, which it runs and waits for, and its async actions, which nothing waits for. The second is declared with `asyncActions(...)` in Java and `asyncActions:` in YAML (§3.3.1), and takes the whole member grammar of §2.2.5.1 — a reference, or a step, an operation or a choice declared in place. It exists on a transition only: an operation is always synchronous.
+
+```java
+.transition("fund", "accepted", "funded", FundingContext.class, t -> t
+    .run("reserve-escrow")
+    .step("capture-funds", new CaptureFunds())
+    .asyncActions(tail -> tail
+        .run("notify", c -> new NotifyInput("offer-funded", c))
+        .step("mirror-ledger-entry", new MirrorLedgerEntry())))
+```
+
+##### 4.5.4.1 When and How They Run
+
+- **Last, and only for a success.** The async actions are submitted as the last thing before control returns to the host: after the post-conditions, the state commit and the transition's listeners — synchronous ones run, async ones submitted (§2.4 step 9). A transition that is rejected or fails starts none of them, so nothing is told a transition happened until it has.
+- **One worker, in order.** They are handed to the state machine's executor as one task, which runs them in declaration order. No two of them run beside each other, and none runs beside the transition's synchronous listeners.
+- **Each its own unit.** A member that fails is logged, its own compensations roll back in LIFO order, each routed against that member's failure (§2.2.11), and the next member still runs: a failed e-mail does not cost the audit write. An `Error` other than a `VirtualMachineError` is contained the same way. Work that must succeed or fail as a whole is one `operation` declared as a single member.
+- **Off the result.** `TransitionResult` is unchanged by them: they appear on neither `executedPath()` nor `compensatedPath()`, and their failures never reach the caller. A host observes them through action listeners (§2.2.10), which fire for them as for any action, each member's path its own (`notify`, `group/inner`).
+- **Not lost when the executor refuses.** When the executor refuses the task — a full queue, or a state machine that has been closed — it runs on the submitting thread before the transition returns, so saturation shows as back-pressure on the host's call. The state machine's `AsyncRejectionPolicy` does not apply to it. A refusal is one the executor signals by throwing; a host-supplied executor whose own rejection handler discards work silently discards this task too, and the framework cannot see it.
+- **They may not drive the state machine** whose transition submitted them, for any entity (§2.1.3); another state machine is unaffected.
+
+A definition that declares async actions has an executor built for it (§2.7.6).
+
+##### 4.5.4.2 Their Context
+
+Each top-level member's context is produced on the submitting thread, before the transition returns:
+
+1. a member reached through a mapper receives what its `mapTo` produced, and **nothing is written back** — nothing waits to take a write-back. The YAML loader refuses a `mapFrom:` written in a call-site `mapper:` block at that level, at its line; a member nested inside an async operation writes back into that operation as usual;
+2. otherwise, when the context implements `ForkableContext`, the member receives `context.fork()`, called once per member, so each has a copy of its own (§4.5.3.1);
+3. otherwise it shares the transition's context with the host, which goes on using it once the transition returns.
+
+The third is reported at definition time, as a warning per top-level member, exactly as a forked member's sharing is (§4.5.3.3): not for a mapped member, a `Void` context or a forkable one, and with a message of its own where the transition declares no context type and forkability therefore cannot be checked.
+
+Host code that cannot produce a member's context — a `mapTo` or a `fork()` that throws, or a mapper producing `null` or the wrong type for a callee that declared its context — leaves that member unstarted, with a warning; the transition has committed, so nothing is rolled back, and the other members still run.
+
+The memory model is §4.5.3.4's: every write the transition made before the submission is visible to the members, nothing written after it is synchronised with them, and the entity is shared (§2.1.2).
+
+##### 4.5.4.3 Their Scope
+
+The async actions resolve references as the body does, against the state machine's registrations, and in a scope of their own: an action declared in place in the body is not visible from them, nor the reverse. Their build messages name them `async actions of transition 'id'`.
 
 ### 4.6 Writing a Step
 

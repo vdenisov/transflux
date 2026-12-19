@@ -43,7 +43,7 @@ import java.util.function.Predicate;
  * <p><b>The body.</b> A transition holds an ordered list of actions and runs them in order - the
  * same member grammar a declarative container and a choice's branch carry, declared once on
  * {@link ActionSequence} and inherited here. Declaration order is execution order, and a member
- * may be a reference, a forked reference, or an action declared in place:
+ * may be a reference or an action declared in place:
  *
  * <pre>{@code
  * .transition("activate", "pending", "active", ActivationCtx.class, t -> t
@@ -52,12 +52,14 @@ import java.util.function.Predicate;
  *     .operation("bill", op -> op
  *         .run("compute-total")
  *         .step("charge", new ChargeAction()))
- *     .fork("send-receipt"))
+ *     .asyncActions(tail -> tail
+ *         .run("send-receipt")))
  * }</pre>
  *
- * <p>{@code fork(...)} is legal here for the same reason it is legal in any sequence: the members
- * after it do not wait for it. What a transition carries beyond the list is everything
- * <em>around</em> it - source and target states, pre- and post-conditions, triggers, the state
+ * <p>The body is synchronous. Work nothing waits for is the transition's async actions, a second
+ * member list which starts once the transition has committed - see
+ * {@link #asyncActions(Consumer)}. What a transition carries beyond the two lists is everything
+ * <em>around</em> them - source and target states, pre- and post-conditions, triggers, the state
  * commit, and its own listeners.
  *
  * <p>The transition is not itself an action. It has no id in the action namespace, no compensation
@@ -125,6 +127,24 @@ public interface TransitionDef<T, C>
      * @return the declared context class; never {@code null}
      */
     Class<C> getContextType();
+
+    /**
+     * Declares members which run after this transition has committed, on the state machine's
+     * executor: after the post-conditions, the state commit and the synchronous listeners, and
+     * only when the transition succeeded. They run on one worker in declaration order, each its
+     * own unit of failure, and the transition's result reports none of them; see
+     * {@link AsyncActionsDef}. When the executor refuses them by throwing, they run on the calling
+     * thread before this transition returns; a host-supplied executor whose own rejection handler
+     * discards work discards them silently. Calling this again appends.
+     *
+     * @param configurer declares the members; never {@code null}
+     *
+     * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if {@code configurer} is {@code null}, or this def is
+     *         used after its own configurer returned
+     */
+    TransitionDef<T, C> asyncActions(Consumer<AsyncActionsDef<T, C>> configurer);
 
     /**
      * Appends a pre-condition that references a condition already registered on the enclosing

@@ -755,6 +755,39 @@ public final class JavaDslSurface {
     }
 
     /**
+     * The member grammar at a transition's async actions: every form a body takes, written in the
+     * tail behind a synchronous body.
+     *
+     * @return the built state machine, which owns a pool and must be closed
+     */
+    public static StateMachine<Order> asyncActionsShapes() {
+        return Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, s) -> o.state = s)
+            .step("record", new RecordingStep())
+            .step("notify", NotifyCtx.class, new NotifyStep())
+            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
+            .state("s1")
+            .transition("t", "s1", "s2", OrderCtx.class, t -> t
+                .step("commit", (order, ctx, view) -> order.trail.add("commit"))
+                .asyncActions(tail -> tail
+                    .run("record")
+                    .run("notify", "notify-from-order")
+                    .run("notify", parent -> new NotifyCtx(parent.orderId))
+                    .step("a-inline", (order, ctx, view) -> order.trail.add("a-inline:" + ctx.orderId))
+                    .step("a-configured", st -> st.using(new RecordingStep()))
+                    .operation("a-group", g -> g.step("a-grouped", new RecordingStep()))
+                    .choice("a-route", choice -> choice
+                        .branch("a-taken", b -> b
+                            .condition("a-always", (order, ctx) -> true)
+                            .step("a-branch-member", new RecordingStep())))
+                    .step("a-mapped", NotifyCtx.class, parent -> new NotifyCtx(parent.orderId),
+                          new NotifyStep())))
+            .state("s2")
+            .build();
+    }
+
+    /**
      * Every inline forked declaration, in each of its three context shapes. They mirror
      * {@link #declaredContextShapes()} verb for verb; what they add is that a declaration and a
      * fork can be written as one thing, which needed a registered component and a reference before.

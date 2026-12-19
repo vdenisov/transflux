@@ -286,6 +286,7 @@ final class StateMachineSection {
 
         Consumer<TransitionDef<Object, Object>> configurer = transition -> {
             actions.list(within, transition, context);
+            actions.asyncActions(within, transition, context);
             conditions.list(within, "preConditions", context, Target.of(
                 transition::preCondition, transition::preConditionExpression, transition::preCondition,
                 transition::preCondition, transition::preCondition, transition::preCondition));

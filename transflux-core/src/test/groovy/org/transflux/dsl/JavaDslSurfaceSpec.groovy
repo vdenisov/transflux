@@ -302,6 +302,27 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
+    def 'every member form runs as an async action, after the body and off its path'() {
+        given:
+        def sm = JavaDslSurface.asyncActionsShapes()
+        def order = new JavaDslSurface.Order()
+
+        when:
+        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
+
+        then:
+        result.success
+        result.executedPath*.toString() == ['commit']
+
+        and: 'one worker runs them in the order written'
+        waitFor { order.trail.size() == 9 }
+        order.trail == ['commit', 'recording', 'notify:o-1', 'notify:o-1', 'a-inline:o-1', 'recording',
+                        'recording', 'recording', 'notify:o-1']
+
+        cleanup:
+        sm.close()
+    }
+
     def 'every inline forked declaration builds, and each one leaves the transition'() {
         given:
         def sm = JavaDslSurface.forkedDeclarationShapes()

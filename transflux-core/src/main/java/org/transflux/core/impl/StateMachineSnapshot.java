@@ -1013,6 +1013,7 @@ class StateMachineSnapshot<T> {
             notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
                                       firingTrigger, succeeded);
             notifyStateChange(transition, entity, context);
+            submitAsyncActions(view, transition);
 
             return succeeded;
 
@@ -1029,6 +1030,54 @@ class StateMachineSnapshot<T> {
             throw e;
         } finally {
             handle.exitTransition(entity);
+        }
+    }
+
+    /**
+     * Hands a committed transition's async actions to the executor, as one task its members run in
+     * declaration order. Each member's context is produced here, on this thread; a member whose
+     * context cannot be produced is not started and the others are. An executor which will not take
+     * the task leaves it to run on this thread.
+     * <p>
+     * Nothing here fails the transition: it has committed and its listeners have been told, so a
+     * failure is logged and contained.
+     *
+     * @param view the transition's view, whose context the members take
+     * @param transition the committed transition
+     */
+    private <C> void submitAsyncActions(ExecutingTransitionImpl<T, C> view, BoundTransition<T, C> transition) {
+        BoundAction<T, C> asyncActions = transition.boundAsyncActions();
+        if (asyncActions == null) {
+            return;
+        }
+
+        try {
+            List<CompositeMember<T, C>> members = OperationDefImpl.boundMembers(asyncActions);
+            List<AsyncActionsTask.Unit<T>> units = new ArrayList<>(members.size());
+            for (CompositeMember<T, C> member : members) {
+                try {
+                    units.add(view.asyncActionUnit(member));
+                } catch (Exception | Error e) {
+                    ThrowingUtils.rethrowIfFatal(e);
+                    Loggers.EXECUTION_ASYNC.warn("Async action not started, path={}, errorType={}",
+                                                 member.action().id(), e.getClass().getName());
+                }
+            }
+            if (units.isEmpty()) {
+                return;
+            }
+
+            // Before the submission: a refused one runs inline and reports that itself.
+            Loggers.EXECUTION_ASYNC.debug("Submitting async actions, transitionId={}, members={}",
+                                          transition.id(), units.size());
+            // CALLER_RUNS: a refused submission runs here, so nothing is lost and saturation shows
+            // as back-pressure on the host's call.
+            handle.submitAsync(new AsyncActionsTask<>(this, units), AsyncRejectionPolicy.CALLER_RUNS,
+                               "async actions of transition '" + transition.id() + "'");
+        } catch (Exception | Error e) {
+            ThrowingUtils.rethrowIfFatal(e);
+            Loggers.EXECUTION_ASYNC.warn("Async actions not started, transitionId={}, errorType={}",
+                                         transition.id(), e.getClass().getName());
         }
     }
 

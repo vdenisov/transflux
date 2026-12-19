@@ -28,9 +28,9 @@ import java.util.List;
  * Unwinds a rollback stack in LIFO order, asking each entry's routing table what answers for the
  * failure at hand.
  * <p>
- * There are two stacks that unwind this way and they behave identically: a transition's own, and a
- * forked member's. They differ only in what the opening line calls the thing being rolled back, so
- * the two entry points carry a message apiece and share everything below them.
+ * Every stack unwinds this way and identically: a transition's own, an async action's and a forked
+ * member's. They differ only in what the opening line calls the thing being rolled back, so the
+ * entry points carry a message apiece and share everything below them.
  */
 final class CompensationDrain {
 
@@ -85,6 +85,30 @@ final class CompensationDrain {
             Loggers.EXECUTION_COMPENSATION.info(
                 "Draining branch compensations, branchPath={}, candidates={}, errorType={}",
                 branchPath, drained.size(), failure.getClass().getName());
+        }
+        return run(drained, entity, failure);
+    }
+
+    /**
+     * Unwinds one async action's stack after it failed. The transition which submitted it has
+     * committed, and the other async actions have stacks of their own.
+     *
+     * @param view the async action's view, whose stack is drained
+     * @param entity the entity the async action ran against
+     * @param failure the throwable that ended the async action
+     * @param actionPath the async action's path, for diagnostics
+     * @param <T> the entity type
+     * @param <C> the async action's context type
+     *
+     * @return the paths that actually rolled back, in the order they did
+     */
+    static <T, C> List<ActionPath> forAsyncAction(ExecutingTransitionImpl<T, C> view, T entity,
+                                                  Throwable failure, ActionPath actionPath) {
+        List<BoundCompensation<T, C>> drained = view.drainCompensationsLifo();
+        if (!drained.isEmpty()) {
+            Loggers.EXECUTION_COMPENSATION.info(
+                "Draining async action compensations, actionPath={}, candidates={}, errorType={}",
+                actionPath, drained.size(), failure.getClass().getName());
         }
         return run(drained, entity, failure);
     }

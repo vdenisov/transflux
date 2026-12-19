@@ -88,6 +88,35 @@ final class OperationDefImpl<T, C>
     }
 
     /**
+     * Creates the member list a transition runs as its async actions. It is built exactly as the
+     * body is and differs in its kind alone, which gives it a label - and so a scope key - of its
+     * own: {@code async actions of transition 't'}.
+     *
+     * @param transitionId the enclosing transition's id
+     * @param <T> the entity type the surrounding state machine manages
+     * @param <C> the transition's context type
+     *
+     * @return the async actions' member list
+     */
+    static <T, C> OperationDefImpl<T, C> transitionAsyncActions(String transitionId) {
+        return new OperationDefImpl<>(transitionId, "async actions of transition", null);
+    }
+
+    /**
+     * Returns the members a container's bound action runs, as bound. A transition's async actions
+     * are run one member at a time, each its own unit, rather than through the executor.
+     *
+     * @param container a bound action this class built
+     * @param <T> the entity type
+     * @param <C> the container's context type
+     *
+     * @return the bound members, in declaration order
+     */
+    static <T, C> List<CompositeMember<T, C>> boundMembers(BoundAction<T, C> container) {
+        return ((CompositeOperationExecutor<T, C>) container.action()).members;
+    }
+
+    /**
      * Reports whether anything was declared here. A transition whose body is empty has no action
      * at all, which is a legal definition, so the body has to be able to say so.
      *

@@ -350,10 +350,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             claimInlineConditions(canonical, td);
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
-                // The body declares no context of its own, so it runs against the transition's -
-                // the same seeding checkRefs uses for this position.
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
+                // A transition's member lists declare no context of their own, so they run against
+                // the transition's - the same seeding checkRefs uses for these positions.
                 op.bindScope(rootRegistry, canonical, conditionRegistry, td.getContextType());
             }
         }
@@ -377,8 +376,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     Optional<String> findInlineScopeHolding(String id, String excludingScopeId) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 Optional<String> hit = op.scanScopeFor(id, excludingScopeId);
                 if (hit.isPresent()) {
                     return hit;
@@ -403,8 +401,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     void flattenCompositeScopes() {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 op.flattenScope();
             }
         }
@@ -960,6 +957,25 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
+     * Reports whether any transition declares async actions, the third reason to build a pool.
+     *
+     * @return whether any transition's async actions hold a member
+     */
+    boolean declaresAsyncActions() {
+        return transitionsById.values().stream().anyMatch(td -> td.getAsyncActionsDef() != null);
+    }
+
+    /**
+     * Reports whether anything in this definition runs on an executor, which is what decides
+     * whether the state machine builds a pool.
+     *
+     * @return whether the definition declares any async work
+     */
+    boolean declaresAsyncWork() {
+        return definitionForks() || declaresAsyncListener() || declaresAsyncActions();
+    }
+
+    /**
      * Reports whether any declared member in this definition satisfies the test. The roots are
      * exactly two - an SM-level container, or a transition's body - since every other sequence is
      * declared inside one of them; each root walks its own subtree.
@@ -971,9 +987,10 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             }
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null && op.anyMember(test)) {
-                return true;
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
+                if (op.anyMember(test)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -1678,9 +1695,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             composite.visitDefs(visitor);
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> actionDef = td.getActionDef();
-            if (actionDef != null) {
-                actionDef.visitDefs(visitor);
+            for (ActionDefImpl<T, ?, ?> sequence : td.getSequenceDefs()) {
+                sequence.visitDefs(visitor);
             }
         }
     }
@@ -1978,9 +1994,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Names a transition's body as a position in the definition tree. The body labels itself as
-     * the transition, so this is its own label and not a composition - it is a root, exactly as an
-     * SM-level container is.
+     * Names a transition's body or async actions as a position in the definition tree. Each labels
+     * itself after the transition, so this is its own label and not a composition - it is a root,
+     * exactly as an SM-level container is.
      */
     private static String bodyLabel(ActionDefImpl<?, ?, ?> body) {
         return body.defLabel();
@@ -2002,8 +2018,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     void bindDeferredMembers(StateMachineSnapshot<T> stateMachine) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 op.bindMembers(stateMachine, this, bodyLabel(op));
             }
         }
@@ -2040,8 +2055,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         };
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 op.collectMemberContexts(td.getContextType(), sink);
             }
         }
@@ -2071,8 +2085,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         validateScope(rootRegistry, validated);
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 op.collectScopes(scope -> validateScope(scope, validated));
             }
         }
@@ -2102,10 +2115,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkListenerAttachments();
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             Class<?> transitionContext = td.getContextType();
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
-                // The body names no context of its own, so the transition is what declares one.
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
+                // The member lists name no context of their own, so the transition is what declares one.
                 op.checkRefs(transitionContext, bodyLabel(op), bodyLabel(op), List.of(), this);
+            }
+            OperationDefImpl<T, ?> asyncActions = td.getAsyncActionsDef();
+            if (asyncActions != null) {
+                asyncActions.sequenceSink().warnSharedAsyncContexts(transitionContext, td.getId());
             }
             checkConditionRefs(td);
         }
@@ -2572,8 +2588,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            ActionDefImpl<T, ?, ?> op = td.getActionDef();
-            if (op != null) {
+            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 op.collectNestedCycleNodes(sink);
             }
         }

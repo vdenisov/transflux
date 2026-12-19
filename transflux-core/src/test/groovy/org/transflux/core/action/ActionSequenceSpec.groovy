@@ -18,25 +18,26 @@
 
 package org.transflux.core.action
 
+import org.transflux.core.transition.AsyncActionsDef
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
 import java.lang.reflect.ParameterizedType
 
 /**
- * The member grammar is public contract: four positions hold an ordered action list, and a host
+ * The member grammar is public contract: five positions hold an ordered action list, and a host
  * writing one should not have to remember which subset that position happens to admit. Nothing
  * else notices when they drift apart, so the shape is pinned here.
  */
 class ActionSequenceSpec extends Specification {
 
     /**
-     * The four positions that hold an ordered list of actions. A transition is one of them: its
+     * The five positions that hold an ordered list of actions. A transition is one of them: its
      * body is a member list, and what it carries beyond the list - states, conditions, triggers,
-     * the commit - is around the list rather than in it.
+     * the commit - is around the list rather than in it. Its async actions are the fifth.
      */
     private static final List<Class<?>> SEQUENCES =
-        [OperationDef, BranchDef, DefaultBranchDef, TransitionDef]
+        [OperationDef, BranchDef, DefaultBranchDef, TransitionDef, AsyncActionsDef]
 
     def '#type binds ActionSequence to itself, so a chain keeps its concrete type'() {
         when: 'the ActionSequence among the type\'s generic interfaces'
@@ -108,7 +109,7 @@ class ActionSequenceSpec extends Specification {
     }
 
     def '#type declares no member form of its own'() {
-        expect: 'the grammar lives in exactly one place, so the four cannot drift'
+        expect: 'the grammar lives in exactly one place, so the five cannot drift'
         type.declaredMethods*.name.toSet()
             .intersect(['run', 'fork', 'step', 'choice', 'operation',
                         'forkStep', 'forkChoice', 'forkOperation'].toSet()).isEmpty()
