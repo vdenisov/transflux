@@ -313,7 +313,6 @@ class StateMachineSectionSpec extends Specification {
         async                                           || created
         '\n    threadPoolSize: 2\n    queueCapacity: 4' || 'Async pool created, threads=2, queueCapacity=4'
         '{}'                                            || 'Async pool created, threads='
-        '\n    onRejection: CALLER_RUNS'                || 'Async pool created, threads='
     }
 
     def 'config.async builds no pool for a definition with no async work'() {
@@ -329,25 +328,6 @@ class StateMachineSectionSpec extends Specification {
         cleanup:
         sm?.close()
         release(events)
-    }
-
-    def 'config.async.onRejection does not change what refused async actions do: #async'() {
-        given:
-        def sm = loadDocument(document(
-            listeners: "config:\n  async: ${async}",
-            transition: "asyncActions:\n  - step: async\n    class: ${RecordingStep.name}")).build()
-        // A closed pool refuses every submission.
-        sm.close()
-
-        when:
-        def result = sm.entity(new Order()).transitionTo('b')
-
-        then: 'they ran on the calling thread instead'
-        result.success
-        TRAIL == ['step']
-
-        where:
-        async << ['{onRejection: FAIL}', '{}']
     }
 
     def 'config.logging attaches the shipped trace, at the level and with the details asked for'() {
@@ -391,12 +371,12 @@ class StateMachineSectionSpec extends Specification {
         'a resolver written as both forms'   | [accessors: "stateResolver:\n  class: ${OrderResolver.name}\n  expression: 'state'"]                     || 'state machine > state resolver'                    | "exactly one of 'class', 'expression' is allowed"
         'an applier written as both forms'   | [accessors: "stateApplier:\n  class: ${OrderApplier.name}\n  expression: 'state'"]                       || 'state machine > state applier'                     | "exactly one of 'class', 'expression' is allowed"
         'a resolver for another entity'      | [accessors: "stateResolver:\n  class: ${StringResolver.name}"]                                           || 'state machine > state resolver'                    | "class ${StringResolver.name} declares"
-        'an async key with no value'         | [listeners: 'config:\n  async:']                                                                     || 'state machine'                                     | "'async' requires a value; write 'async: {}' for the default pool"
+        'an async key with no value'         | [listeners: 'config:\n  async:']                                                                     || 'state machine'                                     | "'async' requires a value; write 'async: {}' for the default sizing"
         'a logging key with no value'        | [listeners: 'config:\n  logging:']                                                                   || 'state machine'                                     | "'logging' requires a value; write 'logging: {}' for the default trace"
         'a pool sized by one number'         | [listeners: 'config:\n  async:\n    threadPoolSize: 2']                                                  || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
         'a pool sized by the other'          | [listeners: 'config:\n  async:\n    queueCapacity: 4']                                                   || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
         'a pool of no threads'               | [listeners: 'config:\n  async:\n    threadPoolSize: 0\n    queueCapacity: 4']                             || 'state machine'                                     | 'Async pool thread count must be positive'
-        'an unknown rejection policy'        | [listeners: 'config:\n  async:\n    onRejection: RETRY']                                                 || 'state machine'                                     | "'onRejection' must be one of DROP, FAIL, BLOCK, CALLER_RUNS"
+        'a rejection policy'                 | [listeners: 'config:\n  async:\n    onRejection: DROP']                                                  || 'state machine'                                     | "unknown key 'onRejection'"
         'an unknown async key'               | [listeners: 'config:\n  async:\n    threads: 2']                                                         || 'state machine'                                     | "unknown key 'threads'"
         'an unknown trace level'             | [listeners: 'config:\n  logging:\n    level: LOUD']                                                        || 'state machine'                                     | "'level' must be one of ERROR, WARN, INFO, DEBUG, TRACE"
         'an unknown logging key'             | [listeners: 'config:\n  logging:\n    format: json']                                                       || 'state machine'                                     | "unknown key 'format'"

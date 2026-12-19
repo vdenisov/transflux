@@ -28,7 +28,6 @@ stateMachine:
       - id: transition-audit
         class: com.example.listeners.TransitionAuditListener
         async: true
-        onRejection: CALLER_RUNS
     onAnyTransitionError:
       - transition-audit                  # the same listener, reused by this owner's other hook
     onAnyActionError:

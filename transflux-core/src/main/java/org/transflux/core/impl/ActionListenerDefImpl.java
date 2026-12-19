@@ -79,7 +79,7 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
             throw new TransfluxValidationException(
                 "Action listener '" + getId() + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundActionListener<>(getId(), getAsync(),
+        return new BoundActionListener<>(getId(), isAsync(),
                                          source.resolve("Action listener"));
     }
 }

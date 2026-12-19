@@ -18,9 +18,7 @@
 
 package org.transflux.core.impl
 
-import ch.qos.logback.classic.Level
 import org.transflux.core.action.ActionListener
-import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateListener
 import org.transflux.core.transition.TransitionListener
@@ -31,19 +29,13 @@ import spock.lang.Specification
  */
 class ListenerDefImplSpec extends Specification {
 
-    LogCapture capture
-
-    def cleanup() {
-        capture?.stop()
-    }
-
     def '#kind listener is synchronous unless declared otherwise'() {
         given:
         def listenerDef = configured(factory)
 
         expect:
-        listenerDef.getAsync() == null
-        listenerDef.buildBoundListener().async() == null
+        !listenerDef.isAsync()
+        !listenerDef.buildBoundListener().async()
 
         where:
         kind         | factory
@@ -52,7 +44,7 @@ class ListenerDefImplSpec extends Specification {
         'action'     | { actionListener() }
     }
 
-    def 'withAsync() on a #kind listener defaults to DROP and reaches the bound listener'() {
+    def 'withAsync() on a #kind listener reaches the bound listener'() {
         given:
         def listenerDef = configured(factory)
 
@@ -60,65 +52,13 @@ class ListenerDefImplSpec extends Specification {
         listenerDef.withAsync()
 
         then:
-        listenerDef.buildBoundListener().async() == AsyncRejectionPolicy.DROP
+        listenerDef.buildBoundListener().async()
 
         where:
         kind         | factory
         'state'      | { stateListener() }
         'transition' | { transitionListener() }
         'action'     | { actionListener() }
-    }
-
-    def 'withAsync(#policy) is carried as declared'() {
-        given:
-        def listenerDef = configured { stateListener() }
-
-        when:
-        listenerDef.withAsync(policy)
-
-        then:
-        listenerDef.buildBoundListener().async() == policy
-
-        where:
-        policy << [AsyncRejectionPolicy.DROP, AsyncRejectionPolicy.BLOCK, AsyncRejectionPolicy.CALLER_RUNS]
-    }
-
-    def 'withAsync(FAIL) is refused naming the listener'() {
-        given:
-        def listenerDef = configured { transitionListener() }
-
-        when:
-        listenerDef.withAsync(AsyncRejectionPolicy.FAIL)
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('FAIL')
-        e.message.contains("transition listener 'l1'")
-        listenerDef.getAsync() == null
-    }
-
-    def 'withAsync(null) is refused'() {
-        given:
-        def listenerDef = configured { actionListener() }
-
-        when:
-        listenerDef.withAsync(null)
-
-        then:
-        thrown(TransfluxValidationException)
-    }
-
-    def 'declaring async twice is last-write-wins with a warning'() {
-        given:
-        def listenerDef = configured { stateListener() }
-        capture = LogCapture.start('org.transflux.build.validation')
-
-        when:
-        listenerDef.withAsync().withAsync(AsyncRejectionPolicy.CALLER_RUNS)
-
-        then:
-        listenerDef.getAsync() == AsyncRejectionPolicy.CALLER_RUNS
-        capture.messagesAtOrAbove(Level.WARN).size() == 1
     }
 
     def 'withAsync after the configurer returned throws naming the listener'() {

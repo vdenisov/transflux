@@ -76,9 +76,8 @@ public interface StateMachine<T> extends AutoCloseable {
      * than being interrupted mid-flight.
      *
      * <p>Closing more than once is harmless, and the state machine keeps running transitions. Async
-     * work submitted after a close is refused like any other refused submission: a transition's
-     * async actions then run on the calling thread, and an async listener's notification follows
-     * its {@link org.transflux.core.action.AsyncRejectionPolicy}.
+     * work submitted after a close is refused like any other refused submission, and runs on the
+     * calling thread.
      *
      * <p><b>JVM exit is a different matter, and this method does not govern it.</b> A pool the
      * framework builds uses daemon threads, so a host that never calls this and simply lets the

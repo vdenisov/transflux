@@ -59,7 +59,6 @@
       "minimum": 1,
       "maximum": 2147483647
     },
-    "rejectionPolicy": {"enum": ["DROP", "FAIL", "BLOCK", "CALLER_RUNS", null]},
     "classOrExpression": {
       "description": "A class, or a SpEL expression.",
       "type": "object",
@@ -404,15 +403,9 @@
       "properties": {
         "id": {"description": "The listener's id.", "$ref": "#/$defs/text"},
         "class": {"description": "The listener class.", "$ref": "#/$defs/className"},
-        "async": {"description": "Deliver on the state machine's executor rather than in line.", "$ref": "#/$defs/flag"},
-        "onRejection": {
-          "description": "What a refused async delivery does; needs async: true.",
-          "enum": ["DROP", "BLOCK", "CALLER_RUNS", null]
-        }
+        "async": {"description": "Deliver on the state machine's executor rather than in line; one the executor refuses runs in line.", "$ref": "#/$defs/flag"}
       },
-      "required": ["id", "class"],
-      "if": {"not": {"required": ["async"], "properties": {"async": {"const": true}}}},
-      "then": {"properties": {"onRejection": {"type": "null"}}}
+      "required": ["id", "class"]
     },
     "listenerRegistration": {
       "description": "A listener registered once and attached by id; its category is read off its class.",
@@ -499,7 +492,7 @@
       "description": "State machine configuration. A block written with no value is refused: its presence is the statement.",
       "type": "object",
       "properties": {
-        "async": {"description": "The pool async work runs on; async: {} keeps the default sizing.", "$ref": "#/$defs/asyncConfig"},
+        "async": {"description": "Sizes the pool async work runs on; async: {} keeps the default sizing.", "$ref": "#/$defs/asyncConfig"},
         "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They claim the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
       },
       "additionalProperties": false
@@ -509,8 +502,7 @@
       "type": "object",
       "properties": {
         "threadPoolSize": {"description": "Pool threads; given together with queueCapacity.", "$ref": "#/$defs/positiveInt"},
-        "queueCapacity": {"description": "Queue slots; given together with threadPoolSize.", "$ref": "#/$defs/positiveInt"},
-        "onRejection": {"description": "A default no submission consults; BLOCK still makes the pool fair and still needs one the framework builds.", "$ref": "#/$defs/rejectionPolicy"}
+        "queueCapacity": {"description": "Queue slots; given together with threadPoolSize. Work a full queue refuses runs on the submitting thread.", "$ref": "#/$defs/positiveInt"}
       },
       "allOf": [
         {

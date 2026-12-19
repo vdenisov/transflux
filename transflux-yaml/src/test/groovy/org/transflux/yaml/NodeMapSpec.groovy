@@ -18,7 +18,7 @@
 
 package org.transflux.yaml
 
-import org.transflux.core.action.AsyncRejectionPolicy
+import org.slf4j.event.Level
 import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 
@@ -26,13 +26,13 @@ class NodeMapSpec extends Specification {
 
     def 'reads each scalar kind'() {
         given:
-        def map = map('s: text\nb: false\ni: 16\ne: BLOCK\nl: [x, y]\nm: {k: v}\nn:\n')
+        def map = map('s: text\nb: false\ni: 16\ne: WARN\nl: [x, y]\nm: {k: v}\nn:\n')
 
         expect:
         map.requiredString('s') == 'text'
         !map.optionalBoolean('b')
         map.optionalInt('i') == 16
-        map.optionalEnum('e', AsyncRejectionPolicy) == AsyncRejectionPolicy.BLOCK
+        map.optionalEnum('e', Level) == Level.WARN
         map.optionalList('l')*.value == ['x', 'y']
         map.optionalMap('m').requiredString('k') == 'v'
         map.optionalString('n') == null
@@ -57,7 +57,7 @@ class NodeMapSpec extends Specification {
         'a list for a string' | 'b: [1]\n'     | { NodeMap m -> m.requiredString('b') }                     || "doc.yml:1:4: 'b' must be a string"
         'yes for a boolean'   | 'b: yes\n'     | { NodeMap m -> m.optionalBoolean('b') }                    || "doc.yml:1:4: 'b' must be true or false, not 'yes'"
         'a word for a number' | 'b: many\n'    | { NodeMap m -> m.optionalInt('b') }                        || "doc.yml:1:4: 'b' must be a whole number, not 'many'"
-        'an unknown constant' | 'b: WAIT\n'    | { NodeMap m -> m.optionalEnum('b', AsyncRejectionPolicy) } || "doc.yml:1:4: 'b' must be one of DROP, FAIL, BLOCK, CALLER_RUNS, not 'WAIT'"
+        'an unknown constant' | 'b: LOUD\n'    | { NodeMap m -> m.optionalEnum('b', Level) }                || "doc.yml:1:4: 'b' must be one of ERROR, WARN, INFO, DEBUG, TRACE, not 'LOUD'"
         'a string for a list' | 'b: x\n'       | { NodeMap m -> m.optionalList('b') }                       || "doc.yml:1:4: 'b' must be a list"
         'a string for a map'  | 'b: x\n'       | { NodeMap m -> m.requiredMap('b') }                        || "doc.yml:1:4: 'b' must be a mapping"
         'none of a choice'    | 'a: 1\n'       | { NodeMap m -> m.exactlyOneOf('x', 'y') }                  || "doc.yml:1:1: exactly one of 'x', 'y' is required"

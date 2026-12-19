@@ -84,4 +84,3 @@ listeners:
   - id: subscription-activated
     class: com.example.listeners.SubscriptionActivatedListener
     async: true
-    onRejection: CALLER_RUNS    # optional: DROP (default), BLOCK or CALLER_RUNS; FAIL is refused

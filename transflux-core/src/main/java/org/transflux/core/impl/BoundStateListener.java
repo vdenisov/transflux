@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.state.StateListener;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -29,11 +28,11 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * is what diagnostics name when a listener misbehaves.
  *
  * @param id the framework-owned listener id; never {@code null} or blank
- * @param async the policy the listener runs async with, or {@code null} when it runs synchronously
+ * @param async whether the listener is notified on the executor rather than in line
  * @param listener the bound {@link StateListener} executable; never {@code null}
  * @param <T> the entity type the surrounding state machine manages
  */
-record BoundStateListener<T>(String id, AsyncRejectionPolicy async,
+record BoundStateListener<T>(String id, boolean async,
                              StateListener<? super T> listener) {
 
     BoundStateListener {

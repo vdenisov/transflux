@@ -8,7 +8,6 @@ stateMachine:
     async:
       threadPoolSize: 16       # both sizes or neither; neither is the current default:
       queueCapacity: 160       # 2 x processors threads (at least 4), 10 slots per thread
-      onRejection: DROP        # OR: FAIL, BLOCK, CALLER_RUNS
 
     # The shipped logging listeners, attached globally
     logging:

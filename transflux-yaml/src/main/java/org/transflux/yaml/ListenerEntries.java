@@ -21,7 +21,6 @@ package org.transflux.yaml;
 import org.transflux.core.ListenerDef;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionListener;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.state.StateListener;
 import org.transflux.core.transition.TransitionListener;
 import org.transflux.yaml.TypeArguments.Expected;
@@ -194,18 +193,8 @@ final class ListenerEntries {
                 Expected.superOf(entityType), Expected.exactly(context == null ? Object.class : context));
         map.at(map.requiredNode("class"), () -> listener.using(instance));
 
-        Boolean async = map.optionalBoolean("async");
-        AsyncRejectionPolicy policy = map.optionalEnum("onRejection", AsyncRejectionPolicy.class);
-        if (policy != null && !Boolean.TRUE.equals(async)) {
-            throw map.error(map.requiredNode("onRejection"),
-                "'onRejection' applies to an async listener; add 'async: true'");
-        }
-        if (Boolean.TRUE.equals(async)) {
-            if (policy == null) {
-                map.at(map.requiredNode("async"), listener::withAsync);
-            } else {
-                map.at(map.requiredNode("onRejection"), () -> listener.withAsync(policy));
-            }
+        if (Boolean.TRUE.equals(map.optionalBoolean("async"))) {
+            map.at(map.requiredNode("async"), listener::withAsync);
         }
     }
 

@@ -80,7 +80,7 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
                 "Transition listener '" + getId()
                     + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundTransitionListener<>(getId(), getAsync(),
+        return new BoundTransitionListener<>(getId(), isAsync(),
                                              source.resolve("Transition listener"));
     }
 }

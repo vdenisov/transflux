@@ -39,9 +39,10 @@ import org.transflux.core.exception.TransfluxValidationException;
  * action invocation, at every nesting depth, where a transition and its two states notify at most
  * four times per transition. A global listener declared {@link #withAsync() async} therefore submits
  * twice for every action a transition runs, and an operation of a thousand members submits two
- * thousand notifications from one transition - enough to fill the default queue, and under the
- * default policy to lose the overflow. Keep such a listener synchronous, or give one
- * that must not lose notifications {@code CALLER_RUNS} or {@code BLOCK}.
+ * thousand notifications from one transition - enough to fill the default queue, after which the
+ * overflow runs on the thread that notified it - the transition's, or the pool worker running a
+ * transition's async actions - and slows it down. Keep such a listener synchronous, or size the
+ * pool for it.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the observed action runs against

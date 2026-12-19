@@ -20,7 +20,6 @@ package org.transflux.yaml;
 
 import org.slf4j.event.Level;
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.logging.ExecutionLogging;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateDef;
@@ -158,7 +157,7 @@ final class StateMachineSection {
     }
 
     private void async(NodeMap config) {
-        NodeMap async = block(config, "async", "the default pool");
+        NodeMap async = block(config, "async", "the default sizing");
         if (async == null) {
             return;
         }
@@ -172,13 +171,9 @@ final class StateMachineSection {
         if (threadPoolSize != null) {
             config.at(config.requiredNode("async"), () -> machine.withAsyncPool(threadPoolSize, queueCapacity));
         }
-        AsyncRejectionPolicy onRejection = async.optionalEnum("onRejection", AsyncRejectionPolicy.class);
-        if (onRejection != null) {
-            async.at(async.requiredNode("onRejection"), () -> machine.withAsyncRejectionPolicy(onRejection));
-        }
         async.rejectUnknownKeys();
-        Loggers.YAML_BINDING.debug("Async pool declared, threadPoolSize={}, queueCapacity={}, onRejection={}",
-            threadPoolSize, queueCapacity, onRejection);
+        Loggers.YAML_BINDING.debug("Async pool declared, threadPoolSize={}, queueCapacity={}", threadPoolSize,
+            queueCapacity);
     }
 
     private void logging(NodeMap config) {

@@ -22,7 +22,6 @@ import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.action.ActionListener
-import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.ForkableContext
 import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxReentrancyException
@@ -223,7 +222,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
                    l.using({ e, c, execution ->
                        paths.add(execution.path().toString())
                        done.countDown()
-                   } as ActionListener).withAsync(AsyncRejectionPolicy.BLOCK)
+                   } as ActionListener).withAsync()
                } as Consumer)
         }, { t -> t.asyncActions({ tail -> tail.run('notify') } as Consumer) })
 
@@ -335,31 +334,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
 
     // ----- a refused submission -----
 
-    def 'DROP loses a refused notification with a warning, and the transition succeeds'() {
-        given:
-        ExecutorService hostPool = Executors.newSingleThreadExecutor()
-        hostPool.shutdown()
-        def ran = new ConcurrentLinkedQueue<String>()
-        sm = build({ smd ->
-            smd.withAsyncExecutor(hostPool)
-               .onAnyTransitionComplete('audit', { l ->
-                   l.using({ e, c, x -> ran.add('audit') } as TransitionListener).withAsync()
-               } as Consumer)
-        })
-        capture = LogCapture.start('org.transflux.execution.async')
-
-        when:
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-
-        then:
-        result.success
-        ran.isEmpty()
-        capture.messagesAtOrAbove(Level.WARN).any {
-            it.startsWith('Async listener not started') && it.contains('listenerId=audit')
-        }
-    }
-
-    def 'CALLER_RUNS handles a refused notification in line, still barred from driving the machine'() {
+    def 'a refused notification is handled on the notifying thread, still barred from driving the machine'() {
         given:
         ExecutorService hostPool = Executors.newSingleThreadExecutor()
         hostPool.shutdown()
@@ -375,9 +350,10 @@ class StateMachineImplAsyncListenerSpec extends Specification {
                        } catch (Throwable ex) {
                            caught.add(ex)
                        }
-                   } as TransitionListener).withAsync(AsyncRejectionPolicy.CALLER_RUNS)
+                   } as TransitionListener).withAsync()
                } as Consumer)
         })
+        capture = LogCapture.start('org.transflux.execution.async')
 
         when:
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
@@ -386,33 +362,30 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         result.success
         ranOn.toList() == [Thread.currentThread().name]
         caught.peek() instanceof TransfluxReentrancyException
+        capture.messagesAtOrAbove(Level.WARN) ==
+            ["Async work running inline rather than on the executor, subject=listener 'audit', closed=true"]
     }
 
-    def 'BLOCK after close loses the notification with a warning rather than failing the transition'() {
+    def 'a notification after close is delivered in line'() {
         given:
-        def ran = new ConcurrentLinkedQueue<String>()
+        def ranOn = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 1)
                .onAnyTransitionComplete('audit', { l ->
-                   l.using({ e, c, x -> ran.add('audit') } as TransitionListener)
-                    .withAsync(AsyncRejectionPolicy.BLOCK)
+                   l.using({ e, c, x -> ranOn.add(Thread.currentThread().name) } as TransitionListener).withAsync()
                } as Consumer)
         })
         sm.close()
-        capture = LogCapture.start('org.transflux.execution.async')
 
         when:
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
-        ran.isEmpty()
-        capture.messagesAtOrAbove(Level.WARN).any {
-            it.startsWith('Async listener not started') && it.contains('RejectedExecutionException')
-        }
+        ranOn.toList() == [Thread.currentThread().name]
     }
 
-    def 'BLOCK notified from an async action still finishing after close runs in line on its thread'() {
+    def 'a notification from an async action still finishing after close runs in line on its thread'() {
         given: 'an async action that reaches its last member only once the pool has been shut down'
         def branchThread = new ConcurrentLinkedQueue<String>()
         def listenerThread = new ConcurrentLinkedQueue<String>()
@@ -430,7 +403,7 @@ class StateMachineImplAsyncListenerSpec extends Specification {
                        if (x.actionId() == 'after') {
                            listenerThread.add(Thread.currentThread().name)
                        }
-                   } as ActionListener).withAsync(AsyncRejectionPolicy.BLOCK)
+                   } as ActionListener).withAsync()
                } as Consumer)
         }, { t -> t.asyncActions({ tail -> tail.run('slow') } as Consumer) })
 
@@ -438,43 +411,12 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
         sm.close()
 
-        then: 'the own-work check wins over the closed one: delivered in line, not lost'
+        then:
         result.success
         listenerThread.toList() == branchThread.toList()
     }
 
-    def 'BLOCK waits for capacity rather than losing a notification'() {
-        given: 'one worker, held, and one queue slot'
-        def release = new CountDownLatch(1)
-        def ran = new ConcurrentLinkedQueue<String>()
-        sm = build({ smd ->
-            smd.withAsyncPool(1, 1)
-               .step('work', { e, c, t -> } as Step)
-               .onAnyActionComplete('audit', { l ->
-                   l.using({ e, c, x ->
-                       release.await(WAIT_SECONDS, TimeUnit.SECONDS)
-                       ran.add(x.actionId())
-                   } as ActionListener).withAsync(AsyncRejectionPolicy.BLOCK)
-               } as Consumer)
-        }, { t -> t.run('work').run('work').run('work') })
-
-        when: 'the transition runs on its own thread, so the third notification can park'
-        def caller = new Thread({ sm.entity(new Entity('s1')).transitionTo('s2') })
-        caller.start()
-        caller.join(300)
-
-        then:
-        caller.isAlive()
-
-        when:
-        release.countDown()
-        caller.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS))
-
-        then:
-        waitFor { ran.size() == 3 }
-    }
-
-    def 'BLOCK notified from the pool\'s own worker on a full queue runs in line rather than deadlocking'() {
+    def 'a notification from the pool\'s own worker on a full queue runs in line on that worker'() {
         given: 'one worker, running an async action, and one queue slot'
         def asyncThread = new ConcurrentLinkedQueue<String>()
         def listenerThreads = new ConcurrentHashMap<String, String>()
@@ -484,55 +426,17 @@ class StateMachineImplAsyncListenerSpec extends Specification {
                .step('second', { e, c, t -> } as Step)
                .onAnyActionComplete('audit', { l ->
                    l.using({ e, c, x -> listenerThreads[x.actionId()] = Thread.currentThread().name } as ActionListener)
-                    .withAsync(AsyncRejectionPolicy.BLOCK)
+                    .withAsync()
                } as Consumer)
         }, { t -> t.asyncActions({ tail -> tail.run('first').run('second') } as Consumer) })
-        capture = LogCapture.start('org.transflux.execution.async')
 
-        when: "the first notification takes the only slot; the second could only wait for the worker that is submitting it"
+        when: 'the first notification takes the only slot, so the second is refused'
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
         result.success
         waitFor { listenerThreads.size() == 2 }
         listenerThreads['second'] == asyncThread.peek()
-        capture.messages().any { it.startsWith('Async work running inline') && it.contains('deadlock') }
-    }
-
-    def 'BLOCK interrupted while waiting loses the notification, leaves the interrupt standing, and fails nothing'() {
-        given: 'one worker, held, and one queue slot'
-        def release = new CountDownLatch(1)
-        sm = build({ smd ->
-            smd.withAsyncPool(1, 1)
-               .step('work', { e, c, t -> } as Step)
-               .onAnyActionComplete('audit', { l ->
-                   l.using({ e, c, x -> release.await(WAIT_SECONDS, TimeUnit.SECONDS) } as ActionListener)
-                    .withAsync(AsyncRejectionPolicy.BLOCK)
-               } as Consumer)
-        }, { t -> t.run('work').run('work').run('work') })
-        capture = LogCapture.start('org.transflux.execution.async')
-
-        when: 'the third notification parks, and its thread is interrupted'
-        def outcome = new ConcurrentLinkedQueue()
-        def caller = new Thread({
-            def r = sm.entity(new Entity('s1')).transitionTo('s2')
-            outcome.add([r, Thread.currentThread().isInterrupted()])
-        })
-        caller.start()
-        caller.join(300)
-        caller.interrupt()
-        caller.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS))
-
-        then:
-        def (result, interrupted) = outcome.peek()
-        result.success
-        interrupted
-        capture.messagesAtOrAbove(Level.WARN).any {
-            it.startsWith('Async listener not started') && it.contains('RejectedExecutionException')
-        }
-
-        cleanup:
-        release.countDown()
     }
 
     def 'a host executor failing outright loses the notification and leaves the committed transition alone'() {
@@ -567,18 +471,21 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         broken.shutdownNow()
     }
 
-    def 'an operation of many members floods the queue, and DROP loses the overflow'() {
+    def 'an operation of many members floods the queue, and the overflow runs on the transition\'s thread'() {
         given: 'one worker held on the first notification, and four queue slots'
         def release = new CountDownLatch(1)
-        def ran = new ConcurrentLinkedQueue<String>()
+        def caller = Thread.currentThread()
+        def ranOn = new ConcurrentLinkedQueue<Thread>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 4)
                .step('item', { e, c, t -> } as Step)
                .operation('loop', { op -> 1000.times { op.run('item') } } as Consumer)
                .onAnyActionStart('audit', { l ->
                    l.using({ e, c, x ->
-                       release.await(WAIT_SECONDS, TimeUnit.SECONDS)
-                       ran.add(x.actionId())
+                       if (Thread.currentThread() != caller) {
+                           release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                       }
+                       ranOn.add(Thread.currentThread())
                    } as ActionListener).withAsync()
                } as Consumer)
         }, { t -> t.run('loop') })
@@ -589,10 +496,12 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         release.countDown()
         sm.close()
 
-        then: 'the transition is untouched, and only what the pool had room for ran'
+        then: 'nothing is lost: what the pool had no room for ran on the caller, reported once'
         result.success
-        ran.size() == 5
-        capture.messagesAtOrAbove(Level.WARN).count { it.startsWith('Async listener not started') } == 996
+        ranOn.size() == 1001
+        ranOn.count { it == caller } == 996
+        capture.messagesAtOrAbove(Level.WARN).count { it.startsWith('Async work running inline') } == 1
+        capture.messagesAtOrAbove(Level.WARN).find { it.startsWith('Async work running inline') }.endsWith('closed=false')
     }
 
     private StateMachine<Entity> build(Closure smConfig, Closure body = {}, Closure s2Config = {}) {

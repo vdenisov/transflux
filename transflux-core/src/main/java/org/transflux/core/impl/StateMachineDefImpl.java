@@ -26,7 +26,6 @@ import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.MapperDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
@@ -160,8 +159,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private AsyncPoolSpec asyncPoolSpec;
 
-    private AsyncRejectionPolicy asyncRejectionPolicy;
-
     private ClassLoader classLoader;
     private Function<? super String, ?> beanResolver;
 
@@ -237,16 +234,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> withAsyncPool(int threads, int queueCapacity, ThreadFactory threadFactory) {
         requireNotNull(threadFactory, "Async thread factory");
         return applyPoolSpec(new AsyncPoolSpec(threads, queueCapacity, threadFactory));
-    }
-
-    @Override
-    public StateMachineDef<T> withAsyncRejectionPolicy(AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        ValidationUtils.warnIfSet(this.asyncRejectionPolicy != null, "Async rejection policy",
-                                  "StateMachineDef", Loggers.BUILD_VALIDATION);
-
-        this.asyncRejectionPolicy = policy;
-        return this;
     }
 
     @Override
@@ -909,17 +896,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Reports whether anything in this definition asks to wait for capacity, which decides whether
-     * the pool is built with a fair queue.
-     *
-     * @return {@code true} if the machine default or a listener declares
-     *         {@link AsyncRejectionPolicy#BLOCK}
-     */
-    boolean declaresBlockingRejection() {
-        return firstBlockingDeclaration() != null;
-    }
-
-    /**
      * Reports whether any listener in this definition runs async, one of the two reasons to build
      * a pool.
      *
@@ -927,7 +903,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     boolean declaresAsyncListener() {
         boolean[] async = {false};
-        visitListenerDefs(listener -> async[0] |= listener.getAsync() != null);
+        visitListenerDefs(listener -> async[0] |= listener.isAsync());
         return async[0];
     }
 
@@ -1655,86 +1631,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
     }
 
-    /** Why a definition declaring {@code BLOCK} and a host-supplied executor cannot honour it. */
-    static final String DECLARES_HOST_EXECUTOR = "this definition declares a host-supplied executor";
-
-    /** What a definition built on a host-supplied executor can do about a {@code BLOCK} declaration. */
-    private static final String USE_A_FRAMEWORK_POOL =
-        "either drop withAsyncExecutor(...) and size the pool with withAsyncPool(...), or choose another policy";
-
-    /**
-     * Rejects {@link AsyncRejectionPolicy#BLOCK} where nothing can be waited on.
-     * <p>
-     * Waiting for capacity happens inside the rejection handler the framework installs on a pool
-     * it builds itself, which is the only place a refusal can still be turned into an enqueue. A
-     * host-supplied executor is not the framework's to reconfigure, so against one the declaration
-     * is a contradiction rather than a preference, and it is reported at build rather than
-     * degrading silently at the first saturated queue.
-     * <p>
-     * This covers every position a policy can be declared at - the machine default and every
-     * listener.
-     */
-    private void checkBlockingIsPossible() {
-        String declaredOn = asyncExecutor == null ? null : firstBlockingDeclaration();
-        if (declaredOn != null) {
-            throw new TransfluxValidationException(
-                blockUnavailable(declaredOn, DECLARES_HOST_EXECUTOR, USE_A_FRAMEWORK_POOL));
-        }
-    }
-
-    /**
-     * Finds the first position declaring {@link AsyncRejectionPolicy#BLOCK}: the machine default or
-     * a listener.
-     *
-     * @return the position's label, such as {@code ActionListenerDef 'audit'}, or {@code null} when
-     *         none declares it
-     */
-    String firstBlockingDeclaration() {
-        if (asyncRejectionPolicy == AsyncRejectionPolicy.BLOCK) {
-            return "StateMachineDef";
-        }
-        String[] found = {null};
-        visitListenerDefs(listener -> {
-            if (found[0] == null && listener.getAsync() == AsyncRejectionPolicy.BLOCK) {
-                found[0] = listener.defLabel();
-            }
-        });
-        return found[0];
-    }
-
-    /**
-     * The message a {@code BLOCK} declaration gets when nothing can honour it, shared with the
-     * runtime refusals against the executor actually in force.
-     *
-     * @param ownerLabel what declared the policy
-     *
-     * @return the rejection message
-     */
-    static String blockUnavailable(String ownerLabel) {
-        // The executor in force may have come from an earlier definition, so the remedy names a new handle.
-        return blockUnavailable(ownerLabel, "this state machine runs on a host-supplied executor",
-            "either choose another policy, or build the state machine on a pool the framework builds"
-                + " (withAsyncPool(...)) rather than withAsyncExecutor(...)");
-    }
-
-    /**
-     * The same message with the reason and the remedy spelled out by the caller. The build check
-     * speaks about what the definition <i>declares</i>, because under handle ownership a
-     * definition's own executor is not necessarily the one that would run its async work; a replacement
-     * and the runtime refusals speak about the executor actually in force.
-     *
-     * @param ownerLabel what declared the policy
-     * @param because why nothing can honour it
-     * @param remedy what the author can do about it
-     *
-     * @return the rejection message
-     */
-    static String blockUnavailable(String ownerLabel, String because, String remedy) {
-        return "Async rejection policy BLOCK is declared on " + ownerLabel + ", but " + because
-            + "; waiting for capacity needs the rejection handler the framework installs on a pool"
-            + " it builds itself, so " + remedy;
-    }
-
     /**
      * Claims a listener id declared on an owner, naming both declarations when both are known.
      *
@@ -2046,7 +1942,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private void validateContextCompatibilityAndCycles() {
         checkTransitionEndpoints();
         checkOwnedListenerIds();
-        checkBlockingIsPossible();
         checkTriggerAttachments();
         collectInlineMemberContexts();
         checkListenerAttachments();

@@ -21,28 +21,23 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.Step
-import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.AsyncActionsDef
-import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
 /**
- * What the executor's refusals reach: the build-time rule for {@code BLOCK}, and what a transition's
- * async actions do when their submission does not go through. An async listener's own policy is
- * covered by {@code StateMachineImplAsyncListenerSpec}.
+ * What a transition's async actions do when their submission does not go through. An async
+ * listener's refused notification is covered by {@code StateMachineImplAsyncListenerSpec}.
  */
 class StateMachineImplAsyncRejectionSpec extends Specification {
 
@@ -62,49 +57,6 @@ class StateMachineImplAsyncRejectionSpec extends Specification {
     def cleanup() {
         capture?.stop()
         sm?.close()
-    }
-
-    def 'BLOCK as the state machine default fails the build against a host-supplied executor'() {
-        given:
-        ExecutorService hostPool = Executors.newSingleThreadExecutor()
-
-        when:
-        build({ smd ->
-            smd.withAsyncExecutor(hostPool)
-               .withAsyncRejectionPolicy(AsyncRejectionPolicy.BLOCK)
-               .step('plain', { entity, ctx, tr -> } as Step)
-        }, { t -> t.run('plain') })
-
-        then:
-        def ex = thrown(TransfluxValidationException)
-        ex.message.contains('BLOCK')
-        ex.message.contains('withAsyncPool')
-
-        cleanup:
-        hostPool.shutdownNow()
-    }
-
-    def 'BLOCK declared on an async listener fails the build against a host-supplied executor'() {
-        given:
-        ExecutorService hostPool = Executors.newSingleThreadExecutor()
-
-        when:
-        build({ smd ->
-            smd.withAsyncExecutor(hostPool)
-               .step('plain', { entity, ctx, tr -> } as Step)
-               .onAnyTransitionComplete('audit', { l ->
-                   l.using({ e, c, x -> } as TransitionListener)
-                    .withAsync(AsyncRejectionPolicy.BLOCK)
-               } as Consumer)
-        }, { t -> t.run('plain') })
-
-        then:
-        def ex = thrown(TransfluxValidationException)
-        ex.message.contains('BLOCK')
-        ex.message.contains("transition listener 'audit'")
-
-        cleanup:
-        hostPool.shutdownNow()
     }
 
     def 'the pool admits everything it has room for, running plus queued'() {

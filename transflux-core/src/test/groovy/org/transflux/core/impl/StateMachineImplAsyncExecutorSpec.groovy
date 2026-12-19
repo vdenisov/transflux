@@ -21,7 +21,6 @@ package org.transflux.core.impl
 import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
-import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -212,26 +211,6 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         result.success
         done.count == 0
         capture.messages().any { it.startsWith('Async work running inline') }
-
-        cleanup:
-        sm.close()
-    }
-
-    def 'the state machine\'s rejection policy does not apply to async actions'() {
-        given:
-        def done = new CountDownLatch(1)
-        ExecutorService hostPool = Executors.newSingleThreadExecutor()
-        hostPool.shutdown()
-        def sm = buildAsync(done, { smd ->
-            smd.withAsyncExecutor(hostPool).withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
-        })
-
-        when:
-        def result = sm.entity(new Entity('s1')).transitionTo('s2')
-
-        then:
-        result.success
-        done.count == 0
 
         cleanup:
         sm.close()

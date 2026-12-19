@@ -1,0 +1,10 @@
+# error: config-async-on-rejection.transflux.yml:10:7: state machine: unknown key 'onRejection'; expected one of threadPoolSize, queueCapacity
+# schema: /stateMachine/config/async/onRejection
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  config:
+    async:
+      threadPoolSize: 2
+      queueCapacity: 4
+      onRejection: CALLER_RUNS

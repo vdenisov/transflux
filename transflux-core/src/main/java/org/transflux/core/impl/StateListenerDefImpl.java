@@ -74,7 +74,7 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
             throw new TransfluxValidationException(
                 "State listener '" + getId() + "' declares no listener; call using(...) in its configurer");
         }
-        return new BoundStateListener<>(getId(), getAsync(),
+        return new BoundStateListener<>(getId(), isAsync(),
                                         source.resolve("State listener"));
     }
 }

@@ -20,7 +20,6 @@ package org.transflux.core;
 
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.MapperDef;
@@ -137,11 +136,6 @@ public interface StateMachineDef<T> {
      * <p>This and the {@code withAsyncPool} forms configure the same thing, so the later call
      * replaces the earlier one and logs a warning.
      *
-     * <p>{@link AsyncRejectionPolicy#BLOCK} is not available against a host executor and fails the
-     * build: waiting for capacity needs the rejection handler the framework installs on a pool it
-     * builds itself, and a host's executor is not ours to reconfigure. A host that wants that
-     * back-pressure installs its own blocking handler on its own pool.
-     *
      * @param executor the executor to submit async work to; never {@code null}
      *
      * @return this state machine def for chaining
@@ -193,20 +187,6 @@ public interface StateMachineDef<T> {
      *         {@code null}
      */
     StateMachineDef<T> withAsyncPool(int threads, int queueCapacity, ThreadFactory threadFactory);
-
-    /**
-     * Declares a default answer for an executor that cannot take async work. No submission consults
-     * it: a transition's async actions run on the calling thread when refused, and an async listener
-     * carries its own policy. Declaring {@link AsyncRejectionPolicy#BLOCK} still makes the
-     * framework's pool fair, and still fails the build against a host-supplied executor.
-     *
-     * @param policy the policy; never {@code null}
-     *
-     * @return this state machine def for chaining
-     *
-     * @throws TransfluxValidationException if {@code policy} is {@code null}
-     */
-    StateMachineDef<T> withAsyncRejectionPolicy(AsyncRejectionPolicy policy);
 
     /**
      * Sets the class loader the definition's expressions resolve type references - {@code T(...)}

@@ -21,7 +21,6 @@ package org.transflux.core.impl;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -78,25 +77,18 @@ record AsyncPoolSpec(int threads, int queueCapacity, ThreadFactory threadFactory
      * Core threads time out, so a state machine with rare async work holds no threads between
      * bursts while one with constant async work still gets the full width.
      * <p>
-     * The queue is what bounds admission, and the supplied handler is what lets a caller wait for a
-     * slot in it. The framework deliberately keeps no bound of its own alongside: a second copy of a
-     * number the executor already knows exactly is a copy that can disagree with it, and the
-     * direction it disagreed in would be branches refused while the queue had room.
-     *
-     * @param rejectionHandler what to do when the queue is full; the framework's own, which answers
-     *                         only the waiting policy and declines the rest to the caller
-     * @param fairQueue whether waiting submitters are served in arrival order, which costs a fair
-     *                  lock on every hand-off and is worth it only where something actually waits
+     * The queue is what bounds admission: a submission it has no room for is refused, and the
+     * caller runs it instead.
      *
      * @return a new pool; the caller owns it and is responsible for shutting it down
      */
-    ExecutorService newPool(RejectedExecutionHandler rejectionHandler, boolean fairQueue) {
+    ExecutorService newPool() {
         ThreadFactory factory = threadFactory != null ? threadFactory : defaultThreadFactory();
         ThreadPoolExecutor pool =
             new ThreadPoolExecutor(threads, threads,
                                    60L, TimeUnit.SECONDS,
-                                   new ArrayBlockingQueue<>(queueCapacity, fairQueue),
-                                   factory, rejectionHandler);
+                                   new ArrayBlockingQueue<>(queueCapacity),
+                                   factory);
         pool.allowCoreThreadTimeOut(true);
         return pool;
     }

@@ -18,22 +18,20 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import static org.transflux.core.Preconditions.requireNotNull;
-import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 
 /**
  * Base for the three listener def impls, carrying what they share beyond identity: whether the
- * listener runs on the executor, and what a refused submission does.
+ * listener runs on the executor.
  *
  * @param <SELF> the concrete subclass type, used for covariant fluent returns
  */
 abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends IdentifiedDefImpl {
 
     private final Class<?> contextType;
-    private AsyncRejectionPolicy async;
+    private boolean async;
 
     protected ListenerDefImpl(String id, String kind, String idLabel, Class<?> contextType) {
         super(id, kind, idLabel);
@@ -78,45 +76,23 @@ abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends Ident
     }
 
     /**
-     * Marks the listener async, losing a refused notification with a warning.
+     * Marks the listener async.
      *
      * @return this def, for chaining
      */
     public SELF withAsync() {
-        return withAsync(AsyncRejectionPolicy.DROP);
-    }
-
-    /**
-     * Marks the listener async with the given answer to a refused submission.
-     *
-     * @param policy what a refused submission does; never {@code null} or {@code FAIL}
-     *
-     * @return this def, for chaining
-     *
-     * @throws TransfluxValidationException if {@code policy} is {@code null} or {@code FAIL}
-     */
-    public SELF withAsync(AsyncRejectionPolicy policy) {
         requireConfigurerActive("withAsync");
-        requireNotNull(policy, "Async rejection policy");
-        // At a terminal hook the applier has committed, so there is no transition left to fail.
-        if (policy == AsyncRejectionPolicy.FAIL) {
-            throw new TransfluxValidationException(
-                "Async rejection policy FAIL is not available on " + defLabel()
-                    + "; a listener cannot fail the transition it observes, so choose DROP, BLOCK"
-                    + " or CALLER_RUNS");
-        }
-        warnIfSet(this.async != null, "Async listener policy", defLabel(), Loggers.BUILD_VALIDATION);
 
-        this.async = policy;
+        this.async = true;
         return self();
     }
 
     /**
-     * Returns the policy the listener was made async with.
+     * Reports whether the listener was made async.
      *
-     * @return the policy, or {@code null} when the listener runs synchronously
+     * @return {@code true} when it is notified on the executor
      */
-    final AsyncRejectionPolicy getAsync() {
+    final boolean isAsync() {
         return async;
     }
 

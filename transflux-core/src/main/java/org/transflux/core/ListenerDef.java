@@ -18,7 +18,6 @@
 
 package org.transflux.core;
 
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.exception.TransfluxValidationException;
 
@@ -67,7 +66,8 @@ public interface ListenerDef<L, SELF extends ListenerDef<L, SELF>> {
 
     /**
      * Runs this listener on the state machine's executor rather than in line, so the transition
-     * does not wait for it; a notification the executor refuses is lost with a warning.
+     * does not wait for it; a notification the executor refuses - a full queue, or a closed state
+     * machine - is handled on the notifying thread instead.
      * <p>
      * Everything else a listener promises still holds: it observes, and whatever it throws is logged
      * and swallowed. Three things change. Notifications are submitted in declaration order but run
@@ -80,21 +80,4 @@ public interface ListenerDef<L, SELF extends ListenerDef<L, SELF>> {
      * @return this listener def for chaining
      */
     SELF withAsync();
-
-    /**
-     * {@link #withAsync()} with a chosen answer to a refused submission: {@code DROP} loses it with a
-     * warning, {@code BLOCK} waits for capacity, {@code CALLER_RUNS} handles it on the notifying
-     * thread. {@code BLOCK} needs the pool the framework builds and fails the build against a
-     * host-supplied executor. After the state machine is closed it loses the notification, unless
-     * the notifying thread is itself running this state machine's async work - an action listener
-     * on an async action still finishing - where it runs inline instead.
-     *
-     * @param policy what a refused submission does; never {@code null}
-     *
-     * @return this listener def for chaining
-     *
-     * @throws TransfluxValidationException if {@code policy} is {@code null} or {@code FAIL}, which
-     *         has no meaning for an observer
-     */
-    SELF withAsync(AsyncRejectionPolicy policy);
 }

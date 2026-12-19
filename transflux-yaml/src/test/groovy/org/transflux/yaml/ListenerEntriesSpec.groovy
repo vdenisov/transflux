@@ -108,7 +108,6 @@ class ListenerEntriesSpec extends Specification {
               - id: later
                 class: ${ThreadAudit.name}
                 async: true
-                onRejection: CALLER_RUNS
             """).onAnyActionComplete('later')
         def sm = machine(definition) { it.run('record') }
 
@@ -143,8 +142,7 @@ class ListenerEntriesSpec extends Specification {
         'a state listener with a context'   | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    context: ${Ctx.name}\n"        || "root.yml:7:14: listener 'l': a state listener takes no context: it is handed whichever context the transition carries"
         'another context argument'          | "listeners:\n  - id: l\n    class: ${CtxTransitionAudit.name}\n    context: ${ChildCtx.name}\n" || "root.yml:6:12: listener 'l': class ${CtxTransitionAudit.name} declares TransitionListener's C as ${Ctx.name}, where this position needs ${ChildCtx.name}"
         'a typed listener with no context'  | "listeners:\n  - id: l\n    class: ${CtxTransitionAudit.name}\n"                          ||"root.yml:6:12: listener 'l': class ${CtxTransitionAudit.name} declares TransitionListener's C as ${Ctx.name}, where this position needs java.lang.Object"
-        'onRejection without async'         | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    onRejection: DROP\n"          || "root.yml:7:18: listener 'l': 'onRejection' applies to an async listener; add 'async: true'"
-        'FAIL'                              | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    async: true\n    onRejection: FAIL\n" || "root.yml:8:18: listener 'l': Async rejection policy FAIL is not available on state listener 'l'; a listener cannot fail the transition it observes, so choose DROP, BLOCK or CALLER_RUNS"
+        'a rejection policy'                | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    async: true\n    onRejection: DROP\n" || "root.yml:8:5: listener 'l': unknown key 'onRejection'; expected one of id, class, type, context, async"
         'an async that is not a boolean'    | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    async: yes\n"                 || "root.yml:7:12: listener 'l': 'async' must be true or false, not 'yes'"
         'an id claimed twice'               | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n  - id: l\n    class: ${StateAudit.name}\n" || "root.yml:7:9: listener 'l': Listener ID 'l' is already registered. 'l' was first declared at root.yml:5:9"
     }

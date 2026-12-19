@@ -1,0 +1,8 @@
+# error: root.transflux.yml -> listener-on-rejection.transflux.yml:8:5: listener 'l': unknown key 'onRejection'; expected one of id, class, type, context, async
+# schema: /listeners/0/onRejection
+apiVersion: transflux/v1
+listeners:
+  - id: l
+    class: org.transflux.yaml.LoaderFixtures$ActionAudit
+    async: true
+    onRejection: CALLER_RUNS

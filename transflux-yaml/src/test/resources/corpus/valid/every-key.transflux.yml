@@ -20,7 +20,6 @@ steps:
         - id: record-audit
           class: org.transflux.yaml.LoaderFixtures$ActionAudit
           async: true
-          onRejection: DROP
       onError:
         - record-audit
 
@@ -197,7 +196,6 @@ listeners:
     class: org.transflux.yaml.LoaderFixtures$EveryAudit
     type: action
     async: true
-    onRejection: CALLER_RUNS
   - id: state-audit
     class: org.transflux.yaml.LoaderFixtures$StateAudit
   - id: ctx-transition-audit
@@ -227,7 +225,6 @@ stateMachine:
     async:
       threadPoolSize: 2
       queueCapacity: 4
-      onRejection: DROP
     logging:
       level: INFO
       includeContext: false

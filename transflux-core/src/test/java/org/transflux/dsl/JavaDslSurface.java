@@ -27,7 +27,6 @@ import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.Compensation;
 import org.transflux.core.action.ContextMapper;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.action.NoMatchBehavior;
 import org.transflux.core.action.Step;
@@ -612,7 +611,7 @@ public final class JavaDslSurface {
     }
 
     /**
-     * The async listener declaration in both shapes, on each of the three listener categories.
+     * The async listener declaration on each of the three listener categories.
      *
      * @return the built state machine, which owns a pool and must be closed
      */
@@ -625,24 +624,24 @@ public final class JavaDslSurface {
                 .withAsync())
             .onAnyTransitionComplete("transition-async", l -> l
                 .using((order, ctx, execution) -> order.trail.add("transition-async"))
-                .withAsync(AsyncRejectionPolicy.CALLER_RUNS))
+                .withAsync())
             .step("record", OrderCtx.class, step -> step
                 .using(new RecordingStep())
                 .onComplete("action-async", l -> l
                     .using((order, ctx, execution) -> order.trail.add("action-async"))
-                    .withAsync(AsyncRejectionPolicy.BLOCK)))
+                    .withAsync()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .run("record"))
             .state("s2", s -> s
                 .onExit("state-exit-async", l -> l
                     .using((order, ctx, change) -> order.trail.add("state-exit-async"))
-                    .withAsync(AsyncRejectionPolicy.DROP)))
+                    .withAsync()))
             .build();
     }
 
     /**
-     * Executor configuration through a thread factory, plus the state machine's rejection policy.
+     * Executor configuration through a thread factory.
      *
      * @return the built state machine, which owns a pool and must be closed
      */
@@ -655,7 +654,6 @@ public final class JavaDslSurface {
                 thread.setDaemon(true);
                 return thread;
             })
-            .withAsyncRejectionPolicy(AsyncRejectionPolicy.FAIL)
             .step("record", new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t

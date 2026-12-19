@@ -20,7 +20,6 @@ package org.transflux.core.impl;
 
 import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.TransitionResult;
@@ -139,7 +138,6 @@ class StateMachineImpl<T> implements StateMachine<T> {
         synchronized (swapLock) {
             requireNotClosed();
             requireSameEntityType(def);
-            requireBlockingPossible(def);
 
             long next = generation + 1;
             // Full validation happens here: a throw leaves the snapshot and the generation exactly
@@ -244,78 +242,40 @@ class StateMachineImpl<T> implements StateMachine<T> {
 
         ExecutorService supplied = def.getAsyncExecutor();
         if (supplied != null) {
-            this.async = new AsyncExecution(supplied, null, false);
+            this.async = new AsyncExecution(supplied, null);
             Loggers.EXECUTION_ASYNC.info("Async executor supplied by host, executorType={}",
                                          supplied.getClass().getName());
         } else if (def.declaresAsyncWork()) {
             AsyncPoolSpec spec = def.getAsyncPoolSpec();
-            // A fair queue only earns its lock where something actually waits on it.
-            boolean blocks = def.declaresBlockingRejection();
-            this.async = new AsyncExecution(
-                spec.newPool(new AsyncRejectionHandler(this::insideOwnAsyncWork), blocks), spec, blocks);
+            this.async = new AsyncExecution(spec.newPool(), spec);
             Loggers.EXECUTION_ASYNC.info("Async pool created, threads={}, queueCapacity={}",
                                          spec.threads(), spec.queueCapacity());
         }
     }
 
     /**
-     * Gets one piece of async work running, and answers for an executor that cannot take it.
-     * <p>
-     * A refusal is an operational condition rather than a broken definition - the queue filled up,
-     * or the state machine has been closed - so what happens next is the given
-     * {@link AsyncRejectionPolicy} rather than a rule of the framework's. Losing the work is the
-     * only outcome this method reports rather than acts on, because what to say about it differs
-     * by caller.
+     * Gets one piece of async work running. Work the executor refuses - a full queue, or a closed
+     * state machine - runs on the calling thread instead, so nothing is lost and saturation shows as
+     * back-pressure on the caller.
      *
      * @param task the work to run
-     * @param policy what to do when the executor cannot take it; never {@code null}
      * @param subject what the work is, for diagnostics - a transition's async actions, or a listener
      *
-     * @return {@code null} when the work was handed over or run inline; otherwise the type of the
-     *         refusal, for the caller to report as it sees fit
-     *
-     * @throws TransfluxValidationException when this state machine has no executor, or when
-     *         {@link AsyncRejectionPolicy#BLOCK} is asked for against a host-supplied one
-     * @throws RejectedExecutionException under {@link AsyncRejectionPolicy#FAIL}, and under
-     *         {@link AsyncRejectionPolicy#BLOCK} when no wait could free a slot
+     * @throws TransfluxValidationException when this state machine has no executor
      */
-    String submitAsync(Runnable task, AsyncRejectionPolicy policy, Object subject) {
-        ExecutorService executor = accepted(policy, subject).executor();
-
-        try {
-            executor.execute(new AsyncWork(task, policy, subject));
-        } catch (RejectedExecutionException e) {
-            return refuse(task, policy, subject, e);
-        }
-        return null;
-    }
-
-    /**
-     * Refuses async work this state machine could never run as asked, returning the executor
-     * configuration it checked, so a caller submits to exactly what was validated.
-     *
-     * @param policy the resolved rejection policy; never {@code null}
-     * @param subject what the work is, for the message
-     *
-     * @return the configuration in force
-     *
-     * @throws TransfluxValidationException when this state machine has no executor, or when
-     *         {@link AsyncRejectionPolicy#BLOCK} is asked for against a host-supplied one
-     */
-    private AsyncExecution accepted(AsyncRejectionPolicy policy, Object subject) {
+    void submitAsync(Runnable task, Object subject) {
         AsyncExecution current = async;
         if (current == null) {
             throw new TransfluxValidationException(
                 "No async executor is configured, yet async work was reached at '" + subject + "'");
         }
 
-        // The build already rejects BLOCK against a host executor; this backstop keeps a policy
-        // that could never be honoured failing at first use, not when the queue happens to fill.
-        if (policy == AsyncRejectionPolicy.BLOCK && !current.owned()) {
-            throw new TransfluxValidationException(
-                StateMachineDefImpl.blockUnavailable(String.valueOf(subject)));
+        ExecutorService executor = current.executor();
+        try {
+            executor.execute(task);
+        } catch (RejectedExecutionException e) {
+            runInline(task, subject, executor.isShutdown());
         }
-        return current;
     }
 
     /**
@@ -402,9 +362,8 @@ class StateMachineImpl<T> implements StateMachine<T> {
     /**
      * Refuses a replacement on a closed state machine.
      * <p>
-     * Installing a definition here would either leave it without an executor it declares it needs -
-     * and async work that cannot even be refused has nowhere to apply its
-     * {@link AsyncRejectionPolicy} - or build a pool that nothing would ever shut down. Closing is
+     * Installing a definition here would either leave it without an executor it declares it needs,
+     * or build a pool that nothing would ever shut down. Closing is
      * the end of a handle's life; a host that needs another definition builds another handle.
      */
     private void requireNotClosed() {
@@ -430,54 +389,12 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Keeps "BLOCK against a host-supplied executor fails the build" true across a replacement,
-     * advising what a replacement can do. A definition's own build check only sees the executor
-     * that definition declares, and under handle ownership the executor in force may have come from
-     * an earlier one; a handle without one yet leaves the definition to its own build check.
-     *
-     * @param def the replacement
-     *
-     * @throws TransfluxValidationException if the replacement declares {@code BLOCK} where it
-     *         cannot be honoured
-     */
-    private void requireBlockingPossible(StateMachineDefImpl<T> def) {
-        AsyncExecution current = async;
-        if (current == null) {
-            return;
-        }
-        String declaredOn = def.firstBlockingDeclaration();
-        if (declaredOn == null) {
-            return;
-        }
-        if (!current.owned()) {
-            throw new TransfluxValidationException(StateMachineDefImpl.blockUnavailable(declaredOn,
-                "the executor in force is host-supplied and a replacement keeps it", "choose another policy"));
-        }
-        if (def.getAsyncExecutor() != null) {
-            throw new TransfluxValidationException(StateMachineDefImpl.blockUnavailable(declaredOn,
-                StateMachineDefImpl.DECLARES_HOST_EXECUTOR + ", which a replacement ignores",
-                "either drop withAsyncExecutor(...), or choose another policy"));
-        }
-    }
-
-    /**
      * Says once, where a host will see it, that a definition's async configuration is not the one
      * running. Sizes rather than record equality: {@link AsyncPoolSpec} carries a
      * {@link java.util.concurrent.ThreadFactory}, so two default specs are never equal.
      */
     private void warnIfAsyncConfigDiffers(StateMachineDefImpl<T> def, AsyncExecution current) {
         AsyncPoolSpec poolSpec = current.poolSpec();
-        // The fair queue is chosen when the pool is built, from the definition that built it, so a
-        // definition that introduces BLOCK later gets the waiting it asked for on a queue that does
-        // not order the waiters - which is the starvation the flag exists to prevent.
-        if (current.owned() && !current.fair() && def.declaresBlockingRejection()) {
-            Loggers.EXECUTION_ASYNC.warn(
-                "Async rejection policy BLOCK declared by the new definition waits on a pool whose"
-                    + " queue was not built fair, because the definition that created it declared"
-                    + " no BLOCK, threads={}, queueCapacity={}",
-                poolSpec.threads(), poolSpec.queueCapacity());
-        }
-
         ExecutorService supplied = def.getAsyncExecutor();
         if (supplied != null) {
             if (supplied != current.executor()) {
@@ -514,55 +431,26 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Applies the policy to work the executor would not take.
-     * <p>
-     * {@link AsyncRejectionPolicy#BLOCK} reaches this only when waiting was impossible rather than
-     * merely slow: the executor is the host's and has no handler of ours (rejected at build time),
-     * it is shutting down, or the caller is a worker of the very pool it is submitting to. The last
-     * of those is answered by running the work inline, which always completes; the others fail,
-     * because the whole point of the policy was that this work is not to be lost.
-     *
-     * @param rejection the refusal, for its type in the failure the caller may see
-     *
-     * @return the refusal's type when the work is lost; {@code null} when it ran inline
-     */
-    private String refuse(Runnable task, AsyncRejectionPolicy policy, Object subject,
-                          RejectedExecutionException rejection) {
-        // Exhaustive over the enum with no default, so a policy added later fails the build here
-        // rather than silently falling through to losing the work.
-        return switch (policy) {
-            case DROP -> rejection.getClass().getName();
-            case CALLER_RUNS -> runInline(task, subject, "executor refused the submission");
-            case BLOCK -> {
-                if (insideOwnAsyncWork()) {
-                    yield runInline(task, subject, "waiting would deadlock the pool");
-                }
-                throw rejection;
-            }
-            case FAIL -> throw rejection;
-        };
-    }
-
-    /**
      * Runs the work on the calling thread. Only the thread changes: the task is the one the
      * executor would have run, so async actions keep their own stacks, drains and failure handling,
      * and the caller is held under the ban on driving this state machine while it runs.
+     *
+     * @param task the work the executor refused
+     * @param subject what the work is, for diagnostics
+     * @param closed whether the executor had been shut down, which tells a closed machine from a full queue
      */
-    private String runInline(Runnable task, Object subject, String reason) {
-        // Running inline is the policy working, not an anomaly, so it is DEBUG per occurrence and
+    private void runInline(Runnable task, Object subject, boolean closed) {
+        // Running inline is the designed answer, not an anomaly, so it is DEBUG per occurrence and
         // WARN once - a saturated pool would otherwise emit a line per submission for as long as it
         // stayed saturated, which is exactly when a host least wants its log budget spent.
         if (inlineRunReported.compareAndSet(false, true)) {
             Loggers.EXECUTION_ASYNC.warn(
-                "Async work running inline rather than on the executor, subject={}, reason={}",
-                subject, reason);
+                "Async work running inline rather than on the executor, subject={}, closed={}", subject, closed);
         } else if (Loggers.EXECUTION_ASYNC.isDebugEnabled()) {
-            Loggers.EXECUTION_ASYNC.debug("Async work running inline, subject={}, reason={}",
-                                          subject, reason);
+            Loggers.EXECUTION_ASYNC.debug("Async work running inline, subject={}, closed={}", subject, closed);
         }
 
         task.run();
-        return null;
     }
 
     /**
@@ -599,9 +487,8 @@ class StateMachineImpl<T> implements StateMachine<T> {
      *
      * @param executor the executor async actions and async listeners run on
      * @param poolSpec what built it, or {@code null} when the host supplied it
-     * @param fair whether the pool was built with a fair queue, which only {@code BLOCK} needs
      */
-    private record AsyncExecution(ExecutorService executor, AsyncPoolSpec poolSpec, boolean fair) {
+    private record AsyncExecution(ExecutorService executor, AsyncPoolSpec poolSpec) {
 
         /**
          * Reports whether the framework built the executor, and so owns its shutdown.

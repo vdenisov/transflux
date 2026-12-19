@@ -24,7 +24,6 @@ import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.state.State;
@@ -693,20 +692,18 @@ class StateMachineSnapshot<T> {
      * Notifies one listener, in line or on the executor as it declared.
      * <p>
      * An async notification is fire-and-forget like an async action, and runs under the same mark:
-     * it may not drive this state machine, and a {@code BLOCK} submission from it runs inline
-     * rather than parking a worker. Nothing about it can fail the transition - a context that will
-     * not fork, or an executor that will not take the work, loses this one notification with a
-     * warning.
+     * it may not drive this state machine. Nothing about it can fail the transition - a context that
+     * will not fork, or an executor that fails outright, loses this one notification with a warning;
+     * one the executor refuses runs on this thread instead.
      *
      * @param listenerId the listener's id, for diagnostics
-     * @param async the listener's policy, or {@code null} to notify in line
+     * @param async whether the listener is notified on the executor
      * @param context the context the listener would receive in line
      * @param notification the invocation, carrying its own catch-and-warn
      * @param <C> the context type
      */
-    private <C> void deliver(String listenerId, AsyncRejectionPolicy async, C context,
-                             Consumer<C> notification) {
-        if (async == null) {
+    private <C> void deliver(String listenerId, boolean async, C context, Consumer<C> notification) {
+        if (!async) {
             notification.accept(context);
             return;
         }
@@ -730,19 +727,14 @@ class StateMachineSnapshot<T> {
             }
         };
 
-        String lost;
         try {
-            lost = handle.submitAsync(task, async, "listener '" + listenerId + "'");
+            handle.submitAsync(task, "listener '" + listenerId + "'");
         } catch (Exception | Error e) {
-            // BLOCK against a closed executor, or a host executor failing outright: a listener has
-            // no transition to fail - which may have committed already - so it is lost.
+            // A host executor failing outright: a listener has no transition to fail - which may
+            // have committed already - so it is lost.
             ThrowingUtils.rethrowIfFatal(e);
-            lost = e.getClass().getName();
-        }
-        if (lost != null) {
-            // Per occurrence, unthrottled: a spike of these is how an undersized pool shows up.
             Loggers.EXECUTION_ASYNC.warn("Async listener not started, listenerId={}, errorType={}",
-                                         listenerId, lost);
+                                         listenerId, e.getClass().getName());
         }
     }
 
@@ -1025,9 +1017,7 @@ class StateMachineSnapshot<T> {
             // Before the submission: a refused one runs inline and reports that itself.
             Loggers.EXECUTION_ASYNC.debug("Submitting async actions, transitionId={}, members={}",
                                           transition.id(), units.size());
-            // CALLER_RUNS whatever the machine's policy says: a refused submission runs here, so
-            // nothing is lost and saturation shows as back-pressure on the host's call.
-            handle.submitAsync(new AsyncActionsTask<>(this, units), AsyncRejectionPolicy.CALLER_RUNS,
+            handle.submitAsync(new AsyncActionsTask<>(this, units),
                                "async actions of transition '" + transition.id() + "'");
         } catch (Exception | Error e) {
             ThrowingUtils.rethrowIfFatal(e);
