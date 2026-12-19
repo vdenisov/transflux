@@ -29,7 +29,7 @@ import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxConditionException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
@@ -74,7 +74,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << 'ran'
             throw error
         }
@@ -83,7 +83,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
     /** Succeeds, so its compensation runs only because a later action failed. */
     static class QuietStep implements Action<Entity, TestContext> {
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << 'quiet'
         }
     }
@@ -91,7 +91,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
     /** Supplies a dynamic compensation, to pin where the chain falls through to it and where it does not. */
     static class DynamicCompStep implements Action<Entity, TestContext> {
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << 'dynamic'
         }
 
@@ -115,7 +115,7 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
     /** Fails behind a call-site mapper, so the route's compensation should see the child context. */
     static class ChildCtxThrowingStep implements Action<Entity, ChildCtx> {
         @Override
-        void execute(Entity entity, ChildCtx context, ExecutingTransition<Entity, ChildCtx> transition) {
+        void execute(Entity entity, ChildCtx context, Transition transition) {
             throw new TimeoutException('child-blew-up')
         }
     }

@@ -26,7 +26,7 @@ import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.ActionPath
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
@@ -51,7 +51,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
     }
@@ -64,7 +64,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
 
@@ -75,35 +75,14 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         }
     }
 
-    /**
-     * Inline-class nested operation that drives two child steps by id from inside its
-     * {@code execute(...)} body. The child step ids resolve against the SM registry and run
-     * inside the nested op's scope, so they emit qualified paths.
-     */
-    static class TwoStepInlineOp implements Action<Entity, TestContext> {
-        @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
-            transition.run('inner-a')
-            transition.run('inner-b')
-        }
-    }
-
-    static class CompensatingNestedOp implements Action<Entity, TestContext> {
-        @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
-            transition.run('comp-step')
-            throw new RuntimeException('nested-boom')
-        }
-    }
-
-    def 'inline-instance nested op runs and emits qualified action paths'() {
+    def 'a nested operation runs and emits qualified action paths'() {
         given:
         def applied = []
         def sm = build(applied,
             { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b')) },
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
                 c.step('top', new TrailStep('top'))
-                c.step('nested-op', new TwoStepInlineOp())
+                c.operation('nested-op', { OperationDef<Entity, TestContext> n -> n.run('inner-a').run('inner-b') })
                 c.step('after', new TrailStep('after'))
             }) })
         def entity = new Entity('s1')
@@ -124,28 +103,6 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         applied == ['s2']
     }
 
-    def 'an inline nested op declared from an instance runs'() {
-        given:
-        def applied = []
-        def sm = build(applied,
-            { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b')) },
-            { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                c.step('nested-op', new TwoStepInlineOp())
-            }) })
-        def entity = new Entity('s1')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', new TestContext())
-
-        then:
-        result.success
-        result.executedPath == [
-            ActionPath.of('outer'),
-            ActionPath.of('outer', 'nested-op'),
-            ActionPath.of('outer', 'nested-op', 'inner-a'),
-            ActionPath.of('outer', 'nested-op', 'inner-b')]
-    }
-
     def 'by-id nested-op ref resolves an inline-registered operation from another composite'() {
         // The same SM cannot have two composites on transitions today, so we register the
         // operation inline on the same composite and reference it by id from a second member.
@@ -156,7 +113,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def sm = build(applied,
             { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b')) },
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                c.step('shared', new TwoStepInlineOp())
+                c.operation('shared', { OperationDef<Entity, TestContext> n -> n.run('inner-a').run('inner-b') })
                 c.run('shared')
             }) })
         def entity = new Entity('s1')
@@ -182,7 +139,9 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def sm = build(applied,
             { smd -> smd.step('comp-step', new CompTrailStep('cs')) },
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                c.step('nested-op', new CompensatingNestedOp())
+                c.operation('nested-op', { OperationDef<Entity, TestContext> n -> n
+                    .run('comp-step')
+                    .step('boom', { e, ctx, tr -> throw new RuntimeException('nested-boom') } as Action) })
             }) })
         def entity = new Entity('s1')
 
@@ -205,7 +164,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         def sm = build(applied,
             { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b')) },
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                c.step('only-op', new TwoStepInlineOp())
+                c.operation('only-op', { OperationDef<Entity, TestContext> n -> n.run('inner-a').run('inner-b') })
             }) })
         def entity = new Entity('s1')
 

@@ -21,7 +21,7 @@ package org.transflux.yaml
 import org.transflux.core.ComponentFactory
 import org.transflux.core.action.Action
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.TempDir
 
@@ -207,13 +207,13 @@ class ClassesSpec extends Specification {
     }
 
     static class Step implements Action<Object, Object> {
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 
     static class Outer {
         static class Inner implements Action<Object, Object> {
-            void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+            void execute(Object entity, Object context, Transition transition) {
             }
         }
     }
@@ -222,7 +222,7 @@ class ClassesSpec extends Specification {
         NoDefault(String ignored) {
         }
 
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 
@@ -233,7 +233,7 @@ class ClassesSpec extends Specification {
             }
         }
 
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 

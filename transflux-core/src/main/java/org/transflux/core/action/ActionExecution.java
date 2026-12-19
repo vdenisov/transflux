@@ -52,11 +52,6 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * other two hooks. Because {@link ActionPhase#COMPLETE} and {@link ActionPhase#ERROR} partition the
  * outcomes, a completion listener never has to check whether the action actually worked.
  *
- * <p>The transition is the read-only {@link Transition} view rather than the dispatching handle the
- * observed action itself received: an action listener runs inside a live execution, and work it
- * dispatched would interleave into the executed path and the compensation stack as though the
- * observed action had dispatched it.
- *
  * @param phase which point of the execution this notification describes
  * @param path the qualified path of this invocation, outermost enclosing action first
  * @param kind the form the action was authored in

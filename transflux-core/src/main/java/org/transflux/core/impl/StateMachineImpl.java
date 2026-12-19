@@ -248,7 +248,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
             this.async = new AsyncExecution(supplied, null, false);
             Loggers.EXECUTION_ASYNC.info("Async executor supplied by host, executorType={}",
                                          supplied.getClass().getName());
-        } else if (def.definitionForks() || def.declaresAsyncPool() || def.declaresAsyncListener()) {
+        } else if (def.definitionForks() || def.declaresAsyncListener()) {
             AsyncPoolSpec spec = def.getAsyncPoolSpec();
             // A fair queue only earns its lock where something actually waits on it.
             boolean blocks = def.declaresBlockingRejection();
@@ -341,16 +341,11 @@ class StateMachineImpl<T> implements StateMachine<T> {
         AsyncExecution current = async;
         if (current == null) {
             throw new TransfluxValidationException(
-                "No async executor is configured, yet async work was reached at '" + subject
-                    + "'; a fork written inside an action body is invisible to the build, so a"
-                    + " definition whose only forks are imperative has to ask for an executor with"
-                    + " withAsyncPool() or withAsyncExecutor(...)");
+                "No async executor is configured, yet async work was reached at '" + subject + "'");
         }
 
-        // The build rejects BLOCK against a host executor wherever it can see the declaration, but
-        // it cannot see one chosen inside a Java body. Refusing at every submission rather than
-        // only at a rejection keeps the two answers the same: a policy that could never be honoured
-        // fails the first time it is used, not the first time the queue happens to be full.
+        // The build already rejects BLOCK against a host executor; this backstop keeps a policy
+        // that could never be honoured failing at first use, not when the queue happens to fill.
         if (policy == AsyncRejectionPolicy.BLOCK && !current.owned()) {
             throw new TransfluxValidationException(
                 StateMachineDefImpl.blockUnavailable("the fork of '" + subject + "'"));
@@ -528,7 +523,8 @@ class StateMachineImpl<T> implements StateMachine<T> {
             return;
         }
 
-        if (!def.declaresAsyncPool()) {
+        // Sizing alone builds nothing, so a definition with no async work has no pool to ignore.
+        if (!def.declaresAsyncPool() || !(def.definitionForks() || def.declaresAsyncListener())) {
             return;
         }
 

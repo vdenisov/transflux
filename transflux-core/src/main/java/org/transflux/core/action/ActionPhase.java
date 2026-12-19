@@ -36,7 +36,7 @@ public enum ActionPhase {
     COMPLETE,
 
     /**
-     * The action's body threw, or an action it dispatched did. The failure is reported at every
+     * The action threw, or a member of it did. The failure is reported at every
      * enclosing level as it propagates outwards, so a container whose member failed is notified
      * too - the whole subtree failed, and each level reports the same throwable.
      */

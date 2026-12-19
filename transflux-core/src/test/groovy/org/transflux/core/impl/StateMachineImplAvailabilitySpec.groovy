@@ -28,7 +28,7 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
@@ -226,7 +226,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
         log.isEmpty()
         entity.state == 's1'
         seen.size() == 3
-        seen.every { it.id == 't' && !(it instanceof ExecutingTransition) }
+        seen.every { it.id == 't' }
     }
 
     def 'a pre-condition that throws propagates out of the query'() {

@@ -273,8 +273,8 @@ final class ActionSequenceSink<T, C> {
      * descending into the two forms that hold members of their own.
      * <p>
      * What is recorded is the context <em>type</em> the declaration named - the type javac typed
-     * its body from, and the one the registry tags it with, so a by-id reference and the imperative
-     * {@code view.run(id)} answer alike. A declaration that names a context reports that one,
+     * its body from, and the one the registry tags it with, so a by-id reference to it is checked
+     * against what it was written for. A declaration that names a context reports that one,
      * {@code Object} included: an action written against {@code Object} ignores the context, so a
      * reference to it passes through from any caller, which is the rule registered components
      * already follow. One that names none reports the enclosing sequence's.

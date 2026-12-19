@@ -32,10 +32,8 @@ import org.transflux.core.transition.Transition;
  * condition with that id through a package-private bound record. The same {@code Condition}
  * class or instance can therefore be registered under multiple ids in the same state machine.
  *
- * <p>The transition is the read-only {@link Transition} view, not the dispatching
- * {@link org.transflux.core.transition.ExecutingTransition ExecutingTransition} an action
- * receives: a condition decides whether work runs, it does not perform work. Its purpose here is
- * to let one condition registered under a single id tell apart the transitions it is attached to.
+ * <p>The transition is the read-only {@link Transition} view. Its purpose here is to let one
+ * condition registered under a single id tell apart the transitions it is attached to.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution

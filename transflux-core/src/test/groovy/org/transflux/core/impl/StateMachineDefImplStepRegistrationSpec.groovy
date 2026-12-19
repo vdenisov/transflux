@@ -23,7 +23,7 @@ import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -54,13 +54,13 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
     static class StepA implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
         }
     }
 
     static class StepB implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
         }
     }
 
@@ -118,7 +118,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
         then:
         map.keySet() == ['shared'] as Set
-        map['shared'].action.is(instance)
+        map['shared'].action.step.is(instance)
     }
 
     @Unroll
@@ -179,7 +179,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         then:
         // SM-level registration survives; inline registration of the same instance is treated
         // as an idempotent no-op and does not collide.
-        sm.getBoundAction('shared').action.is(stepInstance)
+        sm.getBoundAction('shared').action.step.is(stepInstance)
     }
 
     def "two composites inlining different instances under the same id should fail"() {
@@ -424,7 +424,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         def map = ((StateMachineDefImpl) smd).buildBoundActions()
 
         then: 'the bound step resolves to the supplied instance'
-        map['a'].action.is(step)
+        map['a'].action.step.is(step)
 
         and: 'the id and context type live on the def'
         captured.getId() == 'a'
@@ -440,8 +440,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         viaFlat.step('a', TestContext, instance)
 
         expect:
-        ((StateMachineDefImpl) viaLambda).buildBoundActions()['a'].action.is(instance)
-        ((StateMachineDefImpl) viaFlat).buildBoundActions()['a'].action.is(instance)
+        ((StateMachineDefImpl) viaLambda).buildBoundActions()['a'].action.step.is(instance)
+        ((StateMachineDefImpl) viaFlat).buildBoundActions()['a'].action.step.is(instance)
     }
 
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {
@@ -483,7 +483,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         def map = ((StateMachineDefImpl) smd).buildBoundActions()
 
         then: 'the bound step resolves to the supplied instance'
-        map['a'].action.is(step)
+        map['a'].action.step.is(step)
 
         and: 'the def carries the permissive default context type'
         captured.getContextType() == Object

@@ -19,36 +19,36 @@
 package com.example.steps
 
 import org.transflux.core.action.Action
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
 class CapturePaymentStep<T, C> implements Action<T, C> {
     @Override
-    void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+    void execute(T entity, C context, Transition transition) {
     }
 }
 
 class ChargeCardStep<T, C> implements Action<T, C> {
     @Override
-    void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+    void execute(T entity, C context, Transition transition) {
     }
 }
 
 class PrepareNotificationsStep<T, C> implements Action<T, C> {
     @Override
-    void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+    void execute(T entity, C context, Transition transition) {
     }
 }
 
 class SendNotificationsStep<T, C> implements Action<T, C> {
     @Override
-    void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+    void execute(T entity, C context, Transition transition) {
     }
 }
 
 class ValidatePrerequisitesStep<T, C> implements Action<T, C> {
     @Override
-    void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+    void execute(T entity, C context, Transition transition) {
     }
 }

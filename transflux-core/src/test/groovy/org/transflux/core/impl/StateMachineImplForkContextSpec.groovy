@@ -259,7 +259,7 @@ class StateMachineImplForkContextSpec extends Specification {
         def action = new Action<Entity, Object>() {
             @Override
             void execute(Entity entity, Object context,
-                         org.transflux.core.transition.ExecutingTransition<Entity, Object> transition) {
+                         org.transflux.core.transition.Transition transition) {
                 throw new IllegalStateException('branch failed')
             }
 

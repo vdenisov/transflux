@@ -26,7 +26,6 @@ import org.transflux.core.action.OperationDef
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -58,7 +57,7 @@ class StateMachineImplReentrancySpec extends Specification {
         boolean fired = false
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             if (fired) {
                 return
             }

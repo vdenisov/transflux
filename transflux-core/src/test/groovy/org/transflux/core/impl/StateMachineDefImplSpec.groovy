@@ -25,7 +25,6 @@ import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll

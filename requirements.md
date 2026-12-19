@@ -84,7 +84,7 @@ Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(.
 
 Business outcomes (failed conditions, failed actions, post-condition violations) are reported through `TransitionResult` rather than thrown. The one exception is a `java.lang.Error`, which is rolled back and rethrown rather than reported (§2.2.11). **Configuration and validation errors** — invalid definitions, missing transitions, unknown states, illegal builder usage — throw `TransfluxValidationException` synchronously.
 
-**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has three subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoiceId()`, for a choice declared `onNoMatch(ERROR)`), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: an incompatible pass-through from an action's body, a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A refused fork under `FAIL` stays the JDK's `RejectedExecutionException`.
+**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has three subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoiceId()`, for a choice declared `onNoMatch(ERROR)`), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A refused fork under `FAIL` stays the JDK's `RejectedExecutionException`.
 
 #### 2.1.5 Action Result Mapping
 
@@ -167,16 +167,14 @@ Defines valid state changes and their associated operations, conditions, and tri
 
 A transition declares no compensation of its own; rollback belongs to the actions in its body (§2.2.11).
 
-**Two runtime types, split by capability.** `Transition` is the read-only view: the transition's id, source state - the one this execution left - and target state, stable for the lifetime of the state machine and carrying nothing that can run work or change anything. It carries no context type — it describes topology, the same kind of view `State` and `Trigger` are. `ExecutingTransition<T, C>` extends it with the `run(...)` / `fork(...)` dispatch surface (§2.2.6) and exists only while a transition is in flight, because dispatch needs what only a live execution has: the entity and context under transition, the executed-path recorder, the compensation stack, and the scope an id resolves against.
-
-The split is the enforcement mechanism for a rule that runs through the rest of this document. An action's body receives the executing type. Everything that observes an execution rather than driving it — pre- and post-conditions, a branch condition, a data trigger's gate, and all three listener categories — receives the read-only type, so code positioned where dispatched work could not be rolled back has no way to express the dispatch. Where that rule is restated below (§2.2.9, §2.2.10, §3.4.3), it is this typing that carries it.
+**One runtime view.** `Transition` is the read-only view: the transition's id, source state - the one this execution left - and target state, stable for the lifetime of the state machine and carrying nothing that can run work or change anything. It carries no context type — it describes topology, the same kind of view `State` and `Trigger` are. Every piece of host code an execution reaches receives it: a step's body, pre- and post-conditions, a branch condition, a data trigger's gate, and all three listener categories. None of them can run another action — what runs, and in what order, is declared in the definition (§2.2.6).
 
 #### 2.2.5 Action
 
-The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the `ExecutingTransition<T, C>` of §2.2.4 — an action's body is the only place the framework hands out the dispatching type.
+The unit of work executed during state transitions. `Action<T, C>` is a **pure functional contract** with a single `execute(entity, context, transition)` method plus an optional `getCompensation(entity, context)`; it is identity-free at runtime, and the definition side carries the id. The third parameter is the read-only `Transition` of §2.2.4.
 
 **Three authoring forms, mutually exclusive:**
-- **`StepDef`** — *imperative*: a Java body, supplied as an `Action<T, C>` instance. It binds no children, though it may dispatch other actions by id while it runs.
+- **`StepDef`** — *imperative*: a Java body, supplied as an `Action<T, C>` instance. It is a leaf: it binds no children and runs no other action. Parallelism it needs it does itself, in Java, returning once the work is done.
 - **`OperationDef`** — *declarative*: an ordered list of members, where declaration order **is** execution order. There is no Java body; at build time the framework synthesizes the `Action<T, C>` that walks the members.
 - **`ChoiceDef`** — *declarative*: branches whose conditions are evaluated in declaration order, the first that holds running its members. Like an operation, it has no Java body.
 
@@ -188,7 +186,7 @@ The unit of work executed during state transitions. `Action<T, C>` is a **pure f
 - Type safety (entity, context) with generics.
 - Synchronous execution, and forked members that the enclosing container does not wait for.
 - Error handling and compensation strategies.
-- Granular control through nesting: an action may contain or dispatch others, recursively.
+- Granular control through nesting: an operation or a choice contains other actions, recursively.
 
 `Action.execute` returns `void`; results flow through the context (see §2.1.5).
 
@@ -200,9 +198,11 @@ What differs between the four is what the enclosing thing *is*, not what a membe
 
 #### 2.2.6 Action Invocation
 
-An action is invoked in one of two ways: as a declared member of an ordered list — a transition's body, a declarative container, or a choice's branch — or dynamically through `transition.run("id")` — or `transition.fork("id")`, which hands it to the executor instead of waiting — from inside another action's body. Both flow through the same internal path, so id recording, timing, nesting, and compensation registration are uniform regardless of who initiated the invocation.
+An action is invoked in one way: as a member of an ordered list — a transition's body, a declarative container, or a choice's branch — declared there or referenced by id. Every invocation flows through the same internal path, so id recording, timing, nesting, and compensation registration are uniform wherever the member sits.
 
-A dispatch site names a callee and nothing more. Which form the callee was authored in is a property of *its* registration rather than of the call, which is why there is a single `run(...)` verb at every reference position instead of one per form. The `step(...)` and `operation(...)` verbs appear only where an action is being *declared*, because there the form is being chosen at that site.
+**A Java body does not dispatch.** Orchestration is declarative only — a sequence, a choice — so the build sees every action a transition can reach. Work that loops over actions or fans out, and cannot be written that way, is one step which calls Java services directly and has one compensation.
+
+A reference names a callee and nothing more. Which form the callee was authored in is a property of *its* registration rather than of the call, which is why there is a single `run(...)` verb at every reference position instead of one per form. The `step(...)` and `operation(...)` verbs appear only where an action is being *declared*, because there the form is being chosen at that site.
 
 #### 2.2.7 Context
 
@@ -215,7 +215,7 @@ Manages shared state during transition execution.
 
 Context access in concurrent execution paths is governed by the rules in §4.5.3 — by default a forked member shares the enclosing context reference; isolation is opt-in, either by implementing `ForkableContext` or by mapping at the fork's call site.
 
-**Null context for Object-typed components from Void callers.** A transition declared with `Void.class` context (see §4.5.2.8) rejects any non-null firing value at the dispatch boundary. A member or an imperative `view.run` call inside that transition may still pass through to an `Object.class`-typed reusable component — the build-time pass-through check admits this unconditionally, since `Object.class` components are by definition context-agnostic. At runtime, the component's context parameter receives `null`. Component bodies registered under `Object.class` are expected to tolerate a `null` context; the canonical reason to register under `Object.class` is "this component ignores the context," which the null-tolerance follows from.
+**Null context for Object-typed components from Void callers.** A transition declared with `Void.class` context (see §4.5.2.8) rejects any non-null firing value at the dispatch boundary. A member inside that transition may still pass through to an `Object.class`-typed reusable component — the build-time pass-through check admits this unconditionally, since `Object.class` components are by definition context-agnostic. At runtime, the component's context parameter receives `null`. Component bodies registered under `Object.class` are expected to tolerate a `null` context; the canonical reason to register under `Object.class` is "this component ignores the context," which the null-tolerance follows from.
 
 #### 2.2.8 Trigger System
 
@@ -260,7 +260,7 @@ The three categories differ in what they can tell the host. A state listener ans
 
 **The id names the listener, not the attachment.** A listener is either declared in place at a hook or registered once on the state-machine definition — under its category, with the context type it was written against — and attached by id wherever it is wanted. Attaching claims nothing, so one registered listener sits on any number of owners and hooks, and everything declared on it, `withAsync` included, holds at every one of them; it is not additive either, so one hook attaching the same listener twice fails the build rather than notifying it twice; the build checks its context type against each owner it is attached to. A registration spanning every transition or every action — attached at one of the state-machine-wide hooks — takes `Object`, and one declared against a narrower context is refused there rather than at whichever owner it would first break on. The same listener may be attached to an owner and registered as a global at once: disabling it on that owner (below) then suppresses the global delivery only, because an owner's own listeners always receive everything. A listener declared in place claims its id state-machine-wide and is visible only to the definition it is declared on — that owner's other hooks may attach it by id, in either order, which is how one listener serves `onStart`, `onComplete` and `onError` without three ids; the state-machine-wide hooks count as one owner between them. It is not visible to the owner's members or to anything else, the rule an inline action's id already follows (§4.5.2.5), and a reference from outside is a build error that says to register it.
 
-**An action listener attaches to the action, not to the call site.** It is declared on the action's own definition and fires at every invocation of that action — as a member of a transition's body, as a container member, as a choice's branch member, and when another action's body dispatches it by id. Which observers an action has is a property of the action, exactly as its compensation is; a by-id reference therefore carries no listener attachment of its own, and needs none. A transition's body is not itself an action (§2.2.5.1), so nothing notifies for it: the first action notification of a transition is its first member's, and there is no root node above that to observe.
+**An action listener attaches to the action, not to the call site.** It is declared on the action's own definition and fires at every invocation of that action — as a member of a transition's body, as a container member, and as a choice's branch member, declared in place or referenced by id. Which observers an action has is a property of the action, exactly as its compensation is; a by-id reference therefore carries no listener attachment of its own, and needs none. A transition's body is not itself an action (§2.2.5.1), so nothing notifies for it: the first action notification of a transition is its first member's, and there is no root node above that to observe.
 
 **Complete and error partition the outcomes.** Exactly one of them follows every start notification, and neither occurs without one. This holds for transitions and for actions alike. Two consequences follow. A transition rejected by a pre-condition notifies nothing at all — it never reached the start hook, which §2.4 places after the pre-conditions, and the host already learns of the rejection from the returned `TransitionResult`. And a completion listener never has to check whether the transition actually worked, because a failure reaches the error hook instead. For actions the error hook fires at *every* enclosing level as the failure propagates outwards, each reporting the same throwable: a container whose member threw did fail, and the whole subtree failed with it.
 
@@ -272,7 +272,7 @@ The three categories differ in what they can tell the host. A state listener ans
 
 **Context typing splits the categories.** A transition declares exactly one context type, and so does an action, so a listener attached to either receives that type directly. A state does not: it can be entered from transitions carrying different context types, so a state listener takes the firing context as `Object` (possibly `null`). Registrations that span every transition, or every action, are the same case and likewise take `Object`. The rule of thumb: needing a typed context means writing a transition or action listener; needing only to know that an entity entered or left a state means writing a state listener, which is then free to treat whatever context it is handed generically — serialising it into an audit trail, for instance.
 
-**The transition handed to a listener is read-only.** A listener's payload carries the responsible transition as the read-only `Transition` of §2.2.4 — its id, source, and target, and no way to dispatch — for the same reason a data trigger's gate receives that type: work dispatched outside a live execution would produce side effects whose compensations could never run. For an action listener the reason is narrower and sharper: it runs *inside* a live execution, so work it dispatched would interleave into the executed path and the compensation stack as though the observed action had dispatched it. Because the restriction is carried by the type rather than by a check, a listener that tries has nothing to compile against.
+**The transition handed to a listener is read-only.** A listener's payload carries the responsible transition as the read-only `Transition` of §2.2.4 — its id, source, and target — the view every piece of host code an execution reaches receives.
 
 **A listener may run asynchronously.** Declaring `withAsync()` on a listener's def — or `withAsync(policy)` to choose what a refused submission does — hands each of its notifications to the state machine's executor at the hook rather than invoking it there, so the transition does not wait for it. It is the same executor forked members use (§3.8), and a definition declaring an async listener builds one. Everything above still holds — the listener observes, and whatever it throws is logged and swallowed, now on whichever thread ran it — and four things change.
 
@@ -281,7 +281,7 @@ The three categories differ in what they can tell the host. A state listener ans
 - *It may not drive the machine.* An async listener runs under the same ban as a forked branch: it may not start a transition on the state machine that notified it, for any entity — stricter than a synchronous listener, which may drive a different entity — because what it started would report to nobody.
 - *A refused submission loses the notification or waits.* `DROP` (the default, independent of the machine's own default) loses it with a warning; `BLOCK` waits for capacity and needs the pool the framework builds; `CALLER_RUNS` runs it on the notifying thread under the same ban. `FAIL` is refused where it is declared: at `onComplete` or on entry the applier has already committed, and there is no transition left to fail. After the state machine is closed a `BLOCK` notification is lost with a warning rather than failing anything — unless it is notified from a thread still running one of the machine's branches, which runs it inline, the same answer `BLOCK` gives on a branch thread before `close()`.
 
-Volume is set by the hooks rather than by the listener count, and the categories differ by orders of magnitude. A transition notifies its start, its outcome, its source state's exit and its target state's entry — at most four submissions for a listener attached to all of them. An action notifies twice per *invocation*, at every nesting depth: a global async action listener submits twice for every action a transition runs, and a body dispatching an action a thousand times in a loop submits two thousand notifications from one transition. That fills the default queue, and under `DROP` loses the overflow. A high-volume action listener belongs on the synchronous path, or declares `CALLER_RUNS` or `BLOCK` when losing notifications is not acceptable.
+Volume is set by the hooks rather than by the listener count, and the categories differ by orders of magnitude. A transition notifies its start, its outcome, its source state's exit and its target state's entry — at most four submissions for a listener attached to all of them. An action notifies twice per *invocation*, at every nesting depth: a global async action listener submits twice for every action a transition runs, and an operation of a thousand members submits two thousand notifications from one transition. That fills the default queue, and under `DROP` loses the overflow. A high-volume action listener belongs on the synchronous path, or declares `CALLER_RUNS` or `BLOCK` when losing notifications is not acceptable.
 
 **A global listener reaches every owner of its category; no owner turns it off.** Global listeners are the host's to register, so what they record is the host's decision - the shipped trace leaves the context out unless asked (§3.8) - and an owner that wants an observation of its own attaches its own listener.
 
@@ -364,7 +364,7 @@ StateMachine
     3. push its id onto the nesting stack;
     4. execute;
     5. pop the nesting stack.
-   Capturing before execution means an action that throws partway through producing side effects still has its rollback invoked; an action needing completion-time state writes that state into the entity or context during `execute` and reads it back in the compensation, which sees the same references `execute` ran against. Recording before execution means an action that throws still appears on `executedPath` — it did run, and its compensation is on the other list. Pushing the nesting stack for every action means anything it dispatches is qualified beneath it. The action's own listeners (§2.2.10) are notified from inside its nesting scope, so each notification's path is the action's own; where the call site maps the context, a mapper's `mapFrom` runs only once those notifications are closed, since a `mapFrom` failure is the parent's and must not turn the child's completion into an error as well. A forked member is submitted at its position in the member list and the container moves straight on to the next one, so what step 5 owns is the moment forked work *starts*, never the moment it finishes (§4.5.3.6).
+   Capturing before execution means an action that throws partway through producing side effects still has its rollback invoked; an action needing completion-time state writes that state into the entity or context during `execute` and reads it back in the compensation, which sees the same references `execute` ran against. Recording before execution means an action that throws still appears on `executedPath` — it did run, and its compensation is on the other list. Pushing the nesting stack for every action means an operation's or a choice's members are qualified beneath it. The action's own listeners (§2.2.10) are notified from inside its nesting scope, so each notification's path is the action's own; where the call site maps the context, a mapper's `mapFrom` runs only once those notifications are closed, since a `mapFrom` failure is the parent's and must not turn the child's completion into an error as well. A forked member is submitted at its position in the member list and the container moves straight on to the next one, so what step 5 owns is the moment forked work *starts*, never the moment it finishes (§4.5.3.6).
 6. **Post-condition Evaluation** — validate successful completion. On failure, run registered compensations in LIFO order; the entity's state field is **not** updated.
 7. **State Application** — invoke the `StateApplier<T>` to write the new state to the entity. The transition is now considered committed.
 8. **Listener Notification (complete)** — notify registered `onComplete` listeners, then source-state `onExit` listeners, then target-state `onEntry` listeners; an async listener is submitted here rather than run.
@@ -453,7 +453,7 @@ The loader parses each resource exactly once per load. It does **not** cache par
 #### 2.7.1 Snapshot Semantics
 
 - **Every external entry point** (`entity(...)`, `resolveCurrentState(...)` and the metadata getters) captures the current snapshot at the top of the call and runs against that snapshot for the duration of the call. The `EntityBinding` that `entity(...)` returns is such a capture: its `transitionTo(...)`, `execute(...)`, `fire(...)`, `processEvent(...)` and `processDataChange(...)`, and the queries `canTransitionTo(...)`, `canFire(...)` and `availableTransitions(...)`, run against the snapshot `entity(...)` captured. A swap mid-call does not affect the in-flight call.
-- **The executing transition** holds the snapshot it was constructed with; every callback into it — `run(...)` dispatch, compensation drains, condition evaluations — resolves against that snapshot. An execution that started before the swap finishes against the pre-swap topology.
+- **The executing transition** holds the snapshot it was constructed with; every callback into it — member dispatch, compensation drains, condition evaluations — resolves against that snapshot. An execution that started before the swap finishes against the pre-swap topology.
 - **New invocations** after the swap see the new snapshot.
 
 #### 2.7.2 Replacing the Definition
@@ -502,7 +502,7 @@ public interface StateMachine<T> {
 
 The executor forked members and async listeners run on belongs to the **handle**, not to a snapshot, and the first definition that needs one configures it for the handle's lifetime.
 
-- A definition needs an executor when it declares a forked member, an async listener, `withAsyncPool(...)`, or `withAsyncExecutor(...)`. If the handle has none at that point, it takes one — a pool of its own, or the host's executor — exactly as `build()` would have. A generation-1 definition that forks nothing therefore leaves the handle without an executor, and a generation-2 definition that forks gets one at the swap.
+- A definition needs an executor when it declares a forked member or an async listener, or supplies one through `withAsyncExecutor(...)`; `withAsyncPool(...)` only sizes the pool such a definition gets. If the handle has none at that point, it takes one — a pool of its own, or the host's executor — exactly as `build()` would have. A generation-1 definition that forks nothing therefore leaves the handle without an executor, and a generation-2 definition that forks gets one at the swap.
 - A later definition's async configuration is **reported and ignored**: a pool of a different size, or a different host executor, is logged as ignored and the one in force keeps running. A host that has to resize builds a new handle.
 - `close()` shuts down exactly one executor, and only when the framework built it. A host-supplied executor is left running, as always. Work forked after a close meets a refusal from the shut-down pool, answered by the declared `AsyncRejectionPolicy`.
 - **A closed state machine refuses a replacement.** Closing ends a handle's life: a definition installed afterwards would either declare async work against no executor at all — a refusal no policy can answer, because nothing refused it — or have a pool built for it that nothing would ever shut down. A host that needs another definition builds another handle.
@@ -1049,7 +1049,7 @@ Whatever its form, an action's declaration — registered or in place — accept
 
 #### 3.4.1 Steps
 
-A step is declared under `steps:` and names a class. It binds no children, though its body is free to dispatch other actions by id while it runs.
+A step is declared under `steps:` and names a class. It is a leaf: it binds no children and runs no other action.
 
 <!-- corpus: steps -->
 ```yaml
@@ -1480,7 +1480,7 @@ stateMachine:
       includeTimings: true     # durations on transition and action outcome lines
 ```
 
-> **The `async` block configures this state machine's executor**, mapping to `withAsyncPool(...)` and `withAsyncRejectionPolicy(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — is `withAsyncPool()`. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because forked work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that forks nothing and declares no async listener builds no pool, whatever this block says — with one exception, which is that declaring the block *is* such a statement. A fork written inside a Java body (§4.5.2.1) is invisible to every definition-time walk, so asking for a pool is how a definition whose only forks are imperative says that it forks at all.
+> **The `async` block configures this state machine's executor**, mapping to `withAsyncPool(...)` and `withAsyncRejectionPolicy(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — keeps the default sizing. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because forked work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that forks nothing and declares no async listener builds no pool, whatever this block says: the block sizes the pool, and the definition's async work is what asks for one.
 
 > **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java); no other listener may take one.
 
@@ -1802,24 +1802,21 @@ condition's identity in diagnostics and for later reference.
 ```java
 public class ActivateSubscriptionAction
         implements Action<Subscription, SubscriptionContext> {
-    
+
     @Inject private BillingService billingService;
     @Inject private SubscriptionFeaturesService featuresService;
-    
+
     @Override
     public void execute(Subscription subscription, SubscriptionContext context,
-                        ExecutingTransition<Subscription, SubscriptionContext> transition) {
+                        Transition transition) {
         validateSubscription(subscription.getId());
-        
-        // Run other registered actions by id, through the transition view
-        transition.run("prepare-billing-actor");
-        transition.run("validate-payment-method");
-        
+        context.setChargeId(billingService.charge(subscription.getId()));
+
         // Results flow back through the context (see §2.1.5)
         context.setActivatedAt(Instant.now());
         context.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
     }
-    
+
     // Optional: the rollback for this action's own effects (§2.2.11)
     @Override
     public Compensation<Subscription, SubscriptionContext> getCompensation(
@@ -1828,13 +1825,15 @@ public class ActivateSubscriptionAction
     }
 }
 
-// The action is declared inside the transition's configurer — there is no post-hoc
-// "grab the transition and set its action" step.
+// The step is declared inside the transition's configurer, after the registered actions it
+// follows - the order of the body is the order they run in.
 .transition("trial-active", "trial", "active", SubscriptionContext.class, t -> t
+    .run("prepare-billing-actor")
+    .run("validate-payment-method")
     .step("activate-subscription", new ActivateSubscriptionAction()))
 ```
 
-> Any action may be declared directly on a transition, in either form, so there is no wrapper to author when the unit of work is a single Java body — nor when it is several, since a transition's body is an ordered list. Asynchronous dispatch is a property of a *member position*, so `fork(...)` is available wherever a member is declared (§4.4.2), a transition's body included: the members after a forked one do not wait for it, and the transition commits without it.
+> A step is a leaf: it does its work and returns, and running other actions is the definition's job, not the body's (§2.2.6). Any action may be declared directly on a transition, in either form, so there is no wrapper to author when the unit of work is a single Java body — nor when it is several, since a transition's body is an ordered list. Asynchronous dispatch is a property of a *member position*, so `fork(...)` is available wherever a member is declared (§4.4.2), a transition's body included: the members after a forked one do not wait for it, and the transition commits without it.
 
 #### 4.4.2 Declarative Actions (Operations)
 
@@ -1906,7 +1905,7 @@ t.operation("complex-subscription-activation", c -> c
 
 > **Fork semantics.** Forking puts the member at the position it is written: the work starts when execution reaches that point, and the members after it do not wait. That subsumes both anchors an earlier design proposed — "kick off at a join point" is a fork declared after the choice, and "kick off once the previous member succeeded" is a fork declared after it, since a member that throws never reaches the next one. What a forked member does with its context is §4.5.3; what happens to its outcome is §4.5.3.6.
 
-> **One verb per authored form, forked and not.** A **reference** is `run(...)` or `fork(...)`, in three call shapes each — bare, through a registered mapper id, or through an inline `ContextMapper`. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`, and `forkStep` / `forkOperation` / `forkChoice`. Each declaring verb comes in three context shapes (§4.5.2.3), the mapped one taking an inline `ContextMapper` or a registered mapper's id. The asynchronous half cannot be a flag or an overload of `fork`, because a `ContextMapper` and a `Consumer<...Def>` are both applicable to an implicitly-typed lambda — the same erasure wall that keeps the three declaring verbs from collapsing into one. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it. A dispatch issued from *inside* an action's body is not a member declaration, and carries the reference half alone — both verbs, in all three call shapes, and `fork` additionally in a policy-bearing form at each (§4.5.2.1). The declaring verbs stay out of it: a body that wants a new action declares it in the sequence that encloses it, where every other declaration lives.
+> **One verb per authored form, forked and not.** A **reference** is `run(...)` or `fork(...)`, in three call shapes each — bare, through a registered mapper id, or through an inline `ContextMapper`. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`, and `forkStep` / `forkOperation` / `forkChoice`. Each declaring verb comes in three context shapes (§4.5.2.3), the mapped one taking an inline `ContextMapper` or a registered mapper's id. The asynchronous half cannot be a flag or an overload of `fork`, because a `ContextMapper` and a `Consumer<...Def>` are both applicable to an implicitly-typed lambda — the same erasure wall that keeps the three declaring verbs from collapsing into one. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it.
 
 #### 4.4.3 Choices
 
@@ -1950,26 +1949,24 @@ public void activateSubscription(Subscription entity) {
 
 #### 4.5.2 Nested Actions and Call-Site Context Mapping
 
-A container's member is an action, in either authoring form; nesting is recursive and every position obeys the same call-site grammar. The same grammar is available from inside an action's body, so a Java body can dispatch other actions with the same forms a container declares them in.
+A container's member is an action, in either authoring form; nesting is recursive and every position obeys the same call-site grammar.
 
 Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Action<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappers — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic and lets a single mapper bridge a parent / child pair across many call sites.
 
 ##### 4.5.2.1 Definition Surface
 
-Every by-id reference takes the same `(actionId, [mapperSpec])` grammar, whether it appears as a member of a declarative container or inside an action's body, and it takes it for both verbs:
+Every by-id reference takes the same `(actionId, [mapperSpec])` grammar, at every position that holds a member list, and it takes it for both verbs:
 
-| Form | Container member | Inside an action body |
-|---|---|---|
-| Pass-through | `.run("id")` | `view.run("id")` |
-| Mapper by registered id | `.run("id", "mapperId")` | `view.run("id", "mapperId")` |
-| Inline `ContextMapper<C, ?>` | `.run("id", mapperInstance)` | `view.run("id", mapperInstance)` |
-| Inline projection (a lambda, which *is* a `ContextMapper`) | `.run("id", parent -> child)` | `view.run("id", parent -> child)` |
-| Forked, in each of the four shapes above | `.fork("id"[, mapperSpec])` | `view.fork("id"[, mapperSpec])` |
-| Forked, with a policy declared at the position | `.fork("id"[, mapperSpec], policy)` | `view.fork("id"[, mapperSpec], policy)` |
+| Form | Member |
+|---|---|
+| Pass-through | `.run("id")` |
+| Mapper by registered id | `.run("id", "mapperId")` |
+| Inline `ContextMapper<C, ?>` | `.run("id", mapperInstance)` |
+| Inline projection (a lambda, which *is* a `ContextMapper`) | `.run("id", parent -> child)` |
+| Forked, in each of the four shapes above | `.fork("id"[, mapperSpec])` |
+| Forked, with a policy declared at the position | `.fork("id"[, mapperSpec], policy)` |
 
-The last two rows are one overload, not two. A read-only projection is a `ContextMapper` that leaves `mapFrom` alone, so a lambda supplies it directly; there is deliberately no separate `Function<C, ?>` overload, because the two carry the same descriptor and a lambda written at the call site would match both. The same reasoning already removed the `Function` form from mapper *registration*.
-
-A body carries the reference half and nothing else — there is no `view.step(...)`, because a declaration belongs in the sequence that encloses the body. What it does carry, it carries in full, and two things about a forked dispatch cannot be settled by the build the way a declared member's are. The executor has to have been asked for: `withAsyncPool(...)` or `withAsyncExecutor(...)` on the definition, since no definition-time walk can see a fork written in Java (§3.8). And the callee's context boundary is checked at the call site rather than at build — a mapper that produces the wrong type, or none, fails the enclosing transition there, where the failure can still be named, rather than as a cast failure on a worker thread that nothing joins.
+The two inline rows are one overload, not two. A read-only projection is a `ContextMapper` that leaves `mapFrom` alone, so a lambda supplies it directly; there is deliberately no separate `Function<C, ?>` overload, because the two carry the same descriptor and a lambda written at the call site would match both. The same reasoning already removed the `Function` form from mapper *registration*.
 
 An inline *declaration* that names no context of its own (`.step("id", Action<T, C>)`, `.choice("id", configurer)`) defines a member typed against the container's `C` and runs pass-through, needing no boundary mapping. One that declares a context of its own takes the same mapper grammar the by-id forms do.
 
@@ -2043,7 +2040,7 @@ For every by-id reference declared inside a container - including inside a choic
 
 Component identifiers are unique **across the entire state machine** — uniqueness is a global property regardless of nesting depth. Two sibling containers cannot independently host an inline component with the same id under two different payloads; one must be renamed. The same instance or the same class registered under the same id in multiple places is treated idempotently and does not trigger a collision, provided each registration declares the same context type, none counting as `Object`: a second registration may not re-type the first.
 
-**Visibility, however, is lexical.** A component inline-declared inside a container (`op.step("foo", new FooAction())` and friends) is reachable only from inside that container's lexical subtree — its own member references, its choice branches, and any `view.run("foo")` issued while that container is on the call stack. Sibling containers cannot resolve another's inline ids by reference: doing so raises a build-time error ("unknown action id in scope"). SM-level (root) registrations are reachable from every container via the parent-chain walk.
+**Visibility, however, is lexical.** A component inline-declared inside a container (`op.step("foo", new FooAction())` and friends) is reachable only from inside that container's lexical subtree — its own member references and its choice branches. Sibling containers cannot resolve another's inline ids by reference: doing so raises a build-time error ("unknown action id in scope"). SM-level (root) registrations are reachable from every container via the parent-chain walk.
 
 **A choice is a scope of its own**, nested inside whatever encloses it. A component declared inside one of its branches belongs to the choice rather than to the enclosing container, so *every* branch can reach it — a step several branches share is declared once, in whichever branch reads best — while nothing outside the choice can, including the enclosing container and its other members. Resolution from inside a branch still walks outwards, so a branch reaches the enclosing container's inline ids and the root's as before. The choice's *own* id is registered in the enclosing scope, not its own, so it can be named from either side: by a sibling of the choice, and by its own branches.
 
@@ -2060,9 +2057,9 @@ At runtime, every declarative container owns a `Registry` whose parent is the en
 
 `TransitionResult.executedPath()` and `compensatedPath()` (see §2.1.4) report nested invocations as **qualified paths** of the form `parent-id/child-id`, recursively for deeper nesting. Top-level entries appear under their bare id.
 
-Every action records its own entry — its id, qualified by any enclosing action ids — **before** it runs, so the entry precedes any sub-entries it produces and an action that throws is still on the list. Every action also qualifies whatever it dispatches underneath itself, whichever form it was authored in, so the reported tree matches the tree that actually ran at every level rather than only at container boundaries. An action that dispatches nothing appears as a single entry, which keeps work driven entirely from a Java body observable in the result.
+Every action records its own entry — its id, qualified by any enclosing action ids — **before** it runs, so the entry precedes any sub-entries it produces and an action that throws is still on the list. Every operation and choice qualifies its members underneath itself, so the reported tree matches the tree that actually ran at every level. A step appears as a single entry.
 
-The qualified form preserves the structural distinction between an entry that ran at the top level and one that ran nested, even when the same id is reused across parents. The same encoding applies whether the action was dispatched by a container, referenced from inside another action's body via `view.run("id"[, mapperSpec])`, or attached to the transition itself. Because any action may declare a compensation, `compensatedPath()` carries the same kind of entries as `executedPath()`.
+The qualified form preserves the structural distinction between an entry that ran at the top level and one that ran nested, even when the same id is reused across parents. The same encoding applies whether the action is a member of a container, of a branch, or of the transition's body itself. Because any action may declare a compensation, `compensatedPath()` carries the same kind of entries as `executedPath()`.
 
 ##### 4.5.2.7 Failure and Compensation
 
@@ -2119,7 +2116,7 @@ When a forked member needs a distinctly-shaped context — e.g., a notification 
 
 When neither `ForkableContext` nor a context mapper is declared, the branch receives the same context reference as the enclosing path. This is a legitimate design choice for members that only read from context — common cases include post-action notifications, audit logging, and any work fired off after the last synchronous member, where the context is effectively read-only by then.
 
-To prevent silent sharing, the framework emits a definition-time **warning** (not an error), **per forked member** rather than per container — a container may mix a mapped member with an unmapped one, and only the unmapped one is sharing. It is not emitted when the member declares a mapper, when the declared context type is `Void`, or when that type implements `ForkableContext`. It is not emitted for a fork issued from inside an action's body either, for the reason every definition-time facility misses those: nothing in the definition records that the fork exists. The rule it warns about still applies there — that call site shares the enclosing reference unless it maps or the context forks itself — and the host is simply on its own about it.
+To prevent silent sharing, the framework emits a definition-time **warning** (not an error), **per forked member** rather than per container — a container may mix a mapped member with an unmapped one, and only the unmapped one is sharing. It is not emitted when the member declares a mapper, when the declared context type is `Void`, or when that type implements `ForkableContext`.
 
 The warning names the action, the position the member was written at, and — separately — **the position that declared the context being shared**, which is not always the same place. A member that declares no context of its own is handed the enclosing one, and so is every branch of a choice, so the position a host has to change may be several levels out: an action attached to a transition takes the transition's context, and the fix is `transition(id, source, target, Class<C>, ...)`. Naming the position that holds the member instead would point at somewhere with no context to declare.
 
@@ -2153,7 +2150,7 @@ A forked member is **fire-and-forget**, and every consequence below follows from
 
 Two failures at the boundary are told apart deliberately. Host code that cannot *produce* the branch's context — a throwing `mapTo` or `fork()` — fails the enclosing transition, per §4.5.2.7's attribution rule; nothing has been submitted, and a definition that cannot build its context is broken rather than merely busy. A *refused submission* — a full queue, or a state machine that has been closed — is an operational condition, and what happens is the declared policy: lose that member with a warning (`DROP`, the default), fail the transition (`FAIL`), wait for a slot (`BLOCK`), or run it on the submitting thread (`CALLER_RUNS`).
 
-The policy is a property of the submission, and three parties can speak for one: the position that forks it (`fork(id, policy)`, for a by-id reference at a member position or in an action's body alike), the action's own def, and the state machine's default, most specific first. Some work knows how it must be treated and declares it on itself; some does not — a notification step is droppable in one flow and not in another — and only the flow that forks it can say. An inline forked declaration is its own position and declares on its own def. So `fork("audit")`, `fork("metrics", DROP)` and `fork("cache", FAIL)` in one sequence answer three different ways. Two of the four need a word about what they do not change. `BLOCK` waits inside the executor's own rejection handler, and so is available only on a pool the framework built — against a host-supplied executor it fails the build rather than degrading, or, for the one declaration site the build cannot see, fails at the submission naming the action it was asked for. It cannot wait where no wait would help: on a thread already running a branch of this state machine, which would be a worker waiting for a slot only it could free, and against a closed executor — the first runs inline, the second fails. The branch case is decided first, so a branch still finishing after `close()` runs its work inline rather than failing. `CALLER_RUNS` changes the thread and nothing else: the member is still its own branch, with its own rollback stack, its failure still logged rather than returned, still on neither reported path, and the thread running it is still barred from driving the state machine. It is the only policy that still runs the work after `close()` from any thread; `BLOCK` does so only from a branch thread, as above.
+The policy is a property of the submission, and three parties can speak for one: the position that forks it (`fork(id, policy)`, for a by-id reference at a member position), the action's own def, and the state machine's default, most specific first. Some work knows how it must be treated and declares it on itself; some does not — a notification step is droppable in one flow and not in another — and only the flow that forks it can say. An inline forked declaration is its own position and declares on its own def. So `fork("audit")`, `fork("metrics", DROP)` and `fork("cache", FAIL)` in one sequence answer three different ways. Two of the four need a word about what they do not change. `BLOCK` waits inside the executor's own rejection handler, and so is available only on a pool the framework built — against a host-supplied executor it fails the build rather than degrading. It cannot wait where no wait would help: on a thread already running a branch of this state machine, which would be a worker waiting for a slot only it could free, and against a closed executor — the first runs inline, the second fails. The branch case is decided first, so a branch still finishing after `close()` runs its work inline rather than failing. `CALLER_RUNS` changes the thread and nothing else: the member is still its own branch, with its own rollback stack, its failure still logged rather than returned, still on neither reported path, and the thread running it is still barred from driving the state machine. It is the only policy that still runs the work after `close()` from any thread; `BLOCK` does so only from a branch thread, as above.
 
 ### 4.6 Writing an Action
 
@@ -2169,7 +2166,7 @@ public class PrepareEventActorAction
     
     @Override
     public void execute(Subscription subscription, ActivationContext context,
-                        ExecutingTransition<Subscription, ActivationContext> transition) {
+                        Transition transition) {
         EventActor eventActor = eventActorService.createEventActor(
             subscription.getId(), "SYSTEM");
         context.setEventActor(eventActor);
@@ -2188,7 +2185,7 @@ public class ValidatePrerequisitesAction
     
     @Override
     public void execute(Subscription subscription, ActivationContext context,
-                        ExecutingTransition<Subscription, ActivationContext> transition) {
+                        Transition transition) {
         boolean isValid = performValidation(subscription, context);
         context.setValidationResult(isValid);
         context.setValidatedAt(Instant.now());

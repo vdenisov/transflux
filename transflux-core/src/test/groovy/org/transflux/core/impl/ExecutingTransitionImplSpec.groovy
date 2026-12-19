@@ -20,14 +20,11 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
-import org.transflux.core.exception.TransfluxContextException
-import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Action
-import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Compensation
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.ActionPath
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import static org.transflux.core.TestStateEnum.ACTIVE
@@ -40,50 +37,12 @@ class ExecutingTransitionImplSpec extends Specification {
         List<String> trail = []
     }
 
-    static class TaggingStep implements Action<TestEntity, TestContext> {
-        final String tag
-
-        TaggingStep(String tag) {
-            this.tag = tag
-        }
-
-        @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
-            entity.trail << tag
-            if (context != null) {
-                context.counter++
-            }
-        }
-    }
-
-    def "view.run(id) should run the bound step against the captured scope and record the id"() {
+    def "runAction hands a step the read-only transition, never the execution"() {
         given:
-        def step = new TaggingStep('foo')
+        def handed = []
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('foo-id', step)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
-        smd.state(ACTIVE.id)
-
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-        def entity = new TestEntity(state: 'TRIAL')
-        def ctx = new TestContext()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(sm, sm.transitions['t1'], entity, ctx)
-
-        when:
-        view.run('foo-id')
-
-        then:
-        entity.trail == ['foo']
-        ctx.counter == 1
-        view.executedPath*.toString() == ['foo-id']
-    }
-
-    def "view.run(id) should throw for an unknown id"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
+            .step('probe', { e, c, tr -> handed << tr } as Action)
         smd.state(TRIAL.id)
             .transition('t1', TRIAL.id, ACTIVE.id, {})
         smd.state(ACTIVE.id)
@@ -93,12 +52,13 @@ class ExecutingTransitionImplSpec extends Specification {
             sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
-        view.run('nope')
+        view.runAction(sm.getBoundAction('probe'), null)
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'nope'")
-        e.message.contains('No action registered')
+        handed.size() == 1
+        handed[0].is(view.asReadOnly())
+        handed[0] instanceof TransitionImpl
+        view.executedPath*.toString() == ['probe']
     }
 
     def "pushCompensation should record the context the compensated action ran against"() {
@@ -131,51 +91,6 @@ class ExecutingTransitionImplSpec extends Specification {
 
         then:
         view.drainCompensationsLifo().isEmpty()
-    }
-
-    def "view.run(id) should reject null or blank id"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
-        smd.state(ACTIVE.id)
-
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
-            sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
-
-        when:
-        view.run(id)
-
-        then:
-        thrown(TransfluxValidationException)
-
-        where:
-        id << [null, '', '  ']
-    }
-
-    def "a mapper that produces null is refused when the callee declares a context"() {
-        given: 'a callee that says it needs a TestContext'
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('needs-context', TestContext, new TaggingStep('foo'))
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
-        smd.state(ACTIVE.id)
-
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
-            sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
-
-        when: 'host code at the call site produces nothing for it'
-        view.run('needs-context', { parent -> null } as ContextMapper)
-
-        then: 'the boundary is named here rather than surfacing as an NPE inside the callee'
-        def e = thrown(TransfluxContextException)
-        e.subjectId == 'needs-context'
-        e.message.contains('needs-context')
-        e.message.contains('produced null')
     }
 
     private static viewHostStateMachine() {

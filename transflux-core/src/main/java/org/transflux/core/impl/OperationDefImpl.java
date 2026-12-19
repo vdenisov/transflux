@@ -18,12 +18,10 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.Action;
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
-import org.transflux.core.transition.ExecutingTransition;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -212,10 +210,10 @@ final class OperationDefImpl<T, C>
 
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's container keeps the members it was built with.
-        this.executor = new CompositeOperationExecutor<T, C>(ownScope());
+        this.executor = new CompositeOperationExecutor<>();
 
-        return BoundAction.of(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
-                              buildCompensationRouter(), getAsyncRejectionPolicy());
+        return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
+                                 buildCompensationRouter(), getAsyncRejectionPolicy());
     }
 
     @Override
@@ -346,42 +344,22 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Iterates an ordered list of {@link CompositeMember} entries and invokes each one against
-     * the supplied {@link ExecutingTransition} through a single unified dispatch path.
+     * Runs the members, in order, each through {@link CompositeMember#dispatch}.
      * <p>
      * The members arrive after construction: a container's bound action has to be in the scope
      * its own members resolve against, so binding them is a later pass.
      */
-    private static final class CompositeOperationExecutor<T, C> implements Action<T, C> {
-        private final Registry<T> scopeRegistry;
-
+    private static final class CompositeOperationExecutor<T, C> implements Executable<T, C> {
         private List<CompositeMember<T, C>> members;
-
-        CompositeOperationExecutor(Registry<T> scopeRegistry) {
-            this.scopeRegistry = scopeRegistry;
-        }
 
         void bind(List<CompositeMember<T, C>> members) {
             this.members = members;
         }
 
         @Override
-        public void execute(T entity, C context, ExecutingTransition<T, C> transition) {
-            if (!(transition instanceof ExecutingTransitionImpl<?, ?> rawView)) {
-                throw new TransfluxValidationException(
-                    "Operation must run against the framework's own executing transition; got "
-                        + (transition == null ? "null" : transition.getClass().getName()));
-            }
-
-            @SuppressWarnings("unchecked")
-            ExecutingTransitionImpl<T, C> view = (ExecutingTransitionImpl<T, C>) rawView;
-            view.pushScope(scopeRegistry);
-            try {
-                for (CompositeMember<T, C> member : members) {
-                    member.dispatch(view);
-                }
-            } finally {
-                view.popScope();
+        public void execute(T entity, C context, ExecutingTransitionImpl<T, C> view) {
+            for (CompositeMember<T, C> member : members) {
+                member.dispatch(view);
             }
         }
     }

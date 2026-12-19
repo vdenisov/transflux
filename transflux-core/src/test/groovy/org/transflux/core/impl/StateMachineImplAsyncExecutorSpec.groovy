@@ -75,17 +75,18 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture.messages().isEmpty()
     }
 
-    def 'declaring a pool builds one, though no declared member forks'() {
-        given: 'the second reason to build a pool - a fork inside a Java body, which no walk sees'
+    def 'sizing a pool builds none when nothing in the definition is async'() {
+        given:
         capture = LogCapture.start('org.transflux.execution.async')
         def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
                        { op -> op.run('plain') }, { smd -> smd.withAsyncPool(2, 8) })
 
         when:
+        sm.entity(new Entity('s1')).transitionTo('s2')
         sm.close()
 
         then:
-        capture.messagesAtOrAbove(Level.INFO).any { it.contains('Async pool created') }
+        capture.messages().isEmpty()
     }
 
     def 'an async listener builds a pool, though nothing forks'() {
@@ -120,12 +121,11 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         capture.messages().isEmpty()
     }
 
-    def 'withAsyncPool() builds a pool at the default sizing'() {
+    def 'a definition that forks and sizes nothing builds a pool at the default sizing'() {
         given:
         def expected = AsyncPoolSpec.defaults()
         capture = LogCapture.start('org.transflux.execution.async')
-        def sm = build({ smd -> smd.step('plain', { e, c, t -> } as Action) },
-                       { op -> op.run('plain') }, { smd -> smd.withAsyncPool() })
+        def sm = buildForking(new CountDownLatch(1), { smd -> })
 
         when:
         sm.close()

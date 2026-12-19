@@ -31,12 +31,11 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * plus the resolved {@link BoundAction} and pre/post {@link BoundCondition} lists, all
  * computed once against the live registry.
  *
- * <p>This type implements neither runtime transition interface. The topology accessors user code
- * sees are answered by {@link TransitionImpl}, which copies the strings out of this record;
- * the {@code run(...)} dispatch surface lives on {@link ExecutingTransitionImpl}, which holds a
- * {@code BoundTransition} and runs against the captured execution scope. Members of the
- * {@code Bound*} family are framework-internal data carriers; user code should not reference this
- * type directly.
+ * <p>This type does not implement {@link org.transflux.core.transition.Transition}. The topology
+ * accessors user code sees are answered by {@link TransitionImpl}, which copies the strings out of
+ * this record; {@link ExecutingTransitionImpl} holds a {@code BoundTransition} for the execution it
+ * runs. Members of the {@code Bound*} family are framework-internal data carriers; user code should
+ * not reference this type directly.
  *
  * @param id the transition id; never {@code null} or blank
  * @param sourceStateId the state this record leaves; never {@code null} or blank. A transition

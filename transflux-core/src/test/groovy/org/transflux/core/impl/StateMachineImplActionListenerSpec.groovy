@@ -32,7 +32,7 @@ import org.transflux.core.action.OperationDef
 import org.transflux.core.action.StepDef
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
@@ -236,7 +236,7 @@ class StateMachineImplActionListenerSpec extends Specification {
              .state('s1')
              .transition('t', 's1', 's2', { t ->
                  t.operation('outer', { OperationDef op ->
-                     op.step('dispatcher', { e, ctx, tr -> tr.run('audit') } as Action)
+                     op.operation('dispatcher', { OperationDef inner -> inner.run('audit') } as Consumer)
                  } as Consumer)
              } as Consumer)
              .state('s2')
@@ -320,7 +320,7 @@ class StateMachineImplActionListenerSpec extends Specification {
         callSite                     | source | target || expectedPath
         'as a transition attachment' | 's1'   | 's2'   || 'charge'
         'as a container member'      | 's2'   | 's3'   || 'wrap/charge'
-        'from inside an action body' | 's3'   | 's4'   || 'caller/charge'
+        'in a nested operation'      | 's3'   | 's4'   || 'caller/inner/charge'
         'as a choice branch member'  | 's4'   | 's5'   || 'router/pick/charge'
     }
 
@@ -354,7 +354,6 @@ class StateMachineImplActionListenerSpec extends Specification {
         given:
         def failures = []
         def stepRuns = []
-        def dispatchable = []
         def entity = new Entity('s1')
         def sm = build({ d ->
             d.step('side-effect', Object, { StepDef s ->
@@ -366,7 +365,6 @@ class StateMachineImplActionListenerSpec extends Specification {
                      s.using({ e, ctx, tr -> } as Action)
                       .onStart('meddler', { e, ctx, x ->
                           try {
-                              dispatchable << (x.transition() instanceof ExecutingTransition)
                               x.transition().run('side-effect')
                           } catch (Exception ex) {
                               failures << ex.message
@@ -384,7 +382,6 @@ class StateMachineImplActionListenerSpec extends Specification {
         result.success
         stepRuns.isEmpty()
         failures.size() == 1
-        dispatchable == [false]
     }
 
     def 'the context a listener sees is the one the action itself runs against'() {
@@ -606,7 +603,9 @@ class StateMachineImplActionListenerSpec extends Specification {
              } as Consumer)
              .state('s3')
              .transition('t3', 's3', 's4', { t ->
-                 t.step('caller', { e, ctx, tr -> tr.run('charge') } as Action)
+                 t.operation('caller', { OperationDef op ->
+                     op.operation('inner', { OperationDef inner -> inner.run('charge') } as Consumer)
+                 } as Consumer)
              } as Consumer)
              .state('s4')
              .transition('t4', 's4', 's5', { t ->

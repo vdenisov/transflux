@@ -22,7 +22,7 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Action
 import org.transflux.core.action.AsyncRejectionPolicy
 import org.transflux.core.action.Compensation
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -30,7 +30,7 @@ class StepDefImplSpec extends Specification {
 
     static class NoopStep implements Action<Object, Object> {
         @Override
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 
@@ -93,7 +93,7 @@ class StepDefImplSpec extends Specification {
 
         then:
         bound.id() == 's1'
-        bound.action().is(step)
+        bound.action().step().is(step)
     }
 
     def 'using(...) twice is last-write-wins'() {
@@ -105,7 +105,7 @@ class StepDefImplSpec extends Specification {
         def_.using(first).using(second)
 
         expect:
-        def_.buildBoundAction().action().is(second)
+        def_.buildBoundAction().action().step().is(second)
     }
 
     def 'using(instance) rejects null'() {

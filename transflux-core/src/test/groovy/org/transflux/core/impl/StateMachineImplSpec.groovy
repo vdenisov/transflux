@@ -26,7 +26,6 @@ import org.transflux.core.action.Action
 import org.transflux.core.action.ActionListener
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -521,7 +520,7 @@ class StateMachineImplSpec extends Specification {
 
     static class ContextStampStep implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
             context.tag = entity.id + ':stamped'
             context.counter++
         }
@@ -529,23 +528,15 @@ class StateMachineImplSpec extends Specification {
 
     static class BumpCounterStep implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
             context.counter++
         }
     }
 
     static class ThrowingStep implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
             throw new IllegalStateException('step blew up')
-        }
-    }
-
-    static class CallNestedStepOperation implements Action<TestEntity, TestContext> {
-        @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
-            transition.run('stamp')
-            transition.run('bump')
         }
     }
 
@@ -700,33 +691,6 @@ class StateMachineImplSpec extends Specification {
         return smd.build()
     }
 
-    def "transitionTo should track step ids invoked from inside an action body via transition.run(id)"() {
-        given:
-        def appliedState = [:] as Map<TestEntity, String>
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .withStateApplier({ entity, target -> appliedState[entity] = target } as StateApplier<TestEntity>)
-            .step('stamp', new ContextStampStep())
-            .step('bump', new BumpCounterStep())
-        smd.state(TRIAL.id)
-            .transition('trial-to-active', TRIAL.id, ACTIVE.id, { t -> t.step('orchestrator', new CallNestedStepOperation()) })
-        smd.state(ACTIVE.id)
-
-        def sm = smd.build()
-        def entity = new TestEntity('e1', 'TRIAL')
-        def context = new TestContext()
-
-        when:
-        def result = sm.entity(entity).transitionTo('ACTIVE', context)
-
-        then:
-        result.success
-        result.executedPath*.toString() == ['orchestrator', 'orchestrator/stamp', 'orchestrator/bump']
-        context.tag == 'e1:stamped'
-        context.counter == 2
-        appliedState[entity] == 'ACTIVE'
-    }
-
     def "transitionTo should report failure and skip the state applier when an operation throws"() {
         given:
         def applierInvocations = 0
@@ -777,13 +741,13 @@ class StateMachineImplSpec extends Specification {
         result.executedPath*.toString() == ['flow', 'flow/boom']
     }
 
-    def "an imperative action qualifies the actions it dispatches underneath itself"() {
+    def "a referenced operation qualifies its members underneath itself"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('stamp', new ContextStampStep())
             .step('bump', new BumpCounterStep())
-            .step('caller', new CallNestedStepOperation())
+            .operation('caller', { c -> c.run('stamp').run('bump') })
         smd.state(TRIAL.id)
             .transition('trial-to-active', TRIAL.id, ACTIVE.id, { t -> t.operation('flow', { c ->
                 c.run('caller')

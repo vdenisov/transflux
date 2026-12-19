@@ -527,6 +527,7 @@ sm.executeTransition(entity, "active")               (removed, C7)
 
 - The build is split by responsibility with no logic change, as the last work item of the phase, when the full DSL scope has emerged and the cuts of section 2 have removed code from both classes.
 - A per-build context is revisited once that split is done.
+- `ExecutingTransitionImpl` is renamed in the split: since item 24 it implements no interface and is one execution's state - entity, context, executed path, nesting and compensation stacks - plus `runAction`, the engine's core.
 
 Nothing here changes behaviour or the public API. It is done before Phase 6 because the hardening lands on top of whatever shape the build has.
 
@@ -590,7 +591,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | --- | --- | --- | --- | --- |
 | 24 | M1, M7 (2.2): a step is a leaf - `ExecutingTransition` goes, `execute` takes the read-only `Transition`, the no-argument `withAsyncPool()` goes; `Action` is renamed `Step` in the same series, so each implementation is touched once | L | - | ready |
 | 23 | C8 (2.5): `asyncActions` on a transition, in both DSLs; the `fork` verbs, the per-member `forked` flag and the action-def policy go | L | 24 | ready |
-| 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread | M | 23 | ready |
+| 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | ready |
 | 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | ready |
 | 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | ready |
 | 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place id is unique within its sequence | L | 24, 16 | ready |
@@ -601,7 +602,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 20 | A4 (4.5): the build pipeline split by responsibility; the per-build context is revisited when it is done | M | everything above | ready |
+| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed; the per-build context is revisited when it is done | M | everything above | ready |
 
 There is no item 21: deleting `flatten()` is part of 26.
 

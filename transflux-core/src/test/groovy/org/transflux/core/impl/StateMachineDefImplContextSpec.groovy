@@ -27,7 +27,6 @@ import org.transflux.core.action.ActionListener
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -87,8 +86,8 @@ class StateMachineDefImplContextSpec extends Specification {
         viaFlat.step('a', CtxA, { d -> d.using(instance) } as Consumer)
 
         expect:
-        viaScope.buildBoundActions()['a'].action.is(instance)
-        viaFlat.buildBoundActions()['a'].action.is(instance)
+        viaScope.buildBoundActions()['a'].action.step.is(instance)
+        viaFlat.buildBoundActions()['a'].action.step.is(instance)
         viaScope.getComponentContextType('a') == viaFlat.getComponentContextType('a')
     }
 
@@ -517,37 +516,6 @@ class StateMachineDefImplContextSpec extends Specification {
         noExceptionThrown()
     }
 
-    def "the declarative and imperative dispatches into a container declaring Object agree"() {
-        given: 'view.run consults the registry tag, so the recorded context has to be the same one'
-        def seen = []
-        def leaf = { Entity e, Object ctx, ExecutingTransition<Entity, Object> tr ->
-            seen << ctx.class.simpleName
-        } as Action
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .state('s1')
-            .transition('t', 's1', 's2', CtxA, { t ->
-                t.operation('outer', { OperationDef<Entity, CtxA> c ->
-                    c.operation('mid', Object, { OperationDef<Entity, Object> mid -> mid
-                        .step('leaf', leaf)
-                        .operation('deep', CtxB, aToB(), { OperationDef<Entity, CtxB> d -> d
-                            .run('leaf')
-                            .step('dispatch', { Entity e, CtxB ctx,
-                                                ExecutingTransition<Entity, CtxB> tr ->
-                                tr.run('leaf')
-                            } as Action) }) })
-                })
-            })
-            .state('s2')
-
-        when:
-        def result = smd.build().entity(new Entity('s1')).transitionTo('s2', new CtxA())
-
-        then: "in line it is handed what mid passed through, and both dispatches out of deep agree"
-        result.success
-        seen == ['CtxA', 'CtxB', 'CtxB']
-    }
-
     def 'a by-id reference to an inline id in an unreachable nested scope reports visibility'() {
         given: 'no mapper can make it resolve, so answering on context would be wrong advice'
         def smd = baseDef()
@@ -807,7 +775,7 @@ class StateMachineDefImplContextSpec extends Specification {
 
     static class AnyCtxStep implements Action<Entity, Object> {
         @Override
-        void execute(Entity entity, Object context, ExecutingTransition<Entity, Object> transition) {
+        void execute(Entity entity, Object context, Transition transition) {
         }
     }
 
@@ -825,14 +793,14 @@ class StateMachineDefImplContextSpec extends Specification {
 
     static class StepA implements Action<Entity, CtxA> {
         @Override
-        void execute(Entity entity, CtxA context, ExecutingTransition<Entity, CtxA> transition) {
+        void execute(Entity entity, CtxA context, Transition transition) {
             entity.trail << 'step-a'
         }
     }
 
     static class StepB implements Action<Entity, CtxB> {
         @Override
-        void execute(Entity entity, CtxB context, ExecutingTransition<Entity, CtxB> transition) {
+        void execute(Entity entity, CtxB context, Transition transition) {
             entity.trail << 'step-b'
         }
     }
@@ -845,7 +813,7 @@ class StateMachineDefImplContextSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, CtxB context, ExecutingTransition<Entity, CtxB> transition) {
+        void execute(Entity entity, CtxB context, Transition transition) {
             entity.trail << "${label}:${context.class.simpleName}".toString()
         }
     }

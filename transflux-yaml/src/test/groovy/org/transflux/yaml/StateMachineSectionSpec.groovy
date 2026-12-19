@@ -293,12 +293,14 @@ class StateMachineSectionSpec extends Specification {
         e.message == "root.yml:7:7: state machine > state 'a': unknown key 'onEntry'; expected one of id, listeners"
     }
 
-    def 'config.async asks for a pool, sized or at the default, even when nothing forks'() {
+    def 'config.async sizes the pool a fork runs on, or leaves it at the default'() {
         given:
         def events = capture('org.transflux.execution.async')
 
         when:
-        def sm = loadDocument(document(listeners: "config:\n  async: ${async}")).build()
+        def sm = loadDocument(document(
+            listeners: "config:\n  async: ${async}",
+            transition: "actions:\n  - step: forked\n    class: ${RecordingStep.name}\n    fork: true")).build()
 
         then:
         events.appender.list*.formattedMessage.any { it.startsWith(created) }
@@ -312,6 +314,21 @@ class StateMachineSectionSpec extends Specification {
         '\n    threadPoolSize: 2\n    queueCapacity: 4' || 'Async pool created, threads=2, queueCapacity=4'
         '{}'                                            || 'Async pool created, threads='
         '\n    onRejection: CALLER_RUNS'                || 'Async pool created, threads='
+    }
+
+    def 'config.async builds no pool for a definition with no async work'() {
+        given:
+        def events = capture('org.transflux.execution.async')
+
+        when:
+        def sm = loadDocument(document(listeners: 'config:\n  async:\n    threadPoolSize: 2\n    queueCapacity: 4')).build()
+
+        then:
+        events.appender.list.isEmpty()
+
+        cleanup:
+        sm?.close()
+        release(events)
     }
 
     def 'config.async.onRejection answers for a fork the executor refuses'() {

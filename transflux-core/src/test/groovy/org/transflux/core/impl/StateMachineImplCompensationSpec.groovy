@@ -31,7 +31,7 @@ import org.transflux.core.action.Action
 import org.transflux.core.action.StepDef
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
@@ -57,7 +57,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
 
@@ -76,7 +76,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             throw new RuntimeException(message)
         }
     }
@@ -89,7 +89,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
     }
@@ -102,7 +102,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
 
@@ -120,7 +120,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
             throw new RuntimeException("execute-blew-up-" + tag)
         }
@@ -146,7 +146,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             for (int i = 0; i < totalTarget; i++) {
                 if (i == failAt) {
                     throw new RuntimeException("external-service-failed-at-${i}")
@@ -186,7 +186,7 @@ class StateMachineImplCompensationSpec extends Specification {
     /** Throws with no compensation of its own, so a declared one is the only rollback. */
     static class PlainChildCtxThrowingStep implements Action<Entity, ChildCtx> {
         @Override
-        void execute(Entity entity, ChildCtx context, ExecutingTransition<Entity, ChildCtx> transition) {
+        void execute(Entity entity, ChildCtx context, Transition transition) {
             throw new RuntimeException('child-blew-up')
         }
     }
@@ -202,7 +202,7 @@ class StateMachineImplCompensationSpec extends Specification {
     /** Fails after the boundary mapping, and reports the context its compensation was handed. */
     static class ChildCtxThrowingStep implements Action<Entity, ChildCtx> {
         @Override
-        void execute(Entity entity, ChildCtx context, ExecutingTransition<Entity, ChildCtx> transition) {
+        void execute(Entity entity, ChildCtx context, Transition transition) {
             throw new RuntimeException('child-blew-up')
         }
 
@@ -219,13 +219,6 @@ class StateMachineImplCompensationSpec extends Specification {
         @Override
         ChildCtx mapTo(TestContext parent) {
             return new ChildCtx(tag: parent.tag)
-        }
-    }
-
-    static class DynamicDispatchStep implements Action<Entity, TestContext> {
-        @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
-            transition.run('dynamic')
         }
     }
 
@@ -405,7 +398,7 @@ class StateMachineImplCompensationSpec extends Specification {
         applied.isEmpty()
     }
 
-    def 'transition.run("id") invocations also push compensation'() {
+    def 'a member of a nested operation pushes its compensation at its qualified path'() {
         given:
         def applied = []
         def smd = new StateMachineDefImpl<Entity>(Entity)
@@ -416,7 +409,7 @@ class StateMachineImplCompensationSpec extends Specification {
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->
                     c.step('s1', new TrailStep('a'))
-                     .step('s2', new DynamicDispatchStep())
+                     .operation('s2', { OperationDef<Entity, TestContext> n -> n.run('dynamic') })
                      .step('s3', new ThrowingStep('boom'))
                 })
             })

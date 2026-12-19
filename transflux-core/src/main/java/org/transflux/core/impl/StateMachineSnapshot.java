@@ -27,7 +27,6 @@ import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.AsyncRejectionPolicy;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
-import org.transflux.core.action.Action;
 import org.transflux.core.state.State;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateChange;
@@ -254,15 +253,14 @@ class StateMachineSnapshot<T> {
      * Invoked directly rather than through {@link ExecutingTransitionImpl#runAction}, because the
      * body is not an action: it has no id in the action namespace, so there is nothing to qualify
      * a path with, nothing to capture a compensation for, and no listener to notify. The executor
-     * pushes the body's scope and dispatches each member, and every member takes the one execution
-     * path from there.
+     * dispatches each member, and every member takes the one execution path from there.
      * <p>
      * The entity and context come off the view rather than from the caller: the cast is raw, so
      * javac cannot check them, and the view is where every member reads them from anyway.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static <T, C> void runBody(ExecutingTransitionImpl<T, C> view, BoundAction<T, C> body) {
-        ((Action) body.action()).execute(view.getEntity(), view.getContext(), view);
+        ((Executable) body.action()).execute(view.getEntity(), view.getContext(), view);
     }
 
     StateApplier<? super T> getStateApplier() {
@@ -966,11 +964,10 @@ class StateMachineSnapshot<T> {
         }
 
         try {
-            // A pre-condition rejection returns straight out rather than unwinding
-            // through the catch below, and that is exact rather than lax: a condition is handed the
-            // read-only view, so none of them can have dispatched anything and the compensation
-            // stack is provably still empty. The post-condition loop further down throws instead,
-            // because by then it is not.
+            // A pre-condition rejection returns straight out rather than unwinding through the
+            // catch below, and that is exact rather than lax: no action has run yet, so the
+            // compensation stack is provably still empty. The post-condition loop further down
+            // throws instead, because by then it is not.
             BoundCondition<T, C> rejecting = firstRejecting(
                 transition, firingTrigger, entity, context, view.asReadOnly());
             if (rejecting != null) {
@@ -1445,7 +1442,7 @@ class StateMachineSnapshot<T> {
         /**
          * Evaluates a data trigger's gate ahead of any transition being entered, so the gate never
          * touches the reentrancy guard. The gate is a condition and therefore sees topology only;
-         * a held gate fires a fresh execution, which is where dispatch becomes available.
+         * a held gate fires a fresh execution.
          */
         @SuppressWarnings("unchecked")
         private <C> boolean gateHolds(DataTriggerImpl<T, C> trigger, BoundTransition<T, ?> transition,

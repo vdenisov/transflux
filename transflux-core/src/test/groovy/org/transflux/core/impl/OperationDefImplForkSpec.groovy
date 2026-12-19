@@ -21,7 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -43,7 +43,7 @@ class OperationDefImplForkSpec extends Specification {
 
     static class NoopAction implements Action<Object, Object> {
         @Override
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> view) {
+        void execute(Object entity, Object context, Transition view) {
         }
     }
 

@@ -24,7 +24,6 @@ import org.transflux.core.condition.Condition
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -48,7 +47,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         boolean executed = false
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             executed = true
         }
     }

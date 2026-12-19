@@ -32,7 +32,7 @@ import org.transflux.core.action.NoMatchBehavior
 import org.transflux.core.action.Action
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
@@ -61,7 +61,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         static final List<Recorder> RAN = []
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             RAN << this
         }
     }
@@ -74,7 +74,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
     }
@@ -87,7 +87,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         }
 
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
 
@@ -100,7 +100,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
 
     static class ThrowingStep implements Action<Entity, TestContext> {
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
             throw new RuntimeException('boom')
         }
     }
@@ -511,7 +511,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
-            .step('child-step', ChildCtx, { Entity e, ChildCtx c, ExecutingTransition tr ->
+            .step('child-step', ChildCtx, { Entity e, ChildCtx c, Transition tr ->
                 seen << c.tag
             } as Action)
             .mapper('child-from-parent', TestContext, ChildCtx,
@@ -546,7 +546,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
-            .step('child-step', ChildCtx, { Entity e, ChildCtx c, ExecutingTransition tr ->
+            .step('child-step', ChildCtx, { Entity e, ChildCtx c, Transition tr ->
                 seen << c.tag
             } as Action)
             .state('s1')
@@ -706,33 +706,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         e.message.contains("registered in choice 'route'")
     }
 
-    def "an action dispatched from a branch member's body resolves in the choice's scope"() {
-        given: 'the executor pushes its scope, so an imperative run(id) sees what branches share'
-        def applied = []
-        def sm = build(applied, { smd -> },
-            { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
-                c.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
-                    .branch('other', { BranchDef<Entity, TestContext> b -> b
-                        .condition('no', { Entity e -> false } as Predicate)
-                        .step('sibling-leaf', new TrailStep('sibling-leaf')) })
-                    .branch('taken', { BranchDef<Entity, TestContext> b -> b
-                        .condition('yes', { Entity e -> true } as Predicate)
-                        .step('dispatcher', { Entity e, TestContext ctx, ExecutingTransition view ->
-                            view.run('sibling-leaf')
-                        } as Action) }) })
-            }) })
-        def entity = new Entity('s1')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', new TestContext())
-
-        then:
-        result.success
-        entity.trail == ['sibling-leaf']
-        result.executedPath*.toString().contains('op/route/dispatcher/sibling-leaf')
-    }
-
-    def 'a machine keeps the choice scope it was built with when the def is built again'() {
+    def 'a machine keeps the choice members it was built with when the def is built again'() {
         given: 'a choice whose branch member is reached by id from a sibling branch'
         Recorder.RAN.clear()
         def smd = new StateMachineDefImpl<Entity>(Entity)
@@ -747,9 +721,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                             .step('leaf', new Recorder()) })
                         .branch('taken', { BranchDef<Entity, TestContext> b -> b
                             .condition('yes', { Entity e -> true } as Predicate)
-                            .step('dispatcher', { Entity e, TestContext ctx, ExecutingTransition view ->
-                                view.run('leaf')
-                            } as Action) }) })
+                            .run('leaf') }) })
                 })
             })
         smd.state('s2')
@@ -764,18 +736,14 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         result.success
         Recorder.RAN.size() == 1
 
-        and: 'each build produced its own choice, holding its own scope'
+        and: "each build produced its own choice, and the leaf the first one ran is its own build's"
         def firstRoute = choiceOf(first)
         def secondRoute = choiceOf(second)
         !firstRoute.is(secondRoute)
-        !firstRoute.scopeRegistry.is(secondRoute.scopeRegistry)
-
-        and: "the leaf the first machine dispatched is the one in its own scope, not the later build's"
-        def firstLeaf = firstRoute.scopeRegistry.resolve('leaf').get().bound()
-        def secondLeaf = secondRoute.scopeRegistry.resolve('leaf').get().bound()
+        def firstLeaf = firstRoute.resolvedBranches[1].members()[0].action()
+        def secondLeaf = secondRoute.resolvedBranches[1].members()[0].action()
+        firstLeaf.id() == 'leaf'
         !firstLeaf.is(secondLeaf)
-        firstRoute.resolvedBranches*.members().flatten()*.action().any { it.is(firstLeaf) }
-        firstRoute.resolvedBranches*.members().flatten()*.action().every { !it.is(secondLeaf) }
     }
 
     /**

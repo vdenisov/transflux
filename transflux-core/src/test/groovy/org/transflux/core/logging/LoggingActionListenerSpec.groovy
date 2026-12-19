@@ -23,6 +23,8 @@ import org.transflux.core.action.Action
 import org.transflux.core.impl.LogCapture
 import spock.lang.Specification
 
+import java.util.function.Consumer
+
 import static org.transflux.core.logging.TraceFixture.Order
 import static org.transflux.core.logging.TraceFixture.machine
 
@@ -57,7 +59,7 @@ class LoggingActionListenerSpec extends Specification {
         def listener = ExecutionLogging.atLevel(Level.INFO).actionListener()
         def sm = machine({ smd ->
             smd.step('inner', { o, c, t -> } as Action)
-               .step('outer', { o, c, view -> view.run('inner') } as Action)
+               .operation('outer', { op -> op.run('inner') } as Consumer)
                .onAnyActionComplete('done', listener)
         }, { t -> t.run('outer') })
         capture = LogCapture.start('org.transflux.trace.action')

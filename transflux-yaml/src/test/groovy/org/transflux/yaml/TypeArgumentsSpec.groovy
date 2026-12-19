@@ -20,7 +20,7 @@ package org.transflux.yaml
 
 import org.transflux.core.action.Action
 import org.transflux.core.action.ContextMapper
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.Predicate
@@ -96,7 +96,7 @@ class TypeArgumentsSpec extends Specification {
     }
 
     static class DirectStep implements Action<Order, Billing> {
-        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        void execute(Order entity, Billing context, Transition transition) {
         }
     }
 
@@ -104,7 +104,7 @@ class TypeArgumentsSpec extends Specification {
     }
 
     static class InheritedStep extends BaseStep<Billing> {
-        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        void execute(Order entity, Billing context, Transition transition) {
         }
     }
 
@@ -112,7 +112,7 @@ class TypeArgumentsSpec extends Specification {
     }
 
     static class InterfaceStep implements BillingStep {
-        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        void execute(Order entity, Billing context, Transition transition) {
         }
     }
 
@@ -120,7 +120,7 @@ class TypeArgumentsSpec extends Specification {
     }
 
     static class WrongInterfaceStep implements ShippingStep {
-        void execute(Order entity, Shipping context, ExecutingTransition<Order, Shipping> transition) {
+        void execute(Order entity, Shipping context, Transition transition) {
         }
     }
 
@@ -128,42 +128,42 @@ class TypeArgumentsSpec extends Specification {
     }
 
     static class DeepStep extends RenamingStep<Billing> {
-        void execute(Order entity, Billing context, ExecutingTransition<Order, Billing> transition) {
+        void execute(Order entity, Billing context, Transition transition) {
         }
     }
 
     static class DeepWrongStep extends RenamingStep<Shipping> {
-        void execute(Order entity, Shipping context, ExecutingTransition<Order, Shipping> transition) {
+        void execute(Order entity, Shipping context, Transition transition) {
         }
     }
 
     static class TraitStep implements Action<Trackable, Billing> {
-        void execute(Trackable entity, Billing context, ExecutingTransition<Trackable, Billing> transition) {
+        void execute(Trackable entity, Billing context, Transition transition) {
         }
     }
 
     static class RawGenericStep<T, C> implements Action<T, C> {
-        void execute(T entity, C context, ExecutingTransition<T, C> transition) {
+        void execute(T entity, C context, Transition transition) {
         }
     }
 
     static class ParameterizedStep implements Action<Order, List<String>> {
-        void execute(Order entity, List<String> context, ExecutingTransition<Order, List<String>> transition) {
+        void execute(Order entity, List<String> context, Transition transition) {
         }
     }
 
     static class SubtypeStep implements Action<SpecialOrder, Billing> {
-        void execute(SpecialOrder entity, Billing context, ExecutingTransition<SpecialOrder, Billing> transition) {
+        void execute(SpecialOrder entity, Billing context, Transition transition) {
         }
     }
 
     static class WrongContextStep implements Action<Order, Shipping> {
-        void execute(Order entity, Shipping context, ExecutingTransition<Order, Shipping> transition) {
+        void execute(Order entity, Shipping context, Transition transition) {
         }
     }
 
     static class ObjectContextStep implements Action<Order, Object> {
-        void execute(Order entity, Object context, ExecutingTransition<Order, Object> transition) {
+        void execute(Order entity, Object context, Transition transition) {
         }
     }
 

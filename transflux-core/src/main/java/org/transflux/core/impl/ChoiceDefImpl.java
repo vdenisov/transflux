@@ -25,9 +25,7 @@ import org.transflux.core.action.BranchDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.DefaultBranchDef;
 import org.transflux.core.action.NoMatchBehavior;
-import org.transflux.core.action.Action;
 import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
-import org.transflux.core.transition.ExecutingTransition;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -320,9 +318,9 @@ final class ChoiceDefImpl<T, C>
 
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's choice keeps the members it was built with.
-        this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions, ownScope());
-        return BoundAction.of(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
-                              buildCompensationRouter(), getAsyncRejectionPolicy());
+        this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions);
+        return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
+                                 buildCompensationRouter(), getAsyncRejectionPolicy());
     }
 
     private List<CompositeMember<T, C>> bindMembers(List<ActionSequenceSink.DeclaredMember<T, C>> declared,
@@ -469,7 +467,7 @@ final class ChoiceDefImpl<T, C>
     }
 
     /**
-     * Framework-built {@link Action} that evaluates the choice's branches in declaration
+     * Framework-built executor that evaluates the choice's branches in declaration
      * order and dispatches the first matching branch's members through the central action
      * runner.
      * <p>
@@ -478,28 +476,25 @@ final class ChoiceDefImpl<T, C>
      * Both are in place before any execution — the machine is not handed to a host until its
      * constructor returns.
      */
-    private static final class ChoiceBranchExecutor<T, C> implements Action<T, C> {
+    private static final class ChoiceBranchExecutor<T, C> implements Executable<T, C> {
         private final List<BoundCondition<T, C>> conditions;
 
         /**
          * Everything below is captured at construction, not read from the def at dispatch - the
-         * class is static so that it cannot be: the def's scope field is overwritten by the next
-         * build, and an earlier machine must keep what it was built with. The sibling container
-         * executor captures for the same reason.
+         * class is static so that it cannot be: an earlier machine must keep what it was built
+         * with.
          */
         private final String choiceId;
         private final NoMatchBehavior noMatchBehavior;
-        private final Registry<T> scopeRegistry;
 
         private List<ResolvedBranch<T, C>> resolvedBranches;
         private List<CompositeMember<T, C>> defaultMembers;
 
         ChoiceBranchExecutor(String choiceId, NoMatchBehavior noMatchBehavior,
-                             List<BoundCondition<T, C>> conditions, Registry<T> scopeRegistry) {
+                             List<BoundCondition<T, C>> conditions) {
             this.choiceId = choiceId;
             this.noMatchBehavior = noMatchBehavior;
             this.conditions = conditions;
-            this.scopeRegistry = scopeRegistry;
         }
 
         void bind(List<ResolvedBranch<T, C>> resolvedBranches, List<CompositeMember<T, C>> defaultMembers) {
@@ -508,15 +503,7 @@ final class ChoiceDefImpl<T, C>
         }
 
         @Override
-        public void execute(T entity, C context, ExecutingTransition<T, C> transition) {
-            if (!(transition instanceof ExecutingTransitionImpl<?, ?> rawView)) {
-                throw new TransfluxValidationException(
-                    "Choice must run against the framework's own executing transition; got "
-                        + (transition == null ? "null" : transition.getClass().getName()));
-            }
-            @SuppressWarnings("unchecked")
-            ExecutingTransitionImpl<T, C> view = (ExecutingTransitionImpl<T, C>) rawView;
-
+        public void execute(T entity, C context, ExecutingTransitionImpl<T, C> view) {
             for (ResolvedBranch<T, C> branch : resolvedBranches) {
                 if (branch.condition().evaluate(BoundCondition.Role.BRANCH, entity, context,
                                                 view.asReadOnly())) {
@@ -539,15 +526,8 @@ final class ChoiceDefImpl<T, C>
         }
 
         private void dispatchMembers(List<CompositeMember<T, C>> members, ExecutingTransitionImpl<T, C> view) {
-            // The choice's own scope, so an id dispatched from inside a branch member's body
-            // resolves against what the branches share before walking out to the enclosing chain.
-            view.pushScope(scopeRegistry);
-            try {
-                for (CompositeMember<T, C> member : members) {
-                    member.dispatch(view);
-                }
-            } finally {
-                view.popScope();
+            for (CompositeMember<T, C> member : members) {
+                member.dispatch(view);
             }
         }
     }

@@ -44,11 +44,6 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * {@link TransitionPhase#ERROR} partition success from failure, a completion listener never has
  * to check whether the transition actually worked.
  *
- * <p>The transition is the read-only {@link Transition} view rather than the dispatching handle an
- * action receives: a listener runs either before the operation has started or after the outcome is
- * settled, so work it dispatched would produce side effects whose compensations could never be
- * executed.
- *
  * @param phase which point of the execution this notification describes
  * @param transition the transition being executed
  * @param firedBy the trigger that caused this execution, or {@code null} when the host invoked

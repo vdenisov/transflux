@@ -30,7 +30,6 @@ import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateChange
 import org.transflux.core.state.StateResolver
 import org.transflux.core.state.StateListener
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import org.transflux.core.transition.TransitionExecution
@@ -173,35 +172,35 @@ class LoaderFixtures {
 
     static class RecordingStep implements Action<Order, Object> {
         @Override
-        void execute(Order entity, Object context, ExecutingTransition<Order, Object> transition) {
+        void execute(Order entity, Object context, Transition transition) {
             TRAIL << 'step'
         }
     }
 
     static class CtxStep implements Action<Order, Ctx> {
         @Override
-        void execute(Order entity, Ctx context, ExecutingTransition<Order, Ctx> transition) {
+        void execute(Order entity, Ctx context, Transition transition) {
             TRAIL << "ctx-step:${context.note}".toString()
         }
     }
 
     static class ChildStep implements Action<Order, ChildCtx> {
         @Override
-        void execute(Order entity, ChildCtx context, ExecutingTransition<Order, ChildCtx> transition) {
+        void execute(Order entity, ChildCtx context, Transition transition) {
             TRAIL << "child-step:${context.note}".toString()
         }
     }
 
     static class FailingStep implements Action<Object, Object> {
         @Override
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
             throw new IllegalStateException('boom')
         }
     }
 
     static class GenericStep<X> implements Action<X, Object> {
         @Override
-        void execute(X entity, Object context, ExecutingTransition<X, Object> transition) {
+        void execute(X entity, Object context, Transition transition) {
             TRAIL << 'generic-step'
         }
     }

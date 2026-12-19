@@ -19,9 +19,9 @@
 package org.transflux.core.exception;
 
 /**
- * Something that needs a context could not be handed one it accepts: a pass-through dispatch from
- * an incompatible context, a call-site mapper that produced {@code null} or the wrong type, or a
- * {@code ForkableContext} that forked to {@code null}.
+ * Something that needs a context could not be handed one it accepts: a call-site mapper that
+ * produced {@code null} or the wrong type, or a {@code ForkableContext} that forked to
+ * {@code null}.
  * <p>
  * Only the crossings the definition cannot prove are reported this way. One it can prove wrong
  * fails the build with a {@link TransfluxValidationException}.

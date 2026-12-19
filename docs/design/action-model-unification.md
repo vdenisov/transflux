@@ -1,6 +1,8 @@
 # Action Model Unification
 
 > Design note for [Phase 3.8](../history/phase-3-triggers-listeners.md#38-action-model-unification). Written before the refactor; reconciled into `requirements.md` when it landed.
+>
+> Partly superseded by [Phase 5b §2.2](../roadmap/phase-5b-pre-release-simplification.md#22-a-step-is-a-leaf-m1-m7): a Java body no longer dispatches other actions, and the host interface is `Step` again - one interface, implemented by steps only.
 
 Transflux currently has two runtime concepts for "a unit of work that runs during a transition": `Step` and `Operation`. This note argues that the distinction has already collapsed in practice, describes the single concept that replaces it, and works through the parts that are not a mechanical rename - mostly the execution ordering, which turns out to have a real defect that the unification fixes.
 

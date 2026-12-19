@@ -410,17 +410,18 @@ class StateMachineImplAsyncListenerSpec extends Specification {
     }
 
     def 'BLOCK notified from a branch still finishing after close runs in line on that branch'() {
-        given: 'a forked branch that dispatches only once the pool has been shut down'
+        given: 'a forked branch that reaches its last member only once the pool has been shut down'
         def branchThread = new ConcurrentLinkedQueue<String>()
         def listenerThread = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 1)
                .step('after', { e, c, t -> } as Action)
-               .step('slow', { e, c, view ->
-                   branchThread.add(Thread.currentThread().name)
-                   waitFor { sm.@async.executor().isShutdown() }
-                   view.run('after')
-               } as Action)
+               .operation('slow', { op -> op
+                   .step('wait', { e, c, t ->
+                       branchThread.add(Thread.currentThread().name)
+                       waitFor { sm.@async.executor().isShutdown() }
+                   } as Action)
+                   .run('after') } as Consumer)
                .onAnyActionComplete('audit', { l ->
                    l.using({ e, c, x ->
                        if (x.actionId() == 'after') {
@@ -470,14 +471,14 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         waitFor { ran.size() == 3 }
     }
 
-    def 'an action dispatched in a loop floods the queue, and DROP loses the overflow'() {
+    def 'an operation of many members floods the queue, and DROP loses the overflow'() {
         given: 'one worker held on the first notification, and four queue slots'
         def release = new CountDownLatch(1)
         def ran = new ConcurrentLinkedQueue<String>()
         sm = build({ smd ->
             smd.withAsyncPool(1, 4)
                .step('item', { e, c, t -> } as Action)
-               .step('loop', { e, c, view -> 1000.times { view.run('item') } } as Action)
+               .operation('loop', { op -> 1000.times { op.run('item') } } as Consumer)
                .onAnyActionStart('audit', { l ->
                    l.using({ e, c, x ->
                        release.await(WAIT_SECONDS, TimeUnit.SECONDS)

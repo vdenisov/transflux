@@ -30,7 +30,7 @@ import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateChange;
 import org.transflux.core.state.StateListener;
 import org.transflux.core.state.StateResolver;
-import org.transflux.core.transition.ExecutingTransition;
+import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionExecution;
 import org.transflux.core.transition.TransitionListener;
 
@@ -232,14 +232,14 @@ public final class ParityMachine {
 
     public static final class Prepare implements Action<Account, Object> {
         @Override
-        public void execute(Account entity, Object context, ExecutingTransition<Account, Object> transition) {
+        public void execute(Account entity, Object context, Transition transition) {
             record("prepare");
         }
     }
 
     public static final class Charge implements Action<Account, Billing> {
         @Override
-        public void execute(Account entity, Billing context, ExecutingTransition<Account, Billing> transition) {
+        public void execute(Account entity, Billing context, Transition transition) {
             context.chargeId = "charge-for-" + context.note;
             record("charge:" + context.note);
         }
@@ -247,42 +247,42 @@ public final class ParityMachine {
 
     public static final class Audit implements Action<Account, Object> {
         @Override
-        public void execute(Account entity, Object context, ExecutingTransition<Account, Object> transition) {
+        public void execute(Account entity, Object context, Transition transition) {
             record("audit:" + ((Activation) context).note);
         }
     }
 
     public static final class RenderBody implements Action<Account, Activation> {
         @Override
-        public void execute(Account entity, Activation context, ExecutingTransition<Account, Activation> transition) {
+        public void execute(Account entity, Activation context, Transition transition) {
             record("render:" + context.note);
         }
     }
 
     public static final class PremiumNotice implements Action<Account, Activation> {
         @Override
-        public void execute(Account entity, Activation context, ExecutingTransition<Account, Activation> transition) {
+        public void execute(Account entity, Activation context, Transition transition) {
             record("premium");
         }
     }
 
     public static final class StandardNotice implements Action<Account, Activation> {
         @Override
-        public void execute(Account entity, Activation context, ExecutingTransition<Account, Activation> transition) {
+        public void execute(Account entity, Activation context, Transition transition) {
             record("standard");
         }
     }
 
     public static final class BasicNotice implements Action<Account, Activation> {
         @Override
-        public void execute(Account entity, Activation context, ExecutingTransition<Account, Activation> transition) {
+        public void execute(Account entity, Activation context, Transition transition) {
             record("basic");
         }
     }
 
     public static final class Reserve implements Action<Account, Object> {
         @Override
-        public void execute(Account entity, Object context, ExecutingTransition<Account, Object> transition) {
+        public void execute(Account entity, Object context, Transition transition) {
             record("reserve");
         }
     }
@@ -290,7 +290,7 @@ public final class ParityMachine {
     /** Fails as the entity says: {@code arg} raises an argument error, anything else a state error. */
     public static final class Explode implements Action<Account, Object> {
         @Override
-        public void execute(Account entity, Object context, ExecutingTransition<Account, Object> transition) {
+        public void execute(Account entity, Object context, Transition transition) {
             if ("arg".equals(entity.getFailure())) {
                 throw new IllegalArgumentException(entity.getFailure());
             }

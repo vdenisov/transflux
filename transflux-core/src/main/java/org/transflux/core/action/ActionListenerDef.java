@@ -38,9 +38,9 @@ import org.transflux.core.exception.TransfluxValidationException;
  * <p><b>Async volume.</b> An action listener is the high-volume hook: it is notified twice per
  * action invocation, at every nesting depth, where a transition and its two states notify at most
  * four times per transition. A global listener declared {@link #withAsync() async} therefore submits
- * twice for every action a transition runs, and a body dispatching an action a thousand times in a
- * loop submits two thousand notifications from one transition - enough to fill the default queue,
- * and under the default policy to lose the overflow. Keep such a listener synchronous, or give one
+ * twice for every action a transition runs, and an operation of a thousand members submits two
+ * thousand notifications from one transition - enough to fill the default queue, and under the
+ * default policy to lose the overflow. Keep such a listener synchronous, or give one
  * that must not lose notifications {@code CALLER_RUNS} or {@code BLOCK}.
  *
  * @param <T> the entity type the surrounding state machine manages

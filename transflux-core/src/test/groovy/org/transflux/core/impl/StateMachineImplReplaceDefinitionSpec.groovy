@@ -360,6 +360,20 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         warnings[0].contains('threads=1')
     }
 
+    def 'a later definition that sizes a pool but has no async work says nothing'() {
+        given: 'built fresh, the same definition would build no pool, so there is nothing to ignore'
+        sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+        def sized = definition('v2', [])
+        sized.withAsyncPool(8, 64)
+
+        when:
+        sm.replaceDefinition(sized)
+
+        then:
+        capture.messagesAtOrAbove(Level.WARN).isEmpty()
+    }
+
     def 'a later definition declaring the same pool size says nothing'() {
         given:
         sm = forking(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()

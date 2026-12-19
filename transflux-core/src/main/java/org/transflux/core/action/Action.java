@@ -18,16 +18,19 @@
 
 package org.transflux.core.action;
 
-import org.transflux.core.transition.ExecutingTransition;
+import org.transflux.core.transition.Transition;
 
 /**
  * Pure executable contract for a unit of work that runs while a transition is in flight.
  * <p>
  * An {@code Action} is entity-aware: it receives the entity under transition along with the
- * host-supplied context and the {@link ExecutingTransition} it runs inside. Actions are functional
- * contracts only - they carry no identity. Identity and declared context type live on the def side,
- * which pairs the executable with a framework-owned id. The same {@code Action} class or instance
- * can therefore be registered under multiple ids in the same state machine.
+ * host-supplied context and the read-only {@link Transition} it runs inside. It is a leaf: it does
+ * its work and returns, and cannot run other actions - what runs, and in what order, is declared
+ * in the definition. Parallelism it needs it does itself, returning once it is done.
+ *
+ * <p>Actions carry no identity. Identity and declared context type live on the def side, which
+ * pairs the executable with a framework-owned id. The same {@code Action} class or instance can
+ * therefore be registered under multiple ids in the same state machine.
  *
  * <p>An action is authored in one of three forms, and the form is a property of the declaration
  * rather than of this interface. A <em>step</em> is imperative: a Java body, which is what
@@ -62,18 +65,16 @@ public interface Action<T, C> {
      * @param entity the entity undergoing the transition; never {@code null}
      * @param context the host-supplied context for this execution; may be {@code null} when
      *                the caller opted not to attach one
-     * @param transition the transition this action is running inside; topology accessors are
-     *                   stable, and {@code run(...)} dispatches another registered action into
-     *                   the current execution scope
+     * @param transition the transition this action is running inside
      */
-    void execute(T entity, C context, ExecutingTransition<T, C> transition);
+    void execute(T entity, C context, Transition transition);
 
     /**
      * Returns the {@link Compensation} that rolls back this action's effects, or {@code null}
      * when this action has nothing to roll back.
      * <p>
      * The runtime invokes this method at most once per invocation, <em>before</em>
-     * {@link #execute(Object, Object, ExecutingTransition)} runs. The returned compensation is pushed
+     * {@link #execute(Object, Object, Transition)} runs. The returned compensation is pushed
      * onto the per-execution LIFO rollback stack at that point; if the enclosing transition
      * later fails (this action's own {@code execute} throws, or a subsequent one does), the
      * stack is drained in reverse-push order and each compensation runs in turn.

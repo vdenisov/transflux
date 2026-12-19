@@ -26,7 +26,6 @@ import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
@@ -49,7 +48,6 @@ class TransitionImplSpec extends Specification {
         def view = topologyView()
 
         expect:
-        !(view instanceof ExecutingTransition)
         TransitionImpl.methods.every { !it.name.startsWith('run') }
     }
 

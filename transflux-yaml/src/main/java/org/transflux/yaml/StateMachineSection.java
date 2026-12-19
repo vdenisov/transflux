@@ -169,10 +169,9 @@ final class StateMachineSection {
                 "'threadPoolSize' and 'queueCapacity' are given together or not at all; omit both for the default"
                     + " sizing");
         }
-        // A block that sizes nothing still asks for a pool: a fork written in a Java body is invisible to the build.
-        config.at(config.requiredNode("async"), () -> threadPoolSize == null
-            ? machine.withAsyncPool()
-            : machine.withAsyncPool(threadPoolSize, queueCapacity));
+        if (threadPoolSize != null) {
+            config.at(config.requiredNode("async"), () -> machine.withAsyncPool(threadPoolSize, queueCapacity));
+        }
         AsyncRejectionPolicy onRejection = async.optionalEnum("onRejection", AsyncRejectionPolicy.class);
         if (onRejection != null) {
             async.at(async.requiredNode("onRejection"), () -> machine.withAsyncRejectionPolicy(onRejection));

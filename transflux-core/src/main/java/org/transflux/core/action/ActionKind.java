@@ -29,8 +29,8 @@ package org.transflux.core.action;
 public enum ActionKind {
 
     /**
-     * An imperative action - a Java body, declared through a {@code step(...)} form. It has no
-     * bound children, though it is free to dispatch other actions by id while it runs.
+     * An imperative action - a Java body, declared through a {@code step(...)} form. It is a leaf:
+     * it has no members and runs no other action.
      */
     STEP,
 

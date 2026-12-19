@@ -27,7 +27,7 @@ import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Action
 import org.transflux.core.action.Compensation
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -349,14 +349,14 @@ class OperationDefImplSpec extends Specification {
         }
 
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
             entity.trail << tag
         }
     }
 
     static class FooStep implements Action<TestEntity, TestContext> {
         @Override
-        void execute(TestEntity entity, TestContext context, ExecutingTransition<TestEntity, TestContext> transition) {
+        void execute(TestEntity entity, TestContext context, Transition transition) {
             entity.trail << 'foo'
         }
     }
@@ -380,7 +380,7 @@ class OperationDefImplSpec extends Specification {
 
     static class NestedFailChildOp implements Action<NestedFailEntity, NestedFailChildCtx> {
         @Override
-        void execute(NestedFailEntity entity, NestedFailChildCtx context, ExecutingTransition<NestedFailEntity, NestedFailChildCtx> transition) {
+        void execute(NestedFailEntity entity, NestedFailChildCtx context, Transition transition) {
             entity.trail << 'child-ran'
         }
 

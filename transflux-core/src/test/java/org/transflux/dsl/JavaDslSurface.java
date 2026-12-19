@@ -40,9 +40,8 @@ import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateChange;
 import org.transflux.core.state.StateListener;
 import org.transflux.core.state.StateResolver;
-import org.transflux.core.transition.ExecutingTransition;
-import org.transflux.core.transition.ProcessResult;
 import org.transflux.core.transition.Transition;
+import org.transflux.core.transition.ProcessResult;
 import org.transflux.core.transition.TransitionExecution;
 import org.transflux.core.transition.TransitionListener;
 import org.transflux.core.transition.TransitionResult;
@@ -186,7 +185,7 @@ public final class JavaDslSurface {
     /** An action that ignores its context, so it can be declared against a widened one. */
     public static final class IgnoresContext implements Action<Order, HasOrderId> {
         @Override
-        public void execute(Order order, HasOrderId ctx, ExecutingTransition<Order, HasOrderId> t) {
+        public void execute(Order order, HasOrderId ctx, Transition t) {
             order.trail.add("widened:" + ctx.orderId());
         }
     }
@@ -213,14 +212,14 @@ public final class JavaDslSurface {
 
     public static final class RecordingAction implements Action<Order, OrderCtx> {
         @Override
-        public void execute(Order order, OrderCtx ctx, ExecutingTransition<Order, OrderCtx> t) {
+        public void execute(Order order, OrderCtx ctx, Transition t) {
             order.trail.add("recording");
         }
     }
 
     public static final class NotifyAction implements Action<Order, NotifyCtx> {
         @Override
-        public void execute(Order order, NotifyCtx ctx, ExecutingTransition<Order, NotifyCtx> t) {
+        public void execute(Order order, NotifyCtx ctx, Transition t) {
             order.trail.add("notify:" + ctx.orderId);
         }
     }
@@ -556,33 +555,6 @@ public final class JavaDslSurface {
     }
 
     /**
-     * The same mapper grammar as dispatched from inside an action's body, which is the second
-     * surface carrying it.
-     *
-     * @return the built state machine
-     */
-    public static StateMachine<Order> dispatchFromActionBody() {
-        Action<Order, OrderCtx> dispatcher = (order, ctx, view) -> {
-            view.run("record");
-            view.run("notify", "notify-from-order");
-            view.run("notify", parent -> new NotifyCtx(parent.orderId));
-        };
-
-        return Transflux.defineStateMachine(Order.class)
-            .withStateResolver(o -> o.state)
-            .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingAction())
-            .step("notify", NotifyCtx.class, new NotifyAction())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
-            .state("s1")
-            .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .step("dispatch", dispatcher))
-            .state("s2")
-            .build();
-    }
-
-    /**
      * The declaration shapes: inline steps in each form, a choice with branches, and the
      * configurer forms that carry listeners and compensation.
      *
@@ -687,39 +659,6 @@ public final class JavaDslSurface {
                 .onExit("state-exit-async", l -> l
                     .using((order, ctx, change) -> order.trail.add("state-exit-async"))
                     .withAsync(AsyncRejectionPolicy.DROP)))
-            .build();
-    }
-
-    /**
-     * The forked half of the same grammar, dispatched from inside an action's body. Six shapes:
-     * three call shapes, each with and without a policy of its own. The pool is asked for
-     * explicitly because a fork written here is invisible to the build.
-     *
-     * @return the built state machine, which owns a pool and must be closed
-     */
-    public static StateMachine<Order> forkFromActionBody() {
-        Action<Order, OrderCtx> dispatcher = (order, ctx, view) -> {
-            view.fork("record");
-            view.fork("record", AsyncRejectionPolicy.CALLER_RUNS);
-            view.fork("notify", "notify-from-order");
-            view.fork("notify", "notify-from-order", AsyncRejectionPolicy.DROP);
-            view.fork("notify", parent -> new NotifyCtx(parent.orderId));
-            view.fork("notify", parent -> new NotifyCtx(parent.orderId),
-                      AsyncRejectionPolicy.DROP);
-        };
-
-        return Transflux.defineStateMachine(Order.class)
-            .withStateResolver(o -> o.state)
-            .withStateApplier((o, s) -> o.state = s)
-            .withAsyncPool()
-            .step("record", new RecordingAction())
-            .step("notify", NotifyCtx.class, new NotifyAction())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
-            .state("s1")
-            .transition("t", "s1", "s2", OrderCtx.class, t -> t
-                .step("dispatch", dispatcher))
-            .state("s2")
             .build();
     }
 
@@ -892,7 +831,7 @@ public final class JavaDslSurface {
     /** An action that answers for its own rollback, the dynamic compensation channel. */
     public static final class SelfCompensatingAction implements Action<Order, OrderCtx> {
         @Override
-        public void execute(Order order, OrderCtx ctx, ExecutingTransition<Order, OrderCtx> t) {
+        public void execute(Order order, OrderCtx ctx, Transition t) {
             order.trail.add("self-compensating");
         }
 
@@ -959,7 +898,7 @@ public final class JavaDslSurface {
     /** An action against the shared trait, so a machine for either entity can register it. */
     public static final class TrackStep implements Action<Trackable, Object> {
         @Override
-        public void execute(Trackable entity, Object ctx, ExecutingTransition<Trackable, Object> view) {
+        public void execute(Trackable entity, Object ctx, Transition view) {
             entity.trail().add("tracked");
         }
     }

@@ -229,11 +229,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> withAsyncPool() {
-        return applyPoolSpec(AsyncPoolSpec.defaults());
-    }
-
-    @Override
     public StateMachineDef<T> withAsyncPool(int threads, int queueCapacity) {
         return applyPoolSpec(new AsyncPoolSpec(threads, queueCapacity, null));
     }
@@ -908,12 +903,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Reports whether the host asked for a pool of its own sizing, which is the second reason to
-     * build one.
-     * <p>
-     * {@link #definitionForks()} only sees members a sequence declared, so a state machine whose
-     * only forks are written inside action bodies would otherwise build no executor at all.
-     * Declaring a pool is how such a definition says it forks.
+     * Reports whether the host sized the pool, which a replacement definition is compared on.
      *
      * @return whether any {@code withAsyncPool} form was called
      */
@@ -924,10 +914,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * Reports whether anything in this definition asks to wait for capacity, which decides whether
      * the pool is built with a fair queue.
-     * <p>
-     * Like every other definition-time walk this sees declared positions only, so a {@code BLOCK}
-     * chosen inside an action body waits on an unfair queue. That costs ordering under contention,
-     * never correctness.
      *
      * @return {@code true} if the machine default, an action, a listener or a by-id fork declares
      *         {@link AsyncRejectionPolicy#BLOCK}
@@ -962,8 +948,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Reports whether any listener in this definition runs async, which is the third reason to
-     * build a pool.
+     * Reports whether any listener in this definition runs async, which is the second reason to
+     * build a pool, beside a forked member.
      *
      * @return whether any listener declared {@code withAsync}
      */
@@ -1719,9 +1705,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * about this state machine is wrong either way, and proving a def is never forked would cost a
      * second walk to answer a question the author already got wrong.
      * <p>
-     * This covers every declarative position - the machine default, every def, every by-id fork.
-     * A policy chosen from inside a Java body at runtime is not visible here and is refused at the
-     * submission instead.
+     * This covers every position a policy can be declared at - the machine default, every def,
+     * every by-id fork.
      */
     private void checkBlockingIsPossible() {
         String declaredOn = asyncExecutor == null ? null : firstBlockingDeclaration();
@@ -1765,9 +1750,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * The message a {@code BLOCK} declaration gets when nothing can honour it. Shared with the
-     * runtime refusal, which answers for the one declaration site the build cannot see - a policy
-     * chosen inside an action body.
+     * The message a {@code BLOCK} declaration gets when nothing can honour it, shared with the
+     * runtime refusals against the executor actually in force.
      *
      * @param ownerLabel what declared the policy
      *

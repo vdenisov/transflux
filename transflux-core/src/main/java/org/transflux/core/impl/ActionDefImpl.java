@@ -569,7 +569,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
     /**
      * Reports whether anything in this action's subtree is forked, which is what tells the build
      * whether an executor is needed at all. The imperative variant answers {@code false}: it
-     * declares no members, and a body that dispatches by id cannot fork.
+     * declares no members.
      *
      * @return whether a forked member is declared anywhere beneath this action
      */
@@ -601,9 +601,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
      * Build-time hook: deposits every dispatching action declared <em>beneath</em> this one into
      * the cycle detector's node table, each with the by-id references it reaches. This action's
      * own entry is not deposited - only the caller knows whether it is registered under an id that
-     * resolves to it, and an id nothing can name can never be part of a cycle. The simple variant
-     * deposits nothing: an imperative action's dispatches happen against a live transition, which
-     * is not visible at definition time.
+     * resolves to it, and an id nothing can name can never be part of a cycle. The imperative
+     * variant deposits nothing: it declares no members.
      *
      * @param sink receives {@code (id, referencedIds)} per node
      */

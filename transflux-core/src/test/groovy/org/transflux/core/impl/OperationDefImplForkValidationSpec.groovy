@@ -23,7 +23,7 @@ import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.ForkableContext
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.Consumer
@@ -47,7 +47,7 @@ class OperationDefImplForkValidationSpec extends Specification {
 
     static class PlainAction implements Action<Entity, PlainCtx> {
         @Override
-        void execute(Entity e, PlainCtx ctx, ExecutingTransition<Entity, PlainCtx> t) {
+        void execute(Entity e, PlainCtx ctx, Transition t) {
         }
     }
 
@@ -58,7 +58,7 @@ class OperationDefImplForkValidationSpec extends Specification {
 
     static class NoopAction implements Action<Entity, Object> {
         @Override
-        void execute(Entity entity, Object context, ExecutingTransition<Entity, Object> transition) {}
+        void execute(Entity entity, Object context, Transition transition) {}
     }
 
     static class MapToOnly implements ContextMapper<Object, Object> {

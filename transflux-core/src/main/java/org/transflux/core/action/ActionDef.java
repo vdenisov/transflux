@@ -193,7 +193,7 @@ public interface ActionDef<T, C> {
      * <p>
      * The listener belongs to the action, not to any one call site, so it fires at every invocation
      * - whether the action is attached to a transition, declared or referenced as a container
-     * member, reached through a choice branch, or dispatched by id from another action's body.
+     * member, or reached through a choice branch.
      * Listeners attached here run before the state-machine-wide
      * {@code StateMachineDef.onAnyActionStart(...)} registrations, in declaration order within each
      * group.
@@ -274,7 +274,7 @@ public interface ActionDef<T, C> {
     ActionDef<T, C> onError(String listenerId);
 
     /**
-     * Attaches a listener notified when this action's body, or an action it dispatched, throws.
+     * Attaches a listener notified when this action, or a member of it, throws.
      * <p>
      * A failure is reported at every enclosing level as it propagates outwards, so a container
      * whose member failed is notified too, with the same throwable. Ordering and the

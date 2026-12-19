@@ -25,7 +25,7 @@ import org.transflux.core.action.ActionListener
 import org.transflux.core.action.OperationDef
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -205,28 +205,6 @@ class StateMachineImplForkSpec extends Specification {
 
         then:
         paths.any { it == 'op/notify' }
-    }
-
-    def 'a branch resolves run(id) against the container scope it inherited'() {
-        given:
-        def done = new CountDownLatch(1)
-        def ran = new ConcurrentLinkedQueue<String>()
-        sm = build({ smd ->
-            smd.step('dispatcher', { e, c, t ->
-                t.run('inline-only')
-                done.countDown()
-            } as Action)
-        }, { op ->
-            op.step('inline-only', { e, c, t -> ran.add('inline-only') } as Action)
-              .fork('dispatcher')
-        })
-
-        when:
-        sm.entity(new Entity('s1')).transitionTo('s2')
-        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
-
-        then: 'the inline member is visible only inside the container, and the branch is inside it'
-        ran.contains('inline-only')
     }
 
     def 'a forked branch member runs on another thread and stays off both paths'() {

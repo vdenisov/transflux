@@ -26,7 +26,7 @@ import org.transflux.core.action.Action
 import org.transflux.core.action.OperationDef
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
+import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -51,7 +51,7 @@ class BoundConditionSpec extends Specification {
 
     static class NoopStep implements Action<Entity, TestContext> {
         @Override
-        void execute(Entity entity, TestContext context, ExecutingTransition<Entity, TestContext> transition) {
+        void execute(Entity entity, TestContext context, Transition transition) {
         }
     }
 

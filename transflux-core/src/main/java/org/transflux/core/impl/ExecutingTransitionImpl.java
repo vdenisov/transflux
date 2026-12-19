@@ -25,9 +25,7 @@ import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.Compensation;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
-import org.transflux.core.action.Action;
 import org.transflux.core.transition.ActionPath;
-import org.transflux.core.transition.ExecutingTransition;
 import org.transflux.core.transition.Transition;
 
 import java.time.Duration;
@@ -43,22 +41,16 @@ import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * The {@link ExecutingTransition} implementation, built fresh for each transition execution and
- * handed to the underlying {@link Action} as the {@code transition} parameter.
- * <p>
- * Topology accessors delegate to the {@link BoundTransition} record that carries the resolved
- * per-transition data; the dispatch methods run against the captured execution scope (entity,
- * context, step-id recorder, compensation stack) by resolving the id against the enclosing state
- * machine's registries. Observers get {@link TransitionImpl} instead, which is the reason this
- * type is reachable from an action's body and from nowhere else.
- *
- * <p>This is framework-internal runtime infrastructure intended only for use by Transflux's
- * own runtime; user code should not reference it directly.
+ * The state of one transition execution - entity, context, executed path, nesting and
+ * compensation stacks - and {@link #runAction}, the one path every action runs through. Built fresh
+ * per execution; a host's step and every observer are handed {@link #asReadOnly()} instead.
  *
  * @param <T> the entity type the enclosing state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
+// shortcut: the name outlived the public ExecutingTransition it implemented; renamed when the
+// engine is split out of StateMachineSnapshot.
+class ExecutingTransitionImpl<T, C> {
     private final StateMachineSnapshot<T> stateMachine;
     private final BoundTransition<T, C> boundTransition;
 
@@ -70,8 +62,6 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
 
     private final Deque<Object> contextOverrideStack = new ArrayDeque<>();
 
-    private final Deque<Registry<T>> scopeStack = new ArrayDeque<>();
-
     private final List<ActionPath> executedPath = new ArrayList<>();
 
     private final Deque<BoundCompensation<T, C>> compensationStack = new ArrayDeque<>();
@@ -82,25 +72,23 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
 
     ExecutingTransitionImpl(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
                             T entity, C context) {
-        this(stateMachine, boundTransition, entity, context, List.of(), List.of());
+        this(stateMachine, boundTransition, entity, context, List.of());
     }
 
     /**
-     * Builds a view whose lexical position is inherited rather than empty - the constructor a
-     * forked member's branch uses.
+     * Builds a view whose nesting is inherited rather than empty - the constructor a forked
+     * member's branch uses.
      * <p>
-     * The two inherited stacks are <em>copied</em> at construction and never shared: the thread
-     * that spawned the branch keeps pushing and popping its own as it walks on, and a branch
-     * reading those would see its qualified paths and its id resolution change underneath it. The
-     * three that are not inherited start empty, which is what makes the branch's rollback its own.
+     * The inherited stack is <em>copied</em> at construction and never shared: the thread that
+     * spawned the branch keeps pushing and popping its own as it walks on, and a branch reading it
+     * would see its qualified paths change underneath it. Everything else starts empty, which is
+     * what makes the branch's rollback its own.
      *
      * @param nesting the enclosing action-nesting stack, outermost last, as
      *                {@link Deque#iterator()} yields it
-     * @param scopes the enclosing lexical-scope stack, in the same order
      */
     ExecutingTransitionImpl(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
-                            T entity, C context, Collection<String> nesting,
-                            Collection<Registry<T>> scopes) {
+                            T entity, C context, Collection<String> nesting) {
         requireNotNull(stateMachine, "State machine");
         requireNotNull(boundTransition, "Bound transition");
 
@@ -112,16 +100,11 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
 
         // addLast preserves head-to-tail order, so a copy of a push-built stack keeps its head.
         this.operationStack.addAll(nesting);
-        this.scopeStack.addAll(scopes);
     }
 
     /**
-     * Returns the same transition without the dispatch surface, for handing to code that observes
-     * the execution rather than drives it — conditions and listeners.
-     * <p>
-     * This is a separate object rather than an upcast of {@code this}, and it has to be: an upcast
-     * would let a listener widen its payload back to {@link ExecutingTransition} and dispatch after
-     * all. Built once per execution.
+     * Returns the read-only view of this transition, for handing to host code - a step, a
+     * condition, a listener. Built once per execution.
      *
      * @return the read-only view; never {@code null}
      */
@@ -129,113 +112,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
         return readOnly;
     }
 
-    @Override
-    public String getId() {
+    String getId() {
         return boundTransition.id();
-    }
-
-    @Override
-    public String getSourceStateId() {
-        return boundTransition.sourceStateId();
-    }
-
-    @Override
-    public String getTargetStateId() {
-        return boundTransition.targetStateId();
-    }
-
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public void run(String id) {
-        runAction((BoundAction) resolveAction(id, true).bound(), null);
-    }
-
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public void run(String id, String mapperId) {
-        requireNotBlank(mapperId, "Mapper reference ID");
-        Component.Action<T, ?> callee = resolveAction(id, false);
-        runAction((BoundAction) callee.bound(), resolveRegisteredMapper(mapperId),
-                  callee.contextType());
-    }
-
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public void run(String id, ContextMapper<C, ?> inlineMapper) {
-        requireNotNull(inlineMapper, "Inline mapper instance");
-        Component.Action<T, ?> callee = resolveAction(id, false);
-        runAction((BoundAction) callee.bound(), (ContextMapper<Object, Object>) inlineMapper,
-                  callee.contextType());
-    }
-
-    @Override
-    public void fork(String id) {
-        forkAction(resolveAction(id, true), ResolvedContextMapping.passThrough(), null);
-    }
-
-    @Override
-    public void fork(String id, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        forkAction(resolveAction(id, true), ResolvedContextMapping.passThrough(), policy);
-    }
-
-    @Override
-    public void fork(String id, String mapperId) {
-        forkThroughRegisteredMapper(id, mapperId, null);
-    }
-
-    @Override
-    public void fork(String id, String mapperId, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        forkThroughRegisteredMapper(id, mapperId, policy);
-    }
-
-    @Override
-    public void fork(String id, ContextMapper<C, ?> inlineMapper) {
-        forkThroughInlineMapper(id, inlineMapper, null);
-    }
-
-    @Override
-    public void fork(String id, ContextMapper<C, ?> inlineMapper, AsyncRejectionPolicy policy) {
-        requireNotNull(policy, "Async rejection policy");
-        forkThroughInlineMapper(id, inlineMapper, policy);
-    }
-
-    private void forkThroughRegisteredMapper(String id, String mapperId,
-                                             AsyncRejectionPolicy policy) {
-        requireNotBlank(mapperId, "Mapper reference ID");
-        forkAction(resolveAction(id, false),
-                   ResolvedContextMapping.mapped(resolveRegisteredMapper(mapperId)), policy);
-    }
-
-    @SuppressWarnings("unchecked")
-    private void forkThroughInlineMapper(String id, ContextMapper<C, ?> inlineMapper,
-                                         AsyncRejectionPolicy policy) {
-        requireNotNull(inlineMapper, "Inline mapper instance");
-        forkAction(resolveAction(id, false),
-                   ResolvedContextMapping.mapped((ContextMapper<Object, Object>) inlineMapper),
-                   policy);
-    }
-
-    /**
-     * Submits one branch on behalf of a dispatch written in an action's body.
-     * <p>
-     * The two-argument {@code policy} fold a declared member gets at build time happens here
-     * instead, because an imperative call site has no def to fold it onto: this call site wins,
-     * then the action's own declaration, and the state machine's default is applied further down
-     * in {@link StateMachineSnapshot#submitBranch}.
-     *
-     * @param callee the resolved callee, carrying the context type it was declared for
-     * @param mapping this call site's context mapping
-     * @param policy the policy declared at this call site, or {@code null} to inherit
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void forkAction(Component.Action<T, ?> callee, ResolvedContextMapping mapping,
-                            AsyncRejectionPolicy policy) {
-        BoundAction<T, Object> bound = (BoundAction) callee.bound();
-        submitBranch(bound, mapping,
-                     policy != null ? policy : bound.asyncRejectionPolicy(),
-                     callee.contextType());
     }
 
     T getEntity() {
@@ -295,9 +173,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
 
     /**
      * Runs a bound action. This is the single execution path: every action reaches the runtime
-     * through here, whether it was authored imperatively or declaratively, dispatched as a member
-     * of a container, a branch or a transition's body, or referenced from inside another action's
-     * body.
+     * through here, whether it was authored imperatively or declaratively, and whether it is a
+     * member of a container, a branch or a transition's body.
      * <p>
      * The order is fixed and uniform:
      * <ol>
@@ -312,8 +189,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
      * qualified path rather than one level beneath it. Recording before {@code execute} means an
      * action that throws still appears on the executed path - it did run - which keeps the
      * executed and compensated paths consistent with each other. Pushing the nesting stack for
-     * every action means anything it dispatches is qualified underneath it, so the reported tree
-     * matches the tree that actually ran at every level.
+     * every action means its members are qualified underneath it, so the reported tree matches the
+     * tree that actually ran at every level.
      *
      * <p>What gets pushed is the action's whole compensation table rather than one callback, because
      * which rollback applies depends on a failure that has not happened yet - see
@@ -342,9 +219,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
      * Runs an action, checking that a supplied mapper produced a context the callee can accept.
      * <p>
      * The type is a parameter rather than something {@link BoundAction} carries because it belongs
-     * to the registration, not to the action: a declared member resolves it at bind time, and a
-     * dispatch from an action's body at the call. A branch passes {@code null}, having been checked
-     * at submission.
+     * to the registration, not to the action: a declared member resolves it at bind time. A branch
+     * passes {@code null}, having been checked at submission.
      *
      * @param bound the bound action to run; never {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
@@ -383,11 +259,11 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
             // Restarted after START so the duration is the body's, not its listeners'.
             startedNanos = System.nanoTime();
             if (mapper == null) {
-                ((Action) bound.action()).execute(entity, active, this);
+                ((Executable) bound.action()).execute(entity, active, this);
             } else {
                 contextOverrideStack.push(child == null ? NULL_CONTEXT : child);
                 try {
-                    ((Action) bound.action()).execute(entity, child, this);
+                    ((Executable) bound.action()).execute(entity, child, this);
                 } finally {
                     contextOverrideStack.pop();
                 }
@@ -420,7 +296,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
      * Picks the compensation table to push for one invocation, which is the single place the
      * precedence between the authoring channels is decided. The rule is one chain, not a switch
      * between channels: the rollback is the first of a matching route, the declared fallback, and
-     * the action's own {@link Action#getCompensation(Object, Object)} that answers for the failure.
+     * the action's own {@link Executable#compensation(Object, Object)} that answers for the
+     * failure.
      *
      * <p>So the hook is consulted whenever nothing else answers <em>every</em> failure. A def that
      * declared a fallback suppresses it, since that fallback always answers; a def that declared
@@ -442,7 +319,7 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
             return declared;
         }
 
-        Compensation<? super T, Object> dynamic = bound.action().getCompensation(entity, effective);
+        Compensation<? super T, Object> dynamic = bound.action().compensation(entity, effective);
         if (declared == null) {
             return dynamic == null ? null : BoundCompensationRouter.always(dynamic);
         }
@@ -454,8 +331,8 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
      * Hands one forked member to the executor and returns without waiting for it.
      * <p>
      * Everything the branch needs is produced here, on this thread, before the submission: the
-     * context it will run against, and a view of its own carrying copies of the two stacks that
-     * describe where it sits. That ordering is what the memory model rests on - every write this
+     * context it will run against, and a view of its own carrying a copy of the nesting stack that
+     * describes where it sits. That ordering is what the memory model rests on - every write this
      * method performs happens-before the branch starts, and nothing is shared afterwards.
      *
      * <p>Producing the context can fail, and when it does the failure is this transition's: the
@@ -530,7 +407,7 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
     }
 
     /**
-     * Builds the branch's own view, inheriting this one's lexical position by copy.
+     * Builds the branch's own view, inheriting this one's nesting by copy.
      *
      * @param branchContext the context the branch runs against
      *
@@ -541,8 +418,7 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
         return new ExecutingTransitionImpl<>(stateMachine,
                                              (BoundTransition<T, Object>) boundTransition,
                                              entity, branchContext,
-                                             new ArrayList<>(operationStack),
-                                             new ArrayList<>(scopeStack));
+                                             new ArrayList<>(operationStack));
     }
 
     /**
@@ -564,73 +440,12 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
     }
 
     /**
-     * Resolves an id dispatched from inside an action body, and — for a pass-through dispatch —
-     * refuses one that would hand the callee a context it was not written against.
-     * <p>
-     * This is the one dispatch surface the build cannot check: what a Java body chooses to run is
-     * not visible in the definition. It was harmless while every action in a scope necessarily
-     * shared one context; a declaration that names its own ends that, so a sibling body naming it
-     * would otherwise reach a {@code ClassCastException} inside host code with nothing to say
-     * about why. Refusing here fails the transition with the two types named instead.
-     *
-     * @param id the id to resolve
-     * @param passThrough whether the callee will be handed this action's own context
-     */
-    private Component.Action<T, ?> resolveAction(String id, boolean passThrough) {
-        requireNotBlank(id, "Action ID");
-
-        Registry<T> scope = activeScope();
-        Component<T> component = scope.resolve(id)
-            .orElseThrow(() -> new TransfluxValidationException(
-                "No action registered with id '" + id + "' in the active scope"));
-
-        if (!(component instanceof Component.Action<T, ?> action)) {
-            throw new TransfluxValidationException(
-                "Id '" + id + "' is registered as a " + component.getClass().getSimpleName().toLowerCase()
-                    + ", not an action");
-        }
-
-        if (passThrough) {
-            requireContextAccepted(id, action.contextType());
-        }
-
-        // Which scope claimed the id, not merely that it resolved: the id an action dispatches may
-        // be its container's own inline one or an SM-level one it inherits, and that is the
-        // distinction a lexical-visibility surprise turns on. The active scope would answer the
-        // wrong question - after flattening it is the scope the lookup started in, always the
-        // container.
-        if (Loggers.EXECUTION_ACTION.isTraceEnabled()) {
-            Loggers.EXECUTION_ACTION.trace("Action id resolved, id={}, scope={}", id,
-                                           scope.declaringScope(id).orElse(null));
-        }
-        return action;
-    }
-
-    /**
-     * Refuses a pass-through dispatch whose callee was declared against a context this one cannot
-     * supply. {@code Object} accepts anything and a {@code null} context tells us nothing, so both
-     * pass.
-     */
-    private void requireContextAccepted(String id, Class<?> calleeContext) {
-        Object active = getContext();
-        if (calleeContext == null || calleeContext == Object.class || active == null
-                || calleeContext.isInstance(active)) {
-            return;
-        }
-        throw new TransfluxContextException(id,
-            "Context type mismatch: action '" + id + "' is declared for context "
-                + calleeContext.getName() + " and cannot be run pass-through from a "
-                + active.getClass().getName() + " context; supply a mapper at this call site");
-    }
-
-    /**
      * Refuses a mapped dispatch whose mapper produced something the callee cannot run against.
      * <p>
      * The mapper's own child type cannot be checked at build time - it is erased on an inline
-     * lambda, and the call site is inside a Java body the definition cannot see - so this is the
-     * first moment the two are comparable. Without it the mismatch surfaces as a bare
-     * {@code ClassCastException} thrown from the callee's bridge method, naming neither the action
-     * nor the boundary it crossed.
+     * lambda - so this is the first moment the two are comparable. Without it the mismatch
+     * surfaces as a bare {@code ClassCastException} thrown from the callee's bridge method, naming
+     * neither the action nor the boundary it crossed.
      * <p>
      * A {@code null} child is refused here, where the pass-through check lets a {@code null} caller
      * context through. The two nulls are not the same thing: there, the caller genuinely has no
@@ -670,53 +485,6 @@ class ExecutingTransitionImpl<T, C> implements ExecutingTransition<T, C> {
      */
     static String describeType(Object value) {
         return value == null ? "null" : value.getClass().getName();
-    }
-
-    /**
-     * Pushes {@code scopeRegistry} as the active lexical scope for subsequent imperative
-     * {@code run(...)} resolution. A declarative container pushes its own scope on entry to
-     * {@code execute} and pops it on exit; an imperative action pushes none, since it owns no
-     * scope of its own.
-     *
-     * @param scopeRegistry the container's scope registry; never {@code null}
-     */
-    void pushScope(Registry<T> scopeRegistry) {
-        requireNotNull(scopeRegistry, "Scope registry");
-        scopeStack.push(scopeRegistry);
-    }
-
-    /**
-     * Pops the most recently pushed scope registry. Must be paired with a preceding
-     * {@link #pushScope(Registry)} call.
-     *
-     * @throws TransfluxValidationException if the scope stack is empty
-     */
-    void popScope() {
-        if (scopeStack.isEmpty()) {
-            throw new TransfluxValidationException(
-                "popScope() called with no matching pushScope()");
-        }
-        scopeStack.pop();
-    }
-
-    /**
-     * Returns the registry that {@code run(...)} resolution should consult. When the scope
-     * stack is empty - which a transition's body makes rare, since it pushes its own scope before
-     * dispatching anything - this falls back to the state machine's root registry.
-     *
-     * @return the active scope; never {@code null}
-     */
-    Registry<T> activeScope() {
-        return scopeStack.isEmpty() ? stateMachine.getComponentRegistry() : scopeStack.peek();
-    }
-
-    private ContextMapper<Object, Object> resolveRegisteredMapper(String mapperId) {
-        ContextMapper<Object, Object> mapper = stateMachine.getMapper(mapperId);
-        if (mapper == null) {
-            throw new TransfluxValidationException(
-                "No mapper registered with id '" + mapperId + "'");
-        }
-        return mapper;
     }
 
     private ActionPath qualifyActionPath(String localStepId) {

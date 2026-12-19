@@ -25,7 +25,6 @@ import org.transflux.core.action.OperationDef
 import org.transflux.core.action.Action
 import org.transflux.core.action.StepDef
 import org.transflux.core.state.StateResolver
-import org.transflux.core.transition.ExecutingTransition
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -117,7 +116,7 @@ class TransitionDefImplSpec extends Specification {
         memberIds(transitionDef) == ['op1']
 
         and: 'the configurer reached the member def, not the body'
-        transitionDef.actionDef.getMembers()[0].ref().def().buildBoundAction().action().is(body)
+        transitionDef.actionDef.getMembers()[0].ref().def().buildBoundAction().action().step().is(body)
     }
 
     def 'step(id, Consumer) should reject null configurer'() {
@@ -298,13 +297,13 @@ class TransitionDefImplSpec extends Specification {
 
     static class FooStep implements Action<Object, Object> {
         @Override
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 
     static class FooOperation implements Action<Object, Object> {
         @Override
-        void execute(Object entity, Object context, ExecutingTransition<Object, Object> transition) {
+        void execute(Object entity, Object context, Transition transition) {
         }
     }
 
@@ -318,7 +317,7 @@ class TransitionDefImplSpec extends Specification {
 
     static class IdOverloadOp implements Action<Object, Object> {
         @Override
-        void execute(Object e, Object c, ExecutingTransition<Object, Object> t) {}
+        void execute(Object e, Object c, Transition t) {}
     }
 
 

@@ -32,7 +32,7 @@ import java.util.List;
  *
  * @param onStart listeners notified before the action's body runs
  * @param onComplete listeners notified after the body returns normally
- * @param onError listeners notified when the body, or an action it dispatched, throws
+ * @param onError listeners notified when the action, or a member of it, throws
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the observed action runs against
  */

@@ -151,27 +151,17 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> withAsyncExecutor(ExecutorService executor);
 
     /**
-     * Asks for a pool at the default sizing, which is what a definition whose only forks are
-     * written inside action bodies needs: the build cannot see those, and a definition without a
-     * declared fork builds no pool otherwise.
+     * Sizes the pool this state machine builds for its async work - forked members and async
+     * listeners. A definition declaring neither builds no pool, sized or not, and a supplied
+     * executor takes the pool's place.
      * <p>
-     * The default currently scales with {@link Runtime#availableProcessors()}: twice the
+     * Unsized, the pool currently scales with {@link Runtime#availableProcessors()}: twice the
      * processors with a floor of four threads, and ten queue slots per thread. Those numbers are
      * the current choice rather than a contract, and the sizes a pool was actually built with are
-     * logged when it is created. A host that depends on specific numbers declares them through
-     * {@link #withAsyncPool(int, int)}.
-     *
-     * @return this state machine def for chaining
-     */
-    StateMachineDef<T> withAsyncPool();
-
-    /**
-     * Sizes the pool this state machine builds for forked members, replacing the default sizing
-     * described on {@link #withAsyncPool()}.
+     * logged when it is created.
      * <p>
-     * Declaring a pool builds one even if nothing in the definition declares a fork, and only when
-     * no executor was supplied. Its threads are daemons, and it is shut down by
-     * {@link StateMachine#close()} - see the overload below to change the first of those.
+     * Its threads are daemons, and it is shut down by {@link StateMachine#close()} - see the
+     * overload below to change the first of those.
      *
      * @param threads the number of worker threads; must be positive
      * @param queueCapacity how many submissions may wait for a thread; must be positive
@@ -678,9 +668,9 @@ public interface StateMachineDef<T> {
     /**
      * Registers a choice against this state machine under the given id, tagged with
      * the supplied context class. It shares one namespace with steps, operations and conditions,
-     * and is referenced the same way any of them is - {@code run(id)} from a member position, a
-     * transition attachment, or an action body - because which form an action was authored in is a
-     * property of its declaration rather than of the call.
+     * and is referenced the same way any of them is - {@code run(id)} from a member position -
+     * because which form an action was authored in is a property of its declaration rather than of
+     * the call.
      *
      * @param id the choice's id
      * @param contextType the choice's declared context class; never {@code null}
@@ -694,9 +684,9 @@ public interface StateMachineDef<T> {
     /**
      * Registers a {@link ContextMapper} instance against this state machine under the given id,
      * with explicit parent and child type tokens. The registered mapper can be referenced by id
-     * from any call site (an operation's member, a dispatch from inside a running action's body,
-     * a forked member) where its parent type is assignable from the call site's context and
-     * its child type matches the called step or operation's required context.
+     * from any call site (an operation's member, a forked member) where its parent type is
+     * assignable from the call site's context and its child type matches the called step or
+     * operation's required context.
      *
      * <p>A lambda is the read-only form: {@link ContextMapper#mapFrom(Object, Object) mapFrom}
      * defaults to a no-op, so {@code p -> child} registers a projection that folds nothing back

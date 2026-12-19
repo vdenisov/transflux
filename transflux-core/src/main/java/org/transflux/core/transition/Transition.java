@@ -30,12 +30,9 @@ package org.transflux.core.transition;
  * coordinating business logic, error handling, and compensation patterns similar to the Saga
  * pattern.
  *
- * <p><b>Where dispatch lives.</b> Running another action by id is not a property of a transition;
- * it needs a live execution — the captured entity and context, the executed-path recorder, and
- * the compensation stack. That capability is {@link ExecutingTransition}, which extends this
- * interface and is handed to an {@link org.transflux.core.action.Action Action}'s body and to
- * nothing else. Conditions and listeners receive this interface instead, so code positioned
- * where dispatched work could not be rolled back cannot dispatch it in the first place.
+ * <p>Every piece of host code an execution reaches - a step, a condition, a listener, a data
+ * trigger's gate - receives this view. None of them can run other actions: what runs, and in
+ * what order, is declared in the definition.
  *
  * <p>Configuration of transitions (actions, conditions, triggers, listeners) is done on
  * {@link TransitionDef} during state machine construction, not on this runtime interface.

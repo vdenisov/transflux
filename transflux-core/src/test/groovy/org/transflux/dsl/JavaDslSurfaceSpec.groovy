@@ -173,23 +173,6 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
-    def 'the same grammar dispatched from inside an action body builds and runs'() {
-        given:
-        def sm = JavaDslSurface.dispatchFromActionBody()
-        def order = new JavaDslSurface.Order()
-
-        when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
-
-        then:
-        result.success
-        order.trail.contains('recording')
-        order.trail.contains('notify:o-1')
-
-        cleanup:
-        sm.close()
-    }
-
     def 'the execution logging shapes build and run'() {
         given:
         def sm = JavaDslSurface.executionLoggingShapes()
@@ -217,26 +200,6 @@ class JavaDslSurfaceSpec extends Specification {
         then:
         result.success
         waitFor { order.trail.containsAll(['state-async', 'transition-async', 'action-async']) }
-
-        cleanup:
-        sm.close()
-    }
-
-    def 'the fork shapes dispatched from inside an action body build and run'() {
-        given:
-        def sm = JavaDslSurface.forkFromActionBody()
-        def order = new JavaDslSurface.Order()
-
-        when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
-
-        then: 'the transition does not wait for any of them, and every branch still runs'
-        result.success
-        waitFor { order.trail.count { it == 'recording' } == 2 }
-        waitFor { order.trail.count { it == 'notify:o-1' } == 4 }
-
-        and: 'a branch reaches neither reported path'
-        result.executedPath*.toString() == ['dispatch']
 
         cleanup:
         sm.close()
