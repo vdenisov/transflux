@@ -374,6 +374,11 @@ class JavaDslSurfaceSpec extends Specification {
         JavaDslSurface.refusalIds() == 'never:PRE_CONDITION:t'
     }
 
+    def 'a choice matching nothing is reported by its path, with its id as the leaf'() {
+        expect:
+        JavaDslSurface.noMatchRefusalIds() == 'op/route:route'
+    }
+
     def 'one set of components, written against a shared trait, drives a machine per entity type'() {
         given: 'two machines built from the same component instances'
         def (orders, shipments) = JavaDslSurface.sharedAcrossEntityTypes()

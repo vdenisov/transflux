@@ -32,6 +32,7 @@ import org.transflux.core.action.NoMatchBehavior
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
+import org.transflux.core.transition.ActionPath
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
@@ -264,6 +265,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
             })
         }) })
         def entity = new Entity('s1')
+        def capture = LogCapture.start('org.transflux.execution.condition')
 
         when:
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
@@ -273,6 +275,12 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.trail == ['before']
         result.executedPath*.toString() == ['op', 'op/before', 'op/route']
         applied == ['s2']
+
+        and: 'the warning names the choice by its path, as the executed path does'
+        capture.messages().contains('Choice matched no branch and has no default, actionPath=op/route')
+
+        cleanup:
+        capture?.stop()
     }
 
     def 'SILENT with no match and no default: choice skipped without logging, transition succeeds'() {
@@ -320,7 +328,9 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         then:
         !result.success
         result.error instanceof TransfluxNoMatchException
-        result.error.message == "Choice 'route' had no matching branch and no default"
+        result.error.message == "Choice 'op/route' had no matching branch and no default"
+        result.error.choicePath == ActionPath.of('op', 'route')
+        result.error.choiceId == 'route'
         applied.isEmpty()
     }
 
@@ -850,6 +860,32 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         result.success
         entity.trail == ['chosen']
         result.executedPath*.toString() == ['route', 'route/chosen']
+    }
+
+    def 'a registered choice matching nothing is named by the call site that reached it'() {
+        given:
+        def sm = build([],
+            { smd -> smd.choice('route', TestContext, { ChoiceDef<Entity, TestContext> cs -> cs
+                .branch('never', { BranchDef<Entity, TestContext> b -> b
+                    .condition('no', { Entity e -> false } as Predicate)
+                    .step('unreached', new TrailStep('unreached')) })
+                .onNoMatch(NoMatchBehavior.WARN) }) },
+            { t -> t
+                .operation('first', { OperationDef<Entity, TestContext> c -> c.run('route') })
+                .operation('second', { OperationDef<Entity, TestContext> c -> c.run('route') }) })
+        def capture = LogCapture.start('org.transflux.execution.condition')
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+
+        then: 'one id, two paths - each warning names the one that ran'
+        result.success
+        capture.messages().findAll { it.startsWith('Choice matched no branch') } == [
+            'Choice matched no branch and has no default, actionPath=first/route',
+            'Choice matched no branch and has no default, actionPath=second/route']
+
+        cleanup:
+        capture?.stop()
     }
 
     def 'a registered choice shares the action namespace'() {

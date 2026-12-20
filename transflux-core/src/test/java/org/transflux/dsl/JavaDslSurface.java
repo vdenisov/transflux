@@ -1031,6 +1031,29 @@ public final class JavaDslSurface {
     }
 
     /**
+     * A transition a choice declared to fail on no match refuses, described through
+     * {@link #describeRefusal(Throwable)}.
+     *
+     * @return the path and id read off the reported error
+     */
+    public static String noMatchRefusalIds() {
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .state("s1")
+            .transition("t", "s1", "s2", t -> t
+                .operation("op", op -> op
+                    .choice("route", choice -> choice
+                        .branch("never", b -> b
+                            .condition("no", order -> false)
+                            .step("unreached", (order, ctx, view) -> order.trail.add("unreached")))
+                        .onNoMatch(NoMatchBehavior.ERROR))))
+            .state("s2")
+            .build()) {
+            return describeRefusal(sm.entity(new Order()).transitionTo("s2").error());
+        }
+    }
+
+    /**
      * The ids a host reads off a framework refusal instead of parsing its message.
      *
      * @param error a transition's reported error
@@ -1042,7 +1065,7 @@ public final class JavaDslSurface {
             return condition.getConditionId() + ":" + condition.getRole() + ":" + condition.getTransitionId();
         }
         if (error instanceof TransfluxNoMatchException noMatch) {
-            return noMatch.getChoiceId();
+            return noMatch.getChoicePath() + ":" + noMatch.getChoiceId();
         }
         if (error instanceof TransfluxContextException context) {
             return context.getSubjectId();

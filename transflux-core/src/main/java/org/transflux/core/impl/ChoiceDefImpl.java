@@ -314,7 +314,7 @@ final class ChoiceDefImpl<T, C>
 
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's choice keeps the members it was built with.
-        this.executor = new ChoiceBranchExecutor<>(getId(), noMatchBehavior, conditions);
+        this.executor = new ChoiceBranchExecutor<>(noMatchBehavior, conditions);
         return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
                                  buildCompensationRouter());
     }
@@ -466,19 +466,15 @@ final class ChoiceDefImpl<T, C>
         private final List<BoundCondition<T, C>> conditions;
 
         /**
-         * Everything below is captured at construction, not read from the def at dispatch - the
-         * class is static so that it cannot be: an earlier machine must keep what it was built
-         * with.
+         * Captured at construction, not read from the def at dispatch - the class is static so
+         * that it cannot be: an earlier machine must keep what it was built with.
          */
-        private final String choiceId;
         private final NoMatchBehavior noMatchBehavior;
 
         private List<ResolvedBranch<T, C>> resolvedBranches;
         private List<CompositeMember<T, C>> defaultMembers;
 
-        ChoiceBranchExecutor(String choiceId, NoMatchBehavior noMatchBehavior,
-                             List<BoundCondition<T, C>> conditions) {
-            this.choiceId = choiceId;
+        ChoiceBranchExecutor(NoMatchBehavior noMatchBehavior, List<BoundCondition<T, C>> conditions) {
             this.noMatchBehavior = noMatchBehavior;
             this.conditions = conditions;
         }
@@ -503,10 +499,11 @@ final class ChoiceDefImpl<T, C>
                 return;
             }
 
+            // The path, not the id: a registered choice runs at every call site that reaches it.
             switch (noMatchBehavior) {
-                case ERROR -> throw new TransfluxNoMatchException(choiceId);
+                case ERROR -> throw new TransfluxNoMatchException(view.currentPath());
                 case WARN -> Loggers.EXECUTION_CONDITION.warn(
-                    "Choice matched no branch and has no default, choiceId={}", choiceId);
+                    "Choice matched no branch and has no default, actionPath={}", view.currentPath());
                 case SILENT -> { /* skip silently */ }
             }
         }

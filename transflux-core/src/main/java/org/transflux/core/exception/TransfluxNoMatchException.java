@@ -18,26 +18,40 @@
 
 package org.transflux.core.exception;
 
+import org.transflux.core.transition.ActionPath;
+
+import static org.transflux.core.Preconditions.requireNotNull;
+
 /**
  * A choice declared to fail on no match found no branch whose condition held, and
  * has no default branch.
  */
 public class TransfluxNoMatchException extends TransfluxExecutionException {
 
-    private final String choiceId;
+    private final ActionPath choicePath;
 
     /**
-     * @param choiceId the id of the choice that matched nothing
+     * @param choicePath the qualified path of the choice that matched nothing
      */
-    public TransfluxNoMatchException(String choiceId) {
-        super("Choice '" + choiceId + "' had no matching branch and no default");
-        this.choiceId = choiceId;
+    public TransfluxNoMatchException(ActionPath choicePath) {
+        super("Choice '" + requireNotNull(choicePath, "Choice path") + "' had no matching branch and no default");
+        this.choicePath = choicePath;
     }
 
     /**
-     * @return the id of the choice that matched nothing
+     * @return the id of the choice that matched nothing, the leaf of its path
      */
     public String getChoiceId() {
-        return choiceId;
+        return choicePath.leaf();
+    }
+
+    /**
+     * Returns where the choice sits in the executed tree, which names it where its id alone may not:
+     * a registered choice runs at every call site that reaches it.
+     *
+     * @return the choice's qualified path, as it appears on the executed path
+     */
+    public ActionPath getChoicePath() {
+        return choicePath;
     }
 }

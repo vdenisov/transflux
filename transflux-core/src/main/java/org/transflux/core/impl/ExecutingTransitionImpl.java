@@ -436,6 +436,18 @@ class ExecutingTransitionImpl<T, C> {
         return value == null ? "null" : value.getClass().getName();
     }
 
+    /**
+     * Returns the qualified path of the innermost action running on this view, as it was recorded
+     * on the executed path.
+     *
+     * @return the running action's path
+     *
+     * @throws TransfluxValidationException if no action is running
+     */
+    ActionPath currentPath() {
+        return new ActionPath(nestingSegments(0));
+    }
+
     private ActionPath qualifyActionPath(String localStepId) {
         requireNotBlank(localStepId, "Step ID");
 
@@ -443,14 +455,22 @@ class ExecutingTransitionImpl<T, C> {
             return ActionPath.of(localStepId);
         }
 
-        List<String> segments = new ArrayList<>(operationStack.size() + 1);
+        List<String> segments = nestingSegments(1);
+        segments.add(localStepId);
+        return new ActionPath(segments);
+    }
+
+    /**
+     * Returns the nesting stack outermost first, in a list with room for {@code extra} more.
+     */
+    private List<String> nestingSegments(int extra) {
+        List<String> segments = new ArrayList<>(operationStack.size() + extra);
+        // The deque iterates most-recent-first; a path reads outermost first.
         Iterator<String> descending = operationStack.descendingIterator();
         while (descending.hasNext()) {
             segments.add(descending.next());
         }
-        segments.add(localStepId);
-
-        return new ActionPath(segments);
+        return segments;
     }
 
     /**
