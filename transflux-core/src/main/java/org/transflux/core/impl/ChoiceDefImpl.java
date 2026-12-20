@@ -59,7 +59,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 final class ChoiceDefImpl<T, C>
-    extends ActionDefImpl<T, C, ChoiceDefImpl<T, C>> implements ChoiceDef<T, C> {
+    extends ActionDefImpl<T, C, ChoiceDef<T, C>> implements ChoiceDef<T, C> {
 
     private final List<BranchDefImpl<T, C>> branches = new ArrayList<>();
     private DefaultBranchDefImpl<T, C> defaultBranch;

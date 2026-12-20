@@ -35,8 +35,9 @@ import java.util.function.Consumer;
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
+ * @param <SELF> the concrete def type, returned from every setter
  */
-public interface ActionDef<T, C> {
+public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
 
     /**
      * Returns the identifier of this action def.
@@ -96,7 +97,7 @@ public interface ActionDef<T, C> {
      *         {@code null}, a route for {@code Throwable} - which leaves it nothing to answer - is
      *         declared, or if the configurer has already returned
      */
-    ActionDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
+    SELF withCompensation(Compensation<? super T, ? super C> compensation);
 
     /**
      * Declares a compensation route: a rollback that applies to one kind of failure rather than to
@@ -145,8 +146,8 @@ public interface ActionDef<T, C> {
      *         or a supertype is already declared, it is {@code Throwable} and a fallback is
      *         declared, or if the configurer has already returned
      */
-    ActionDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                                 Compensation<? super T, ? super C> compensation);
+    SELF forException(Class<? extends Throwable> exceptionType,
+                      Compensation<? super T, ? super C> compensation);
 
     /**
      * Attaches a listener declared elsewhere to this action's onStart hook.
@@ -159,7 +160,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onStart(String listenerId);
+    SELF onStart(String listenerId);
 
     /**
      * Attaches a listener notified before this action's body runs.
@@ -182,7 +183,7 @@ public interface ActionDef<T, C> {
      * @throws org.transflux.core.exception.TransfluxValidationException if either argument is
      *         {@code null} or the id is blank, or if the configurer has already returned
      */
-    ActionDef<T, C> onStart(String listenerId, ActionListener<? super T, C> listener);
+    SELF onStart(String listenerId, ActionListener<? super T, C> listener);
 
     /**
      * Configurer form of {@link #onStart(String, ActionListener)}, for a listener that also runs
@@ -193,7 +194,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onStart(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
+    SELF onStart(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
     /**
      * Attaches a listener declared elsewhere to this action's onComplete hook.
@@ -206,7 +207,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onComplete(String listenerId);
+    SELF onComplete(String listenerId);
 
     /**
      * Attaches a listener notified after this action's body returns normally.
@@ -221,7 +222,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onComplete(String listenerId, ActionListener<? super T, C> listener);
+    SELF onComplete(String listenerId, ActionListener<? super T, C> listener);
 
     /**
      * Configurer form of {@link #onComplete(String, ActionListener)}.
@@ -231,7 +232,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onComplete(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
+    SELF onComplete(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
     /**
      * Attaches a listener declared elsewhere to this action's onError hook.
@@ -244,7 +245,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onError(String listenerId);
+    SELF onError(String listenerId);
 
     /**
      * Attaches a listener notified when this action, or a member of it, throws.
@@ -258,7 +259,7 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onError(String listenerId, ActionListener<? super T, C> listener);
+    SELF onError(String listenerId, ActionListener<? super T, C> listener);
 
     /**
      * Configurer form of {@link #onError(String, ActionListener)}.
@@ -268,6 +269,6 @@ public interface ActionDef<T, C> {
      *
      * @return this def for chaining
      */
-    ActionDef<T, C> onError(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
+    SELF onError(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
 }

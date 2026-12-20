@@ -41,7 +41,7 @@ import java.util.function.Consumer;
  * @param <C> the host-supplied context type carried through transition execution
  */
 final class OperationDefImpl<T, C>
-    extends ActionDefImpl<T, C, OperationDefImpl<T, C>>
+    extends ActionDefImpl<T, C, OperationDef<T, C>>
     implements OperationDef<T, C>, ActionSequenceDelegate<T, C, OperationDef<T, C>> {
 
     private final ActionSequenceSink<T, C> members;

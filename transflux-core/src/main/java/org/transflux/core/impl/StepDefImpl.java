@@ -40,7 +40,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type this action requires
  */
-final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> implements StepDef<T, C> {
+final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> implements StepDef<T, C> {
     private final InstanceSource<Step<? super T, ? super C>> source;
 
     /**
@@ -63,7 +63,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    public StepDefImpl<T, C> using(Step<? super T, ? super C> step) {
+    public StepDef<T, C> using(Step<? super T, ? super C> step) {
         requireConfigurerActive("using");
         requireNotNull(step, "Step");
         source.setInstance(step);

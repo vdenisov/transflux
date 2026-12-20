@@ -53,7 +53,7 @@ final class ActionKeys {
      *
      * @throws DefinitionLoadException when a key is not valid
      */
-    void apply(NodeMap map, ActionDef<Object, Object> def, Class<?> runsAgainst) {
+    void apply(NodeMap map, ActionDef<Object, Object, ?> def, Class<?> runsAgainst) {
         // A registration naming no context runs against Object, as the untyped Java registration does.
         Class<?> context = runsAgainst == null ? Object.class : runsAgainst;
         if (map.optionalNode("compensation") != null) {
@@ -74,7 +74,7 @@ final class ActionKeys {
             new Hook("onError", Category.ACTION, def::onError, (id, cfg) -> def.onError(id, cfg::accept))));
     }
 
-    private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object> def, Class<?> context) {
+    private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object, ?> def, Class<?> context) {
         NodeMap entry = NodeMap.of(owner.document(), node, owner.declarationPath(), "a compensationRoutes entry");
         Class<? extends Throwable> exception =
             classes.requiredClass(entry, "exception", Throwable.class).asSubclass(Throwable.class);

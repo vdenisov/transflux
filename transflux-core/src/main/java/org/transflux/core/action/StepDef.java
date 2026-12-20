@@ -20,8 +20,6 @@ package org.transflux.core.action;
 
 import org.transflux.core.exception.TransfluxValidationException;
 
-import java.util.function.Consumer;
-
 /**
  * Def-side anchor for an <em>imperative</em> action - one authored as a Java body, supplied as an
  * {@link Step} instance.
@@ -40,7 +38,7 @@ import java.util.function.Consumer;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type this action requires
  */
-public interface StepDef<T, C> extends ActionDef<T, C> {
+public interface StepDef<T, C> extends ActionDef<T, C, StepDef<T, C>> {
 
     /**
      * Wires this def to a pre-constructed {@link Step} instance.
@@ -52,72 +50,5 @@ public interface StepDef<T, C> extends ActionDef<T, C> {
      * @throws TransfluxValidationException if {@code step} is {@code null}
      */
     StepDef<T, C> using(Step<? super T, ? super C> step);
-
-    @Override
-    StepDef<T, C> withCompensation(Compensation<? super T, ? super C> compensation);
-
-    @Override
-    StepDef<T, C> forException(Class<? extends Throwable> exceptionType,
-                               Compensation<? super T, ? super C> compensation);
-
-    /**
-     * Attaches a listener declared elsewhere to this action's onStart hook.
-     * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
-     *
-     * @param listenerId the id of a registered or own-declared action listener
-     *
-     * @return this def for chaining
-     */
-    @Override
-    StepDef<T, C> onStart(String listenerId);
-
-    @Override
-    StepDef<T, C> onStart(String listenerId, ActionListener<? super T, C> listener);
-
-    @Override
-    StepDef<T, C> onStart(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
-
-    /**
-     * Attaches a listener declared elsewhere to this action's onComplete hook.
-     * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
-     *
-     * @param listenerId the id of a registered or own-declared action listener
-     *
-     * @return this def for chaining
-     */
-    @Override
-    StepDef<T, C> onComplete(String listenerId);
-
-    @Override
-    StepDef<T, C> onComplete(String listenerId, ActionListener<? super T, C> listener);
-
-    @Override
-    StepDef<T, C> onComplete(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
-
-    /**
-     * Attaches a listener declared elsewhere to this action's onError hook.
-     * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
-     *
-     * @param listenerId the id of a registered or own-declared action listener
-     *
-     * @return this def for chaining
-     */
-    @Override
-    StepDef<T, C> onError(String listenerId);
-
-    @Override
-    StepDef<T, C> onError(String listenerId, ActionListener<? super T, C> listener);
-
-    @Override
-    StepDef<T, C> onError(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
 }

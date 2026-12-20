@@ -30,9 +30,6 @@ import java.util.function.Consumer;
 
 /**
  * Sealed base for concrete {@link ActionDef} implementations.
- * <p>
- * The {@code SELF} type parameter threads each concrete subclass back into the base so the shared
- * setters return the precise subclass type covariantly.
  *
  * <p>The abstract dispatch methods ({@link #buildBound}, {@link #checkRefs}, {@link #bindMembers},
  * {@link #collectMemberContexts}, {@link #ownByIdReferenceIds}) let the state-machine build pipeline
@@ -41,10 +38,10 @@ import java.util.function.Consumer;
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
- * @param <SELF> the concrete subclass type, used for covariant fluent returns
+ * @param <SELF> the action's public def type, which every shared setter returns
  */
-sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>>
-    extends IdentifiedDefImpl implements ActionDef<T, C>
+sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
+    extends IdentifiedDefImpl implements ActionDef<T, C, SELF>
     permits StepDefImpl, OperationDefImpl, ChoiceDefImpl {
 
     private ListenerRegistrations<T> listenerBinder;

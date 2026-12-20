@@ -1296,13 +1296,13 @@ public final class JavaDslSurface {
                 .onComplete("scoped-transition")
                 .onComplete("scoped-transition-instance")
                 .onError("configured-transition")
+                // the hooks ActionDef declares once keep each chain on its own def type
                 .step("tracked", step -> step
-                    .using(new RecordingStep())
                     .onStart("typed-action")
                     .onComplete("scoped-action")
                     .onComplete("scoped-action-instance")
-                    .onError("configured-action"))
-                // the by-id hooks narrowed on an operation and a choice keep the chain on their own type
+                    .onError("configured-action")
+                    .using(new RecordingStep()))
                 .operation("audited", op -> op
                     .onStart("typed-action-cfg")
                     .onComplete("typed-action-cfg")
