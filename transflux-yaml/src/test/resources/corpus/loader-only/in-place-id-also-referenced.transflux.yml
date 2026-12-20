@@ -1,0 +1,11 @@
+# error: root.transflux.yml -> in-place-id-also-referenced.transflux.yml:10:15: operation 'o' > step 's': operation 'o' runs 's' by reference and declares an action 's' in place; both would report the same path, so give the one declared in place another id
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+operations:
+  - id: o
+    actions:
+      - run: s
+      - step: s
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep

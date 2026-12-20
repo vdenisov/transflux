@@ -114,7 +114,7 @@ class ActionEntriesSpec extends Specification {
 
     // ---- declarations ----
 
-    def 'declarations nest, and an inline id is visible across its enclosing subtree'() {
+    def 'declarations nest, each named by its path, so one id may repeat under another parent'() {
         given:
         def sm = loadDocument(document(body: """\
             - operation: outer
@@ -129,7 +129,8 @@ class ActionEntriesSpec extends Specification {
                       actions:
                         - operation: deepest
                           actions:
-                            - run: inner
+                            - step: inner
+                              class: ${RecordingStep.name}
             """)).build()
 
         when:

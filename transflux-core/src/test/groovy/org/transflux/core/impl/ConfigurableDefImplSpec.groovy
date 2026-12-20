@@ -155,9 +155,9 @@ class ConfigurableDefImplSpec extends Specification {
         'choice'              | 'onNoMatch'              | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.onNoMatch(NoMatchBehavior.SILENT) }                              | "choice 'c1'"
         'choice'              | 'withCompensation'       | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.withCompensation(NOOP_COMP) }                                    | "choice 'c1'"
         'choice'              | 'forException'           | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.forException(RuntimeException, NOOP_COMP) }                      | "choice 'c1'"
-        'branch'              | 'condition'              | { new BranchDefImpl<Object, Object>('b1') }     | { it.condition('cnd') }                                               | "branch 'b1'"
-        'branch'              | 'step'                   | { new BranchDefImpl<Object, Object>('b1') }     | { it.run('s') }                                                       | "branch 'b1'"
-        'default branch'      | 'step'                   | { new DefaultBranchDefImpl<Object, Object>() }  | { it.run('s') }                                                       | 'default branch'
+        'branch'              | 'condition'              | { newBranch() }                                 | { it.condition('cnd') }                                               | "branch 'b1'"
+        'branch'              | 'step'                   | { newBranch() }                                 | { it.run('s') }                                                       | "branch 'b1'"
+        'default branch'      | 'step'                   | { newDefaultBranch() }                          | { it.run('s') }                                                       | 'default branch'
         'forContext scope'    | 'step'                   | { newScope() }                                  | { it.step('s', NOOP_STEP) }                                           | 'forContext scope for Object'
         'forContext scope'    | 'condition'              | { newScope() }                                  | { it.condition('cnd', 'entity != null') }                             | 'forContext scope for Object'
         'forContext scope'    | 'compositeOperation'     | { newScope() }                                  | { it.operation('co', {}) }                                            | 'forContext scope for Object'
@@ -166,6 +166,14 @@ class ConfigurableDefImplSpec extends Specification {
         'forContext scope'    | 'transitionListener cfg' | { newScope() }                                  | { it.transitionListener('l', { l -> } as Consumer) }                  | 'forContext scope for Object'
         'forContext scope'    | 'actionListener'         | { newScope() }                                  | { it.actionListener('l', { en, c, x -> } as ActionListener) }         | 'forContext scope for Object'
         'forContext scope'    | 'actionListener cfg'     | { newScope() }                                  | { it.actionListener('l', { l -> } as Consumer) }                      | 'forContext scope for Object'
+    }
+
+    private static BranchDefImpl<Object, Object> newBranch() {
+        new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'"))
+    }
+
+    private static DefaultBranchDefImpl<Object, Object> newDefaultBranch() {
+        new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'"))
     }
 
     private static ContextScopeImpl<Object, Object> newScope() {

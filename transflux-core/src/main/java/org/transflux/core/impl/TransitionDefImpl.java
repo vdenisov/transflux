@@ -122,8 +122,10 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         this.targetStateId = targetStateId;
         this.contextType = contextType;
         this.inPlaceListenerIds = new InPlaceListenerIds(smd, "transition '" + id + "'");
-        this.body = OperationDefImpl.transitionBody(id);
-        this.asyncActions = OperationDefImpl.transitionAsyncActions(id);
+        // One set: the paths of the body's members and the async actions' both start at the root.
+        SiblingIds siblings = new SiblingIds(defLabel());
+        this.body = OperationDefImpl.transitionBody(id, siblings);
+        this.asyncActions = OperationDefImpl.transitionAsyncActions(id, siblings);
     }
 
     /**

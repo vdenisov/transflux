@@ -32,7 +32,6 @@ import org.transflux.core.transition.TransitionDef
 import spock.lang.Specification
 
 import java.util.function.Consumer
-import java.util.function.Predicate
 
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.TRIAL
@@ -59,8 +58,6 @@ class OperationDefImplSpec extends Specification {
             .state(ACTIVE.id)
             .build()
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1')
-        composite.scopeRegistry = new RegistryImpl<TestEntity>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, composite.getId())
 
         when:
         composite.buildBound()
@@ -99,8 +96,6 @@ class OperationDefImplSpec extends Specification {
 
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
             .run('c-id').run('a-id').run('b-id')
-        composite.scopeRegistry = new RegistryImpl<TestEntity>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, composite.getId())
 
         def entity = new TestEntity('TRIAL')
         def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
@@ -112,7 +107,7 @@ class OperationDefImplSpec extends Specification {
 
         when:
         def bound = composite.buildBound()
-        composite.bindMembers(smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, "operation 'op1'")
         bound.action.execute(entity, view.context, view)
 
         then:
@@ -134,8 +129,6 @@ class OperationDefImplSpec extends Specification {
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
             .withCompensation(compensation)
             .run('a-id')
-        composite.scopeRegistry = new RegistryImpl<TestEntity>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, composite.getId())
 
         expect:
         composite.buildBound().compensationRouter()?.fallback().is(compensation)
@@ -153,12 +146,10 @@ class OperationDefImplSpec extends Specification {
 
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
             .run('known').run('missing')
-        composite.scopeRegistry = new RegistryImpl<TestEntity>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, composite.getId())
 
         when:
         composite.buildBound()
-        composite.bindMembers(smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, "operation 'op1'")
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -189,47 +180,12 @@ class OperationDefImplSpec extends Specification {
         result.executedPath*.toString() == ['first', 'first/second', 'first/second/inner']
     }
 
-    def "an inline container reaches the enclosing container's inline ids"() {
-        given: 'resolution walks the nested scope first, then the chain that encloses it'
+    def "an action declared in place is reached by no run, wherever the run sits: #position"() {
+        given: 'only a registration is referenced, so nesting decides nothing'
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
-                t.operation('outer', { OperationDef<TestEntity, TestContext> c ->
-                    c.step('outer-inline', new AppendStep('outer'))
-                     .operation('inner', { OperationDef<TestEntity, TestContext> nested ->
-                         nested.run('outer-inline')
-                     })
-                })
-            })
-        smd.state(ACTIVE.id)
-
-        def sm = smd.build()
-        def entity = new TestEntity('TRIAL')
-
-        when:
-        def result = sm.entity(entity).transitionTo(ACTIVE.id, new TestContext())
-
-        then:
-        result.success
-        entity.trail == ['outer', 'outer']
-        result.executedPath*.toString() == ['outer', 'outer/outer-inline', 'outer/inner',
-                                            'outer/inner/outer-inline']
-    }
-
-    def "a sibling cannot reach an inline container's own ids"() {
-        given: 'the nested scope is private to its subtree, exactly as a container scope is'
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
-                t.operation('outer', { OperationDef<TestEntity, TestContext> c ->
-                    c.operation('inner', { OperationDef<TestEntity, TestContext> nested ->
-                         nested.step('buried', new AppendStep('buried'))
-                     })
-                     .run('buried')
-                })
-            })
+            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t -> t.operation('outer', body) })
         smd.state(ACTIVE.id)
 
         when:
@@ -237,36 +193,19 @@ class OperationDefImplSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("unknown action id 'buried'")
-        e.message.contains('inner')
-    }
+        e.message == referrer + " references unknown action id 'buried': a reference reaches registered" +
+            ' actions only, and an action declared in place is referenced by nothing'
 
-    def "a container declared inside a branch is reached by the scope walks too"() {
-        given: 'nesting position must not decide whether a scope is seen by the build'
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
-                t.operation('outer', { OperationDef<TestEntity, TestContext> c ->
-                    c.choice('route', { cs ->
-                        cs.branch('only', { b ->
-                            b.condition('always', { TestEntity e -> true } as Predicate)
-                             .operation('nested', { OperationDef<TestEntity, TestContext> n ->
-                                 n.step('buried', new AppendStep('buried'))
-                             })
-                        })
-                    }).run('buried')
-                })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then: 'the hint names the branch-nested container, as it does a direct one'
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("unknown action id 'buried'")
-        e.message.contains("registered in operation 'nested'")
+        where:
+        position << ['inside, naming the outer', 'outside, naming the inner']
+        body << [
+            { OperationDef<TestEntity, TestContext> c ->
+                c.step('buried', new AppendStep('buried'))
+                 .operation('inner', { n -> n.run('buried') }) },
+            { OperationDef<TestEntity, TestContext> c ->
+                c.operation('inner', { n -> n.step('buried', new AppendStep('buried')) })
+                 .run('buried') }]
+        referrer << ["transition 't1' > operation 'outer' > operation 'inner'", "transition 't1' > operation 'outer'"]
     }
 
     def 'mapTo failure surfaces as parent member failure — nested op never starts'() {

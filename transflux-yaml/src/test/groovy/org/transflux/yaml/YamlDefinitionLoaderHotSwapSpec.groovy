@@ -97,7 +97,7 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "transition 't' references unknown action id 'nothing' in its scope"
+        e.message == "transition 't' references unknown action id 'nothing': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
 
         and:
         sm.generation() == 1

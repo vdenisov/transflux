@@ -39,12 +39,16 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
     private final String branchId;
     private final ConditionDescriptorSink<T, C, BranchDef<T, C>> branchCondition =
         new ConditionDescriptorSink<>(this, this, "condition", Loggers.BUILD_VALIDATION);
-    private final ActionSequenceSink<T, C> members =
-        new ActionSequenceSink<>(this);
+    private final ActionSequenceSink<T, C> members;
 
-    BranchDefImpl(String branchId) {
+    /**
+     * @param branchId the branch's id
+     * @param siblings the ids under the enclosing choice, which every branch shares
+     */
+    BranchDefImpl(String branchId, SiblingIds siblings) {
         requireNotBlank(branchId, "Branch ID");
         this.branchId = branchId;
+        this.members = new ActionSequenceSink<>(this, siblings);
     }
 
     @Override
@@ -68,23 +72,12 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void collectMemberContexts(Class<?> scopeContext, String declaringScope,
-                               InlineContextSink sink) {
-        members.collectMemberContexts(scopeContext, declaringScope, sink);
-    }
-
-    void checkRefs(Class<?> scopeContext, String ownerLabel, List<String> visibleScopes,
-                   StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String ownerLabel, StateMachineDefImpl<T> smDef) {
         // The gate runs against the branch's context, which is the choice's - and a
         // choice may have declared one of its own, so this is a real boundary.
         smDef.checkConditionRef(branchCondition.descriptor(), scopeContext, ownerLabel,
                                 "branch condition");
-        members.checkRefs(scopeContext, ownerLabel, visibleScopes, smDef);
-    }
-
-    void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        sink.registerInlineCondition(branchCondition.descriptor());
-        members.collectInlineRegistrations(sink);
+        members.checkRefs(scopeContext, ownerLabel, smDef);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

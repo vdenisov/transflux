@@ -1,0 +1,11 @@
+# error: root.transflux.yml -> in-place-id-twice.transflux.yml:8:20: operation 'o' > operation 's': Operation id 's' is already declared in place in operation 'o'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id
+apiVersion: transflux/v1
+operations:
+  - id: o
+    actions:
+      - step: s
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep
+      - operation: s
+        actions:
+          - step: inner
+            class: org.transflux.yaml.LoaderFixtures$RecordingStep

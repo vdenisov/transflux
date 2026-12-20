@@ -213,8 +213,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         sm != null
     }
 
-    def 'an inline container referencing itself by id is rejected'() {
-        given: 'it is registered in the enclosing scope, so its own run(id) resolves and recurses'
+    def 'a container declared in place naming itself reaches nothing, so no cycle can form'() {
+        given: 'an id declared in place is referenced by nothing, its own members included'
         def smd = baseDef()
         smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
             scope.operation('a', { OperationDef<Entity, Ctx> c ->
@@ -227,12 +227,11 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains('cycle')
-        e.message.contains('inner')
+        e.message == "operation 'a' > operation 'inner' references unknown action id 'inner': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
-    def 'a choice whose own branch references it by id is rejected'() {
-        given: 'a choice is registered under its id too, so a branch can name it'
+    def 'a choice declared in place named from its own branch reaches nothing'() {
+        given:
         def smd = baseDef()
         smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
             scope.operation('a', { OperationDef<Entity, Ctx> c ->
@@ -249,8 +248,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains('cycle')
-        e.message.contains('route')
+        e.message == "operation 'a' > choice 'route' > branch 'base' references unknown action id 'route': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
     def 'a cycle closed from inside an inline container back to its enclosing one is rejected'() {
@@ -291,8 +289,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         noExceptionThrown()
     }
 
-    def 'a cycle inside a transition-attached container is rejected'() {
-        given: 'the roots are every node, not only the ones registered at SM level'
+    def 'a container declared in place on a transition naming itself reaches nothing'() {
+        given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
@@ -308,12 +306,11 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains('cycle')
-        e.message.contains('inner')
+        e.message == "transition 't' > operation 'attached' > operation 'inner' references unknown action id 'inner': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
-    def 'a cycle closed by an operation declared on a transition is rejected'() {
-        given: "its id resolves in the transition's scope, so a self-reference is a real edge"
+    def 'an operation declared on a transition naming itself reaches nothing'() {
+        given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
         smd.state('s1')
@@ -322,13 +319,12 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
             })
         smd.state('s2')
 
-        when: 'nothing could name a transition-attached container, so this used to build and recurse'
+        when:
         smd.build()
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains('cycle')
-        e.message.contains('a')
+        e.message == "transition 't' > operation 'a' references unknown action id 'a': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
     private static StateMachineDefImpl<Entity> baseDef() {

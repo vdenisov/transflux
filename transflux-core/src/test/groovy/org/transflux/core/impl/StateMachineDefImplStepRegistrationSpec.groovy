@@ -38,7 +38,9 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         String state
     }
 
-    // An action and a transition both called t, one declaring x inline and the other referencing it.
+    static final StepA SHARED = new StepA()
+
+    // An action and a transition both called t, one declaring x in place and the other referencing it.
     static final Closure OPERATION_REFERS = { d -> d
         .transition('t', TRIAL.id, ACTIVE.id, TestContext, { t -> t.step('x', new StepA()) })
         .operation('t', Object, { c -> c.run('x') })
@@ -142,7 +144,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         'typed, then untyped'    | { d, a -> d.step('s', TestContext, a) }       | { d, a -> d.step('s', a) }                                         || "Step 's' is registered against ${TestContext.name}; registering it again without one would re-type it"
     }
 
-    def "inline instance reference inside a composite is lexically scoped to that composite and not visible at SM root"() {
+    def "a step declared in place is in no registry"() {
         given:
         def stepInstance = new StepA()
         def smd = Transflux.defineStateMachine(TestEntity)
@@ -157,11 +159,10 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         def sm = ((StateMachineImpl) smd.build()).snapshot()
 
         then:
-        // Inline composite members live in the composite's scope, not the SM root.
         sm.getBoundAction('inline-a') == null
     }
 
-    def "explicit registration and matching inline instance under same id should coexist (idempotent)"() {
+    def "a registration and a declaration in place of one instance under one id are two actions"() {
         given:
         def stepInstance = new StepA()
         def smd = Transflux.defineStateMachine(TestEntity)
@@ -176,100 +177,18 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         when:
         def sm = ((StateMachineImpl) smd.build()).snapshot()
 
-        then:
-        // SM-level registration survives; inline registration of the same instance is treated
-        // as an idempotent no-op and does not collide.
+        then: 'the registration is what the registry holds'
         sm.getBoundAction('shared').action.step.is(stepInstance)
     }
 
-    def "two composites inlining different instances under the same id should fail"() {
+    def "an id declared in place claims nothing beyond its parent: #parents"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
+        registrations.call(smd)
         smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op1', { c -> c.step('clash', new StepA()) })
-            })
-            .transition('t2', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op2', { c -> c.step('clash', new StepA()) })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'clash'")
-        e.message.contains('already registered')
-        e.message.startsWith("Step id 'clash' is already registered by another step.")
-        !e.message.contains(StepA.class.name)
-        e.message.contains('unique across the state machine')
-    }
-
-    def "two transitions declaring the same step id should fail"() {
-        given: "a transition's members are claimed like any others - an attached step claimed none"
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.step('clash', new StepA()) })
-            .transition('t2', TRIAL.id, ACTIVE.id, { t -> t.step('clash', new StepA()) })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then: 'ids are unique state-machine-wide, and a transition is no exception'
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'clash'")
-        e.message.contains('already registered')
-    }
-
-    def "a step declared on a transition may not reuse a state-machine-level id"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('clash', new StepA())
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.step('clash', new StepA()) })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'clash'")
-        e.message.contains('already registered')
-    }
-
-    def "an operation declared on a transition may not reuse a state-machine-level id"() {
-        given: "the two used to coexist - a transition's action was the one registered nowhere"
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('leaf', new StepA())
-        smd.operation('a', Object, { c -> c.run('leaf') })
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.operation('a', { c -> c.run('leaf') }) })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'a'")
-        e.message.contains('already registered')
-    }
-
-    def "the same step instance declared on two transitions is idempotent"() {
-        given: 'the same payload under one id is one declaration seen twice, not a clash'
-        def shared = new StepA()
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.step('shared', shared) })
-            .transition('t2', TRIAL.id, ACTIVE.id, { t -> t.step('shared', shared) })
+            .transition('t1', TRIAL.id, ACTIVE.id, first)
+            .transition('t2', TRIAL.id, ACTIVE.id, second)
         smd.state(ACTIVE.id)
 
         when:
@@ -277,39 +196,36 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
         then:
         noExceptionThrown()
+
+        where:
+        parents << ['two operations, two instances', 'two transitions', 'a registered step',
+                  'a registered operation', 'one instance, two transitions']
+        registrations << [
+            { d -> },
+            { d -> },
+            { d -> d.step('clash', new StepA()) },
+            { d -> d.step('leaf', new StepA()).operation('a', Object, { c -> c.run('leaf') }) },
+            { d -> }]
+        first << [
+            { t -> t.operation('op1', { c -> c.step('clash', new StepA()) }) },
+            { t -> t.step('clash', new StepA()) },
+            { t -> t.step('clash', new StepA()) },
+            { t -> t.operation('a', { c -> c.run('leaf') }) },
+            { t -> t.step('shared', SHARED) }]
+        second << [
+            { t -> t.operation('op2', { c -> c.step('clash', new StepA()) }) },
+            { t -> t.step('clash', new StepA()) },
+            { t -> },
+            { t -> },
+            { t -> t.step('shared', SHARED) }]
     }
 
-    def "two composites inlining the same instance under the same id are idempotent (each composite has its own scope entry)"() {
-        given:
-        def shared = new StepA()
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op1', { c -> c.step('shared-class', shared) })
-            })
-            .transition('t2', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op2', { c -> c.step('shared-class', shared) })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-
-        then:
-        // The same instance across two composites is idempotent; the build succeeds.
-        // The id is composite-local — it lives in each composite's scope, not the SM root.
-        sm != null
-        sm.getBoundAction('shared-class') == null
-    }
-
-    def "by-id reference cannot resolve an inline registration declared in a sibling composite"() {
+    def "a run cannot reach a step another transition declared in place"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
         smd.state(TRIAL.id)
             .transition('t-consumer', TRIAL.id, ACTIVE.id, { t ->
-                // Consumer composite references an id only declared in another composite below.
                 t.operation('op-consumer', { c -> c.run('via-inline') })
             })
             .transition('t-provider', TRIAL.id, ACTIVE.id, { t ->
@@ -322,16 +238,11 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("'via-inline'")
-        e.message.contains('unknown action id')
-        // The enrichment names the operation that does hold the id inline.
-        e.message.contains("registered in operation 'op-provider'")
-        e.message.contains('inline registrations are only visible inside')
-        e.message.contains('Declare it in a scope that encloses both positions')
+        e.message == "transition 't-consumer' > operation 'op-consumer' references unknown action id 'via-inline': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
     @Unroll
-    def "#referrer sharing an id with #holder cannot reach its inline actions, and is told where they are"() {
+    def "#referrer sharing an id with #holder cannot reach what it declared in place"() {
         given: 'transitions and actions are separate namespaces, so both may be called t'
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -344,60 +255,13 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.startsWith("${position} references unknown action id 'x' in its scope. An inline action with this id"
-            + " is registered in ${holder}")
+        e.message == "${position} references unknown action id 'x': a reference reaches registered actions only, and an action declared in place is referenced by nothing".toString()
 
         where:
         referrer        | holder           | declare            || position
         'an operation'  | "transition 't'" | OPERATION_REFERS   || "operation 't'"
         'a choice'      | "transition 't'" | CHOICE_REFERS      || "choice 't' > branch 'b'"
         'a transition'  | "operation 't'"  | TRANSITION_REFERS  || "transition 't'"
-    }
-
-    def "the holder named for a nested container is not called a sibling"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t', TRIAL.id, ACTIVE.id, { t ->
-                // 'buried' is declared one level *below* the position that references it, so the
-                // remedy is hoisting into 'outer' - never "move to SM root".
-                t.operation('outer', { c -> c
-                    .operation('inner', { i -> i.step('buried', new StepA()) })
-                    .run('buried') })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("unknown action id 'buried'")
-        e.message.contains("registered in operation 'inner'")
-        !e.message.contains('sibling')
-        !e.message.contains('SM root')
-    }
-
-    def "unknown action id error stays simple when nothing holds the id inline"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t-consumer', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op-consumer', { c -> c.run('truly-missing') })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'truly-missing'")
-        e.message.contains('unknown action id')
-        e.message.contains("'op-consumer'")
-        !e.message.contains('is registered in')
     }
 
     def "getBoundAction should return null for unknown id"() {

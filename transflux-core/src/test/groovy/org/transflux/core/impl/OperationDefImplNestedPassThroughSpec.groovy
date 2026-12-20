@@ -103,17 +103,14 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         applied == ['s2']
     }
 
-    def 'by-id nested-op ref resolves an inline-registered operation from another composite'() {
-        // The same SM cannot have two composites on transitions today, so we register the
-        // operation inline on the same composite and reference it by id from a second member.
-        // This exercises the OperationById branch of the resolver while exercising the unified
-        // id namespace.
+    def 'a registered operation run twice from one container reports one path per run'() {
         given:
         def applied = []
         def sm = build(applied,
-            { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b')) },
+            { smd -> smd.step('inner-a', new TrailStep('a')).step('inner-b', new TrailStep('b'))
+                        .operation('shared', TestContext, { OperationDef<Entity, TestContext> n -> n.run('inner-a').run('inner-b') }) },
             { t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                c.operation('shared', { OperationDef<Entity, TestContext> n -> n.run('inner-a').run('inner-b') })
+                c.run('shared')
                 c.run('shared')
             }) })
         def entity = new Entity('s1')

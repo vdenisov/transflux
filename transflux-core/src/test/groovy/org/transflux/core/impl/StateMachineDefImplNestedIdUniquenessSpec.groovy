@@ -24,6 +24,7 @@ import org.transflux.core.action.BranchDef
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.ChoiceDef
 import org.transflux.core.action.Step
+import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
 import org.transflux.core.transition.TransitionDef
@@ -35,6 +36,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     static class Entity {
         String state
+        List<String> trail = []
 
         Entity(String state) {
             this.state = state
@@ -53,173 +55,119 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
         }
     }
 
-    def 'step id and operation id share one namespace: step-then-operation rejected'() {
-        given:
-        def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('shared', new OtherNoOpStep())
-        }) })
-        smd.step('shared', new NoOpStep())
+    static class TrailStep implements Step<Entity, TestContext> {
+        final String tag
 
-        when:
-        smd.build()
+        TrailStep(String tag) {
+            this.tag = tag
+        }
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('shared')
+        @Override
+        void execute(Entity entity, TestContext context, Transition transition) {
+            entity.trail << tag
+        }
     }
 
-    def 'step id and operation id share one namespace: operation-then-step rejected'() {
-        given:
-        def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('shared', new OtherNoOpStep())
-            c.step('s1', new NoOpStep())
-        }) })
-        smd.step('shared', new NoOpStep())
+    static final Closure NOTHING = { t -> }
 
-        when:
-        smd.build()
+    static final Closure TWIN_IN_O1 = { t -> t.operation('o1', { c -> c.step('twin', new NoOpStep()) }) }
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('shared')
+    static final Closure TWIN_IN_O2 = { t -> t.operation('o2', { c -> c.step('twin', new OtherNoOpStep()) }) }
+
+    static final Closure NESTED_TWIN = { t ->
+        t.operation('outer', { OperationDef<Entity, TestContext> c -> c
+            .step('twin', new NoOpStep())
+            .operation('inner', { n -> n.step('twin', new NoOpStep()) }) })
     }
 
-    def 'same operation id with different instances across two composites is rejected'() {
-        given:
-        def smd = multiTransitionDef(
-            { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', new OtherNoOpStep())
-            }) },
-            { t -> t.operation('outer2', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', new OtherNoOpStep())
-            }) })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('twin')
+    static final Closure DEEP_TWIN = { t ->
+        t.operation('outer', { OperationDef<Entity, TestContext> c -> c
+            .step('twin', new NoOpStep())
+            .choice('route', { ChoiceDef<Entity, TestContext> cs ->
+                cs.branch('only', { BranchDef<Entity, TestContext> b -> b
+                    .conditionExpression('true')
+                    .choice('inner', { ics -> ics.branch('deep', { ib ->
+                        ib.conditionExpression('true').step('twin', new NoOpStep()) }) }) }) }) })
     }
 
-    def 'same operation id with the same instance across two composites is tolerated (idempotent)'() {
-        given:
-        def shared = new OtherNoOpStep()
-        def smd = multiTransitionDef(
-            { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', shared)
-            }) },
-            { t -> t.operation('outer2', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', shared)
-            }) })
+    static final Closure IN_ONE_SEQUENCE = { t ->
+        t.operation('outer', { OperationDef<Entity, TestContext> c -> c
+            .step('twin', new NoOpStep())
+            .choice('twin', { cs -> cs.branch('only', { b -> b.conditionExpression('true').step('s', new NoOpStep()) }) }) })
+    }
 
+    static final Closure IN_BODY_AND_ASYNC = { t ->
+        t.step('x', new NoOpStep()).asyncActions({ a -> a.step('x', new OtherNoOpStep()) })
+    }
+
+    static final Closure RUN_AFTER_DECLARATION = { t ->
+        t.step('x', new NoOpStep()).asyncActions({ a -> a.run('x') })
+    }
+
+    def 'an id declared in place may repeat under another parent: #parents'() {
         when:
-        def sm = smd.build()
+        def sm = multiTransitionDef(first, second).build()
 
         then:
         sm != null
+
+        where:
+        parents                    | first       | second
+        'two transitions'          | TWIN_IN_O1  | TWIN_IN_O2
+        'an operation and its own' | NESTED_TWIN | NOTHING
+        'a choice inside a choice' | DEEP_TWIN   | NOTHING
     }
 
-    def 'same operation id with the same instance across two composites is tolerated (idempotent)'() {
+    def 'each declaration in place is its own action, named by its path'() {
         given:
-        def twin = new OtherNoOpStep()
-        def smd = multiTransitionDef(
-            { t -> t.operation('outer1', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', twin)
-            }) },
-            { t -> t.operation('outer2', { OperationDef<Entity, TestContext> c ->
-                c.step('twin', twin)
-            }) })
+        def entity = new Entity('s1')
+        def smd = baseDef({ t -> t
+            .operation('a', { c -> c.step('validate', new TrailStep('a')) })
+            .operation('b', { c -> c.step('validate', new TrailStep('b')) }) })
+        smd.withStateApplier({ e, st -> e.state = st } as StateApplier<Entity>)
 
         when:
-        def sm = smd.build()
+        def result = smd.build().entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        sm != null
+        result.success
+        entity.trail == ['a', 'b']
+        result.executedPath*.toString() == ['a', 'a/validate', 'b', 'b/validate']
     }
 
-    def 'choice-operation id colliding with operation id is rejected'() {
+    def 'an id declared in place may equal a registered one: #registered'() {
         given:
-        def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('twin', new OtherNoOpStep())
-            c.choice('twin', { ChoiceDef<Entity, TestContext> cs ->
-                cs.branch('only', { BranchDef<Entity, TestContext> b ->
-                    b.conditionExpression('true').run('inner-a')
-                })
-            })
-        }) })
-        smd.step('inner-a', new NoOpStep())
+        def entity = new Entity('s1')
+        def smd = baseDef({ t -> t.operation('outer', { c -> c.step('shared', new TrailStep('in place')) }) })
+        smd.withStateApplier({ e, st -> e.state = st } as StateApplier<Entity>)
+        register.call(smd)
 
         when:
-        smd.build()
+        def result = smd.build().entity(entity).transitionTo('s2', new TestContext())
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('twin')
+        then: 'what ran is the declaration, not the registration'
+        result.success
+        entity.trail == ['in place']
+
+        where:
+        registered    | register
+        'a step'      | { d -> d.step('shared', new TrailStep('registered')) }
+        'a condition' | { d -> d.condition('shared', 'true') }
     }
 
-    def 'an id claimed twice at different nesting depths is rejected'() {
-        given: 'ids are global, so nesting buys no fresh namespace'
-        def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('twin', new NoOpStep())
-             .choice('route', { ChoiceDef<Entity, TestContext> cs ->
-                cs.branch('only', { BranchDef<Entity, TestContext> b ->
-                    b.conditionExpression('true')
-                     .choice('inner', { ChoiceDef<Entity, TestContext> ics ->
-                         ics.branch('deep', { BranchDef<Entity, TestContext> ib ->
-                             ib.conditionExpression('true').step('twin', new NoOpStep())
-                         })
-                     })
-                })
-            })
-        }) })
-
+    def 'an id declared in place is refused where it shares a parent path: #scenario'() {
         when:
-        smd.build()
+        baseDef(cfg)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains('twin')
-    }
+        e.message == expected
 
-    def 'an id claimed twice across an inline container boundary is rejected'() {
-        given: 'a nested container is a fresh scope, but not a fresh namespace'
-        def smd = baseDef({ t -> t.operation('outer', { OperationDef<Entity, TestContext> c ->
-            c.step('twin', new NoOpStep())
-             .operation('inner', { OperationDef<Entity, TestContext> nested ->
-                 nested.step('twin', new NoOpStep())
-             })
-        }) })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('twin')
-    }
-
-    def 'an inline container id colliding with an SM-level step is rejected'() {
-        given:
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-        smd.step('clash', new NoOpStep())
-        smd.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t ->
-                t.operation('outer', { OperationDef<Entity, TestContext> c ->
-                    c.operation('clash', { OperationDef<Entity, TestContext> nested ->
-                        nested.step('inner', new NoOpStep())
-                    })
-                })
-            })
-        smd.state('s2')
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('clash')
+        where:
+        scenario                 | cfg                    || expected
+        'one sequence'           | IN_ONE_SEQUENCE        || "Choice id 'twin' is already declared in place in operation 'outer'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'body and async actions' | IN_BODY_AND_ASYNC      || "Step id 'x' is already declared in place in transition 't'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'declared, then run'     | RUN_AFTER_DECLARATION  || "transition 't' runs 'x' by reference and declares an action 'x' in place; both would report the same path, so give the one declared in place another id"
     }
 
     private static StateMachineDefImpl<Entity> baseDef(Consumer<TransitionDef<Entity, TestContext>> transitionConfigurer) {

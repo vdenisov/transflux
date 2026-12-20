@@ -426,7 +426,7 @@ public final class JavaDslSurface {
                         .run("record"))
                     .branch("standard", b -> b
                         .condition("is-standard", (order, ctx) -> false)
-                        .run("shared"))
+                        .step("standard-step", (order, ctx, view) -> order.trail.add("standard")))
                     .defaultBranch(d -> d.run("record"))))
             .state("s2")
             .build();
@@ -536,8 +536,8 @@ public final class JavaDslSurface {
                     .choice("branching", choice -> choice
                         .branch("premium", b -> b
                             .condition("is-premium", (order, ctx) -> "o-1".equals(ctx.orderId))
-                            .run("inline-instance"))
-                        .defaultBranch(d -> d.run("inline-configured")))))
+                            .step("premium-step", (order, ctx, view) -> order.trail.add("premium")))
+                        .defaultBranch(d -> d.step("default-step", (order, ctx, view) -> order.trail.add("default"))))))
             .state("s2")
             .build();
     }

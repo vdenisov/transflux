@@ -270,42 +270,6 @@ class StateMachineDefImplContextSpec extends Specification {
         e.message.contains('s')
     }
 
-    def 'a by-id reference to an inline member sharing the enclosing context stays legal'() {
-        given: 'the common case - neither declares a context, so both take the scope it was opened for'
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .step('plain', new StepA())
-                .run('plain') })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        noExceptionThrown()
-    }
-
-    def 'a by-id reference to an inline id in an unreachable nested scope reports visibility'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c -> c
-                .operation('inner', { OperationDef<Entity, CtxA> n ->
-                    n.step('buried', new StepA())
-                })
-                .run('buried') })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("unknown action id 'buried'")
-        e.message.contains("registered in operation 'inner'")
-    }
-
     def "a branch condition is checked against the choice's own context"() {
         given: 'a registered choice runs against the context it declared, whoever references it'
         def smd = baseDef()
@@ -339,40 +303,26 @@ class StateMachineDefImplContextSpec extends Specification {
         noExceptionThrown()
     }
 
-    def 'an id declared in two scopes is answered from the one the reference resolves through'() {
-        given: 'the same step declared in two containers of different contexts, referenced inside one'
-        def shared = new StepA()
-        def smd = baseDef()
-        smd.operation('holder', CtxA, { OperationDef<Entity, CtxA> op -> op
-            .step('shared-step', shared)
-            .operation('inner', { OperationDef<Entity, CtxA> n -> n.run('shared-step') }) })
-        smd.operation('other', CtxB, { OperationDef<Entity, CtxB> op -> op.step('shared-step', shared) })
-
-        when:
-        smd.build()
-
-        then: "the entry consulted is holder's, not a flattened one the other declaration muddied"
-        noExceptionThrown()
-    }
-
-    def 'a duplicate inline id is reported as a duplicate, not as a context mismatch'() {
-        given: 'the context pass runs before ids are claimed, so it must say nothing about a clash'
+    def 'an id declared in place claims nothing, whatever context the other holder of it runs against: #other'() {
+        given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .state('s1')
             .transition('t', 's1', 's2', {})
             .state('s2')
-        smd.operation('a', CtxA, { OperationDef<Entity, CtxA> op -> op.step('dup', new StepA()).run('dup') })
-        smd.operation('b', CtxB, { OperationDef<Entity, CtxB> op -> op.step('dup', new StepB()) })
+        smd.operation('a', CtxA, { OperationDef<Entity, CtxA> op -> op.step('dup', new StepA()) })
+        holder.call(smd)
 
         when:
         smd.build()
 
-        then: "blaming 'a' for the context of 'b' would hide the fault and misname the culprit"
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'dup'")
-        e.message.contains('already registered')
-        !e.message.contains('Context type mismatch')
+        then:
+        noExceptionThrown()
+
+        where:
+        other                    | holder
+        'a declaration in place' | { d -> d.operation('b', CtxB, { OperationDef<Entity, CtxB> op -> op.step('dup', new StepB()) }) }
+        'a registration'         | { d -> d.step('dup', CtxB, new StepB()) }
     }
 
     def 'legacy (untagged) registrations skip the context-compatibility check'() {
@@ -460,23 +410,7 @@ class StateMachineDefImplContextSpec extends Specification {
                          'undo-configured:CtxA', 'undo-instance:CtxA']
     }
 
-    def 'an inline id duplicating a registered one is reported as a duplicate, not as the reference mismatching the registration'() {
-        given: 'the reference resolves innermost first, to the inline declaration its context agrees with'
-        def smd = baseDef()
-        smd.step('s', CtxA, new StepA())
-            .operation('op', CtxB, { OperationDef<Entity, CtxB> op -> op
-                .step('s', new StepB())
-                .run('s') })
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.startsWith("Step id 's' is already registered by another step")
-    }
-
-    def "an inline id declared in two scopes is reported as a duplicate, not against the other declaration's context"() {
+    def "a listener on an action declared in place is checked against that declaration's context, its id repeating elsewhere"() {
         given:
         def smd = baseDef()
         smd.actionListener('audit', CtxB, { l -> l.using({ en, c, x -> } as ActionListener) })
@@ -489,8 +423,7 @@ class StateMachineDefImplContextSpec extends Specification {
         smd.build()
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message.startsWith("Step id 's' is already registered by another step")
+        noExceptionThrown()
     }
 
     private static StateMachineDefImpl<Entity> baseDef() {

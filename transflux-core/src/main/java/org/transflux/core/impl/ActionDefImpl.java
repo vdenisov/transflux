@@ -23,12 +23,8 @@ import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.Compensation;
-import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -38,16 +34,10 @@ import java.util.function.Consumer;
  * The {@code SELF} type parameter threads each concrete subclass back into the base so the shared
  * setters return the precise subclass type covariantly.
  *
- * <p>The abstract dispatch methods ({@link #buildBound}, {@link #checkRefs},
- * {@link #bindMembers}, {@link #bindScope}, {@link #visitScopeOwners},
- * {@link #ownByIdReferenceIds}, {@link #collectNestedCycleNodes}) let the state-machine build
- * pipeline drive every authoring form uniformly. {@link StepDefImpl} no-ops the ones that walk
- * children, since an imperative action binds none at definition time.
- *
- * <p>{@link #flattenScope}, {@link #collectScopes} and {@link #scanScopeFor} are deliberately
- * {@code final} here rather than abstract: two forms own scopes, and each of those three has to
- * reach every scope beneath this action. Writing them once over {@link #visitScopeOwners} is what
- * stops one of them reaching a position the others miss.
+ * <p>The abstract dispatch methods ({@link #buildBound}, {@link #checkRefs}, {@link #bindMembers},
+ * {@link #collectMemberContexts}, {@link #ownByIdReferenceIds}) let the state-machine build pipeline
+ * drive every authoring form uniformly. {@link StepDefImpl} no-ops the ones that walk children,
+ * since an imperative action declares none.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -56,12 +46,6 @@ import java.util.function.Consumer;
 sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>>
     extends IdentifiedDefImpl implements ActionDef<T, C>
     permits StepDefImpl, OperationDefImpl, ChoiceDefImpl {
-
-    /**
-     * This action's lexical scope, allocated during the build by whoever parents it. Null for an
-     * imperative action, which owns none, and until the scope-binding pass has run.
-     */
-    private RegistryImpl<T> scopeRegistry;
 
     private ListenerRegistrations<T> listenerBinder;
 
@@ -72,8 +56,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
 
     /**
      * The context this action's registration declared, or {@code null} when it declared none or the
-     * action is declared in place - which takes the enclosing position's, not known until the
-     * scope-binding pass runs.
+     * action is declared in place - which takes the enclosing position's.
      */
     private final Class<C> declaredContextType;
 
@@ -106,39 +89,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
      */
     final Class<C> declaredContext() {
         return declaredContextType;
-    }
-
-    /**
-     * Extends a visible-scope chain with the scope this action owns, innermost first. A reference
-     * made inside it resolves through its own scope before walking out, which is the order
-     * {@code Registry} follows at runtime.
-     *
-     * @param enclosing the chain as seen by the enclosing position
-     * @param ownScopeId the {@code scopeId()} key of the scope this action owns
-     *
-     * @return a new chain; the argument is left alone, since siblings share it
-     */
-    static List<String> inside(List<String> enclosing, String ownScopeId) {
-        List<String> chain = new ArrayList<>(enclosing.size() + 1);
-        chain.add(ownScopeId);
-        chain.addAll(enclosing);
-        return chain;
-    }
-
-    /**
-     * Resolves the context this action runs against: the one its registration declared, the
-     * enclosing position's for an action declared in place.
-     *
-     * @param inheritedContext the enclosing position's context, or {@code null} at a root
-     *
-     * @return the context to tag with; never {@code null}
-     */
-    @SuppressWarnings("unchecked")
-    final Class<C> effectiveContext(Class<?> inheritedContext) {
-        if (declaredContextType != null) {
-            return declaredContextType;
-        }
-        return (Class<C>) (inheritedContext != null ? inheritedContext : Object.class);
     }
 
     @Override
@@ -290,200 +240,56 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
 
     /**
      * Resolves this action into a runtime {@link BoundAction}. A composite's members are not
-     * resolved here - {@link #bindMembers} installs them afterwards, once every scope is
-     * populated - so what comes back may still be waiting for them.
+     * resolved here - {@link #bindMembers} installs them afterwards, once every registration is
+     * built - so what comes back may still be waiting for them.
      *
      * @return the bound action
      */
     abstract BoundAction<T, C> buildBound();
 
     /**
-     * Build-time hook: validates this operation's member references (if any) against the
-     * supplied scope context and the SM def's component registry. The simple variant
-     * no-ops; the composite variant walks its {@link ActionRef} list.
+     * Build-time hook: validates this action's member references (if any) against the supplied
+     * context and the state machine's registrations. A step no-ops.
      *
-     * @param scopeContext the call site's enclosing context type
-     * @param scopeLabel a human-readable label for the call site (e.g. {@code "transition 't1'"}),
+     * @param scopeContext the context type this action's members run against
+     * @param scopeLabel names this action's position (e.g. {@code "transition 't1' > operation 'op'"}),
      *                   used in error messages
-     * @param visibleScopes the keys of the scopes a reference from here resolves through, innermost
-     *                      first - an inline id outside them is not this position's to judge
-     * @param smDef the state-machine def whose registries the check consults
+     * @param smDef the state-machine def whose registrations the check consults
      */
-    abstract void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
-                            StateMachineDefImpl<T> smDef);
+    abstract void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef);
 
     /**
-     * Build-time hook: resolves every member this action declares - its own, and those inside any
-     * choice it holds - against the matching lexical scope, and installs them on the
-     * executors that will iterate them. Runs after every scope is populated and every container's
-     * bound action is registered, which is why it is separate from {@link #buildBound}: a
-     * container's bound action goes into the scope its own members resolve against, so a member
-     * may name a container declared after it. The simple variant no-ops.
+     * Build-time hook: binds every member this action declares - its own, and those inside any
+     * choice or container declared among them - and installs them on the executors that will
+     * iterate them. Runs once every registered container's bound action is in the registry, which
+     * is why it is separate from {@link #buildBound}: a member may name a registration declared
+     * after it. A step no-ops.
      *
-     * @param definition the definition it is built from, which a failed resolution searches for
-     *                   where the id does live
+     * @param registered the state machine's registrations, which a by-id member binds against
      * @param positionLabel names this action's position in the definition tree, extended by every
-     *                      position nested beneath it and surfaced when a member fails to resolve
+     *                      position nested beneath it and surfaced when a member fails to bind
      */
-    abstract void bindMembers(StateMachineDefImpl<T> definition,
-                              String positionLabel);
+    abstract void bindMembers(Registry<T> registered, String positionLabel);
 
     /**
-     * Records the context every action declared inline beneath this one runs against, with the
-     * scope that declares it and the declaration itself.
-     * <p>
-     * A by-id reference is checked against its callee's context, and for a registered component
-     * that context comes from the registration. An inline declaration has no registration, so this
-     * pass supplies the context a reference to one is checked against.
+     * Records the context every action declared in place beneath this one runs against. A
+     * registration declares its context; a declaration takes the enclosing one, which only the walk
+     * from a root knows, and the listener check reads it.
      *
-     * <p>It runs before {@link #checkRefs}, over the whole definition, because a member may
-     * reference an id declared after it or in an enclosing scope.
-     *
-     * @param scopeContext the context type this action's own members run against - its
-     *                     {@link #effectiveContext}; {@code null} is read as {@code Object}
-     * @param sink receives each inline declaration, with the scope that holds it
+     * @param scopeContext the context type this action's own members run against; {@code null} is
+     *                     read as {@code Object}
+     * @param sink receives each declared def with its context
      */
-    abstract void collectMemberContexts(Class<?> scopeContext, InlineContextSink sink);
+    abstract void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink);
 
     /**
-     * Build-time hook: allocates and populates this operation's lexical-scope registry against
-     * the enclosing SM. The simple variant no-ops; the composite variant creates a child
-     * {@link RegistryImpl} under {@code rootRegistry} and registers its inline members and
-     * choice bound steps into it.
-     *
-     * @param rootRegistry the SM root registry that scopes parent to
-     * @param canonical the per-build canonical-payload table enforcing SM-wide id uniqueness
-     * @param conditionRegistry the resolved SM-wide condition registry
-     * @param inheritedContext the context of the position this action is attached to, or
-     *                         {@code null} when it is registered rather than attached
-     */
-    abstract void bindScope(RegistryImpl<T> rootRegistry,
-                            Map<String, CanonicalClaim> canonical,
-                            Map<String, BoundCondition<T, ?>> conditionRegistry,
-                            Class<?> inheritedContext);
-
-    /**
-     * Wires this action's lexical scope. Called once during state-machine construction, before
-     * {@link #buildBound()} runs.
-     *
-     * @param scopeRegistry the scope registry; never {@code null}
-     */
-    final void setScopeRegistry(RegistryImpl<T> scopeRegistry) {
-        this.scopeRegistry = scopeRegistry;
-    }
-
-    /**
-     * Returns this action's own lexical scope, without descending.
-     *
-     * @return the scope registry, or {@code null} when this action owns none
-     */
-    final RegistryImpl<T> ownScope() {
-        return scopeRegistry;
-    }
-
-    /**
-     * Build-time hook: visits every action beneath this one that owns a lexical scope, at any
-     * depth and in any position, excluding this action itself. The walks below are written once
-     * over it, so a new position that can hold a scope cannot be reached by some of them and
-     * missed by others.
-     *
-     * @param visitor receives each scope-owning descendant
-     */
-    abstract void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor);
-
-    /**
-     * Flattens this action's scope and every scope beneath it, so runtime
-     * {@link Registry#resolve(String)} is a single map lookup. Order does not matter:
-     * {@link RegistryImpl#flatten()} walks the whole ancestor chain itself.
-     */
-    final void flattenScope() {
-        if (scopeRegistry != null) {
-            scopeRegistry.flatten();
-        }
-        visitScopeOwners(owner -> {
-            if (owner.scopeRegistry != null) {
-                owner.scopeRegistry.flatten();
-            }
-        });
-    }
-
-    /**
-     * Deposits this action's scope and every scope beneath it, so a pass that has to reach
-     * components living only inside a scope sees the nested ones too.
-     *
-     * @param sink receives each scope registry, outermost first
-     */
-    final void collectScopes(Consumer<Registry<T>> sink) {
-        if (scopeRegistry != null) {
-            sink.accept(scopeRegistry);
-        }
-        visitScopeOwners(owner -> {
-            if (owner.scopeRegistry != null) {
-                sink.accept(owner.scopeRegistry);
-            }
-        });
-    }
-
-    /**
-     * Names the scope this action owns, as the build's scope chains and the inline-context table
-     * key it. It is the action's label rather than its id, because a transition's body owns a
-     * scope under its transition's id, which an action of its own may share.
-     *
-     * @return the scope's key, such as {@code operation 'x'} or {@code transition 't'}
-     */
-    final String scopeId() {
-        return defLabel();
-    }
-
-    /**
-     * Build-time diagnostic: reports which action in this subtree holds {@code id} in its own
-     * scope, so an "unknown id" message can say where the id does live. Ids are unique, so at
-     * most one scope can answer.
-     *
-     * @param id the id being scanned for
-     * @param excludingScopeId the {@link #scopeId()} of the position originating the search,
-     *        excluded from the scan
-     *
-     * @return the holder's label, such as {@code operation 'x'}, or empty
-     */
-    final Optional<String> scanScopeFor(String id, String excludingScopeId) {
-        if (holdsInScope(id, excludingScopeId)) {
-            return Optional.of(defLabel());
-        }
-
-        String[] hit = {null};
-        visitScopeOwners(owner -> {
-            if (hit[0] == null && owner.holdsInScope(id, excludingScopeId)) {
-                hit[0] = owner.defLabel();
-            }
-        });
-        return Optional.ofNullable(hit[0]);
-    }
-
-    private boolean holdsInScope(String id, String excludingScopeId) {
-        return !scopeId().equals(excludingScopeId) && scopeRegistry != null
-            && scopeRegistry.get(id).isPresent();
-    }
-
-    /**
-     * Returns the ids this action reaches by reference - its outgoing edges for cycle detection.
-     * A reference to an imperative action cannot close a cycle, so the caller narrows this to ids
-     * that name a node before walking it.
+     * Returns the ids this action reaches by reference, across its whole subtree - its outgoing
+     * edges for cycle detection. A reference to an imperative action cannot close a cycle, so the
+     * caller narrows this to ids that name a node before walking it.
      *
      * @return the referenced ids in declaration order
      */
     abstract List<String> ownByIdReferenceIds();
-
-    /**
-     * Build-time hook: deposits every dispatching action declared <em>beneath</em> this one into
-     * the cycle detector's node table, each with the by-id references it reaches. This action's
-     * own entry is not deposited - only the caller knows whether it is registered under an id that
-     * resolves to it, and an id nothing can name can never be part of a cycle. The imperative
-     * variant deposits nothing: it declares no members.
-     *
-     * @param sink receives {@code (id, referencedIds)} per node
-     */
-    abstract void collectNestedCycleNodes(BiConsumer<String, List<String>> sink);
 
     @SuppressWarnings("unchecked")
     protected final SELF self() {

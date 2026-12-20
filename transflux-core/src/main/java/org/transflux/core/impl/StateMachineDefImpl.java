@@ -44,7 +44,6 @@ import org.transflux.core.transition.TransitionListenerDef;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -55,7 +54,6 @@ import java.util.function.BiFunction;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -124,7 +122,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * Every registered action and condition id, claimed as it is registered. The kinds are
      * kept in maps of their own, which the build reads at different points, but they share this one
-     * namespace; each build copies it and claims the inline declarations on top.
+     * namespace. Nothing declared in place enters it: such a declaration is named by its position.
      */
     private final Map<String, CanonicalClaim> componentIds = new LinkedHashMap<>();
 
@@ -134,19 +132,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private final Set<String> untypedComponentIds = new HashSet<>();
 
     /**
-     * The context each inline-declared action runs against, keyed by id and then by the scope that
-     * declares it, collected per build. Inline ids never reach {@link #componentContextTypes},
-     * which only registrations write, so a by-id reference to one has nothing else to be checked
-     * against.
-     * <p>
-     * The scope is kept because that is what inline visibility is: an id is answerable only from
-     * a position that can resolve it, and resolution walks a scope chain. Answering for an id the
-     * referencing position cannot see produces advice - "supply a mapper" - that cannot make the
-     * reference resolve.
+     * The context each action declared in place runs against, collected per build: it names none,
+     * and the listener check needs the one it inherits.
      */
-    private final Map<String, Map<String, Class<?>>> inlineMemberContexts = new HashMap<>();
-
-    /** The same contexts by declaration, for what asks about a def rather than a reference. */
     private final Map<ActionDefImpl<?, ?, ?>, Class<?>> inlineDefContexts = new IdentityHashMap<>();
 
     private final Map<String, TransitionDefImpl<T, ?>> transitionsById = new LinkedHashMap<>();
@@ -310,94 +298,22 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Wires a {@link RegistryImpl} scope onto every composite operation declared on this
-     * state-machine def — both the SM-level composites and those embedded in transitions — and
-     * populates each scope with the composite's inline-declared members (steps, operations) and
-     * the bound steps for the choices it owns. Each scope's parent is the supplied root
-     * registry, so by-id refs from inside a composite first check the composite-local entries
-     * and fall back to root.
+     * Hands every choice the resolved condition registry its branch conditions bind against, before
+     * any choice is built.
      *
-     * <p>This pass also enforces SM-wide id uniqueness for inline declarations: each is claimed in
-     * a copy of the registrations' id table, and a collision anywhere fails the build with a
-     * {@link TransfluxValidationException}.
-     *
-     * @param rootRegistry the state-machine's root registry — the parent of every composite scope
-     * @param conditionRegistry the resolved SM-wide condition registry
+     * @param conditionRegistry the state machine's registered conditions
      */
-    void bindCompositeScopes(RegistryImpl<T> rootRegistry,
-                                    Map<String, BoundCondition<T, ?>> conditionRegistry) {
-        // Registrations claimed their ids as they were made; inline declarations claim theirs here.
-        Map<String, CanonicalClaim> canonical = new HashMap<>(componentIds);
-
-        claimRegisteredTriggerConditions(canonical);
-
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            claimInlineConditions(canonical, td);
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                // A transition's member lists declare no context of their own, so they run against
-                // the transition's - the same seeding checkRefs uses for these positions.
-                op.bindScope(rootRegistry, canonical, conditionRegistry, td.getContextType());
+    void seedChoiceConditions(Map<String, BoundCondition<T, ?>> conditionRegistry) {
+        visitActionDefs(def -> {
+            if (def instanceof ChoiceDefImpl<?, ?> choice) {
+                ((ChoiceDefImpl<T, ?>) choice).setBoundConditions(conditionRegistry);
             }
-        }
-
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.bindScope(rootRegistry, canonical, conditionRegistry, null);
-        }
+        });
     }
 
     /**
-     * Walks every known composite operation def — both transition-attached top-level composites
-     * and SM-level registered composites — and returns the label of the first composite whose
-     * <em>local</em> scope registry contains an entry under {@code id}, excluding the scope
-     * that originated the search. Used by {@link ActionRef} resolution to enrich "unknown id"
-     * diagnostics with the composite that does hold the id.
-     *
-     * <p>The walk is transitive, so the holder it names may be nested beneath the failing
-     * position rather than beside it. The caller must not assume either.
-     *
-     * <p>Returns {@link Optional#empty()} when nothing holds the id inline.
-     */
-    Optional<String> findInlineScopeHolding(String id, String excludingScopeId) {
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                Optional<String> hit = op.scanScopeFor(id, excludingScopeId);
-                if (hit.isPresent()) {
-                    return hit;
-                }
-            }
-        }
-
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            Optional<String> hit = composite.scanScopeFor(id, excludingScopeId);
-            if (hit.isPresent()) {
-                return hit;
-            }
-        }
-
-        return Optional.empty();
-    }
-
-    /**
-     * Flattens the scope registry of every composite operation declared on this state-machine
-     * def. Called after every component has been bound into its appropriate registry so each
-     * scope's {@link Registry#resolve(String)} becomes a single local-map lookup.
-     */
-    void flattenCompositeScopes() {
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.flattenScope();
-            }
-        }
-
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.flattenScope();
-        }
-    }
-
-    /**
-     * Claims {@code id} in an id table - the definition's registrations, or a build's copy of them
-     * that inline declarations extend. The same payload claimed again - the same instance, or an
-     * equal expression - is one declaration seen twice.
+     * Claims a registration's {@code id}. The same payload claimed again - the same instance - is one
+     * registration seen twice.
      *
      * @param canonical the table
      * @param id the id
@@ -418,10 +334,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             return;
         }
 
-        if (existing.payload() instanceof String && payload instanceof String && existing.payload().equals(payload)) {
-            return;
-        }
-
         String clash = existing.kind().equals(kind)
             ? "is already registered by another " + kind.toLowerCase(Locale.ROOT)
             : "is already registered as " + article(existing.kind()) + " " + existing.kind().toLowerCase(Locale.ROOT);
@@ -430,8 +342,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             ? ", or declare it once and reference it by id"
             : "";
 
-        throw new TransfluxValidationException(kind + " id '" + id + "' " + clash + ". Ids are unique across the"
-            + " state machine wherever they are declared, so give one of them another id" + reference + ".");
+        throw new TransfluxValidationException(kind + " id '" + id + "' " + clash + ". Registered actions and"
+            + " conditions share one id namespace across the state machine, so give one of them another id"
+            + reference + ".");
     }
 
     private static boolean isAction(String kind) {
@@ -440,72 +353,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private static String article(String kind) {
         return "aeiou".indexOf(Character.toLowerCase(kind.charAt(0))) >= 0 ? "an" : "a";
-    }
-
-    /**
-     * Claims the inline condition ids a registered trigger declares, which no transition walk
-     * reaches: a registration is not owned by one.
-     *
-     * @param canonical the per-build id table
-     */
-    private void claimRegisteredTriggerConditions(Map<String, CanonicalClaim> canonical) {
-        for (TriggerDefImpl<T, ?> registered : triggerRegistrations.values()) {
-            registered.conditionDescriptors().forEach(descriptor -> claimInlineCondition(canonical, descriptor));
-        }
-    }
-
-    /**
-     * Claims every inline condition id a transition carries — its own pre- and post-conditions
-     * plus those of the triggers declared on it — in the per-build table.
-     *
-     * @param canonical the per-build canonical payload table
-     * @param td the transition to walk
-     *
-     * @throws TransfluxValidationException if any id is already held by a different payload
-     */
-    private void claimInlineConditions(Map<String, CanonicalClaim> canonical, TransitionDefImpl<T, ?> td) {
-        for (ConditionDescriptor descriptor : td.getPreConditionDescriptors()) {
-            claimInlineCondition(canonical, descriptor);
-        }
-        for (ConditionDescriptor descriptor : td.getPostConditionDescriptors()) {
-            claimInlineCondition(canonical, descriptor);
-        }
-        for (TriggerDefImpl<T, ?> trigger : td.getDeclaredTriggers()) {
-            trigger.conditionDescriptors().forEach(descriptor -> claimInlineCondition(canonical, descriptor));
-        }
-    }
-
-    /**
-     * Claims the id of an inline condition descriptor in the per-build table, so a condition
-     * declared inline competes for its id with every other component the same way a step or an
-     * operation does.
-     * <p>
-     * Reference descriptors are skipped: they name an existing registration rather than declaring
-     * one. Expression descriptors with no explicit id are skipped too, since their id is derived
-     * from the expression and its descriptor path and so cannot collide.
-     *
-     * @param canonical the per-build canonical payload table
-     * @param descriptor the descriptor to claim; may be {@code null}
-     *
-     * @throws TransfluxValidationException if the id is already held by a different payload
-     */
-    static void claimInlineCondition(Map<String, CanonicalClaim> canonical, ConditionDescriptor descriptor) {
-        if (descriptor == null || descriptor.id() == null) {
-            return;
-        }
-
-        Object payload;
-        if (descriptor instanceof ConditionDescriptor.InstanceBased instanceBased) {
-            payload = instanceBased.condition();
-        } else if (descriptor instanceof ConditionDescriptor.PredicateBased predicateBased) {
-            payload = predicateBased.predicate();
-        } else if (descriptor instanceof ConditionDescriptor.ExpressionBased expressionBased) {
-            payload = expressionBased.expression();
-        } else {
-            return;
-        }
-
-        claimCanonical(canonical, descriptor.id(), payload, "Condition");
     }
 
     @Override
@@ -667,9 +514,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Claims a condition registration's id and records it. The table holds the registration record
-     * rather than what it wraps, so an inline condition never matches it: the inline copy binds on
-     * its own, possibly against another context, and one id would then name two conditions.
+     * Claims a condition registration's id and records it.
      *
      * @param id the condition's id
      * @param registration what is registered under it
@@ -695,10 +540,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Resolves the SM-level step registrations into {@link BoundAction} instances. Composite-local
-     * inline steps and choices are bound into their owning composite's scope by
-     * {@link #bindCompositeScopes(RegistryImpl, Map)} and are not included
-     * here.
+     * Resolves the SM-level step registrations into {@link BoundAction} instances. A step declared
+     * in place is built where it is bound, by {@link #bindDeferredMembers}.
      *
      * @return an unmodifiable map of SM-level step id to bound step
      */
@@ -763,28 +606,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Reports the context a by-id reference's callee runs against, as seen from a position whose
-     * enclosing scopes are {@code visibleScopes}.
-     * <p>
-     * The scopes are walked innermost first and the registrations last, so the entry found is the
-     * one the reference will actually resolve to - the order {@code Registry} follows up its
-     * parent chain to the root.
+     * Reports the context a by-id reference's callee was registered against.
      *
      * @param id the referenced id
-     * @param visibleScopes the keys of the scopes the referencing position can resolve through,
-     *                      innermost first
      *
-     * @return the callee's context, or {@code Object} when nothing here can answer - an untyped
-     *         registration, or an inline declaration the referencing position cannot see
+     * @return the callee's context, or {@code Object} for an untyped registration or an id nothing
+     *         registered, which binding reports
      */
-    Class<?> componentContextTypeOrDefault(String id, Collection<String> visibleScopes) {
-        Map<String, Class<?>> byScope = inlineMemberContexts.getOrDefault(id, Map.of());
-        for (String scope : visibleScopes) {
-            Class<?> declared = byScope.get(scope);
-            if (declared != null) {
-                return declared;
-            }
-        }
+    Class<?> componentContextTypeOrDefault(String id) {
         Class<?> registered = componentContextTypes.get(id);
         return registered != null ? registered : Object.class;
     }
@@ -1778,54 +1607,39 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Resolves every declared member - a container's own, and those inside any choice it
-     * holds - and installs the bound members on the executors that iterate them.
+     * Binds every member - a container's own, and those of anything declared in place within it -
+     * and installs the bound members on the executors that iterate them.
      * <p>
-     * Members cannot bind during {@link OperationDefImpl#buildBound}, because a container's or a
-     * choice's bound action is registered <em>into</em> the very scope its own members
-     * resolve against: a sibling may name it by id, and such a reference captures the bound
-     * action by value. Binding here, once every scope is populated and every container is
-     * registered, also frees a member to reference a container declared after its own.
+     * Members cannot bind during {@link OperationDefImpl#buildBound}: a member may name any
+     * registration, and binding here, once every registration is in the registry, frees it to name
+     * one declared after its own position.
      *
-     * @throws TransfluxValidationException if a member names an id that no action in scope carries
+     * @param registered the state machine's registrations
+     *
+     * @throws TransfluxValidationException if a member names an id no registered action carries
      */
-    void bindDeferredMembers() {
+    void bindDeferredMembers(Registry<T> registered) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.bindMembers(this, bodyLabel(op));
+                op.bindMembers(registered, bodyLabel(op));
             }
         }
 
-        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
-            e.getValue().bindMembers(this, e.getValue().defLabel());
+        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
+            composite.bindMembers(registered, composite.defLabel());
         }
     }
 
     /**
-     * Records the context every inline-declared action runs against, over the whole definition,
-     * before any reference is checked.
-     * <p>
-     * It is a pass of its own for the same reason member binding is: a reference may name an id
-     * declared after it, or one declared in an enclosing scope, so nothing can be checked until
-     * every declaration has been seen. The two roots are the same ones {@link #checkRefs} walks -
-     * an action attached to a transition, and one registered at state-machine level - and each
-     * seeds the walk with the context that position runs against.
-     *
-     * <p>This pass runs before ids are claimed, so one id may be declared more than once; that is
-     * a definition error in its own right, reported when the ids are claimed. A reference sees
-     * the declaration its innermost visible scope holds, the first there winning, and a listener
-     * check sees each declaration's own context, so neither reads another declaration's.
+     * Records the context every action declared in place runs against, over the whole definition,
+     * for the listener check: such a declaration names none and takes the enclosing one, which only
+     * a walk from a root knows. The roots are those {@link #checkRefs} walks - a transition's member
+     * lists and a registration - each seeding the walk with the context that position runs against.
      */
     private void collectInlineMemberContexts() {
-        inlineMemberContexts.clear();
         inlineDefContexts.clear();
 
-        InlineContextSink sink = (id, context, scope, def) -> {
-            inlineMemberContexts.computeIfAbsent(id, k -> new HashMap<>()).putIfAbsent(scope, context);
-            if (def != null) {
-                inlineDefContexts.put(def, context);
-            }
-        };
+        BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink = inlineDefContexts::put;
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
@@ -1840,42 +1654,17 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     /**
      * Runs {@link Component#validate()} over every registered component, once, after the registry
-     * chain has been built and flattened. Validating here rather than at registration time means a
-     * component's rules can rely on the whole definition being settled.
+     * is built. Validating here rather than at registration time means a component's rules can rely
+     * on the whole definition being settled.
      *
-     * <p>The walk covers the root registry <em>and</em> every composite's scope registry, because
-     * {@link Registry#ids()} is local-only and inline composite members never appear in the root.
-     * Ids are unique state-machine-wide, so validating each id once is enough — a flattened scope
-     * repeats its ancestors' entries under the ids they already carry.
-     *
-     * @param rootRegistry the flattened root registry
+     * @param registry the state machine's registrations
      *
      * @throws TransfluxValidationException if any component rejects itself; the variant's own
      *         message names the offending component
      */
-    void validateComponents(Registry<T> rootRegistry) {
-        Set<String> validated = new HashSet<>();
-        validateScope(rootRegistry, validated);
-
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.collectScopes(scope -> validateScope(scope, validated));
-            }
-        }
-
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.collectScopes(scope -> validateScope(scope, validated));
-        }
-    }
-
-    private void validateScope(Registry<T> registry, Set<String> validated) {
-        if (registry == null) {
-            return;
-        }
+    void validateComponents(Registry<T> registry) {
         for (String id : registry.ids()) {
-            if (validated.add(id)) {
-                registry.get(id).orElseThrow().validate();
-            }
+            registry.get(id).orElseThrow().validate();
         }
     }
 
@@ -1889,7 +1678,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             Class<?> transitionContext = td.getContextType();
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 // The member lists name no context of their own, so the transition is what declares one.
-                op.checkRefs(transitionContext, bodyLabel(op), List.of(), this);
+                op.checkRefs(transitionContext, bodyLabel(op), this);
             }
             OperationDefImpl<T, ?> asyncActions = td.getAsyncActionsDef();
             if (asyncActions != null) {
@@ -1900,7 +1689,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkRegisteredTriggerConditionRefs();
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
             Class<?> scopeContext = componentContextTypes.get(e.getKey());
-            e.getValue().checkRefs(scopeContext, e.getValue().defLabel(), List.of(), this);
+            e.getValue().checkRefs(scopeContext, e.getValue().defLabel(), this);
         }
         detectCompositeCycles();
     }
@@ -1973,9 +1762,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * The context an action actually runs against, which is not what {@code getContextType()}
      * reports: that answers with the {@code Object} sentinel for a declaration naming no context,
-     * where the action in fact inherits the enclosing one. A registration is tagged, and an inline
-     * declaration was resolved by {@code collectInlineMemberContexts}; anything neither pass saw
-     * genuinely runs against {@code Object}.
+     * where an action declared in place inherits the enclosing one, which
+     * {@code collectInlineMemberContexts} recorded. A registration naming none runs against
+     * {@code Object}.
      *
      * @param ad the action def
      *
@@ -1987,12 +1776,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
 
         Class<?> inline = inlineDefContexts.get(ad);
-        if (inline != null) {
-            return inline;
-        }
-
-        Class<?> tagged = componentContextTypes.get(ad.getId());
-        return tagged != null ? tagged : Object.class;
+        return inline != null ? inline : Object.class;
     }
 
     @SafeVarargs
@@ -2311,39 +2095,15 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Collects every action a by-id reference can reach, keyed by the id that reaches it, with the
-     * ids it reaches in turn as its outgoing edges.
+     * Collects every registered container and choice, keyed by its id, with the ids its whole
+     * subtree reaches by reference as its outgoing edges. Only a registration can be named, so
+     * nothing else can lie on a cycle; one closed through a container declared in place inside a
+     * registration is found through that registration's edges.
      * <p>
-     * A container declared in place and a choice are nodes in their own right, not merely
-     * members of one: each is registered under its id in the enclosing scope, so a sibling - or
-     * one of its own descendants - can name it, and a self-reference resolves and then recurses
-     * without bound at execution. Rooting only at state-machine level left that edge invisible.
-     * <p>
-     * <b>Only an id that resolves becomes a node.</b> A transition's body is registered in no
-     * registry, so nothing can name it and it can never lie on a cycle; entering it as a node
-     * would let the transition's id answer for edges that are not any action's, which both rejects
-     * sound definitions and hides real cycles. Everything the body declares <em>is</em> registered,
-     * in the body's own scope, so a container or choice declared straight on a transition is
-     * a node like any other and a cycle closed through one is found.
-     * <p>
-     * Registered containers go in first, and the rest through {@code putIfAbsent}: this pass runs
-     * before ids are claimed, so a nested id colliding with a state-machine-level one is still
-     * possible here, and a real container must not be shadowed by it and reported as a cycle
-     * before the collision itself is reported.
-     * <p>
-     * The edge lists stay over-approximate in the way this detector already is: it does not reason
-     * about which branch of a choice is selectable, just as it does not reason about whether
-     * a container is ever reached.
-     * <p>
-     * Two consequences of that over-approximation are known and accepted, because both only affect
-     * <em>which</em> message a rejected definition gets, never whether a sound one is accepted.
-     * An action's edges include its whole subtree's, so a cycle closed from inside a nested
-     * position is attributed to the outermost one and the reported path is shorter than the real
-     * chain. And the walk does not model lexical visibility, so a reference to an id the referrer
-     * cannot actually see can be reported as a cycle rather than as an unknown id - this pass runs
-     * before any scope exists, so it has nothing to check visibility against. Naming the real
-     * fault in both cases needs structural parent-to-child edges and a visibility-aware walk;
-     * neither is worth it while the outcome is a failed build either way.
+     * The edge lists are over-approximate: the walk does not reason about which branch of a choice
+     * is selectable, just as it does not reason about whether a container is ever reached. A cycle
+     * closed from a nested position is therefore attributed to the registration holding it, which
+     * changes which message a rejected definition gets, never whether a sound one is accepted.
      *
      * @return each node's outgoing ids, in declaration order
      */
@@ -2352,18 +2112,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
             nodes.put(e.getKey(), e.getValue().ownByIdReferenceIds());
         }
-
-        BiConsumer<String, List<String>> sink = nodes::putIfAbsent;
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.collectNestedCycleNodes(sink);
-        }
-
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.collectNestedCycleNodes(sink);
-            }
-        }
-
         return nodes;
     }
 

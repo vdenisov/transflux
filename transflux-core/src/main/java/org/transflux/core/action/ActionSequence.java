@@ -36,11 +36,16 @@ import java.util.function.Consumer;
  * an action at all.
  *
  * <p><b>Members come in two shapes, and the verb says which.</b> {@link #run(String) run(id)}
- * <em>references</em> an action visible in the enclosing lexical scope - registered on the state
- * machine, or declared inline inside the enclosing container. It makes no claim about how that
+ * <em>references</em> an action registered on the state machine. It makes no claim about how that
  * action was authored, because that is a property of its registration rather than of this call
  * site. {@link #step(String, Step) step(id, step)} <em>declares</em> a new action at this
  * position, and there the form is being chosen here, so the verb names it.
+ *
+ * <p><b>An action declared in place is referenced by nothing.</b> Its id is a segment of its
+ * qualified path, so it claims nothing beyond its parent: it is unique among the actions under the
+ * same parent - every branch of one choice counting as one parent, and a transition's body and its
+ * async actions as another - and it may equal a registered id, which a {@code run} beside it may
+ * not name.
  *
  * <p><b>Member context.</b> An action declared in place runs against the enclosing context
  * {@code C}. An action that needs a context of its own is registered with that type and
@@ -106,17 +111,14 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
                  BiConsumer<? super C, ? super N> from);
 
     /**
-     * Declares an imperative action inline at this position, from a supplied {@link Step}
-     * instance. The action is registered into the scope that owns this position - the enclosing
-     * container's, or the choice's when this is one of its branches - so it is visible from
-     * anywhere inside that scope's subtree, including a sibling branch, and from nowhere outside
-     * it. Its id must be unique across the state machine.
+     * Declares an imperative action in place at this position, from a supplied {@link Step}
+     * instance. Nothing can reference it; its id names it within its parent.
      * <p>
      * The step may be written against a supertype of the enclosing context - an interface the
      * context implements, or {@link Object} when it ignores the context - and is handed the
      * enclosing context as it is.
      *
-     * @param id the action id; must be unique across the state machine
+     * @param id the action id; unique among the actions under its parent
      * @param step the step to invoke
      *
      * @return this def for chaining
@@ -130,7 +132,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * Configurer form of the inline declaration, for a member that also wants listeners or
      * a compensation. The configurer must call {@code using(...)} to supply the body.
      *
-     * @param id the action id; must be unique across the state machine
+     * @param id the action id; unique among the actions under its parent
      * @param configurer callback that configures the member
      *
      * @return this def for chaining
@@ -144,7 +146,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * Declares a multi-branch choice at this position - a declarative action whose ordering
      * rule is "first matching branch" rather than "all, in order".
      *
-     * @param id the choice's id; must be unique across the state machine
+     * @param id the choice's id; unique among the actions under its parent
      * @param configurer callback that declares the branches
      *
      * @return this def for chaining
@@ -159,18 +161,11 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * registered elsewhere and referenced. Use it for a group of actions that belongs to one call
      * site: it can carry its own compensation and listeners, and it unwinds as a unit.
      *
-     * <p>The nested operation is registered into the scope that owns this position - the
-     * enclosing container's, or the choice's when this is one of its branches - so it is
-     * visible from anywhere inside that scope's subtree and from nowhere outside it, and its id
-     * must be unique across the state machine. Its own members resolve against its own scope
-     * first and the enclosing chain after, so it can reach what encloses it while nothing can
-     * reach into it.
-     *
      * <p>The members declared inside it receive the same context this position does. A group that
      * needs a context of its own is registered on the state machine and referenced with
      * {@link #run(String, ContextMapper)} or {@link #run(String, BiFunction, BiConsumer)}.
      *
-     * @param id the operation's id; must be unique across the state machine
+     * @param id the operation's id; unique among the actions under its parent
      * @param configurer callback that declares the members
      *
      * @return this def for chaining

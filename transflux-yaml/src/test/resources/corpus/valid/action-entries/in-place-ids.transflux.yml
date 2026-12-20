@@ -1,0 +1,55 @@
+# An action or a condition declared in place is named by its position and claims nothing beyond it:
+# the same id under two parents, and the id of a registered step and of a registered condition.
+apiVersion: transflux/v1
+
+steps:
+  - id: validate
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+
+conditions:
+  - id: ready
+    expression: 'true'
+
+operations:
+  - id: first
+    actions:
+      - step: validate
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep
+  - id: second
+    actions:
+      - step: validate
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep
+      - step: ready
+        class: org.transflux.yaml.LoaderFixtures$RecordingStep
+
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    expression: state
+  stateApplier:
+    expression: state
+  states:
+    - id: a
+    - id: b
+    - id: c
+  transitions:
+    - id: t
+      from: a
+      to: b
+      preConditions:
+        - id: ready
+          expression: 'true'
+      actions:
+        - run: first
+        - run: second
+        - step: validate
+          class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    - id: u
+      from: b
+      to: c
+      preConditions:
+        - id: ready
+          expression: 'true'
+      actions:
+        - step: validate
+          class: org.transflux.yaml.LoaderFixtures$RecordingStep

@@ -47,7 +47,8 @@ public class TransfluxNoMatchException extends TransfluxExecutionException {
 
     /**
      * Returns where the choice sits in the executed tree, which names it where its id alone may not:
-     * a registered choice runs at every call site that reaches it.
+     * a registered choice runs at every call site that reaches it, and an id declared in place is
+     * unique only beneath its parent.
      *
      * @return the choice's qualified path, as it appears on the executed path
      */

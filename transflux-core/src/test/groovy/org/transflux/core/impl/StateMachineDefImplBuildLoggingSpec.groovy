@@ -147,9 +147,9 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
 
         then: 'the context type is the half a reader cannot infer - an untyped registration reads as Object'
         capture.messages().contains(
-            "Component bound, id=typed-step, kind=step, contextType=${TestContext.name}, scope=root".toString())
+            "Component bound, id=typed-step, kind=step, contextType=${TestContext.name}".toString())
         capture.messages().contains(
-            'Component bound, id=untyped-step, kind=step, contextType=java.lang.Object, scope=root')
+            'Component bound, id=untyped-step, kind=step, contextType=java.lang.Object')
     }
 
     def 'a declarative container reports under its own authored form'() {
@@ -163,68 +163,43 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
 
         then:
         capture.messages().contains(
-            "Component bound, id=sm-op, kind=operation, contextType=${TestContext.name}, scope=root".toString())
+            "Component bound, id=sm-op, kind=operation, contextType=${TestContext.name}".toString())
     }
 
-    def "a container's inline members report the scope that is their only visibility"() {
-        given:
-        capture = LogCapture.start('org.transflux.build.binding')
-        def smd = defWith({ smb -> smb.operation('sm-op', TestContext,
-            { OperationDef<Entity, TestContext> op -> op.step('inline-member', new NoopStep()) }) })
-
-        when:
-        smd.build()
-
-        then: 'an inline id resolves from inside its container only, so the line has to name it'
-        capture.messages().contains(
-            "Component bound, id=inline-member, kind=step, contextType=${TestContext.name}, scope=operation 'sm-op'".toString())
-    }
-
-    def "a registered choice's branch members report the registration's context"() {
-        given:
-        capture = LogCapture.start('org.transflux.build.binding')
-        def smd = defWith({ smb -> smb.choice('sm-cond', TestContext,
-            { ChoiceDef<Entity, TestContext> c -> c.branch('only',
-                { b -> b.condition('always', { e, ctx -> true } as BiPredicate)
-                        .step('branch-member', new NoopStep()) }) }) })
-
-        when:
-        smd.build()
-
-        then: 'a choice has no way to restate its context, so it must inherit the registration'
-        capture.messages().contains(
-            "Component bound, id=branch-member, kind=step, contextType=${TestContext.name}, scope=choice 'sm-cond'".toString())
-    }
-
-    def "an attached container's inline members report the transition's context"() {
-        given:
+    def 'an action declared in place reports the position it is bound at: #owner'() {
+        given: 'it is in no registry, so its position is what names it'
         capture = LogCapture.start('org.transflux.build.binding')
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t ->
-                t.operation('attached', { op -> op.step('attached-member', new NoopStep()) }) })
+        registrations.call(smd)
+        smd.state('s1')
+            .transition('t', 's1', 's2', TestContext, body)
             .state('s2')
 
         when:
         smd.build()
 
-        then: 'an attached action declares no context of its own, so it runs against the transition'
-        capture.messages().contains(
-            "Component bound, id=attached-member, kind=step, contextType=${TestContext.name}, scope=operation 'attached'".toString())
-    }
-
-    def 'registry population and flattening bracket the binding phase'() {
-        given:
-        capture = LogCapture.start('org.transflux.build.registry')
-        def smd = defWith({ smb -> smb.step('sm-step', TestContext, new NoopStep()) })
-
-        when:
-        smd.build()
-
         then:
-        capture.messages() == ['Container scopes bound to the root registry',
-                               'Registry scopes flattened, rootComponents=1']
+        capture.messages().contains(expected)
+
+        where:
+        owner << ['a registered container', 'a registered choice', 'a transition']
+        registrations << [
+            { s -> s.operation('sm-op', TestContext,
+                { OperationDef<Entity, TestContext> op -> op.step('inline-member', new NoopStep()) }) },
+            { s -> s.choice('sm-cond', TestContext,
+                { ChoiceDef<Entity, TestContext> c -> c.branch('only',
+                    { b -> b.condition('always', { e, ctx -> true } as BiPredicate)
+                            .step('branch-member', new NoopStep()) }) }) },
+            { s -> }]
+        body << [
+            { t -> t.run('sm-op') },
+            { t -> t.run('sm-cond') },
+            { t -> t.operation('attached', { op -> op.step('attached-member', new NoopStep()) }) }]
+        expected << [
+            "Action bound in place, position=operation 'sm-op' > step 'inline-member'",
+            "Action bound in place, position=choice 'sm-cond' > branch 'only' > step 'branch-member'",
+            "Action bound in place, position=transition 't' > operation 'attached' > step 'attached-member'"]
     }
 
     def 'build logging stays below INFO apart from the completion line'() {

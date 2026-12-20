@@ -30,7 +30,8 @@ import java.util.function.Consumer;
  * {@link ChoiceDef} is a declarative variant whose ordering rule is "first matching
  * branch" rather than "all, in order".
  *
- * <p>The {@code id} is mandatory and must be unique across the state machine.
+ * <p>The {@code id} is mandatory. A registered action's is unique across the state machine; one
+ * declared in place is a segment of its qualified path, unique among the actions under its parent.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -38,7 +39,7 @@ import java.util.function.Consumer;
 public interface ActionDef<T, C> {
 
     /**
-     * Returns the unique identifier of this action def.
+     * Returns the identifier of this action def.
      *
      * @return the action id; never {@code null} or blank
      */

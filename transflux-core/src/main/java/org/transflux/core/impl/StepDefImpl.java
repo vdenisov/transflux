@@ -22,12 +22,9 @@ import org.transflux.core.action.ActionKind;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
-import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
-import java.util.Map;
 import java.util.List;
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
@@ -37,9 +34,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Holds the {@link Step} instance plus the declared context type, last-write-wins. The build
  * resolves the held source into a {@link BoundAction} paired with this def's id.
  *
- * <p>An imperative action binds no children at definition time, so the scope-related hooks
- * declared on {@link ActionDefImpl} are all no-ops here; only {@link OperationDefImpl} carries
- * real bodies for them.
+ * <p>An imperative action declares no members, so the hooks on {@link ActionDefImpl} that walk
+ * them are no-ops here.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type this action requires
@@ -92,42 +88,23 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
-                   StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef) {
         // An imperative action declares no members, so there is nothing to check.
     }
 
     @Override
-    void bindMembers(StateMachineDefImpl<T> definition, String positionLabel) {
+    void bindMembers(Registry<T> registered, String positionLabel) {
         // An imperative action declares no members.
     }
 
     @Override
-    void collectMemberContexts(Class<?> scopeContext, InlineContextSink sink) {
+    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         // An imperative action declares no members.
-    }
-
-    @Override
-    void bindScope(RegistryImpl<T> rootRegistry,
-                   Map<String, CanonicalClaim> canonical,
-                   Map<String, BoundCondition<T, ?>> conditionRegistry,
-                   Class<?> inheritedContext) {
-        // An imperative action owns no lexical scope.
-    }
-
-    @Override
-    void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
-        // An imperative action declares no members, so nothing beneath it owns a scope.
     }
 
     @Override
     List<String> ownByIdReferenceIds() {
         return List.of();
-    }
-
-    @Override
-    void collectNestedCycleNodes(BiConsumer<String, List<String>> sink) {
-        // An imperative action declares no members, so it contributes no node.
     }
 
 }

@@ -40,9 +40,9 @@ import java.util.function.Consumer;
  * action, so executed-id tracking and compensation registration stay uniform however an action was
  * reached.
  *
- * <p>A choice owns the lexical scope its branches declare into, so every branch reaches what
- * any branch declares - a step common to several is declared once - while nothing outside the
- * choice can reach any of it.
+ * <p>A branch adds no segment to a qualified path, so an action declared in place in one branch
+ * may not share its id with one declared in another. A step several branches run is registered
+ * and referenced from each.
  *
  * <p>The choice must declare at least one regular branch; a default branch alone is not
  * a valid configuration. Branch ids must be unique within the choice.

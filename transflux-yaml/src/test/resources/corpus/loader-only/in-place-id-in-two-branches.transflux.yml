@@ -1,0 +1,17 @@
+# error: root.transflux.yml -> in-place-id-in-two-branches.transflux.yml:16:19: choice 'c' > branch 'second' > step 's': Step id 's' is already declared in place in choice 'c'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id
+apiVersion: transflux/v1
+choices:
+  - id: c
+    branches:
+      - id: first
+        condition:
+          expression: 'true'
+        actions:
+          - step: s
+            class: org.transflux.yaml.LoaderFixtures$RecordingStep
+      - id: second
+        condition:
+          expression: 'true'
+        actions:
+          - step: s
+            class: org.transflux.yaml.LoaderFixtures$RecordingStep

@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.slf4j.Logger;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -160,9 +161,31 @@ final class ConditionDescriptorSink<T, C, D> {
             warnIfSet(current == null ? null : describe(current), describe(descriptor),
                       "Condition on " + owner.defLabel(), log);
             descriptors.clear();
+        } else {
+            requireIdFree(descriptor);
         }
         descriptors.add(descriptor);
         return self;
+    }
+
+    /**
+     * Refuses an id this list already holds where either holder declares a condition: a condition
+     * declared in place claims nothing beyond its list, and its list is what names it - the role
+     * a failure reports. Two references to one registration are one condition named twice.
+     */
+    private void requireIdFree(ConditionDescriptor descriptor) {
+        if (descriptor.id() == null) {
+            return;
+        }
+        boolean declares = !(descriptor instanceof ConditionDescriptor.Reference);
+        for (ConditionDescriptor existing : descriptors) {
+            if (descriptor.id().equals(existing.id())
+                    && (declares || !(existing instanceof ConditionDescriptor.Reference))) {
+                throw new TransfluxValidationException("Condition id '" + descriptor.id()
+                    + "' appears twice among the " + dslMethod + " conditions of " + owner.defLabel()
+                    + "; a condition declared in place is named by its list, so give one of them another id");
+            }
+        }
     }
 
     /**

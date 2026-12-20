@@ -33,10 +33,9 @@ import java.util.Locale;
  * the bound payload as an {@code ActionKind} rather than splitting the registry.
  *
  * <p>The {@link #validate()} hook is called once per component after the state machine's registry
- * chain has been built and flattened, so a component's rules may depend on the rest of the
- * definition. Every variant checks that its id agrees with its payload's; the hook is also where
- * cross-cutting checks (such as listener-attachment rules) plug in without retouching the registry
- * pipeline.
+ * has been built, so a component's rules may depend on the rest of the definition. Every variant
+ * checks that its id agrees with its payload's; the hook is also where cross-cutting checks (such as
+ * listener-attachment rules) plug in without retouching the registry pipeline.
  *
  * @param <T> the entity type the surrounding state machine manages
  */
@@ -51,7 +50,7 @@ sealed interface Component<T> permits Component.Action, Component.Condition {
 
     /**
      * Returns the context type this component was declared against, or {@code null} when
-     * the enclosing scope did not declare one.
+     * its registration declared none.
      *
      * @return the declared context class, or {@code null}
      */

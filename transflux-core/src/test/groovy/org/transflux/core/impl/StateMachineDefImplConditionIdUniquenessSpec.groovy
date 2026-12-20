@@ -34,18 +34,14 @@ import java.util.function.Consumer
 import java.util.function.Predicate
 
 /**
- * Covers inline condition ids competing for the per-build canonical id table, which is what makes
- * the documented SM-wide id-uniqueness rule apply to conditions as it already does to steps,
- * operations and choices.
+ * Covers condition ids: a registration claims its id in the namespace registered actions share,
+ * while a condition declared in place claims nothing beyond the list it sits in.
  */
 class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
 
     static final Step STEP = { en, c, tr -> } as Step
 
-
     static final AlwaysTrue ALWAYS = new AlwaysTrue()
-
-    static final Predicate PREDICATE = { en -> true } as Predicate
 
     static final String REFERENCE = 'give one of them another id, or declare it once and reference it by id.'
 
@@ -53,122 +49,89 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
 
     static final Closure IN_TEST_CONTEXT_SCOPE = { d -> d.forContext(TestContext, { sc -> sc.condition('c', 'true') }) }
 
+    static final Closure PRE_AND_POST = { t ->
+        t.preCondition('shared', { en -> true } as Predicate).postCondition('shared', { en -> true } as Predicate)
+    }
+
+    static final Closure PRE_AND_BRANCH = { t ->
+        t.preCondition('shared', { en -> true } as Predicate)
+         .choice('route', { cs -> cs.branch('b1', { b -> b.condition('shared', { en -> false } as Predicate).step('s', STEP) }) })
+    }
+
+    static final Closure MANUAL_TRIGGER_TWICE = { t ->
+        t.manualTrigger('m', { m -> m.preCondition('shared', ALWAYS).preCondition('shared', 'true') })
+    }
+
     static class OtherContext {}
 
     @Unroll
-    def 'the same inline condition id declared twice with different payloads is rejected: #site'() {
+    def 'a condition declared in place may share its id with one on another list: #site'() {
         when:
-        build({ d -> d.state('s1')
+        def sm = build({ d -> d.state('s1')
             .transition('t1', 's1', 's2', first)
             .transition('t2', 's1', 's3', second)
             .state('s2')
             .state('s3') })
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message.startsWith("Condition id 'shared'")
-        e.message.contains('already registered')
+        sm != null
 
         where:
-        site               | first                                                                          | second
-        'pre-conditions'   | { t -> t.preCondition('shared', { en -> true } as Predicate) }                  | { t -> t.preCondition('shared', { en -> false } as Predicate) }
-        'post-conditions'  | { t -> t.postCondition('shared', { en -> true } as Predicate) }                 | { t -> t.postCondition('shared', { en -> false } as Predicate) }
-        'pre then post'    | { t -> t.preCondition('shared', { en -> true } as Predicate) }                  | { t -> t.postCondition('shared', { en -> false } as Predicate) }
-        'manual triggers'  | { t -> t.manualTrigger('m1', { mt -> mt.preCondition('shared', { en -> true } as Predicate) }) } | { t -> t.manualTrigger('m2', { mt -> mt.preCondition('shared', { en -> false } as Predicate) }) }
-        'data gates'       | { t -> t.dataTrigger('d1', { dt -> dt.condition('shared', { en -> true } as Predicate) }) }      | { t -> t.dataTrigger('d2', { dt -> dt.condition('shared', { en -> false } as Predicate) }) }
+        site                  | first                                                                                            | second
+        'two transitions'     | { t -> t.preCondition('shared', { en -> true } as Predicate) }                                   | { t -> t.preCondition('shared', { en -> false } as Predicate) }
+        'pre and post'        | PRE_AND_POST                                                                                     | { t -> }
+        'expressions'         | { t -> t.preCondition('shared', 'true') }                                                        | { t -> t.preCondition('shared', 'false') }
+        'manual triggers'     | { t -> t.manualTrigger('m1', { mt -> mt.preCondition('shared', { en -> true } as Predicate) }) } | { t -> t.manualTrigger('m2', { mt -> mt.preCondition('shared', { en -> false } as Predicate) }) }
+        'data gates'          | { t -> t.dataTrigger('d1', { dt -> dt.condition('shared', { en -> true } as Predicate) }) }      | { t -> t.dataTrigger('d2', { dt -> dt.condition('shared', { en -> false } as Predicate) }) }
+        'a branch'            | PRE_AND_BRANCH                                                                                   | { t -> }
     }
 
-    def 'an inline condition id colliding with a registered step id is rejected'() {
-        when:
-        build({ d -> d
-            .step('shared', { e, c, tr -> } as Step)
+    def 'a condition declared in place may share its id with a registration: #registered, and runs as declared'() {
+        given:
+        def sm = build({ d -> register(d)
             .state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.preCondition('shared', { e -> true } as Predicate) })
+            .transition('t', 's1', 's2', { t -> t.preCondition('shared', { en -> false } as Predicate) })
             .state('s2') })
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'shared'")
-        e.message.contains('already registered')
-    }
-
-    def 'an inline condition id colliding with an SM-level registered condition is rejected'() {
         when:
-        build({ d -> d
-            .condition('shared', { e -> true } as Predicate)
-            .state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.preCondition('shared', { e -> false } as Predicate) })
-            .state('s2') })
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'shared'")
-        e.message.contains('already registered')
+        then: 'the one declared in place rejected; the registration would have held'
+        !result.success
+        result.error.message.contains("'shared'")
+
+        where:
+        registered    | register
+        'a step'      | { d -> d.step('shared', STEP) }
+        'a condition' | { d -> d.condition('shared', { en -> true } as Predicate) }
     }
 
-    def 'the same condition instance under the same id is idempotent'() {
-        given:
-        def shared = new AlwaysTrue()
-
-        when:
-        def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preCondition('shared', shared) })
-            .transition('t2', 's1', 's3', { t -> t.preCondition('shared', shared) })
-            .state('s2')
-            .state('s3') })
-
-        then:
-        sm != null
-    }
-
-    def 'the same condition instance under the same id is idempotent'() {
-        given:
-        def shared = new AlwaysTrue()
-
-        when:
-        def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preCondition('shared', shared) })
-            .transition('t2', 's1', 's3', { t -> t.preCondition('shared', shared) })
-            .state('s2')
-            .state('s3') })
-
-        then:
-        sm != null
-    }
-
-    def 'the same expression under the same id is idempotent'() {
-        when:
-        def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preCondition('shared', 'true') })
-            .transition('t2', 's1', 's3', { t -> t.preCondition('shared', 'true') })
-            .state('s2')
-            .state('s3') })
-
-        then:
-        sm != null
-    }
-
-    def 'a different expression under the same id is rejected'() {
+    def 'an id appears once per list where a condition is declared in it: #scenario'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preCondition('shared', 'true') })
-            .transition('t2', 's1', 's3', { t -> t.preCondition('shared', 'false') })
-            .state('s2')
-            .state('s3') })
+            .transition('t', 's1', 's2', cfg)
+            .state('s2') })
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("Condition id 'shared'")
+        e.message == "Condition id 'shared' appears twice among the ${list} conditions of ${owner}; a condition".toString() +
+            ' declared in place is named by its list, so give one of them another id'
+
+        where:
+        scenario                | cfg                                                                                     || list           | owner
+        'two pre-conditions'    | { t -> t.preCondition('shared', ALWAYS).preCondition('shared', 'true') }                || 'preCondition'  | "transition 't'"
+        'two post-conditions'   | { t -> t.postCondition('shared', 'true').postCondition('shared', ALWAYS) }              || 'postCondition' | "transition 't'"
+        'a reference, declared' | { t -> t.preCondition('shared').preCondition('shared', ALWAYS) }                         || 'preCondition'  | "transition 't'"
+        'declared, a reference' | { t -> t.preCondition('shared', ALWAYS).preCondition('shared') }                         || 'preCondition'  | "transition 't'"
+        'a manual trigger'      | MANUAL_TRIGGER_TWICE                                                                    || 'preCondition'  | "manual trigger 'm'"
     }
 
     def 'referencing one registered condition from many sites stays legal'() {
-        when: 'both transitions reference the same registered id rather than declaring it'
+        when: 'both transitions reference the same registered id, one of them twice'
         def sm = build({ d -> d
             .condition('registered', { e -> true } as Predicate)
             .state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preCondition('registered') })
+            .transition('t1', 's1', 's2', { t -> t.preCondition('registered').preCondition('registered') })
             .transition('t2', 's1', 's3', { t -> t.preCondition('registered') })
             .state('s2')
             .state('s3') })
@@ -180,49 +143,13 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
     def 'id-less expression conditions never collide'() {
         when: 'two sites declare the same expression with no explicit id'
         def sm = build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.preConditionExpression('true') })
+            .transition('t1', 's1', 's2', { t -> t.preConditionExpression('true').preConditionExpression('true') })
             .transition('t2', 's1', 's3', { t -> t.preConditionExpression('true') })
             .state('s2')
             .state('s3') })
 
         then:
         sm != null
-    }
-
-    def 'branch conditions take part in id uniqueness'() {
-        when:
-        build({ d -> d
-            .state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.preCondition('shared', { e -> true } as Predicate)
-                 .operation('comp', { c -> c.choice('cond', { cs -> cs
-                     .branch('b1', { b -> b
-                         .condition('shared', { e -> false } as Predicate)
-                         .step('s', { en, c2, tr -> } as Step) }) }) }) })
-            .state('s2') })
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'shared'")
-        e.message.contains('already registered')
-    }
-
-    def 'a registered condition and an inline one never share an id, whatever they declare: #form'() {
-        when: 'the inline copy would bind on its own, so one id would name two conditions'
-        build({ d -> register(d)
-            .state('s1')
-            .transition('t', 's1', 's2', inline)
-            .state('s2') })
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.startsWith("Condition id 'shared' is already registered by another condition.")
-
-        where:
-        form         | register                                  | inline
-        'expression' | { d -> d.condition('shared', 'true') }    | { t -> t.preCondition('shared', 'true') }
-        'instance'   | { d -> d.condition('shared', ALWAYS) }    | { t -> t.preCondition('shared', ALWAYS) }
-        'predicate'  | { d -> d.condition('shared', PREDICATE) } | { t -> t.preCondition('shared', PREDICATE) }
     }
 
     def 'a clash names both kinds, not the classes behind them: #clash'() {
@@ -238,11 +165,10 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         !e.message.contains('org.transflux')
 
         where:
-        clash                                  | cfg                                                                                                                          || message
-        'registered step and condition'        | { d -> d.step('shared', STEP).condition('shared', 'true') }                                                                  || "Condition id 'shared' is already registered as a step."
-        'registered operation and step'        | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) }                     || "Step id 'shared' is already registered as an operation."
-        'registered step and inline step'      | { d -> d.step('shared', STEP).transition('x', 's1', 's2', { t -> t.step('shared', { en, c, tr -> } as Step) }) }             || "Step id 'shared' is already registered by another step."
-        'inline step and registered condition' | { d -> d.condition('shared', 'true').transition('x', 's1', 's2', { t -> t.step('shared', STEP) }) }                          || "Step id 'shared' is already registered as a condition."
+        clash                           | cfg                                                                                                      || message
+        'registered step and condition' | { d -> d.step('shared', STEP).condition('shared', 'true') }                                              || "Condition id 'shared' is already registered as a step."
+        'registered operation and step' | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) } || "Step id 'shared' is already registered as an operation."
+        'two registered steps'          | { d -> d.step('shared', STEP).step('shared', { en, c, tr -> } as Step) }                                 || "Step id 'shared' is already registered by another step."
     }
 
     def 'a clash advises referencing one declaration only where one could serve both: #clash'() {
@@ -257,11 +183,11 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         e.message.endsWith(advice)
 
         where:
-        clash                      | cfg                                                                                                              || advice
-        'two steps'                | { d -> d.step('shared', STEP).transition('x', 's1', 's2', { t -> t.step('shared', { en, c, tr -> } as Step) }) } || REFERENCE
-        'a step and an operation'  | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) }         || REFERENCE
-        'two conditions'           | { d -> d.condition('shared', 'true').transition('x', 's1', 's2', { t -> t.preCondition('shared', 'false') }) }   || REFERENCE
-        'a step and a condition'   | { d -> d.step('shared', STEP).condition('shared', 'true') }                                                      || RENAME
+        clash                     | cfg                                                                                                      || advice
+        'two steps'               | { d -> d.step('shared', STEP).step('shared', { en, c, tr -> } as Step) }                                 || REFERENCE
+        'a step and an operation' | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) } || REFERENCE
+        'two conditions'          | { d -> d.condition('shared', 'true').condition('shared', 'false') }                                      || REFERENCE
+        'a step and a condition'  | { d -> d.step('shared', STEP).condition('shared', 'true') }                                              || RENAME
     }
 
     def 'a condition registered again may not re-type the first registration: #scenario'() {

@@ -327,7 +327,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         e.message.contains("manual trigger 'cancel'")
     }
 
-    def "a registration's inline condition id is claimed like any other"() {
+    def "a registration's condition declared in place claims nothing, so it may share a registered condition's id"() {
         when:
         build({ d -> d
             .condition('gate', { e -> true })
@@ -335,9 +335,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .state('s1') })
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('gate')
-        e.message.contains('already registered')
+        noExceptionThrown()
     }
 
     def 'attaching the same trigger twice to one transition is rejected'() {

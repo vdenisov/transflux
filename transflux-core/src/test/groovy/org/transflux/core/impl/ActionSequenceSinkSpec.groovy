@@ -51,7 +51,7 @@ class ActionSequenceSinkSpec extends Specification {
     def 'members are kept in declaration order, whatever the verb'() {
         given:
         def owner = openOwner()
-        def sink = new ActionSequenceSink<Object, Object>(owner)
+        def sink = sinkFor(owner)
 
         when:
         sink.run('a')
@@ -66,7 +66,7 @@ class ActionSequenceSinkSpec extends Specification {
     def 'the member view is unmodifiable'() {
         given:
         def owner = openOwner()
-        def sink = new ActionSequenceSink<Object, Object>(owner)
+        def sink = sinkFor(owner)
         sink.run('a')
 
         when:
@@ -79,7 +79,7 @@ class ActionSequenceSinkSpec extends Specification {
     def 'a call-site mapper rides on the member reference'() {
         given:
         def owner = openOwner()
-        def sink = new ActionSequenceSink<Object, Object>(owner)
+        def sink = sinkFor(owner)
 
         when:
         sink.run('a')
@@ -95,7 +95,7 @@ class ActionSequenceSinkSpec extends Specification {
         def owner = new Owner()
 
         when:
-        call(new ActionSequenceSink<Object, Object>(owner))
+        call(sinkFor(owner))
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -114,7 +114,7 @@ class ActionSequenceSinkSpec extends Specification {
     def 'the instance-form step names the argument it rejected: #bad'() {
         given: 'every other verb labels its own arguments; this one used to let the ref do it'
         def owner = openOwner()
-        def sink = new ActionSequenceSink<Object, Object>(owner)
+        def sink = sinkFor(owner)
 
         when:
         call.call(sink)
@@ -128,6 +128,59 @@ class ActionSequenceSinkSpec extends Specification {
         'a blank id'  | { it.step('  ', new NoopStep()) } || 'Step ID cannot be null or blank'
         'a null id'   | { it.step(null, new NoopStep()) } || 'Step ID cannot be null or blank'
         'a null step' | { it.step('a', (Step) null) }     || 'Step cannot be null'
+    }
+
+    def 'a declaration is checked against its siblings once it is complete: #verb'() {
+        given: 'a configurer that throws before it returns'
+        def sink = sinkFor(openOwner())
+
+        when:
+        call(sink)
+
+        then:
+        thrown(IllegalStateException)
+
+        when: 'the id it would have declared is still free'
+        sink.step('a', new NoopStep())
+
+        then:
+        sink.members()*.id() == ['a']
+
+        where:
+        verb        | call
+        'step'      | { target -> target.step('a', { s -> throw new IllegalStateException() } as Consumer) }
+        'choice'    | { target -> target.choice('a', { c -> throw new IllegalStateException() } as Consumer) }
+        'operation' | { target -> target.operation('a', { op -> throw new IllegalStateException() } as Consumer) }
+    }
+
+    def 'an id declared in place may not repeat, nor equal an id run beside it: #scenario'() {
+        given:
+        def sink = sinkFor(openOwner())
+
+        when:
+        calls.each { it.call(sink) }
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == expected
+
+        where:
+        scenario             | calls                                                                   || expected
+        'declared twice'     | [{ it.step('a', new NoopStep()) }, { it.operation('a', { op -> op }) }] || "Operation id 'a' is already declared in place in owner 'o1'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'run, then declared' | [{ it.run('a') }, { it.step('a', new NoopStep()) }]                     || "owner 'o1' runs 'a' by reference and declares an action 'a' in place; both would report the same path, so give the one declared in place another id"
+        'declared, then run' | [{ it.choice('a', { c -> c }) }, { it.run('a') }]                       || "owner 'o1' runs 'a' by reference and declares an action 'a' in place; both would report the same path, so give the one declared in place another id"
+    }
+
+    def 'one id run twice is one registration named twice'() {
+        given:
+        def sink = sinkFor(openOwner())
+
+        when:
+        sink.run('a')
+        sink.run('a', { entity, parent -> parent } as ContextMapper)
+
+        then:
+        sink.members()*.id() == ['a', 'a']
     }
 
     @Unroll
@@ -154,17 +207,17 @@ class ActionSequenceSinkSpec extends Specification {
          open    : { def d = new OperationDefImpl<Object, Object>('op1'); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'branch',
-         open    : { def d = new BranchDefImpl<Object, Object>('b1'); d.beginConfigurer(); d },
+         open    : { def d = new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'")); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'default branch',
-         open    : { def d = new DefaultBranchDefImpl<Object, Object>(); d.beginConfigurer(); d },
+         open    : { def d = new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'")); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'transition body',
          open    : { def d = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object); d.beginConfigurer(); d },
          members : { it.getActionDef().getMembers() }],
         [name    : 'async actions',
          open    : {
-             def d = OperationDefImpl.<Object, Object> transitionAsyncActions('t1')
+             def d = OperationDefImpl.<Object, Object> transitionAsyncActions('t1', new SiblingIds("transition 't1'"))
              d.beginConfigurer()
              new AsyncActionsDefImpl<Object, Object>(d)
          },
@@ -181,6 +234,10 @@ class ActionSequenceSinkSpec extends Specification {
         [name: 'operation(id, cfg)', call: { it.operation('a', { op -> op } as Consumer) }],
         [name: 'choice(id, cfg)', call: { it.choice('a', BRANCHES) }],
     ]
+
+    private static ActionSequenceSink<Object, Object> sinkFor(Owner owner) {
+        new ActionSequenceSink<Object, Object>(owner, new SiblingIds("owner 'o1'"))
+    }
 
     private static Owner openOwner() {
         def owner = new Owner()

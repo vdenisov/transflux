@@ -72,7 +72,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own â€
 | `org.transflux.build.lifecycle` | build phase boundaries; one completion line per build |
 | `org.transflux.build.validation` | ref / context / cycle checks, id claims, definition-time overwrites |
 | `org.transflux.build.registry` | scope population, parenting, flattening |
-| `org.transflux.build.binding` | defs to bound records â€” what each id resolved to, and in which scope |
+| `org.transflux.build.binding` | defs to bound records â€” what each id resolved to, and where each action declared in place was bound |
 | `org.transflux.execution.transition` | transition lifecycle: start, applier, outcome |
 | `org.transflux.execution.action` | per-action dispatch, nesting, call-site context mapping, id resolution |
 | `org.transflux.execution.condition` | pre-, post- and branch-condition evaluation |
@@ -95,7 +95,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own â€
 | ERROR | Nothing. Failures are returned on `TransitionResult` or thrown. | â€” |
 | WARN | An observer threw and was swallowed; a compensation threw during a drain; an async action failed or was never started; a definition-time setter overwrote a previous value; an async action may share its context; a `WARN`-mode choice matched nothing. | rare |
 | INFO | Build completion, executor lifecycle, and the start of a compensation drain. **Never per transition.** | per build / per rollback |
-| DEBUG | Per transition: outcome, pre- and post-condition results, the trigger scan and why each candidate was skipped, applier invocation, the submission of its async actions. Per build: phase boundaries, registry scoping, and each bound component and what it resolved to. | O(transitions) |
+| DEBUG | Per transition: outcome, pre- and post-condition results, the trigger scan and why each candidate was skipped, applier invocation, the submission of its async actions. Per build: phase boundaries, and each bound component and what it resolved to. | O(transitions) |
 | TRACE | Per action: entry and exit with the qualified path, and the call-site mapping decision. Per async action: its preparation, how it obtained its context, and its completion. Per branch condition: the evaluated value. | O(actions) |
 
 INFO staying off the per-transition path is the rule held hardest: a host running thousands of transitions a second did not ask for thousands of INFO lines, and the outcome is already on the returned `TransitionResult`.

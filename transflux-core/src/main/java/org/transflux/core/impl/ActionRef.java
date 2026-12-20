@@ -23,6 +23,7 @@ import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.Step;
 import org.transflux.core.exception.TransfluxValidationException;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -30,18 +31,16 @@ import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * Package-private reference to an action inside a composite operation's declaration-time member
- * list.
+ * Package-private reference to an action inside a member list, as declared.
  * <p>
- * A member is either named by id - the callee is registered elsewhere, and which form it was
- * authored in is a property of that registration rather than of this call site - or declared
- * inline, in which case the declaring form is captured as an {@link ActionKind} and travels onto
- * the bound record. Either way there is a single {@linkplain #resolve(StateMachineSnapshot, Registry,
- * String) resolve} that hands back a {@link BoundAction}; the composite executor never has to ask
- * what kind of member it is holding.
+ * A member is either named by id - the callee is registered on the state machine, and which form it
+ * was authored in is a property of that registration rather than of this call site - or declared in
+ * place, in which case it is built where it is bound and nothing else can reach it. Either way
+ * {@link #bind} hands back one {@link CompositeMember}; the executor holding it never has to ask
+ * what kind of member it is.
  * <p>
  * A by-id reference may carry the call-site mapping that builds the callee's context; without one
- * the enclosing context is handed over as it is. An inline declaration runs against the enclosing
+ * the enclosing context is handed over as it is. A declaration runs against the enclosing
  * sequence's context and needs no boundary mapping.
  *
  * @param <T> the entity type the surrounding state machine manages
@@ -63,6 +62,15 @@ sealed interface ActionRef<T, C>
     }
 
     /**
+     * Returns the form this member declares in place.
+     *
+     * @return the declaring form, or {@code null} for a by-id reference
+     */
+    default ActionKind kind() {
+        return null;
+    }
+
+    /**
      * Returns the def this member declares in place, which the three def-carrying forms answer
      * with their own; a by-id reference and a step declared from an instance have none.
      *
@@ -73,53 +81,17 @@ sealed interface ActionRef<T, C>
     }
 
     /**
-     * Resolves this reference against the enclosing composite's lexical-scope {@link Registry}
-     * and returns the matching action component - the bound action, tagged with the context type
-     * it was declared against.
+     * Binds this member for one build: a reference to the registered action it names, a declaration
+     * to the action it builds - members included, for a form that holds them.
      *
-     * @param definition the definition being built, searched for where an unresolved id does live
-     * @param scopeRegistry the enclosing composite's scope registry; resolution walks the
-     *                      parent chain up to the state-machine root
-     * @param ownerLabel names the position that declared this reference (a container, or one
-     *                   branch of a choice), surfaced in the error message when it does
-     *                   not resolve
-     * @param excludingScopeId the scope key of the position whose own scope the diagnostic
-     *                             enrichment must skip
+     * @param registered the state machine's registrations
+     * @param ownerLabel names the position holding this member, surfaced when it does not bind
      *
-     * @return the resolved component; never {@code null}
+     * @return the bound member
      *
-     * @throws TransfluxValidationException if no entry is registered under {@link #id()} in
-     *         the scope chain, or the matched entry is not an action
+     * @throws TransfluxValidationException if a reference names no registered action
      */
-    default Component.Action<T, ?> resolve(StateMachineDefImpl<T> definition, Registry<T> scopeRegistry,
-                                           String ownerLabel, String excludingScopeId) {
-        Optional<Component<T>> resolved = scopeRegistry.resolve(id());
-        if (resolved.isEmpty()) {
-            throw new TransfluxValidationException(
-                unknownIdMessage(id(), definition, ownerLabel, excludingScopeId));
-        }
-
-        Component<T> component = resolved.get();
-        if (!(component instanceof Component.Action<T, ?> action)) {
-            throw new TransfluxValidationException(
-                ownerLabel + " references id '" + id() + "' which is registered as a "
-                    + component.getClass().getSimpleName().toLowerCase()
-                    + ", not an action");
-        }
-
-        return action;
-    }
-
-    /**
-     * Deposits any inline-declaration payloads this reference carries into the supplied sink.
-     * By-id references no-op (they contribute nothing to the enclosing scope); an inline
-     * declaration pushes itself into the sink, and the two forms that own a scope - a nested
-     * container and a choice - hand the sink their def so it can allocate that scope before
-     * registering them. Drives the scope-binding pass on {@link OperationDefImpl}.
-     */
-    default void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        // by-id references contribute no inline registration; overridden in the inline variants
-    }
+    CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel);
 
     /**
      * Visits the def this reference carries, and everything declared beneath it, so the build can
@@ -133,33 +105,26 @@ sealed interface ActionRef<T, C>
     }
 
     /**
-     * Visits every member nested beneath this reference. Only a {@link Choice} nests
-     * anything - its branches are member lists like any other - so every other variant no-ops.
-     * A by-id reference is deliberately not followed: it names a component resolved elsewhere,
-     * and following it would turn a finite source tree into a graph that can cycle.
+     * Visits every member nested beneath this reference. Only a {@link Choice} and an
+     * {@link InlineOperation} nest anything, so every other variant no-ops. A by-id reference is
+     * deliberately not followed: it names a component bound elsewhere, and following it would turn
+     * a finite source tree into a graph that can cycle.
      *
      * @param visitor receives each nested member, in declaration order
      */
     default void visitNestedMembers(Consumer<ActionRef<T, C>> visitor) {
-        // only a choice nests a member list
+        // only a choice and a container nest a member list
     }
 
     /**
-     * Builds the "unknown id" diagnostic for a failing resolution, enriching it with the composite
-     * that does hold the id inline when there is one.
-     * <p>
-     * The holder is named without claiming how it relates to the failing position: the scan is
-     * transitive, so it reaches a nested composite as readily as a sibling, and the two want
-     * different remedies. Naming an enclosing scope covers both.
+     * Binds a member declared in place: built here, once per build, and run pass-through.
      */
-    static String unknownIdMessage(String id, StateMachineDefImpl<?> definition,
-                                   String ownerLabel, String excludingScopeId) {
-        String base = ownerLabel + " references unknown action id '" + id + "' in its scope";
-        return definition.findInlineScopeHolding(id, excludingScopeId)
-            .map(holder -> base + ". An inline action with this id is registered in " + holder
-                + ", whose inline registrations are only visible inside its own subtree."
-                + " Declare it in a scope that encloses both positions if shared use is intended.")
-            .orElse(base);
+    private static <T, C> CompositeMember<T, C> declared(BoundAction<T, C> bound, String ownerLabel) {
+        if (Loggers.BUILD_BINDING.isDebugEnabled()) {
+            Loggers.BUILD_BINDING.debug("Action bound in place, position={}",
+                ownerLabel + " > " + bound.kind().name().toLowerCase(Locale.ROOT) + " '" + bound.id() + "'");
+        }
+        return new CompositeMember<>(bound, null, null);
     }
 
     static <T, C> ActionRef<T, C> byId(String id) {
@@ -197,6 +162,21 @@ sealed interface ActionRef<T, C>
         public ById {
             requireNotBlank(id, "Action reference ID");
         }
+
+        @Override
+        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+            Optional<Component<T>> found = registered.get(id);
+            if (found.isEmpty()) {
+                throw new TransfluxValidationException(ownerLabel + " references unknown action id '" + id
+                    + "': a reference reaches registered actions only, and an action declared in place"
+                    + " is referenced by nothing");
+            }
+            if (!(found.get() instanceof Component.Action<T, ?> action)) {
+                throw new TransfluxValidationException(ownerLabel + " references id '" + id
+                    + "' which is registered as a condition, not an action");
+            }
+            return CompositeMember.of(action, mapper);
+        }
     }
 
     @SuppressWarnings("ClassEscapesDefinedScope")
@@ -210,8 +190,8 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-            sink.registerInlineAction(id, step, kind);
+        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+            return declared(BoundAction.of(id, step, kind), ownerLabel);
         }
     }
 
@@ -229,8 +209,13 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-            sink.registerInlineStepDef(id, def);
+        public ActionKind kind() {
+            return ActionKind.STEP;
+        }
+
+        @Override
+        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+            return declared(def.buildBoundAction(), ownerLabel);
         }
 
         @Override
@@ -249,8 +234,16 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-            sink.registerChoice(id, def);
+        public ActionKind kind() {
+            return ActionKind.CHOICE;
+        }
+
+        @Override
+        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+            CompositeMember<T, C> member = declared(def.buildBound(), ownerLabel);
+            // After the choice is built, so a failure names the outer position first.
+            def.bindMembers(registered, ownerLabel + " > " + def.defLabel());
+            return member;
         }
 
         @Override
@@ -265,10 +258,7 @@ sealed interface ActionRef<T, C>
     }
 
     /**
-     * A declarative container declared in place. Like a choice, and unlike an inline step, it
-     * owns a lexical scope, so its inline registrations land beneath it rather than in the
-     * enclosing one - which is why it hands the sink the whole def rather than depositing its
-     * children into the enclosing scope first.
+     * A declarative container declared in place.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
     record InlineOperation<T, C>(String id, OperationDefImpl<T, C> def)
@@ -280,8 +270,15 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-            sink.registerInlineOperation(id, def);
+        public ActionKind kind() {
+            return ActionKind.OPERATION;
+        }
+
+        @Override
+        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+            CompositeMember<T, C> member = declared(def.buildBound(), ownerLabel);
+            def.bindMembers(registered, ownerLabel + " > " + def.defLabel());
+            return member;
         }
 
         @Override

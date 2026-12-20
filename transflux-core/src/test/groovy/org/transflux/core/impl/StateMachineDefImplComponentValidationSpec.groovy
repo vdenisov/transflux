@@ -60,39 +60,11 @@ class StateMachineDefImplComponentValidationSpec extends Specification {
         noExceptionThrown()
     }
 
-    def 'validation reaches the root registry'() {
+    def 'validation reaches every registration'() {
         given:
         def smd = defWithComposites()
         def sm = smd.build()
         plant(sm.snapshot().componentRegistry)
-
-        when:
-        smd.validateComponents(sm.snapshot().componentRegistry)
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Component 'planted' wraps a bound action with id 'other'"
-    }
-
-    def "validation reaches a transition composite's inline scope"() {
-        given:
-        def smd = defWithComposites()
-        def sm = smd.build()
-        plant(smd.transitionsById['t'].actionDef.ownScope())
-
-        when:
-        smd.validateComponents(sm.snapshot().componentRegistry)
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Component 'planted' wraps a bound action with id 'other'"
-    }
-
-    def "validation reaches an SM-level composite's inline scope"() {
-        given:
-        def smd = defWithComposites()
-        def sm = smd.build()
-        plant(smd.getSmCompositeOperation('sm-level').ownScope())
 
         when:
         smd.validateComponents(sm.snapshot().componentRegistry)

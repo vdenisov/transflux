@@ -21,24 +21,21 @@ package org.transflux.core.impl;
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.exception.TransfluxValidationException;
-import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
  * Implementation of {@link OperationDef}.
  * <p>
- * Holds the composite's member references in declaration order. Building is two passes:
- * {@link #buildBound()} produces the {@link BoundAction} that goes into the enclosing scope, and
- * {@link #bindMembers(StateMachineSnapshot, StateMachineDefImpl, String)} resolves the members
- * afterwards. They cannot be one pass - a sibling member may reference this container by id, and
- * such a reference captures the bound action by value, so it must already be in the scope its own
- * members resolve against.
+ * Holds the container's member references in declaration order. Building is two passes:
+ * {@link #buildBound()} produces the {@link BoundAction}, and
+ * {@link #bindMembers(Registry, String)} binds the members afterwards. They cannot be one pass for a
+ * registered container: a member may name another registration, built in the same pass, so members
+ * bind only once every registration is in the registry.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -52,53 +49,55 @@ final class OperationDefImpl<T, C>
     private CompositeOperationExecutor<T, C> executor;
 
     OperationDefImpl(String id) {
-        this(id, "operation", null, false);
+        this(id, "operation", null, false, null);
     }
 
     OperationDefImpl(String id, Class<C> declaredContextType) {
-        this(id, "operation", declaredContextType, false);
+        this(id, "operation", declaredContextType, false, null);
     }
 
-    private OperationDefImpl(String id, String kind, Class<C> declaredContextType, boolean asyncActions) {
+    private OperationDefImpl(String id, String kind, Class<C> declaredContextType, boolean asyncActions,
+                             SiblingIds siblings) {
         super(id, kind, "Operation ID", declaredContextType);
-        this.members = new ActionSequenceSink<>(this, asyncActions);
+        this.members = new ActionSequenceSink<>(this, siblings != null ? siblings : new SiblingIds(defLabel()),
+                                                asyncActions);
     }
 
     /**
      * Creates the member list a transition runs as its body. It is an ordinary container in every
-     * respect the build cares about - one scope, one executor, the same member grammar - and
-     * differs only in what it calls itself: the transition's id under the kind {@code transition},
-     * so every diagnostic reads {@code transition 't'} rather than naming a container the author
-     * never wrote.
+     * respect the build cares about - one executor, the same member grammar - and differs only in
+     * what it calls itself: the transition's id under the kind {@code transition}, so every
+     * diagnostic reads {@code transition 't'} rather than naming a container the author never wrote.
      *
-     * <p>The body claims no id of its own: it is registered in no registry and never enters the
-     * canonical table, exactly as the attached action it replaces did not, so nothing can name it
-     * and it can lie on no cycle. Its id is not therefore unique - a transition and an action may
-     * share a name - which is why scopes are keyed by {@link #scopeId()}, the label, and not by id.
+     * <p>The body claims no id of its own: it is registered nowhere, so nothing can name it and it
+     * can lie on no cycle, and a transition and an action may share a name.
      *
      * @param transitionId the enclosing transition's id
+     * @param siblings the ids under the transition, shared with its async actions, whose paths
+     *                 start at the same root
      * @param <T> the entity type the surrounding state machine manages
      * @param <C> the transition's context type
      *
      * @return the body
      */
-    static <T, C> OperationDefImpl<T, C> transitionBody(String transitionId) {
-        return new OperationDefImpl<>(transitionId, "transition", null, false);
+    static <T, C> OperationDefImpl<T, C> transitionBody(String transitionId, SiblingIds siblings) {
+        return new OperationDefImpl<>(transitionId, "transition", null, false, siblings);
     }
 
     /**
      * Creates the member list a transition runs as its async actions. It is built exactly as the
-     * body is and differs in its kind alone, which gives it a label - and so a scope key - of its
-     * own: {@code async actions of transition 't'}.
+     * body is and differs in its kind alone, which gives it a label of its own -
+     * {@code async actions of transition 't'} - and marks it as a list nothing waits for.
      *
      * @param transitionId the enclosing transition's id
+     * @param siblings the ids under the transition, shared with its body
      * @param <T> the entity type the surrounding state machine manages
      * @param <C> the transition's context type
      *
      * @return the async actions' member list
      */
-    static <T, C> OperationDefImpl<T, C> transitionAsyncActions(String transitionId) {
-        return new OperationDefImpl<>(transitionId, "async actions of transition", null, true);
+    static <T, C> OperationDefImpl<T, C> transitionAsyncActions(String transitionId, SiblingIds siblings) {
+        return new OperationDefImpl<>(transitionId, "async actions of transition", null, true, siblings);
     }
 
     /**
@@ -145,16 +144,15 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Returns the ids of every by-id reference in this composite's subtree - the candidate edges
+     * Returns the ids of every by-id reference in this container's subtree - the candidate edges
      * for the cycle-detection pass. A reference to an imperative action cannot close a cycle
-     * (it binds no children at definition time), so the caller narrows this list to ids that
-     * name a declarative container before walking it.
+     * (it binds no children), so the caller narrows this list to ids that name a declarative
+     * registration before walking it.
      *
-     * <p>The walk descends into a choice's branches, because a branch member dispatches
-     * through the same path a container member does and can close the same cycle. It is
-     * over-approximate in the way the detector already was: it does not reason about which
-     * branch is selectable, just as it does not reason about whether a container is ever
-     * reached.
+     * <p>The walk descends into a choice's branches and into containers declared in place, because a
+     * member there dispatches through the same path a direct member does and can close the same
+     * cycle. It is over-approximate: it does not reason about which branch is selectable, just as it
+     * does not reason about whether a container is ever reached.
      *
      * @return the referenced ids in declaration order
      */
@@ -179,23 +177,13 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Walks this composite's action refs and forwards each to the supplied sink. By-id refs
-     * no-op; inline refs push themselves; choice refs recurse into their branches and then
-     * register their own bound action. Drives the scope-binding pass in {@link #bindScope}.
-     */
-    void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        members.collectInlineRegistrations(sink);
-    }
-
-    /**
      * Produces the {@link BoundAction} carrying this container's executor, listeners and
      * compensation table. The members it will iterate are installed by
-     * {@link #bindMembers(StateMachineSnapshot, StateMachineDefImpl, String)}; until then the executor holds none.
+     * {@link #bindMembers(Registry, String)}; until then the executor holds none.
      *
      * @return the bound operation
      *
-     * @throws TransfluxValidationException if the composite has no members, or its lexical scope
-     *         was never wired
+     * @throws TransfluxValidationException if the container has no members
      */
     @Override
     BoundAction<T, C> buildBound() {
@@ -204,12 +192,6 @@ final class OperationDefImpl<T, C>
                 "OperationDef '" + getId()
                     + "' has no members; call run(...), step(...), operation(...) or choice(...)"
                     + " at least once before build");
-        }
-
-        if (ownScope() == null) {
-            throw new TransfluxValidationException(
-                "OperationDef '" + getId()
-                    + "' has no scope registry; state-machine construction did not wire it");
         }
 
         // A fresh executor per build: the members a later pass installs belong to the machine
@@ -227,127 +209,38 @@ final class OperationDefImpl<T, C>
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, List<String> visibleScopes,
-                   StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, scopeLabel, inside(visibleScopes, scopeId()), smDef);
+    void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef) {
+        members.checkRefs(scopeContext, scopeLabel, smDef);
     }
 
     /**
-     * Resolves each member reference against this container's lexical scope and installs the
-     * bound members on the executor, then descends into any choice a member declares.
+     * Binds every member and installs them on the executor.
      *
-     * @param definition the definition being built, searched for where an unresolved id does live
+     * @param registered the state machine's registrations
      * @param positionLabel names this container's position in the definition tree
      *
-     * @throws TransfluxValidationException if a referenced id resolves to nothing, or to
-     *         something that is not an action
+     * @throws TransfluxValidationException if a referenced id names no registered action
      */
     @Override
-    void bindMembers(StateMachineDefImpl<T> definition, String positionLabel) {
+    void bindMembers(Registry<T> registered, String positionLabel) {
         if (executor == null) {
             throw new TransfluxValidationException(
                 "OperationDef '" + getId()
                     + "' has no executor; state-machine construction did not build it");
         }
 
-        List<CompositeMember<T, C>> bound = new ArrayList<>(members.members().size());
-        for (ActionRef<T, C> ref : members.members()) {
-            Component.Action<T, ?> action = ref.resolve(definition, ownScope(), positionLabel, scopeId());
-            bound.add(CompositeMember.of(action, ref.mapper()));
-
-            // Recursing after the member is built names the outer position first when a
-            // resolution fails.
-            if (ref instanceof ActionRef.Choice<T, C> choice) {
-                // The choice owns the scope its branches bind against, so it is what a failure
-                // inside them has to name - not the container that happens to hold it.
-                choice.def().bindBranchMembers(
-                    definition, positionLabel + " > " + choice.def().defLabel());
-            } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().bindMembers(definition,
-                                         positionLabel + " > " + nested.def().defLabel());
-            }
-        }
-
-        executor.bind(bound);
+        executor.bind(members.bindMembers(registered, positionLabel));
     }
 
     @Override
-    void collectMemberContexts(Class<?> scopeContext, InlineContextSink sink) {
-        members.collectMemberContexts(scopeContext, scopeId(), sink);
-    }
-
-    @Override
-    void bindScope(RegistryImpl<T> rootRegistry,
-                   Map<String, CanonicalClaim> canonical,
-                   Map<String, BoundCondition<T, ?>> conditionRegistry,
-                   Class<?> inheritedContext) {
-        @SuppressWarnings("unchecked")
-        Map<String, BoundCondition<T, C>> typedConditions = (Map<String, BoundCondition<T, C>>) (Map<?, ?>) conditionRegistry;
-
-        bindScopeUnder(rootRegistry, canonical, typedConditions, inheritedContext);
-    }
-
-    /**
-     * Allocates this container's lexical scope under {@code parentRegistry} and populates it with
-     * everything declared inline inside it, descending into nested containers as it goes.
-     * <p>
-     * The parent is the root registry for a container reached from one of the definition's roots,
-     * and the enclosing container's scope for one declared in place - which is the whole of what
-     * makes an inline container's ids private to its own subtree.
-     *
-     * @param parentRegistry the registry this container's scope parents onto
-     * @param canonical the per-build canonical-payload table enforcing SM-wide id uniqueness
-     * @param conditionRegistry the resolved SM-wide condition registry
-     * @param inheritedContext the enclosing position's context type, which this container's own
-     *                         inline members are tagged with when it declares none of its own;
-     *                         {@code null} at a root. The tag is diagnostic - it names the context
-     *                         in the binding log - so inheriting it keeps a nested member's line
-     *                         honest without the def itself being rewritten
-     */
-    void bindScopeUnder(RegistryImpl<T> parentRegistry,
-                        Map<String, CanonicalClaim> canonical,
-                        Map<String, BoundCondition<T, C>> conditionRegistry,
-                        Class<?> inheritedContext) {
-        Class<C> tagged = effectiveContext(inheritedContext);
-
-        RegistryImpl<T> scope = new RegistryImpl<>(parentRegistry, scopeId());
-        setScopeRegistry(scope);
-
-        InlineRegistrationSink<T, C> sink = new InlineRegistrationSink<>(
-            scope, canonical, tagged, conditionRegistry);
-        collectInlineRegistrations(sink);
-    }
-
-    @Override
-    void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
-        // visitAllMembers is transitive, so one pass reaches every depth and every position.
-        members.visitAllMembers(member -> {
-            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
-                visitor.accept(inline.def());
-            } else if (member instanceof ActionRef.Choice<T, C> choice) {
-                visitor.accept(choice.def());
-            }
-        });
-    }
-
-    @Override
-    void collectNestedCycleNodes(BiConsumer<String, List<String>> sink) {
-        // visitAllMembers is transitive, so one pass reaches every depth and every position.
-        // Each id deposited here is registered in some scope, so something can name it.
-        members.visitAllMembers(member -> {
-            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
-                sink.accept(inline.id(), inline.def().ownByIdReferenceIds());
-            } else if (member instanceof ActionRef.Choice<T, C> choice) {
-                sink.accept(choice.id(), choice.def().branchByIdReferenceIds());
-            }
-        });
+    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
+        members.collectMemberContexts(scopeContext, sink);
     }
 
     /**
      * Runs the members, in order, each through {@link CompositeMember#dispatch}.
      * <p>
-     * The members arrive after construction: a container's bound action has to be in the scope
-     * its own members resolve against, so binding them is a later pass.
+     * The members arrive after construction, since binding them is a later pass.
      */
     private static final class CompositeOperationExecutor<T, C> implements Executable<T, C> {
         private List<CompositeMember<T, C>> members;

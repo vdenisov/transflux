@@ -427,10 +427,9 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         e.message.contains('unknown action id')
     }
 
-    def 'branch reference to a sibling inline step in the same operation builds and runs'() {
-        given: 'the referenced id is declared inline by the enclosing operation, not at SM level'
-        def applied = []
-        def sm = build(applied, { smd -> }, { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
+    def 'a branch cannot run what the enclosing operation declared in place'() {
+        when: 'only a registration is referenced'
+        build([], { smd -> }, { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
             c.step('shared', new TrailStep('shared'))
              .choice('route', { ChoiceDef<Entity, TestContext> cs ->
                 cs.branch('only', { BranchDef<Entity, TestContext> b ->
@@ -438,15 +437,11 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 })
             })
         }) })
-        def entity = new Entity('s1')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
         then:
-        result.success
-        entity.trail == ['shared', 'shared']
-        result.executedPath*.toString() == ['op', 'op/shared', 'op/route', 'op/route/shared']
+        def e = thrown(TransfluxValidationException)
+        e.message == "transition 't' > operation 'op' > choice 'route' > branch 'only' " +
+            "references unknown action id 'shared': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
     def 'a branch may reference a container declared after the one holding the choice'() {
@@ -611,44 +606,36 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         entity.trail == ['plain-leaf']
     }
 
-    def 'a branch member declared inside a nested choice resolves in the enclosing container scope'() {
-        given:
-        def applied = []
-        def sm = build(applied, { smd -> },
-            { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
-                c.step('shared', new TrailStep('shared'))
-                 .choice('outer', { ChoiceDef<Entity, TestContext> cs ->
-                    cs.branch('only', { BranchDef<Entity, TestContext> b ->
-                        b.condition('always', { Entity e -> true } as Predicate)
-                         .choice('inner', { ChoiceDef<Entity, TestContext> ics ->
-                             ics.branch('deep', { BranchDef<Entity, TestContext> ib ->
-                                 ib.condition('also-always', { Entity e -> true } as Predicate)
-                                   .run('shared')
-                             })
-                         })
-                    })
-                })
-            }) })
-
-        when:
-        def entity = new Entity('s1')
-        def result = sm.entity(entity).transitionTo('s2', new TestContext())
-
-        then: 'the inline sibling is visible two choices deep'
-        result.success
-        entity.trail == ['shared', 'shared']
-        result.executedPath*.toString() == ['op', 'op/shared', 'op/outer', 'op/outer/inner', 'op/outer/inner/shared']
-    }
-
-    def 'one branch reaches an action another branch declared'() {
-        given: 'the branches share the choice scope, so a common step is declared once'
-        def applied = []
-        def sm = build(applied, { smd -> },
+    def 'branches share one parent, so an id declared in place may not repeat across them: #scenario'() {
+        when: 'a branch adds no path segment, so both would report route/common'
+        build([], { smd -> smd.step('common', new TrailStep('registered')) },
             { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
                 c.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
                     .branch('never', { BranchDef<Entity, TestContext> b -> b
                         .condition('no', { Entity e -> false } as Predicate)
                         .step('common', new TrailStep('common')) })
+                    .branch('taken', { BranchDef<Entity, TestContext> b -> second.call(b
+                        .condition('yes', { Entity e -> true } as Predicate)) }) })
+            }) })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == expected
+
+        where:
+        scenario               | second                                          || expected
+        'declared in both'     | { b -> b.step('common', new TrailStep('dup')) } || "Step id 'common' is already declared in place in choice 'route'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'run beside the other' | { b -> b.run('common') }                        || "choice 'route' runs 'common' by reference and declares an action 'common' in place; both would report the same path, so give the one declared in place another id"
+    }
+
+    def 'a step several branches run is registered once and run from each'() {
+        given:
+        def sm = build([], { smd -> smd.step('common', new TrailStep('common')) },
+            { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
+                c.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
+                    .branch('never', { BranchDef<Entity, TestContext> b -> b
+                        .condition('no', { Entity e -> false } as Predicate)
+                        .run('common') })
                     .branch('taken', { BranchDef<Entity, TestContext> b -> b
                         .condition('yes', { Entity e -> true } as Predicate)
                         .run('common') }) })
@@ -665,7 +652,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
     }
 
     def "a sibling of the choice cannot reach what a branch declared"() {
-        when: 'the choice scope is private from outside, as a container scope is'
+        when: 'what a branch declares is referenced by nothing'
         build([], { smd -> },
             { t -> t.operation('op', { OperationDef<Entity, TestContext> c -> c
                 .choice('route', { ChoiceDef<Entity, TestContext> cs ->
@@ -675,14 +662,13 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 .run('buried') })
             })
 
-        then: 'and the diagnostic says where the id does live'
+        then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("unknown action id 'buried'")
-        e.message.contains("registered in choice 'route'")
+        e.message == "transition 't' > operation 'op' references unknown action id 'buried': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
     def 'a machine keeps the choice members it was built with when the def is built again'() {
-        given: 'a choice whose branch member is reached by id from a sibling branch'
+        given: 'a choice whose branch member is declared in place, so each build builds its own'
         Recorder.RAN.clear()
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
@@ -693,10 +679,10 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                     c.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
                         .branch('other', { BranchDef<Entity, TestContext> b -> b
                             .condition('no', { Entity e -> false } as Predicate)
-                            .step('leaf', new Recorder()) })
+                            .step('other-leaf', new Recorder()) })
                         .branch('taken', { BranchDef<Entity, TestContext> b -> b
                             .condition('yes', { Entity e -> true } as Predicate)
-                            .run('leaf') }) })
+                            .step('leaf', new Recorder()) }) })
                 })
             })
         smd.state('s2')
@@ -796,27 +782,27 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         applied.isEmpty()
     }
 
-    def "a transition-attached choice's branches share its scope"() {
-        given: 'the scope is parented on the root registry, there being no enclosing container'
+    def "a transition-attached choice's branch runs a registration"() {
+        given:
         def applied = []
         def sm = build(applied, { smd -> smd.step('sm-level', new TrailStep('sm-level')) },
             { t -> t.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
                 .branch('never', { BranchDef<Entity, TestContext> b -> b
                     .condition('no', { Entity e -> false } as Predicate)
-                    .step('shared', new TrailStep('shared')) })
+                    .step('unreached', new TrailStep('unreached')) })
                 .branch('taken', { BranchDef<Entity, TestContext> b -> b
                     .condition('yes', { Entity e -> true } as Predicate)
-                    .run('shared')
+                    .step('own', new TrailStep('own'))
                     .run('sm-level') }) }) })
         def entity = new Entity('s1')
 
         when:
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
-        then: 'a branch reaches its sibling branch, and still walks out to the root'
+        then:
         result.success
-        entity.trail == ['shared', 'sm-level']
-        result.executedPath*.toString() == ['route', 'route/shared', 'route/sm-level']
+        entity.trail == ['own', 'sm-level']
+        result.executedPath*.toString() == ['route', 'route/own', 'route/sm-level']
     }
 
     def 'a choice registered at SM level is referenced by id like any other action'() {

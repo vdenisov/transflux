@@ -137,17 +137,8 @@ class StateMachineSnapshot<T> {
         RegistryImpl<T> registry = new RegistryImpl<>();
         this.componentRegistry = registry;
 
-        // The order below is load-bearing:
-        //  1. SM-level conditions and steps populate the root registry first, so that
-        //  2. composite scopes (bindCompositeScopes) are allocated and every container is
-        //     registered under its id (buildBoundOperations), before
-        //  3. every declared member binds in one pass, once each container's own bound action is
-        //     in the scope its members resolve against — which is what lets a member reference a
-        //     container declared after its own — and finally
-        //  4. flatten() runs strictly last (root, then composite scopes), collapsing each chain
-        //     so runtime resolve() is a single map lookup. Members are resolved against the
-        //     still-chained scopes during build, so flattening earlier — or switching
-        //     build-time resolution from resolve() to get() — breaks root fallback.
+        // Every registration is in the registry before any member binds, so a member may name a
+        // registration declared after the position holding it.
         SpelConditionEvaluator evaluator = def.conditionEvaluator();
         Map<String, BoundCondition<T, ?>> conditionRegistry = def.buildBoundConditions(evaluator);
         for (BoundCondition<T, ?> bc : conditionRegistry.values()) {
@@ -161,8 +152,7 @@ class StateMachineSnapshot<T> {
             registry.register(new Component.Action(bs.id(), ctx, bs));
         }
 
-        def.bindCompositeScopes(registry, conditionRegistry);
-        Loggers.BUILD_REGISTRY.debug("Container scopes bound to the root registry");
+        def.seedChoiceConditions(conditionRegistry);
 
         def.buildBoundOperations(bo -> {
             Class<?> ctx = effectiveContextType(def, bo.id());
@@ -184,11 +174,7 @@ class StateMachineSnapshot<T> {
 
         registerTriggers(def, conditionRegistry, evaluator);
 
-        def.bindDeferredMembers();
-
-        registry.flatten();
-        def.flattenCompositeScopes();
-        Loggers.BUILD_REGISTRY.debug("Registry scopes flattened, rootComponents={}", registry.ids().size());
+        def.bindDeferredMembers(registry);
     }
 
     Registry<T> getComponentRegistry() {
@@ -207,14 +193,14 @@ class StateMachineSnapshot<T> {
         return triggers.size();
     }
 
-    /** Root-registry entries only; a container's inline members live in its own scope. */
+    /** Registrations only; an action declared in place is in no registry. */
     int componentCount() {
         return componentRegistry.ids().size();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     BoundAction<T, ?> getBoundAction(String id) {
-        return componentRegistry.resolve(id)
+        return componentRegistry.get(id)
             .filter(Component.Action.class::isInstance)
             .map(c -> ((Component.Action) c).bound())
             .orElse(null);

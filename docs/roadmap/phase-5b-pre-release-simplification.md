@@ -24,7 +24,7 @@ The premise: about 90% of the steps of a real flow are one-off and belong where 
 | Step | A leaf: a Java body, the `Step<T, C>` a host implements. It does work and dispatches nothing (2.2) |
 | Operation | An ordered list of members |
 | Choice | Branches; the first whose condition holds runs |
-| In place | Declared and run at one position, on the enclosing context, referenced by nothing (2.3) |
+| In place | Declared and run at one position, on the enclosing context, referenced by nothing; named by its path (2.3) |
 | Registered | Declared at state-machine level with a type of its own, reached through `run` (2.3) |
 | Context | The one typed object an action receives beside the entity: the flow's state in place, the registered action's own type otherwise (2.4) |
 | Mapping | What a call site writes when the caller's context does not fit the callee's type: `to` builds the callee's object, `from` writes results back (2.4) |
@@ -122,7 +122,8 @@ What it costs: work which loops over actions or fans out, and can't be written w
 
 ### 2.3 In place or registered (M2, C1)
 
-- **In place:** declared and run at one position. It takes the enclosing context, keeps its compensation, listeners and loop, and nothing can reference it. Its id is a path segment, unique among the declarations of its sequence.
+- **In place:** declared and run at one position. It takes the enclosing context, keeps its compensation, listeners and loop, and nothing can reference it. Its id is a path segment, and the path is its name, so the id is unique among everything sharing its parent: its own sequence, all branches of one choice together (a branch adds no segment), and a transition's body together with its async actions (both start at the root). It may not equal an id a `run` under the same parent names. It claims nothing in the shared namespace, so it may equal a registered id.
+- **A condition declared in place** follows the same rule: nothing references it, so its id is unique only within its own list (a transition's pre-conditions, its post-conditions, one trigger's conditions) and may equal a registered id. A listener and a trigger declared in place keep a state-machine-wide id: the owner's other hooks reach the one, and the host fires the other by its id (item 29).
 - **Registered:** at state-machine level only (or in a library, 4.2). It declares the type it runs against, its id is unique state-machine-wide, and it is reached through `run`.
 - A step used twice inside one operation and nowhere else is registered, or the same instance is given to two in-place steps, which is how BPMN reuses a delegate.
 - A step is taken as `Step<? super T, ? super C>` wherever it is passed - the in-place instance form, `using(...)` and the typed instance registrations - and a compensation as `Compensation<? super T, ? super C>` at `withCompensation(...)` and `forException(...)`, so a step written against a wider context is used as it is, with a compensation written against the same. In YAML a step's `class:` and a `compensation:` may declare the enclosing context or a supertype of it.
@@ -594,8 +595,10 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | done |
 | 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | done |
 | 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | done |
-| 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place id is unique within its sequence | L | 24, 16 | ready |
+| 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place action id is unique under its parent path, an in-place condition id within its list, and neither claims the shared namespace; a choice matching nothing reports its path | L | 24, 16 | done |
 | 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | - | ready |
+| 29 | In-place listener ids: an in-place listener is a private registration, attached by id from its owner's other hooks. Either it stays so, with its id state-machine-wide, or it is referenced by nothing and a listener serving several hooks is registered; owner-scoped ids which keep the references are rejected, as an owner's in-place id would shadow a registration | S-M | 26 | open |
+| 30 | Messages name an action declared in place by its position: listener-id and listener-attachment rejections, and `SiblingIds`, name the owner by its label (`step 'a'`), which repeats once in-place ids do; an id-less branch expression derives its id from `choice:<id>:branch[i]`, so two in-place choices of one id derive one condition id. Thread the position label the bind pass already composes | S | 26 | open |
 | 12 | A1: self-typed `ActionDef` | S | 4, 14, 15, and the series above (fewer methods to move) | ready |
 
 ### 6.3 Last

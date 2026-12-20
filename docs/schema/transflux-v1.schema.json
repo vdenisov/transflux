@@ -179,7 +179,7 @@
       }
     },
     "runEntry": {
-      "description": "References an action declared elsewhere.",
+      "description": "References a registered action.",
       "type": "object",
       "properties": {
         "run": {"description": "The id of the action run here.", "$ref": "#/$defs/text"},
@@ -215,7 +215,7 @@
       "description": "Declares a step in place.",
       "type": "object",
       "properties": {
-        "step": {"description": "The id this step claims.", "$ref": "#/$defs/text"},
+        "step": {"description": "This step's id: a segment of its path, unique among the actions under its parent.", "$ref": "#/$defs/text"},
         "class": {"description": "The Step class.", "$ref": "#/$defs/className"},
         "run": {"type": "null"},
         "operation": {"type": "null"},
@@ -229,7 +229,7 @@
       "description": "Declares an operation in place.",
       "type": "object",
       "properties": {
-        "operation": {"description": "The id this operation claims.", "$ref": "#/$defs/text"},
+        "operation": {"description": "This operation's id: a segment of its path, unique among the actions under its parent.", "$ref": "#/$defs/text"},
         "actions": {"$ref": "#/$defs/actions"},
         "run": {"type": "null"},
         "step": {"type": "null"},
@@ -243,7 +243,7 @@
       "description": "Declares a choice in place.",
       "type": "object",
       "properties": {
-        "choice": {"description": "The id this choice claims.", "$ref": "#/$defs/text"},
+        "choice": {"description": "This choice's id: a segment of its path, unique among the actions under its parent.", "$ref": "#/$defs/text"},
         "run": {"type": "null"},
         "step": {"type": "null"},
         "operation": {"type": "null"}

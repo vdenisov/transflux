@@ -202,7 +202,7 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         opens['lib.yml'] == 1
         def e = thrown(DefinitionLoadException)
         e.message == "root.yml -> lib.yml:4:9: step 'record': Step id 'record' is already registered by another step." +
-            " Ids are unique across the state machine wherever they are declared, so give one of them another id, or declare it once and reference it by id. 'record' was first declared at lib.yml:4:9"
+            " Registered actions and conditions share one id namespace across the state machine, so give one of them another id, or declare it once and reference it by id. 'record' was first declared at lib.yml:4:9"
     }
 
     def 'an id registered twice names both declarations, whichever documents they sit in'() {

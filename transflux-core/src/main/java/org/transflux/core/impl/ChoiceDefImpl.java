@@ -25,7 +25,6 @@ import org.transflux.core.action.BranchDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.DefaultBranchDef;
 import org.transflux.core.action.NoMatchBehavior;
-import org.transflux.core.impl.StateMachineDefImpl.CanonicalClaim;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,15 +46,14 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * permissive and validation is centralized in {@link #buildBoundAction(Map)}.
  *
  * <p><b>Building takes two passes.</b> {@link #buildBoundAction(Map)} validates the shape,
- * resolves the branch conditions and produces the {@link BoundAction} that goes into the
- * enclosing operation's scope; {@link #bindBranchMembers} then resolves the branch members and
- * installs them. They are separate because the bound action has to be in that scope before its
- * own members can be resolved — a sibling member may reference the choice by id, and such a
- * reference captures the bound action by value — while resolving the members needs every scope
- * populated and the state machine in existence. A branch member that names an unknown id
- * therefore fails the build rather than the first execution that reaches that branch; its
- * pass-through context compatibility is checked earlier still, by {@link #checkRefs}, alongside
- * the enclosing operation's own members.
+ * resolves the branch conditions and produces the {@link BoundAction}; {@link #bindBranchMembers}
+ * then binds the branch members and installs them. They are separate because a registered choice is
+ * built with every other registration, and its members may name any of them. A branch member that
+ * names an unknown id therefore fails the build rather than the first execution that reaches that
+ * branch; its pass-through context compatibility is checked earlier still, by {@link #checkRefs}.
+ *
+ * <p>Every branch shares one {@link SiblingIds}: a branch adds no segment to a path, so what any
+ * of them declares in place is named under the choice.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -69,10 +67,12 @@ final class ChoiceDefImpl<T, C>
     private ChoiceBranchExecutor<T, C> executor;
 
     /**
-     * Captured by {@link #bindScope} so {@link #buildBound()} can resolve the branch conditions.
-     * The hook takes no arguments, and the registry is only available two build phases earlier.
+     * Seeded by {@link #setBoundConditions} so {@link #buildBound()} can resolve the branch
+     * conditions; the hook takes no arguments.
      */
     private Map<String, BoundCondition<T, C>> boundConditions;
+
+    private final SiblingIds siblings;
 
     ChoiceDefImpl(String id) {
         this(id, null);
@@ -80,6 +80,7 @@ final class ChoiceDefImpl<T, C>
 
     ChoiceDefImpl(String id, Class<C> declaredContextType) {
         super(id, "choice", "Choice ID", declaredContextType);
+        this.siblings = new SiblingIds(defLabel());
     }
 
     NoMatchBehavior getNoMatchBehavior() {
@@ -97,7 +98,7 @@ final class ChoiceDefImpl<T, C>
                     "Branch ID '" + branchId + "' is already declared on choice '" + getId() + "'");
             }
         }
-        BranchDefImpl<T, C> branch = new BranchDefImpl<>(branchId);
+        BranchDefImpl<T, C> branch = new BranchDefImpl<>(branchId, siblings);
         ConfigurableDefImpl.runConfigurer(branch, configurer);
         branches.add(branch);
         return this;
@@ -111,7 +112,7 @@ final class ChoiceDefImpl<T, C>
             throw new TransfluxValidationException(
                 "Default branch is already declared on choice '" + getId() + "'");
         }
-        DefaultBranchDefImpl<T, C> branch = new DefaultBranchDefImpl<>();
+        DefaultBranchDefImpl<T, C> branch = new DefaultBranchDefImpl<>(siblings);
         ConfigurableDefImpl.runConfigurer(branch, configurer);
         this.defaultBranch = branch;
         return this;
@@ -143,28 +144,13 @@ final class ChoiceDefImpl<T, C>
     }
 
     /**
-     * Walks every branch (and the default branch, if present) and forwards each branch's action
-     * refs to the supplied sink. Driven from {@link #bindScopeUnder} against a sink over
-     * <em>this choice's</em> scope, which is what puts every branch's inline declarations in
-     * one place: shared between the branches, and out of reach from outside.
-     */
-    void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        for (BranchDefImpl<T, C> branch : branches) {
-            branch.collectInlineRegistrations(sink);
-        }
-        if (defaultBranch != null) {
-            defaultBranch.collectInlineRegistrations(sink);
-        }
-    }
-
-    /**
      * Returns the ids this choice reaches by reference, across every branch and the default
-     * one - its outgoing edges for cycle detection. A choice is registered under its own id
-     * in the enclosing scope, so one of its branches naming it closes a cycle.
+     * one - its outgoing edges for cycle detection.
      *
      * @return the referenced ids in declaration order
      */
-    List<String> branchByIdReferenceIds() {
+    @Override
+    List<String> ownByIdReferenceIds() {
         List<String> ids = new ArrayList<>();
         visitBranchMembers(member -> {
             if (member instanceof ActionRef.ById<T, C> byId) {
@@ -196,45 +182,32 @@ final class ChoiceDefImpl<T, C>
      * @param scopeContext the enclosing operation's context type
      * @param ownLabel this choice's own full position label; each branch label extends it,
      *                 so a message locates the branch rather than only naming it
-     * @param visibleScopes the keys of the scopes a reference from here resolves through, innermost
-     *                      first
      * @param smDef the state-machine def whose component registrations the check consults
      */
     @Override
-    void checkRefs(Class<?> scopeContext, String ownLabel, List<String> visibleScopes,
-                   StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, String ownLabel, StateMachineDefImpl<T> smDef) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
-        List<String> inside = inside(visibleScopes, scopeId());
 
         for (BranchDefImpl<T, C> branch : branches) {
             branch.checkRefs(effectiveScope,
-                             branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"),
-                             inside, smDef);
+                             branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"), smDef);
         }
         if (defaultBranch != null) {
-            defaultBranch.checkRefs(effectiveScope, branchLabel(ownLabel, "default branch"),
-                                    inside, smDef);
+            defaultBranch.checkRefs(effectiveScope, branchLabel(ownLabel, "default branch"), smDef);
         }
     }
 
     /**
-     * Second build pass: resolves every branch member against the enclosing operation's lexical
-     * scope and installs the bound members on the executor built by the first pass.
+     * Second build pass: binds every branch member and installs the bound members on the executor
+     * built by the first pass.
      *
-     * <p>The two passes exist because the choice's {@link BoundAction} has to be in the
-     * enclosing scope before its own members can be resolved — a sibling member may reference
-     * the choice by id, and such a reference captures the bound action by value. The
-     * identity is therefore fixed while the scopes are still being populated, and only the
-     * members can wait until every scope is complete and the state machine exists.
-     *
-     * @param definition the definition being built, searched for where an unresolved id does live
+     * @param registered the state machine's registrations
      * @param ownLabel this choice's own full position label; each branch label extends it
      *
-     * @throws TransfluxValidationException if a branch names an id that no action in scope
-     *         carries, or if no executor was built for this choice
+     * @throws TransfluxValidationException if a branch names an id no registered action carries,
+     *         or if no executor was built for this choice
      */
-    void bindBranchMembers(StateMachineDefImpl<T> definition,
-                           String ownLabel) {
+    void bindBranchMembers(Registry<T> registered, String ownLabel) {
         if (executor == null) {
             throw new TransfluxValidationException(
                 "Choice '" + getId()
@@ -247,13 +220,12 @@ final class ChoiceDefImpl<T, C>
             resolved.add(new ResolvedBranch<>(
                 branch.getBranchId(),
                 executor.conditions.get(i),
-                bindMembers(branch.getMembers(), definition,
-                            branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"))));
+                branch.sequenceSink().bindMembers(
+                    registered, branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"))));
         }
 
         List<CompositeMember<T, C>> defaultMembers = defaultBranch == null ? null
-            : bindMembers(defaultBranch.getMembers(), definition,
-                          branchLabel(ownLabel, "default branch"));
+            : defaultBranch.sequenceSink().bindMembers(registered, branchLabel(ownLabel, "default branch"));
 
         executor.bind(resolved, defaultMembers);
     }
@@ -319,31 +291,6 @@ final class ChoiceDefImpl<T, C>
                                  buildCompensationRouter());
     }
 
-    private List<CompositeMember<T, C>> bindMembers(List<ActionRef<T, C>> declared,
-                                                    StateMachineDefImpl<T> definition,
-                                                    String ownerLabel) {
-        Registry<T> scope = ownScope();
-        List<CompositeMember<T, C>> bound = new ArrayList<>(declared.size());
-        for (ActionRef<T, C> ref : declared) {
-            bound.add(CompositeMember.of(
-                ref.resolve(definition, scope, ownerLabel, scopeId()),
-                ref.mapper()));
-
-            // Each nested form binds against its own scope. Recursing after the member is built
-            // names the outer position first when a resolution fails.
-            if (ref instanceof ActionRef.Choice<T, C> nested) {
-                // The nested choice owns the scope its own branches bind against, so it is
-                // what a failure inside them has to name - not whatever encloses this one.
-                nested.def().bindBranchMembers(
-                    definition, ownerLabel + " > " + nested.def().defLabel());
-            } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                // A container declared in a branch does own a scope, and binds against its own.
-                nested.def().bindMembers(definition, ownerLabel + " > " + nested.def().defLabel());
-            }
-        }
-        return Collections.unmodifiableList(bound);
-    }
-
     /**
      * Names one branch as a position in the definition tree: the enclosing position, then this
      * choice, then the branch. A nested choice extends the same chain, so a message
@@ -358,98 +305,36 @@ final class ChoiceDefImpl<T, C>
         if (boundConditions == null) {
             throw new TransfluxValidationException(
                 "Choice '" + getId()
-                    + "' has no condition registry; state-machine construction did not wire it");
+                    + "' has no condition registry; state-machine construction did not seed it");
         }
         return buildBoundAction(boundConditions);
     }
 
+    /**
+     * Seeds the resolved condition registry the branch conditions bind against, before
+     * {@link #buildBound()} runs.
+     *
+     * @param conditionRegistry the state machine's registered conditions
+     */
+    @SuppressWarnings("unchecked")
+    void setBoundConditions(Map<String, ? extends BoundCondition<T, ?>> conditionRegistry) {
+        this.boundConditions = (Map<String, BoundCondition<T, C>>) conditionRegistry;
+    }
+
     @Override
-    void collectMemberContexts(Class<?> scopeContext, InlineContextSink sink) {
+    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
-        // A choice owns one scope and every branch registers into it, so the branches all
-        // report the same declaring scope - which is what lets one branch reach another's ids.
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.collectMemberContexts(effectiveScope, scopeId(), sink);
+            branch.sequenceSink().collectMemberContexts(effectiveScope, sink);
         }
         if (defaultBranch != null) {
-            defaultBranch.collectMemberContexts(effectiveScope, scopeId(), sink);
+            defaultBranch.sequenceSink().collectMemberContexts(effectiveScope, sink);
         }
     }
 
     @Override
-    void bindScope(RegistryImpl<T> rootRegistry,
-                   Map<String, CanonicalClaim> canonical,
-                   Map<String, BoundCondition<T, ?>> conditionRegistry,
-                   Class<?> inheritedContext) {
-        @SuppressWarnings("unchecked")
-        Map<String, BoundCondition<T, C>> typed =
-            (Map<String, BoundCondition<T, C>>) (Map<?, ?>) conditionRegistry;
-        bindScopeUnder(rootRegistry, canonical, typed, inheritedContext);
-    }
-
-    /**
-     * Allocates this choice's lexical scope under {@code parentRegistry} and populates it
-     * with everything its branches declare inline.
-     * <p>
-     * The scope is what makes a choice's members shared between its own branches and private
-     * from outside it: every branch resolves against this one registry and then up the chain, so a
-     * step declared in one branch is reachable from another, while a sibling of the choice
-     * cannot see in. The choice's own bound action is registered by the caller into the
-     * <em>enclosing</em> scope, so naming the choice by id still works from either side.
-     *
-     * @param parentRegistry the registry this scope parents onto
-     * @param canonical the per-build canonical-payload table enforcing SM-wide id uniqueness
-     * @param conditionRegistry the resolved SM-wide condition registry, also captured for
-     *                          {@link #buildBound()}
-     * @param inheritedContext the enclosing position's context type, used to tag what this
-     *                         choice registers; {@code null} at a root
-     */
-    void bindScopeUnder(RegistryImpl<T> parentRegistry,
-                        Map<String, CanonicalClaim> canonical,
-                        Map<String, BoundCondition<T, C>> conditionRegistry,
-                        Class<?> inheritedContext) {
-        this.boundConditions = conditionRegistry;
-
-        @SuppressWarnings("unchecked")
-        Class<C> tagged = effectiveContext(inheritedContext);
-
-        RegistryImpl<T> scope = new RegistryImpl<>(parentRegistry, scopeId());
-        setScopeRegistry(scope);
-
-        collectInlineRegistrations(
-            new InlineRegistrationSink<>(scope, canonical, tagged, conditionRegistry));
-    }
-
-    @Override
-    void bindMembers(StateMachineDefImpl<T> definition, String positionLabel) {
-        bindBranchMembers(definition, positionLabel);
-    }
-
-    @Override
-    void visitScopeOwners(Consumer<ActionDefImpl<T, C, ?>> visitor) {
-        visitBranchMembers(member -> {
-            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
-                visitor.accept(inline.def());
-            } else if (member instanceof ActionRef.Choice<T, C> nested) {
-                visitor.accept(nested.def());
-            }
-        });
-    }
-
-    @Override
-    void collectNestedCycleNodes(BiConsumer<String, List<String>> sink) {
-        visitBranchMembers(member -> {
-            if (member instanceof ActionRef.InlineOperation<T, C> inline) {
-                sink.accept(inline.id(), inline.def().ownByIdReferenceIds());
-            } else if (member instanceof ActionRef.Choice<T, C> nested) {
-                sink.accept(nested.id(), nested.def().ownByIdReferenceIds());
-            }
-        });
-    }
-
-    @Override
-    List<String> ownByIdReferenceIds() {
-        return branchByIdReferenceIds();
+    void bindMembers(Registry<T> registered, String positionLabel) {
+        bindBranchMembers(registered, positionLabel);
     }
 
     /**
@@ -458,7 +343,7 @@ final class ChoiceDefImpl<T, C>
      * runner.
      * <p>
      * The branch conditions arrive with the executor; the members are installed afterwards by
-     * {@link #bindBranchMembers}, once every scope is populated and the state machine exists.
+     * {@link #bindBranchMembers}, once every registration is built.
      * Both are in place before any execution — the machine is not handed to a host until its
      * constructor returns.
      */
@@ -499,7 +384,8 @@ final class ChoiceDefImpl<T, C>
                 return;
             }
 
-            // The path, not the id: a registered choice runs at every call site that reaches it.
+            // The path, not the id: a registered choice runs at every call site that reaches it, and
+            // an id declared in place is unique only beneath its parent.
             switch (noMatchBehavior) {
                 case ERROR -> throw new TransfluxNoMatchException(view.currentPath());
                 case WARN -> Loggers.EXECUTION_CONDITION.warn(

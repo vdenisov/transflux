@@ -33,10 +33,13 @@ import java.util.function.Consumer;
 final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
     implements DefaultBranchDef<T, C>, ActionSequenceDelegate<T, C, DefaultBranchDef<T, C>> {
 
-    private final ActionSequenceSink<T, C> members =
-        new ActionSequenceSink<>(this);
+    private final ActionSequenceSink<T, C> members;
 
-    DefaultBranchDefImpl() {
+    /**
+     * @param siblings the ids under the enclosing choice, which every branch shares
+     */
+    DefaultBranchDefImpl(SiblingIds siblings) {
+        this.members = new ActionSequenceSink<>(this, siblings);
     }
 
     @Override
@@ -52,18 +55,8 @@ final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void collectMemberContexts(Class<?> scopeContext, String declaringScope,
-                               InlineContextSink sink) {
-        members.collectMemberContexts(scopeContext, declaringScope, sink);
-    }
-
-    void checkRefs(Class<?> scopeContext, String ownerLabel, List<String> visibleScopes,
-                   StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, ownerLabel, visibleScopes, smDef);
-    }
-
-    void collectInlineRegistrations(InlineRegistrationSink<T, C> sink) {
-        members.collectInlineRegistrations(sink);
+    void checkRefs(Class<?> scopeContext, String ownerLabel, StateMachineDefImpl<T> smDef) {
+        members.checkRefs(scopeContext, ownerLabel, smDef);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

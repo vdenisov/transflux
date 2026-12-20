@@ -1,0 +1,21 @@
+# error: in-place-id-in-body-and-async-actions.transflux.yml:20:17: state machine > transition 't' > async actions > step 's': Step id 's' is already declared in place in transition 't'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    expression: state
+  stateApplier:
+    expression: state
+  states:
+    - id: a
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b
+      actions:
+        - step: s
+          class: org.transflux.yaml.LoaderFixtures$RecordingStep
+      asyncActions:
+        - step: s
+          class: org.transflux.yaml.LoaderFixtures$RecordingStep

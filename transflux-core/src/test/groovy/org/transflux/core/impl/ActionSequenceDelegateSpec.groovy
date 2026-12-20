@@ -93,14 +93,14 @@ class ActionSequenceDelegateSpec extends Specification {
         where:
         position           | open
         'an operation'     | { new OperationDefImpl<Object, Object>('op').tap { beginConfigurer() } }
-        'a branch'         | { new BranchDefImpl<Object, Object>('b').tap { beginConfigurer() } }
-        'a default branch' | { new DefaultBranchDefImpl<Object, Object>().tap { beginConfigurer() } }
+        'a branch'         | { new BranchDefImpl<Object, Object>('b', new SiblingIds("choice 'c'")).tap { beginConfigurer() } }
+        'a default branch' | { new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c'")).tap { beginConfigurer() } }
         'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't', ['a'], 'b', Object).tap { beginConfigurer() } }
         'async actions'    | { asyncActions() }
     }
 
     private static AsyncActionsDefImpl<Object, Object> asyncActions() {
-        def members = OperationDefImpl.<Object, Object> transitionAsyncActions('t')
+        def members = OperationDefImpl.<Object, Object> transitionAsyncActions('t', new SiblingIds("transition 't'"))
         members.beginConfigurer()
         return new AsyncActionsDefImpl<Object, Object>(members)
     }

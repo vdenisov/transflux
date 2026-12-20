@@ -30,15 +30,17 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * Immutable qualified identifier of an executed entry.
  * <p>
  * An {@code ActionPath} is an ordered, non-empty list of segments. The last (leaf) segment is
- * the entry's local id. Any preceding segments are the ids of the nested operations it ran
+ * the entry's local id. Any preceding segments are the ids of the operations and choices it ran
  * inside, from outermost to innermost - so an entry that ran inside operation {@code outer},
  * which itself ran inside operation {@code grand}, surfaces as
  * {@code ActionPath.of("grand", "outer", "leaf-id")}. Top-level entries have a single-segment
- * path, {@code ActionPath.of("leaf-id")}.
+ * path, {@code ActionPath.of("leaf-id")}. A branch adds no segment.
  *
- * <p>The {@link #toString()} representation is the segments joined by {@code "/"}, matching
- * the qualified-path format described in
- * {@link org.transflux.core.transition.TransitionResult#executedPath()}.
+ * <p>The path is what names an action declared in place, whose id is unique only among the
+ * actions under its parent; a registered action reached from several call sites reports one path
+ * per call site.
+ *
+ * <p>The {@link #toString()} representation is the segments joined by {@code "/"}.
  *
  * @param segments the ordered path segments; never {@code null}, never empty, no segment
  *                 may be {@code null} or blank

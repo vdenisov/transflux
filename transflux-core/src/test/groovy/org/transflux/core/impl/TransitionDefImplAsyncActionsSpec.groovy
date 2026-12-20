@@ -57,6 +57,14 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
     static final Step<Object, Object> NOOP = { e, c, t -> } as Step
 
+    static final Closure DECLARED_IN_BOTH = { t ->
+        t.step('local', NOOP).asyncActions({ AsyncActionsDef a -> a.step('local', NOOP) } as Consumer)
+    }
+
+    static final Closure RUN_FROM_ASYNC = { t ->
+        t.step('local', NOOP).asyncActions({ AsyncActionsDef a -> a.run('local') } as Consumer)
+    }
+
     LogCapture capture
 
     def cleanup() {
@@ -213,26 +221,21 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "async actions of transition 't' references unknown action id 'missing' in its scope"
+        e.message == "async actions of transition 't' references unknown action id 'missing': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
-    def 'an id declared in place in the body is not visible from the async actions'() {
-        given:
-        def smd = machine()
-        smd.state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.step('local', NOOP)
-                    .asyncActions({ AsyncActionsDef tail -> tail.run('local') } as Consumer)
-            } as Consumer)
-            .state('s2')
-
-        when:
-        smd.build()
+    def 'the body and the async actions share one parent, so an id declared in place in one is refused in the other: #scenario'() {
+        when: 'the paths of both start at the root'
+        machine().state('s1').transition('t', 's1', 's2', cfg as Consumer)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.startsWith("async actions of transition 't' references unknown action id 'local' in its scope." +
-                                 " An inline action with this id is registered in transition 't'")
+        e.message == expected
+
+        where:
+        scenario          | cfg                 || expected
+        'declared twice'  | DECLARED_IN_BOTH    || "Step id 'local' is already declared in place in transition 't'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'run from either' | RUN_FROM_ASYNC      || "transition 't' runs 'local' by reference and declares an action 'local' in place; both would report the same path, so give the one declared in place another id"
     }
 
     def 'an async action is checked against the transition\'s context'() {
@@ -245,7 +248,7 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
         e.message.contains("'child'")
     }
 
-    def 'an id declared in the async actions claims the state machine\'s namespace'() {
+    def 'an id declared in the async actions may equal a registered one'() {
         given:
         def smd = machine()
         smd.state('s1')
@@ -254,11 +257,11 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
             } as Consumer)
             .state('s2')
 
-        when: "'noop' is already registered"
+        when: "'noop' is also registered"
         smd.build()
 
         then:
-        thrown(TransfluxValidationException)
+        noExceptionThrown()
     }
 
     private static TransitionDefImpl<Object, Object> transition() {
