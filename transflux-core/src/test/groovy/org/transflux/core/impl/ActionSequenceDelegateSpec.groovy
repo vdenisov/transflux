@@ -55,18 +55,17 @@ class ActionSequenceDelegateSpec extends Specification {
         def member = owner.sequenceSink().members().last()
         member.getClass().simpleName == ref
         member.id() == 'x'
-        member.mapperRef().getClass().simpleName == mapper
+        (member.mapper() != null) == mapped
 
         where:
-        verb                  | call                                                    || ref               | mapper
-        'run'                 | { d -> d.run('x') }                                     || 'ById'            | 'PassThrough'
-        'run by mapper id'    | { d -> d.run('x', 'm') }                                || 'ById'            | 'ById'
-        'run inline mapper'   | { d -> d.run('x', MAPPER) }                             || 'ById'            | 'InlineMapper'
-        'run with write-back' | { d -> d.run('x', { e, c -> new Ctx() }, { c, n -> }) } || 'ById'            | 'InlineMapper'
-        'step instance'       | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | 'PassThrough'
-        'step configurer'     | { d -> d.step('x', STEP) }                              || 'InlineDef'       | 'PassThrough'
-        'choice'              | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | 'PassThrough'
-        'operation'           | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | 'PassThrough'
+        verb                  | call                                                    || ref               | mapped
+        'run'                 | { d -> d.run('x') }                                     || 'ById'            | false
+        'run inline mapper'   | { d -> d.run('x', MAPPER) }                             || 'ById'            | true
+        'run with write-back' | { d -> d.run('x', { e, c -> new Ctx() }, { c, n -> }) } || 'ById'            | true
+        'step instance'       | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | false
+        'step configurer'     | { d -> d.step('x', STEP) }                              || 'InlineDef'       | false
+        'choice'              | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | false
+        'operation'           | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | false
     }
 
     @Unroll

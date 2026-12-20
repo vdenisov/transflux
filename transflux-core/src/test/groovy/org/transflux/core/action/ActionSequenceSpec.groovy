@@ -59,7 +59,6 @@ class ActionSequenceSpec extends Specification {
             'choice(java.lang.String,java.util.function.Consumer<org.transflux.core.action.ChoiceDef<T, C>>)',
             'operation(java.lang.String,java.util.function.Consumer<org.transflux.core.action.OperationDef<T, C>>)',
             'run(java.lang.String)',
-            'run(java.lang.String,java.lang.String)',
             'run(java.lang.String,java.util.function.BiFunction<? super T, ? super C, ? extends N>,java.util.function.BiConsumer<? super C, ? super N>)',
             'run(java.lang.String,org.transflux.core.action.ContextMapper<? super T, ? super C, ?>)',
             'step(java.lang.String,java.util.function.Consumer<org.transflux.core.action.StepDef<T, C>>)',

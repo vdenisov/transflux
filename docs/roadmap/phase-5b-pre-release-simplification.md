@@ -593,7 +593,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | 23 | C8 (2.5): `asyncActions` on a transition, in both DSLs; the `fork` verbs, the per-member `forked` flag and the action-def policy go | L | 24 | done |
 | 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | done |
 | 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | done |
-| 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | ready |
+| 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | done |
 | 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place id is unique within its sequence | L | 24, 16 | ready |
 | 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | - | ready |
 | 12 | A1: self-typed `ActionDef` | S | 4, 14, 15, and the series above (fewer methods to move) | ready |

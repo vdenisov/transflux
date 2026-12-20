@@ -71,44 +71,6 @@ class OperationDefImplNestedMappingSpec extends Specification {
         }
     }
 
-    def 'registered ContextMapper instance bridges parent and child context via by-id mapper ref'() {
-        given:
-        def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildStep())
-                .mapper('parent-to-child', ParentCtx, ChildCtx, new ParentChildMapper()) },
-            { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
-                c.run('charge', 'parent-to-child')
-            }) })
-        def entity = new Entity('s1')
-        def ctx = new ParentCtx(subscriptionId: 'sub-42')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', ctx)
-
-        then:
-        result.success
-        ctx.activationResult == 'activated-sub-42'
-    }
-
-    def 'a registered ContextMapper bridges parent and child context via by-id mapper ref'() {
-        given:
-        def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildStep())
-                .mapper('parent-to-child', ParentCtx, ChildCtx, new ParentChildMapper()) },
-            { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
-                c.run('charge', 'parent-to-child')
-            }) })
-        def entity = new Entity('s1')
-        def ctx = new ParentCtx(subscriptionId: 'sub-99')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', ctx)
-
-        then:
-        result.success
-        ctx.activationResult == 'activated-sub-99'
-    }
-
     def 'inline ContextMapper instance at the call site bridges parent and child context'() {
         given:
         def sm = build(
@@ -141,29 +103,6 @@ class OperationDefImplNestedMappingSpec extends Specification {
             }) })
         def entity = new Entity('s1')
         def ctx = new ParentCtx(subscriptionId: 'sub-no-back')
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', ctx)
-
-        then:
-        result.success
-        ctx.activationResult == null
-    }
-
-    def 'a registered mapper supplied as a lambda gets the default no-op mapFrom'() {
-        given:
-        def sm = build(
-            { smd -> smd.step('charge', ChildCtx, new ChildStep())
-                .mapper('parent-to-child', ParentCtx, ChildCtx, { entity, ParentCtx p ->
-                    def n = new ChildCtx()
-                    n.subscriptionId = p.subscriptionId
-                    return n
-                } as ContextMapper<Object, ParentCtx, ChildCtx>) },
-            { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
-                c.run('charge', 'parent-to-child')
-            }) })
-        def entity = new Entity('s1')
-        def ctx = new ParentCtx(subscriptionId: 'sub-fn-reg')
 
         when:
         def result = sm.entity(entity).transitionTo('s2', ctx)

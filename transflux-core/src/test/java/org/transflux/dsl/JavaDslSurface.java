@@ -264,15 +264,12 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
                     // pass-through: same context type on both sides
                     .run("record")
                     // mapped: every shape that can carry a mapping
-                    .run("notify", "notify-from-order")
                     .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                     .run("notify", new NotifyFromAnyOrder())
                     .run("notify", JavaDslSurface::notifyFor)
@@ -295,8 +292,6 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
@@ -304,7 +299,6 @@ public final class JavaDslSurface {
                         .branch("taken", b -> b
                             .condition("always", (order, ctx) -> true)
                             .run("record")
-                            .run("notify", "notify-from-order")
                             .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                             .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
                                  (parent, notify) -> parent.receipt = notify.receipt)
@@ -319,7 +313,6 @@ public final class JavaDslSurface {
                                     .run("record"))))
                         .defaultBranch(d -> d
                             .run("record")
-                            .run("notify", "notify-from-order")
                             .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                             .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
                                  (parent, notify) -> parent.receipt = notify.receipt)
@@ -666,13 +659,10 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 // several members in a row, which the single-action slot could not hold
                 .run("record")
-                .run("notify", "notify-from-order")
                 .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                 .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
                      (parent, notify) -> parent.receipt = notify.receipt)
@@ -704,13 +694,11 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .step("commit", (order, ctx, view) -> order.trail.add("commit"))
                 .asyncActions(tail -> tail
                     .run("record")
-                    .run("notify", "notify-from-order")
                     .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                     .step("a-inline", (order, ctx, view) -> order.trail.add("a-inline:" + ctx.orderId))
                     .step("a-configured", st -> st.using(new RecordingStep()))
@@ -951,10 +939,10 @@ public final class JavaDslSurface {
     }
 
     /**
-     * Registration shapes the other fixtures leave out: a mapper from an instance, from a method
-     * reference and through {@code mapperDef}; an action that supplies its own compensation; a route
-     * compensation written as a method reference, on a container whose chain carries on afterwards; a
-     * choice's no-match behaviour; and a branch condition in its one-argument and class forms.
+     * Registration shapes the other fixtures leave out: an action that supplies its own compensation;
+     * a route compensation written as a method reference, on a container whose chain carries on
+     * afterwards; a choice's no-match behaviour; and a branch condition in its one-argument and class
+     * forms.
      *
      * @return the built state machine
      */
@@ -964,19 +952,13 @@ public final class JavaDslSurface {
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
             .step("notify", NotifyCtx.class, new NotifyStep())
-            .mapper("notify-instance", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
-            .mapper("notify-method-ref", OrderCtx.class, NotifyCtx.class, JavaDslSurface::notifyFor)
-            .mapperDef("notify-def", OrderCtx.class, NotifyCtx.class, m -> m
-                .using(new NotifyFromOrder()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .step("self-compensating", new SelfCompensatingStep())
                 .operation("routed", op -> op
                     .forException(IllegalStateException.class, JavaDslSurface::undoIllegal)
                     .withCompensation((order, ctx, failure) -> order.trail.add("-routed"))
-                    .run("notify", "notify-instance")
-                    .run("notify", "notify-method-ref")
-                    .run("notify", "notify-def"))
+                    .run("notify", new NotifyFromOrder()))
                 .choice("route", choice -> choice
                     .onNoMatch(NoMatchBehavior.SILENT)
                     .branch("labelled", b -> b

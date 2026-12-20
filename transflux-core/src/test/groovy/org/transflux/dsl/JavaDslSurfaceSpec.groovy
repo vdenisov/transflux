@@ -46,7 +46,7 @@ class JavaDslSurfaceSpec extends Specification {
         then: 'every member ran, mapped ones against the mapped context'
         result.success
         order.state == 's2'
-        order.trail == ['recording'] + ['notify:o-1'] * 5
+        order.trail == ['recording'] + ['notify:o-1'] * 4
 
         and: "the write-back function carried the callee's receipt home"
         ctx.receipt == 'r-o-1'
@@ -272,9 +272,9 @@ class JavaDslSurfaceSpec extends Specification {
         paths.contains('route/branch-member')
 
         and: 'every notify reference is on the path, as is the one record'
-        paths.count { it == 'notify' } == 3
+        paths.count { it == 'notify' } == 2
         paths.count { it == 'record' } == 1
-        order.trail.count { it == 'notify:o-1' } == 3
+        order.trail.count { it == 'notify:o-1' } == 2
         order.trail.count { it == 'recording' } == 4
         ctx.receipt == 'r-o-1'
 
@@ -295,8 +295,8 @@ class JavaDslSurfaceSpec extends Specification {
         result.executedPath*.toString() == ['commit']
 
         and: 'one worker runs them in the order written'
-        waitFor { order.trail.size() == 9 }
-        order.trail == ['commit', 'recording', 'notify:o-1', 'notify:o-1', 'a-inline:o-1', 'recording',
+        waitFor { order.trail.size() == 8 }
+        order.trail == ['commit', 'recording', 'notify:o-1', 'a-inline:o-1', 'recording',
                         'recording', 'recording', 'widened:o-1']
 
         cleanup:
@@ -356,9 +356,9 @@ class JavaDslSurfaceSpec extends Specification {
         when:
         def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
 
-        then: 'three mapper registrations carried three members across, and the first branch won'
+        then: 'the routed container ran its member, and the first branch won'
         result.success
-        order.trail == ['self-compensating', 'notify:o-1', 'notify:o-1', 'notify:o-1', 'labelled']
+        order.trail == ['self-compensating', 'notify:o-1', 'labelled']
 
         cleanup:
         sm.close()

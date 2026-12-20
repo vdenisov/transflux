@@ -104,7 +104,7 @@ All components in Transflux (states, transitions, actions, conditions, triggers,
 
 **Component ID:**
 - **Required property** on every component definition.
-- Must be unique within its namespace, and every namespace is state-machine-wide. States, transitions, triggers and listeners each have their own; actions (in every authoring form), conditions and mappers share one. An action declared inline is still unique across the state machine — what is scoped is its *visibility* (§4.5.2.5), not its id.
+- Must be unique within its namespace, and every namespace is state-machine-wide. States, transitions, triggers and listeners each have their own; actions (in every authoring form) and conditions share one. An action declared inline is still unique across the state machine — what is scoped is its *visibility* (§4.5.2.5), not its id.
 - Used for internal referencing, component lookup, and programmatic access.
 - Opaque strings; the library does not mandate a casing convention. Examples in this document use **kebab-case** for readability.
 
@@ -1313,7 +1313,7 @@ preConditions:
 
 **Resolution rules:**
 - A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
-- An inline declaration carries an `id`, which it claims in the namespace actions and mappers share (§2.2.1); only the expression form may omit it, and is then given one derived from the expression and its position.
+- An inline declaration carries an `id`, which it claims in the namespace actions and conditions share (§2.2.1); only the expression form may omit it, and is then given one derived from the expression and its position.
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger) the key's value is one.
 
 **Form comparison:**
@@ -1541,10 +1541,6 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .condition("high-priority", (subscription, context) -> subscription.getPriority() > 8)
     .condition("business-hours", "T(java.time.LocalTime).now().hour >= 9")
 
-    // Mappers
-    .mapper("billing-from-activation", ActivationContext.class, BillingContext.class,
-            new BillingFromActivationMapper())
-
     // Triggers — one verb per kind, each a configurer over that kind's def
     .manualTrigger("manual-cancel", t -> t
         .preCondition("support-user-authorized"))
@@ -1580,7 +1576,7 @@ def.state("draft", s -> s
         .onStart("audit-start")                             // a registered transition listener
         .onComplete("audit-complete")
         .run("prepare-event-actor")
-        .run("charge-card", "billing-from-activation")      // a registered action through a registered mapper
+        .run("charge-card", new BillingFromActivationMapper())  // a registered action, its context built at the call
         .run("notification-flow"));
 ```
 
@@ -1848,7 +1844,7 @@ t.operation("complex-subscription-activation", c -> c
 // Work nothing waits for sits beside the body, as the transition's async actions (§4.5.3)
 t.asyncActions(tail -> tail
     .run("async-notifications")
-    .run("external-integrations", "notification-from-activation")
+    .run("external-integrations", (sub, ctx) -> new NotificationContext(sub.getId()))
     .step("emit-activation-metric", (sub, ctx, view) -> metrics.record(sub.getId()))
     .operation("reconciliation-sweep", sweep -> sweep
         .run("refresh-projections")
@@ -1857,7 +1853,7 @@ t.asyncActions(tail -> tail
 
 > **An operation is always synchronous.** Its members run in order and it waits for each. Work nothing waits for is the transition's async actions, which take the same grammar and start once the transition has committed (§4.5.3).
 
-> **One verb per authored form.** A **reference** is `run(...)`, in three call shapes — bare, through a registered mapper id, or through an inline `ContextMapper`. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`. A declaration runs against the enclosing context; an action that needs one of its own is registered and referenced (§4.5.2.1). The declaring verbs cannot collapse into one, because `Consumer<StepDef<T, C>>` and `Consumer<OperationDef<T, C>>` erase to the same signature. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it.
+> **One verb per authored form.** A **reference** is `run(...)`, in three call shapes — bare, with a `ContextMapper` (a lambda or a class), or with a mapping function and its write-back. A **declaration** brings a new action into existence at that position and names the form it is being given: `step` / `operation` / `choice`. A declaration runs against the enclosing context; an action that needs one of its own is registered and referenced (§4.5.2.1). The declaring verbs cannot collapse into one, because `Consumer<StepDef<T, C>>` and `Consumer<OperationDef<T, C>>` erase to the same signature. The whole family is declared once, on `ActionSequence<T, C, SELF>` (§2.2.5.1), so every position that holds a member list carries all of it.
 
 #### 4.4.3 Choices
 
@@ -1903,7 +1899,7 @@ public void activateSubscription(Subscription entity) {
 
 A container's member is an action, in either authoring form; nesting is recursive and every position obeys the same call-site grammar.
 
-Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Step<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappers — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic and lets a single mapper bridge a parent / child pair across many call sites.
+Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Step<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappings — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic; a mapping several call sites share is a `ContextMapper` class instantiated at each.
 
 ##### 4.5.2.1 Definition Surface
 
@@ -1912,7 +1908,6 @@ Every by-id reference takes the same grammar, at every position that holds a mem
 | Form | Member |
 |---|---|
 | Pass-through | `.run("id")` |
-| Mapper by registered id | `.run("id", "mapperId")` |
 | A mapping that writes nothing back | `.run("id", (entity, c) -> child)` |
 | A `ContextMapper` class, shared between call sites | `.run("id", new ChildFromParent())` |
 | A mapping with a write-back | `.run("id", (entity, c) -> child, (c, child) -> c.setResult(child.result()))` |
@@ -1932,59 +1927,55 @@ public interface ContextMapper<T, P, N> {
 
 `mapFrom` defaults to a no-op, so a mapping that writes nothing back is just a lambda supplying `mapTo`. Where the caller has no context - a `Void` transition - `mapTo` receives `null` and builds the callee's context from the entity alone.
 
-##### 4.5.2.2 Mapper Registry
+##### 4.5.2.2 Mapping
 
-`MapperDef` is a first-class reusable component, registered on `StateMachineDef` alongside `step`, `condition`, and `operation`:
+Nothing about a mapping is registered or named: an argument list is written at the call that passes it, and a mapper class is shared by instantiating it at each call site. Every action receives the entity and one typed object, so parameters, the caller's context, or both are fields of that one object:
+
+| The action needs | Its type | Call site |
+| --- | --- | --- |
+| The entity only | any, `Object` included | `run("x")` |
+| The flow's context | an interface the context implements | `run("x")` |
+| Parameters only | `PermissionCheck(organization, person, permission)` | `run("check-permission", (offer, c) -> new PermissionCheck(...))` |
+| The context and parameters | `NotifyInput(template, NotificationData data)` | `run("notify", (offer, c) -> new NotifyInput("offer-funded", c))` |
+| A context of its own, with results | `EscrowContext` | `run("fund-escrow", to, from)` |
+
+**Results.** The write-back is the general way: a reusable operation has a context of its own, which its steps fill, and its caller decides what to copy back. Where a write-back is too much — a single step returning one value — the callee's object can carry a sink the caller's context owns:
 
 ```java
-sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class, new OrderToPaymentMapper());
-sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class,
-    (entity, order) -> new PaymentCtx(order.total(), order.currency()));   // mapFrom stays no-op
-sm.mapperDef("payment-from-order", OrderCtx.class, PaymentCtx.class, m ->   // configurer form
-    m.using(new OrderToPaymentMapper()));
+.run("find-permitted-orgs", (offer, c) ->
+    new PermissionQuery(c.actor(), c.candidateOrgs(), FUND_OFFER, c::setPermittedOrgs))
 ```
 
-There is one source form — an instance — plus `mapperDef(...)`, which declares the same source inside a lambda configurer. A registration must declare its source: a `mapperDef(...)` whose configurer never called `using(...)` fails the build, referenced or not, the same way an empty listener registration does. `ContextMapper` has a single abstract method, so a lambda *is* the instance form: it supplies `mapTo` and leaves `mapFrom` the default no-op, which is exactly the read-only case. There is no separate `Function<P, N>` registration overload; one would be indistinguishable from the instance form at the call site while meaning the same thing.
+A plain yes/no check needs none of this: it is a pre-condition, a predicate or an expression calling the service with its arguments.
 
-The mandatory `Class<P>` / `Class<N>` tokens let the build pipeline verify that the mapper's parent type is assignable from the caller's context and the mapper's child type matches the called member's required context. An inline `ContextMapper` at the call site cannot be reliably introspected at build time (generic erasure); its alignment is checked at each dispatch: a mapper producing `null` or the wrong type for a callee that declared a context fails the enclosing transition with `TransfluxContextException`, before the child starts. The same check runs for a registered mapper's result.
+A mapping's types are erased, so what it produces is checked at each dispatch: a mapping producing `null` or the wrong type for a callee that declared a context fails the enclosing transition with `TransfluxContextException`, before the callee starts.
 
 ##### 4.5.2.3 Worked Example — One Child, N Callers
 
-The idiomatic mapper id follows the pattern `<child>-from-<parent>` (e.g. `payment-from-order`, `billing-from-send`, `address-from-order`). The convention reads naturally at call sites — `.run("charge-card", "payment-from-order")` says "run charge-card, mapping from the order-side context" — and makes the boundary direction obvious to the reader. The worked example below uses this convention throughout.
-
-A reusable `charge-card` action knows only `PaymentCtx`. Three different parent flows each have their own context shape and call into the same child via three different mappers, registered once on the state machine:
+A reusable `charge-card` action knows only `PaymentCtx`. Three parent flows each have their own context shape, and each builds the child's at its own call:
 
 ```java
 sm.step("charge-card", PaymentCtx.class, new ChargeCardStep());
 
-sm.mapper("payment-from-order",   OrderCtx.class,  PaymentCtx.class,
-    (entity, o) -> new PaymentCtx(o.total(), o.currency()));
-sm.mapper("payment-from-refund",  RefundCtx.class, PaymentCtx.class,
-    (entity, r) -> new PaymentCtx(r.amount().negate(), r.currency()));
-sm.mapper("payment-from-subscr",  SubscrCtx.class, PaymentCtx.class,
-    (entity, s) -> new PaymentCtx(s.nextCharge(), s.currency()));
-
 // Three call sites in three different containers — the child has no knowledge of any of them:
-orderOperation .run("charge-card", "payment-from-order");
-refundOperation.run("charge-card", "payment-from-refund");
-subscrOperation.run("charge-card", "payment-from-subscr");
+orderOperation .run("charge-card", (sub, o) -> new PaymentCtx(o.total(), o.currency()));
+refundOperation.run("charge-card", (sub, r) -> new PaymentCtx(r.amount().negate(), r.currency()));
+subscrOperation.run("charge-card", (sub, s) -> new PaymentCtx(s.nextCharge(), s.currency()));
 ```
 
-One verb covers every reference, so the `(actionId, [mapperSpec])` grammar is the same whichever form the callee was authored in — the call sites above would be unchanged if `charge-card` were a declarative container instead of a step:
+One verb covers every reference, so the call is written the same whichever form the callee was authored in — the call sites above would be unchanged if `charge-card` were a declarative container instead of a step:
 
 ```java
 sm.step("validate-address", AddressCtx.class, new ValidateAddressStep());
-sm.mapper("address-from-order",  OrderCtx.class,  AddressCtx.class, (entity, o) -> o.shippingAddress());
 
-orderOperation.run("validate-address", "address-from-order");
+orderOperation.run("validate-address", (sub, o) -> o.shippingAddress());
 ```
 
 ##### 4.5.2.4 Build-Time Type Compatibility
 
 For every by-id reference declared inside a container - including inside a choice's branches - the build pipeline checks:
 
-- **Pass-through (no mapper):** the called member's required context type must be assignable from the caller's context type (`memberCtx.isAssignableFrom(callerCtx)`; `Object`-typed members always pass through). Otherwise a `TransfluxValidationException` is raised at `build()` time with a message pointing the user to supply a mapper.
-- **Mapper by id:** the registered mapper's `parentType` must be assignable from the caller's context and its `childType` must be assignable to the called member's required context. Mismatches are rejected at build time.
+- **Pass-through (no mapping):** the called member's required context type must be assignable from the caller's context type (`memberCtx.isAssignableFrom(callerCtx)`; `Object`-typed members always pass through). Otherwise a `TransfluxValidationException` is raised at `build()` time with a message pointing the user to supply a mapper.
 - **A mapping at the call (a lambda, a class, or the two functions):** type-checked at the source where it is written (Java compile-time generics); what it produces is checked against the callee's declared context at each dispatch.
 
 ##### 4.5.2.5 Identity, Uniqueness, and Visibility
@@ -2019,7 +2010,7 @@ A nested operation's failure surfaces as if it were a member failure of the encl
 - **`mapTo` failure** (parent → child) is a **parent failure**. The child never starts, no child member ids are recorded for this position, and no compensation is captured for it.
 - **`mapFrom` failure** (child → parent) is also a **parent failure** — the boundary belongs to the parent — and the parent's error-handling kicks in as if the parent itself raised the writeback failure. The child's own completion stands: it ran, it is on the executed path, and any listener attached to it saw a completion rather than an error. Its **compensation still runs**, though, and for the ordinary reason: a compensation is captured before its action executes (§2.4 step 5) and the enclosing transition drains the whole stack on any failure, whatever had completed by then. "The child succeeded" and "the child is compensated" are not in tension — that is what rollback means.
 
-The same attribution applies to a registered mapper and to an inline `ContextMapper` at the call site alike.
+The same attribution applies to every form of mapping, a lambda, a class and the two functions alike.
 
 Compensations registered by a *synchronously-executed* nested operation are pushed onto the **enclosing parent's** LIFO compensation stack as the child runs. When the parent unwinds, child compensations interleave correctly with sibling steps — there is one stack per synchronous execution path, not one per nesting level.
 
@@ -2027,7 +2018,7 @@ An **async action** is a different story: each top-level member of a transition'
 
 ##### 4.5.2.8 Void-Context Caller
 
-A transition with `Void` context (or a container typed `<T, Void>`) cannot pass-through to any member that declares a context of its own; a member registered under `Object.class` still passes through, and receives `null` (§2.2.7). A mapping from `Void` builds the callee's context from the entity alone - `mapTo` receives the entity and `null`. A registered mapper is admitted at such a call site only when its `parentType` is `Void` or `Object`, and anything else fails the build; a mapping written at the call is unchecked, as everywhere. The common case is to lift the caller's context type or to attach the child member to a sibling transition that carries a populated context.
+A transition with `Void` context (or a container typed `<T, Void>`) cannot pass-through to any member that declares a context of its own; a member registered under `Object.class` still passes through, and receives `null` (§2.2.7). A mapping builds such a member's context from the entity alone - `mapTo` receives the entity and `null` - which is how a `Void` transition reaches an action registered against a context of its own.
 
 #### 4.5.3 A Transition's Async Actions
 

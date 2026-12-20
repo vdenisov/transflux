@@ -26,27 +26,28 @@ import org.transflux.core.action.ContextMapper;
  * dispatches through {@link #dispatch}.
  *
  * @param action the bound action this position invokes
- * @param mapping the resolved call-site mapping; pass-through when the position declared no mapper
+ * @param mapper the call-site mapping, or {@code null} for pass-through
  * @param calleeContext the context type the action was declared against, which a mapped call
  *                      site's result is checked against at dispatch
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-record CompositeMember<T, C>(BoundAction<T, C> action, ResolvedContextMapping mapping, Class<?> calleeContext) {
+record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Object, Object> mapper,
+                              Class<?> calleeContext) {
 
     /**
      * Binds a declared member.
      *
      * @param callee the resolved action, tagged with the context type it was declared against
-     * @param mapping the resolved call-site mapping
+     * @param mapper the call-site mapping, or {@code null} for pass-through
      * @param <T> the entity type
      * @param <C> the context type
      *
      * @return the bound member
      */
     @SuppressWarnings("unchecked")
-    static <T, C> CompositeMember<T, C> of(Component.Action<T, ?> callee, ResolvedContextMapping mapping) {
-        return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapping, callee.contextType());
+    static <T, C> CompositeMember<T, C> of(Component.Action<T, ?> callee, ContextMapper<Object, Object, Object> mapper) {
+        return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType());
     }
 
     /**
@@ -71,7 +72,6 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ResolvedContextMapping ma
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     void dispatch(ExecutingTransitionImpl<T, C> view) {
-        ContextMapper<Object, Object, Object> mapper = mapping.isPassThrough() ? null : mapping.mapper();
         view.runAction((BoundAction) action, mapper, calleeContext);
     }
 }

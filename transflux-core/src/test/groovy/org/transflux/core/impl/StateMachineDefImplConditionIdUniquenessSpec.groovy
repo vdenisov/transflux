@@ -23,7 +23,6 @@ import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
-import org.transflux.core.action.ContextMapper
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -43,7 +42,6 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
 
     static final Step STEP = { en, c, tr -> } as Step
 
-    static final ContextMapper MAPPER = { entity, p -> p } as ContextMapper
 
     static final AlwaysTrue ALWAYS = new AlwaysTrue()
 
@@ -242,9 +240,6 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         where:
         clash                                  | cfg                                                                                                                          || message
         'registered step and condition'        | { d -> d.step('shared', STEP).condition('shared', 'true') }                                                                  || "Condition id 'shared' is already registered as a step."
-        'registered step and mapper'           | { d -> d.step('shared', STEP).mapper('shared', Object, Object, MAPPER) }                                                     || "Mapper id 'shared' is already registered as a step."
-        'registered condition and mapper'      | { d -> d.condition('shared', 'true').mapper('shared', Object, Object, MAPPER) }                                              || "Mapper id 'shared' is already registered as a condition."
-        'registered mapper and operation'      | { d -> d.step('leaf', STEP).mapper('shared', Object, Object, MAPPER).operation('shared', Object, { op -> op.run('leaf') }) } || "Operation id 'shared' is already registered as a mapper."
         'registered operation and step'        | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) }                     || "Step id 'shared' is already registered as an operation."
         'registered step and inline step'      | { d -> d.step('shared', STEP).transition('x', 's1', 's2', { t -> t.step('shared', { en, c, tr -> } as Step) }) }             || "Step id 'shared' is already registered by another step."
         'inline step and registered condition' | { d -> d.condition('shared', 'true').transition('x', 's1', 's2', { t -> t.step('shared', STEP) }) }                          || "Step id 'shared' is already registered as a condition."
@@ -267,7 +262,6 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         'a step and an operation'  | { d -> d.step('leaf', STEP).operation('shared', Object, { op -> op.run('leaf') }).step('shared', STEP) }         || REFERENCE
         'two conditions'           | { d -> d.condition('shared', 'true').transition('x', 's1', 's2', { t -> t.preCondition('shared', 'false') }) }   || REFERENCE
         'a step and a condition'   | { d -> d.step('shared', STEP).condition('shared', 'true') }                                                      || RENAME
-        'a condition and a mapper' | { d -> d.condition('shared', 'true').mapper('shared', Object, Object, MAPPER) }                                  || RENAME
     }
 
     def 'a condition registered again may not re-type the first registration: #scenario'() {

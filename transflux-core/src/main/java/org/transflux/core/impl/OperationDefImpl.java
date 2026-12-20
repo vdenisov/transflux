@@ -236,7 +236,6 @@ final class OperationDefImpl<T, C>
      * Resolves each member reference against this container's lexical scope and installs the
      * bound members on the executor, then descends into any choice a member declares.
      *
-     * @param stateMachine the state machine under construction
      * @param definition the definition being built, searched for where an unresolved id does live
      * @param positionLabel names this container's position in the definition tree
      *
@@ -244,7 +243,7 @@ final class OperationDefImpl<T, C>
      *         something that is not an action
      */
     @Override
-    void bindMembers(StateMachineSnapshot<T> stateMachine, StateMachineDefImpl<T> definition, String positionLabel) {
+    void bindMembers(StateMachineDefImpl<T> definition, String positionLabel) {
         if (executor == null) {
             throw new TransfluxValidationException(
                 "OperationDef '" + getId()
@@ -254,8 +253,7 @@ final class OperationDefImpl<T, C>
         List<CompositeMember<T, C>> bound = new ArrayList<>(members.members().size());
         for (ActionRef<T, C> ref : members.members()) {
             Component.Action<T, ?> action = ref.resolve(definition, ownScope(), positionLabel, scopeId());
-            ResolvedContextMapping mapping = ref.mapperRef().resolve(stateMachine, getId());
-            bound.add(CompositeMember.of(action, mapping));
+            bound.add(CompositeMember.of(action, ref.mapper()));
 
             // Recursing after the member is built names the outer position first when a
             // resolution fails.
@@ -263,9 +261,9 @@ final class OperationDefImpl<T, C>
                 // The choice owns the scope its branches bind against, so it is what a failure
                 // inside them has to name - not the container that happens to hold it.
                 choice.def().bindBranchMembers(
-                    stateMachine, definition, positionLabel + " > " + choice.def().defLabel());
+                    definition, positionLabel + " > " + choice.def().defLabel());
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().bindMembers(stateMachine, definition,
+                nested.def().bindMembers(definition,
                                          positionLabel + " > " + nested.def().defLabel());
             }
         }

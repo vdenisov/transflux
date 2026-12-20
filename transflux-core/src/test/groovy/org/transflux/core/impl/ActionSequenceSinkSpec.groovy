@@ -82,12 +82,12 @@ class ActionSequenceSinkSpec extends Specification {
         def sink = new ActionSequenceSink<Object, Object>(owner)
 
         when:
-        sink.run('a', 'mapper-id')
+        sink.run('a')
         sink.run('b', { entity, parent -> parent } as ContextMapper)
         sink.run('c', { entity, parent -> parent }, { parent, child -> })
 
         then:
-        sink.members()*.mapperRef()*.getClass()*.simpleName == ['ById', 'InlineMapper', 'InlineMapper']
+        sink.members().collect { it.mapper() != null } == [false, true, true]
     }
 
     def 'every verb is gated by the configurer guard: #verb'() {

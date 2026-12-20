@@ -62,12 +62,6 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default SELF run(String id, String mapperId) {
-        sequenceSink().run(id, mapperId);
-        return sequenceSelf();
-    }
-
-    @Override
     default SELF run(String id, ContextMapper<? super T, ? super C, ?> mapping) {
         sequenceSink().run(id, mapping);
         return sequenceSelf();

@@ -78,26 +78,6 @@ class OperationDefImplMemberMappingSpec extends Specification {
         }
     }
 
-    def 'step-level mapping at call site via registered mapper id'() {
-        given:
-        def sm = build(
-            { smd -> smd.step('charge', PaymentCtx, new ChargeStep())
-                .mapper('order-to-payment', OrderCtx, PaymentCtx, new OrderToPaymentMapper()) },
-            { t -> t.operation('outer', { OperationDef<Entity, OrderCtx> c ->
-                c.run('charge', 'order-to-payment')
-            }) })
-        def entity = new Entity('s1')
-        def ctx = new OrderCtx(orderId: 'ord-1', amount: 12.50)
-
-        when:
-        def result = sm.entity(entity).transitionTo('s2', ctx)
-
-        then:
-        result.success
-        ctx.chargeResult == 'charged-ord-1-1250.00'
-        entity.trail == ['charge:ord-1']
-    }
-
     def 'step-level mapping at call site via inline ContextMapper instance'() {
         given:
         def sm = build(
@@ -153,24 +133,6 @@ class OperationDefImplMemberMappingSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains("'charge'")
         e.message.contains('mapper')
-    }
-
-    def 'mapper P type incompatible with caller context is rejected at build'() {
-        when:
-        build(
-            { smd -> smd.step('charge', PaymentCtx, new ChargeStep())
-                .mapper('wrong-parent', Number, PaymentCtx, { entity, Number n ->
-                    def p = new PaymentCtx()
-                    p.cents = n
-                    return p
-                } as ContextMapper<Object, Number, PaymentCtx>) },
-            { t -> t.operation('outer', { OperationDef<Entity, OrderCtx> c ->
-                c.run('charge', 'wrong-parent')
-            }) })
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('wrong-parent')
     }
 
     def 'a call-site mapper producing null is refused when the member declares a context'() {

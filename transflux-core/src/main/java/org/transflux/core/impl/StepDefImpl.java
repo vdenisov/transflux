@@ -98,7 +98,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDefImpl<T, C>> imp
     }
 
     @Override
-    void bindMembers(StateMachineSnapshot<T> stateMachine, StateMachineDefImpl<T> definition, String positionLabel) {
+    void bindMembers(StateMachineDefImpl<T> definition, String positionLabel) {
         // An imperative action declares no members.
     }
 

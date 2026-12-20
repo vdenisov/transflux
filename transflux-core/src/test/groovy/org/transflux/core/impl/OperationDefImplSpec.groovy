@@ -112,7 +112,7 @@ class OperationDefImplSpec extends Specification {
 
         when:
         def bound = composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot(), smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
+        composite.bindMembers(smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
         bound.action.execute(entity, view.context, view)
 
         then:
@@ -158,7 +158,7 @@ class OperationDefImplSpec extends Specification {
 
         when:
         composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot(), smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
+        composite.bindMembers(smd as StateMachineDefImpl<TestEntity>, "operation 'op1'")
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -272,10 +272,9 @@ class OperationDefImplSpec extends Specification {
     def 'mapTo failure surfaces as parent member failure — nested op never starts'() {
         given:
         def sm = buildNestedFail(
-            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep())
-                .mapper('failing-mapto', NestedFailParentCtx, NestedFailChildCtx, new FailingMapToMapper()) },
+            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep()) },
             { t -> t.operation('outer', { OperationDef<NestedFailEntity, NestedFailParentCtx> c ->
-                c.run('nested', 'failing-mapto')
+                c.run('nested', new FailingMapToMapper())
             }) })
         def entity = new NestedFailEntity('s1')
 
@@ -297,10 +296,9 @@ class OperationDefImplSpec extends Specification {
     def 'mapFrom failure surfaces as parent failure — child completed but writeback blew up'() {
         given:
         def sm = buildNestedFail(
-            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep())
-                .mapper('failing-mapfrom', NestedFailParentCtx, NestedFailChildCtx, new FailingMapFromMapper()) },
+            { smd -> smd.step('nested', NestedFailChildCtx, new NestedFailChildStep()) },
             { t -> t.operation('outer', { OperationDef<NestedFailEntity, NestedFailParentCtx> c ->
-                c.run('nested', 'failing-mapfrom')
+                c.run('nested', new FailingMapFromMapper())
             }) })
         def entity = new NestedFailEntity('s1')
 

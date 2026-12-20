@@ -24,7 +24,6 @@ import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionExecution;
 import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ForkableContext;
 import org.transflux.core.state.State;
 import org.transflux.core.state.StateApplier;
@@ -112,12 +111,6 @@ class StateMachineSnapshot<T> {
      */
     private final BoundActionListeners<T, Object> globalActionListeners;
 
-    /**
-     * Registered mappers, resolved once: a built machine answers from what it was built with, not
-     * from a def the host may have gone on registering into.
-     */
-    private final Map<String, ContextMapper<Object, Object, Object>> mappers = new LinkedHashMap<>();
-
     private final Registry<T> componentRegistry;
 
     /**
@@ -137,10 +130,6 @@ class StateMachineSnapshot<T> {
 
         this.states.putAll(def.getStates().values().stream()
                               .collect(Collectors.toMap(StateDefImpl::getId, StateImpl::new)));
-
-        for (MapperDefImpl<?, ?> mapperDef : def.getMapperRegistrations().values()) {
-            this.mappers.put(mapperDef.getId(), (ContextMapper<Object, Object, Object>) mapperDef.buildMapper());
-        }
 
         buildStateListenerIndexes(def);
         this.globalActionListeners = bindGlobalActionListeners(def);
@@ -195,22 +184,11 @@ class StateMachineSnapshot<T> {
 
         registerTriggers(def, conditionRegistry, evaluator);
 
-        def.bindDeferredMembers(this);
+        def.bindDeferredMembers();
 
         registry.flatten();
         def.flattenCompositeScopes();
         Loggers.BUILD_REGISTRY.debug("Registry scopes flattened, rootComponents={}", registry.ids().size());
-    }
-
-    /**
-     * Returns the mapper registered under {@code id} when this machine was built.
-     *
-     * @param id the mapper id
-     *
-     * @return the mapper, or {@code null} if none was registered under that id
-     */
-    ContextMapper<Object, Object, Object> getMapper(String id) {
-        return mappers.get(id);
     }
 
     Registry<T> getComponentRegistry() {

@@ -82,18 +82,11 @@ final class ActionSequenceSink<T, C> {
         members.add(ActionRef.byId(id));
     }
 
-    void run(String id, String mapperId) {
-        owner.requireConfigurerActive("run");
-        requireNotBlank(id, "Action reference ID");
-        requireNotBlank(mapperId, "Mapper reference ID");
-        members.add(ActionRef.byId(id, MapperRef.byId(mapperId)));
-    }
-
     void run(String id, ContextMapper<? super T, ? super C, ?> mapping) {
         owner.requireConfigurerActive("run");
         requireNotBlank(id, "Action reference ID");
         requireNotNull(mapping, "Context mapping");
-        members.add(ActionRef.byId(id, MapperRef.inline(mapping)));
+        members.add(ActionRef.byId(id, untyped(mapping)));
     }
 
     <N> void run(String id, BiFunction<? super T, ? super C, ? extends N> to,
@@ -107,7 +100,7 @@ final class ActionSequenceSink<T, C> {
                 "Action '" + id + "' in " + owner.defLabel() + " is given a write-back function,"
                     + " which could never run: nothing waits for an async action to take its result");
         }
-        members.add(ActionRef.byId(id, MapperRef.inline(new WriteBack<T, C, N>(to, from))));
+        members.add(ActionRef.byId(id, untyped(new WriteBack<T, C, N>(to, from))));
     }
 
     void step(String id, Step<? super T, ? super C> step) {
@@ -246,8 +239,14 @@ final class ActionSequenceSink<T, C> {
             if (ref instanceof ActionRef.ById<T, ?> byId) {
                 Class<?> componentCtx = smDef.componentContextTypeOrDefault(byId.id(),
                                                                             visibleScopes);
-                byId.mapperRef().validateAgainst(effectiveScope, scopeLabel, "action",
-                                                 byId.id(), componentCtx, smDef.getMapperRegistrations());
+                // A mapping's types are erased; what it produces is checked against the callee at each dispatch.
+                if (byId.mapper() == null && componentCtx != Object.class
+                        && !componentCtx.isAssignableFrom(effectiveScope)) {
+                    throw new TransfluxValidationException(
+                        "Context type mismatch: " + scopeLabel + " (context " + effectiveScope.getName()
+                            + ") references action '" + byId.id() + "' declared for context "
+                            + componentCtx.getName() + " without a mapper; supply a mapper to bridge the boundary");
+                }
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
                 choice.def().checkRefs(effectiveScope, scopeLabel + " > " + choice.def().defLabel(),
                                        visibleScopes, smDef);
@@ -269,7 +268,7 @@ final class ActionSequenceSink<T, C> {
     void warnSharedAsyncContexts(Class<?> scopeContext, String transitionId) {
         for (ActionRef<T, C> ref : members) {
             // A mapper produces the member's own context, so there is nothing left to share.
-            if (!(ref.mapperRef() instanceof MapperRef.PassThrough)
+            if (ref.mapper() != null
                     || scopeContext == Void.class
                     || ForkableContext.class.isAssignableFrom(scopeContext)) {
                 continue;
@@ -290,6 +289,12 @@ final class ActionSequenceSink<T, C> {
                     transitionId, ref.id(), scopeContext.getName());
             }
         }
+    }
+
+    // Erased at the sink: the runtime hands a mapping Objects, and checks what it produces at dispatch.
+    @SuppressWarnings("unchecked")
+    private static ContextMapper<Object, Object, Object> untyped(ContextMapper<?, ?, ?> mapping) {
+        return (ContextMapper<Object, Object, Object>) mapping;
     }
 
     /**

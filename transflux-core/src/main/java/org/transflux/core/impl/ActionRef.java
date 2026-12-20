@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionKind;
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.Step;
 import org.transflux.core.exception.TransfluxValidationException;
 
@@ -39,9 +40,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * String) resolve} that hands back a {@link BoundAction}; the composite executor never has to ask
  * what kind of member it is holding.
  * <p>
- * A by-id reference carries a {@link MapperRef} capturing the call-site mapper choice
- * (pass-through, registered by id, or an inline mapper instance). An inline declaration runs
- * against the enclosing sequence's context and needs no boundary mapping.
+ * A by-id reference may carry the call-site mapping that builds the callee's context; without one
+ * the enclosing context is handed over as it is. An inline declaration runs against the enclosing
+ * sequence's context and needs no boundary mapping.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -53,13 +54,12 @@ sealed interface ActionRef<T, C>
     String id();
 
     /**
-     * Returns the call-site mapper reference for this member. By-id references override; an inline
-     * declaration is always {@link MapperRef#passThrough()}.
+     * Returns the call-site mapping for this member. Only a by-id reference may carry one.
      *
-     * @return the mapper reference; never {@code null}
+     * @return the mapping, or {@code null} for pass-through
      */
-    default MapperRef mapperRef() {
-        return MapperRef.passThrough();
+    default ContextMapper<Object, Object, Object> mapper() {
+        return null;
     }
 
     /**
@@ -163,11 +163,12 @@ sealed interface ActionRef<T, C>
     }
 
     static <T, C> ActionRef<T, C> byId(String id) {
-        return new ById<>(id, MapperRef.passThrough());
+        return new ById<>(id, null);
     }
 
-    static <T, C> ActionRef<T, C> byId(String id, MapperRef mapperRef) {
-        return new ById<>(id, mapperRef);
+    static <T, C> ActionRef<T, C> byId(String id, ContextMapper<Object, Object, Object> mapper) {
+        // Pass-through is byId(id); a null here would be a mapping lost on the way.
+        return new ById<>(id, requireNotNull(mapper, "Context mapping"));
     }
 
     static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, ActionKind kind) {
@@ -186,10 +187,15 @@ sealed interface ActionRef<T, C>
         return new InlineOperation<>(id, def);
     }
 
-    record ById<T, C>(String id, MapperRef mapperRef) implements ActionRef<T, C> {
+    /**
+     * A reference to an action registered elsewhere.
+     *
+     * @param id the referenced action's id
+     * @param mapper the call-site mapping, or {@code null} for pass-through
+     */
+    record ById<T, C>(String id, ContextMapper<Object, Object, Object> mapper) implements ActionRef<T, C> {
         public ById {
             requireNotBlank(id, "Action reference ID");
-            requireNotNull(mapperRef, "Mapper reference");
         }
     }
 

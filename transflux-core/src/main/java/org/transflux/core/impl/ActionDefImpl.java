@@ -299,7 +299,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
 
     /**
      * Build-time hook: validates this operation's member references (if any) against the
-     * supplied scope context and the SM def's component / mapper registries. The simple variant
+     * supplied scope context and the SM def's component registry. The simple variant
      * no-ops; the composite variant walks its {@link ActionRef} list.
      *
      * @param scopeContext the call site's enclosing context type
@@ -320,13 +320,12 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDefImpl<T, C, SELF>
      * container's bound action goes into the scope its own members resolve against, so a member
      * may name a container declared after it. The simple variant no-ops.
      *
-     * @param stateMachine the state machine under construction
      * @param definition the definition it is built from, which a failed resolution searches for
      *                   where the id does live
      * @param positionLabel names this action's position in the definition tree, extended by every
      *                      position nested beneath it and surfaced when a member fails to resolve
      */
-    abstract void bindMembers(StateMachineSnapshot<T> stateMachine, StateMachineDefImpl<T> definition,
+    abstract void bindMembers(StateMachineDefImpl<T> definition,
                               String positionLabel);
 
     /**

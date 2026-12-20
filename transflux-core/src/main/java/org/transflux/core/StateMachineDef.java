@@ -21,8 +21,6 @@ package org.transflux.core;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ChoiceDef;
-import org.transflux.core.action.ContextMapper;
-import org.transflux.core.action.MapperDef;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
@@ -658,53 +656,6 @@ public interface StateMachineDef<T> {
      * @return this state machine def for chaining
      */
     <C> StateMachineDef<T> choice(String id, Class<C> contextType, Consumer<ChoiceDef<T, C>> configurer);
-
-    /**
-     * Registers a {@link ContextMapper} instance against this state machine under the given id,
-     * with explicit parent and child type tokens. The registered mapper can be referenced by id
-     * from any call site (an operation's member, an async action) where its parent type is
-     * assignable from the call site's context and its child type matches the called step or
-     * operation's required context.
-     *
-     * <p>A lambda is the read-only form: {@link ContextMapper#mapFrom(Object, Object) mapFrom}
-     * defaults to a no-op, so {@code (entity, p) -> child} registers a projection that folds
-     * nothing back into the parent's context. Override {@code mapFrom} — which needs the class or
-     * an anonymous instance — when the child's results have to reach the caller.
-     *
-     * @param id the mapper id
-     * @param parentType the parent context class
-     * @param childType the child context class
-     * @param mapper the mapper instance; never {@code null}
-     * @param <P> the parent context type
-     * @param <N> the child context type
-     *
-     * @return this state machine def for chaining
-     *
-     * @throws TransfluxValidationException if any argument is {@code null}/blank or another
-     *         mapper is already registered under {@code id}
-     */
-    <P, N> StateMachineDef<T> mapper(String id, Class<P> parentType, Class<N> childType,
-                                     ContextMapper<? super T, P, N> mapper);
-
-    /**
-     * Registers a mapper under {@code id} through a lambda configurer. Inside the configurer the
-     * caller wires the source with {@code using(...)}; once it returns the def is inert and any
-     * further mutation throws.
-     *
-     * @param id the mapper id; never {@code null} or blank
-     * @param parentType the parent context class
-     * @param childType the child context class
-     * @param configurer the configurer that wires the mapper def; never {@code null}
-     * @param <P> the parent context type
-     * @param <N> the child context type
-     *
-     * @return this state machine def for chaining
-     *
-     * @throws TransfluxValidationException if any argument is {@code null}, the id is blank, or
-     *         another mapper is already registered under the same id
-     */
-    <P, N> StateMachineDef<T> mapperDef(String id, Class<P> parentType, Class<N> childType,
-                                        Consumer<MapperDef<P, N>> configurer);
 
     /**
      * Declares a state on this state machine. The configurer is invoked synchronously against

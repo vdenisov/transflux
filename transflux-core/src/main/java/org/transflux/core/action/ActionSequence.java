@@ -47,8 +47,8 @@ import java.util.function.Consumer;
  * referenced: {@link #run(String) run(id)} hands the context over as it is, which requires the
  * callee's type to accept it, and the mapping forms build the callee's context at the call from
  * the entity and this context, optionally writing results back. The build pipeline validates that
- * pass-through crossings are assignment-compatible and that a registered mapper's parent and child
- * types line up with the call site.
+ * pass-through crossings are assignment-compatible; what a mapping produces is checked against the
+ * callee's context when it runs.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type the members run against
@@ -68,19 +68,6 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      * @throws TransfluxValidationException if {@code id} is {@code null} or blank
      */
     SELF run(String id);
-
-    /**
-     * Appends a reference to the action registered under {@code id}, applying the registered
-     * mapper identified by {@code mapperId} at the call boundary.
-     *
-     * @param id the registered action id
-     * @param mapperId the registered mapper id
-     *
-     * @return this def for chaining
-     *
-     * @throws TransfluxValidationException if either argument is {@code null} or blank
-     */
-    SELF run(String id, String mapperId);
 
     /**
      * Appends a reference to the action registered under {@code id}, building its context at the

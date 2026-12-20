@@ -24,9 +24,7 @@ import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
-import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.MapperDef;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
@@ -123,10 +121,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** Registered triggers, in their own state-machine-wide namespace. */
     private final Map<String, TriggerDefImpl<T, ?>> triggerRegistrations = new LinkedHashMap<>();
 
-    private final Map<String, MapperDefImpl<?, ?>> mapperRegistrations = new LinkedHashMap<>();
-
     /**
-     * Every registered action, condition and mapper id, claimed as it is registered. The kinds are
+     * Every registered action and condition id, claimed as it is registered. The kinds are
      * kept in maps of their own, which the build reads at different points, but they share this one
      * namespace; each build copies it and claims the inline declarations on top.
      */
@@ -641,56 +637,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return this;
     }
 
-    @Override
-    public <P, N> StateMachineDef<T> mapper(String id,
-                                            Class<P> parentType,
-                                            Class<N> childType,
-                                            ContextMapper<? super T, P, N> mapper) {
-        requireNotBlank(id, "Mapper ID");
-        requireNotNull(parentType, "Mapper parent type");
-        requireNotNull(childType, "Mapper child type");
-        requireNotNull(mapper, "Context mapper");
-        registerMapper(configuredMapper(id, parentType, childType, d -> d.using(mapper)));
-        return this;
-    }
-
-    @Override
-    public <P, N> StateMachineDef<T> mapperDef(String id,
-                                               Class<P> parentType,
-                                               Class<N> childType,
-                                               Consumer<MapperDef<P, N>> configurer) {
-        requireNotBlank(id, "Mapper ID");
-        requireNotNull(parentType, "Mapper parent type");
-        requireNotNull(childType, "Mapper child type");
-        requireNotNull(configurer, "Mapper configurer");
-        registerMapper(configuredMapper(id, parentType, childType, configurer));
-        return this;
-    }
-
-    private static <P, N> MapperDefImpl<P, N> configuredMapper(String id, Class<P> parentType,
-                                                               Class<N> childType,
-                                                               Consumer<MapperDef<P, N>> configurer) {
-        MapperDefImpl<P, N> def = new MapperDefImpl<>(id, parentType, childType);
-        ConfigurableDefImpl.runConfigurer(def, configurer);
-        return def;
-    }
-
-    private void registerMapper(MapperDefImpl<?, ?> def) {
-        claimCanonical(componentIds, def.getId(), def, "Mapper");
-        mapperRegistrations.put(def.getId(), def);
-    }
-
-    /**
-     * Returns the {@link MapperDef} registered under {@code id}, or {@code null} if none.
-     *
-     * @param id the mapper id
-     *
-     * @return the registered mapper def, or {@code null}
-     */
-    MapperDef<?, ?> getMapperDef(String id) {
-        return mapperRegistrations.get(id);
-    }
-
     private void registerConditionInstance(String id, Condition<? super T, ?> condition) {
         ConditionRegistration<T> existing = conditionRegistrations.get(id);
         if (existing != null && existing.instance != null && existing.instance == condition) {
@@ -862,10 +808,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private void warnIfAsyncTargetSet() {
         ValidationUtils.warnIfSet(asyncExecutor != null || asyncPoolSpec != null,
                                   "Async executor", "StateMachineDef", Loggers.BUILD_VALIDATION);
-    }
-
-    Map<String, MapperDefImpl<?, ?>> getMapperRegistrations() {
-        return mapperRegistrations;
     }
 
     /**
@@ -1845,19 +1787,17 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * action by value. Binding here, once every scope is populated and every container is
      * registered, also frees a member to reference a container declared after its own.
      *
-     * @param stateMachine the state machine under construction
-     *
      * @throws TransfluxValidationException if a member names an id that no action in scope carries
      */
-    void bindDeferredMembers(StateMachineSnapshot<T> stateMachine) {
+    void bindDeferredMembers() {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.bindMembers(stateMachine, this, bodyLabel(op));
+                op.bindMembers(this, bodyLabel(op));
             }
         }
 
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
-            e.getValue().bindMembers(stateMachine, this, e.getValue().defLabel());
+            e.getValue().bindMembers(this, e.getValue().defLabel());
         }
     }
 
@@ -2533,7 +2473,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param payload the declared instance, def or expression; compared by identity, or by equality
      *        for an expression
      * @param kind the declaring kind, capitalised as it leads a message: {@code Step},
-     *        {@code Operation}, {@code Choice}, {@code Condition} or {@code Mapper}
+     *        {@code Operation}, {@code Choice} or {@code Condition}
      */
     record CanonicalClaim(Object payload, String kind) {
     }

@@ -390,12 +390,10 @@ class StateMachineImplActionListenerSpec extends Specification {
                 s.using({ e, ctx, tr -> } as Step)
                  .onStart('capture', { e, ctx, x -> seen << ctx } as ActionListener)
             } as Consumer)
-             .mapper('child-from-parent', ParentContext, ChildContext,
-                     { ignored, ParentContext p -> new ChildContext(p.tag + '-mapped') } as ContextMapper)
              .state('s1')
              .transition('t', 's1', 's2', ParentContext, { t ->
                  t.operation('wrap', { OperationDef op ->
-                     op.run('child', 'child-from-parent')
+                     op.run('child', { ignored, ParentContext p -> new ChildContext(p.tag + '-mapped') } as ContextMapper)
                  } as Consumer)
              } as Consumer)
              .state('s2')
@@ -422,12 +420,11 @@ class StateMachineImplActionListenerSpec extends Specification {
                  .onComplete('child-complete', recorder(log, 'child-complete'))
                  .onError('child-error', recorder(log, 'child-error'))
             } as Consumer)
-             .mapper('child-from-parent', ParentContext, ChildContext, new FailingMapFromMapper())
              .onAnyActionError('capture', capturing(failures))
              .state('s1')
              .transition('t', 's1', 's2', ParentContext, { t ->
                  t.operation('wrap', { OperationDef op ->
-                     op.run('child', 'child-from-parent')
+                     op.run('child', new FailingMapFromMapper())
                  } as Consumer)
              } as Consumer)
              .state('s2')

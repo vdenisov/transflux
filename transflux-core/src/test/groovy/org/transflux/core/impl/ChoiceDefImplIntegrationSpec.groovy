@@ -504,41 +504,6 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         e.message.contains('not an action')
     }
 
-    def 'a mapped branch member runs against the mapped child context'() {
-        given: 'the branch member crosses a context boundary the container member grammar allows'
-        def applied = []
-        def seen = []
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
-            .step('child-step', ChildCtx, { Entity e, ChildCtx c, Transition tr ->
-                seen << c.tag
-            } as Step)
-            .mapper('child-from-parent', TestContext, ChildCtx,
-                    { entity, TestContext p -> new ChildCtx(tag: p.tag + '-mapped') } as ContextMapper)
-            .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t ->
-                t.operation('op', { OperationDef<Entity, TestContext> c ->
-                    c.choice('route', { ChoiceDef<Entity, TestContext> cs ->
-                        cs.branch('only', { BranchDef<Entity, TestContext> b ->
-                            b.condition('always', { Entity e -> true } as Predicate)
-                             .run('child-step', 'child-from-parent')
-                        })
-                    })
-                })
-            })
-            .state('s2')
-        def entity = new Entity('s1')
-
-        when:
-        def result = smd.build().entity(entity).transitionTo('s2', new TestContext('parent-tag'))
-
-        then:
-        result.success
-        seen == ['parent-tag-mapped']
-        result.executedPath*.toString() == ['op', 'op/route', 'op/route/child-step']
-    }
-
     def 'an inline mapper on a branch member is applied at the boundary'() {
         given:
         def applied = []

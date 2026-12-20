@@ -280,7 +280,6 @@ class StateMachineImplAsyncActionsSpec extends Specification {
         Step<Entity, Object> record = { e, c, t -> trail.add(c?.getClass()?.simpleName ?: 'null') } as Step
         sm = build({ AsyncActionsDef tail ->
             tail.run('referenced')
-                .run('typed', 'child-from-object')
                 .run('typed', new ToChild())
                 .step('in-place', record)
                 .step('configured', { StepDef<Entity, Object> s -> s.using(record) } as Consumer)
@@ -291,7 +290,6 @@ class StateMachineImplAsyncActionsSpec extends Specification {
         }, { t -> }, { StateMachineDef smd ->
             smd.step('referenced', record)
                .step('typed', ChildCtx, { e, c, t -> trail.add('typed:' + c.getClass().simpleName) } as Step)
-               .mapper('child-from-object', Object, ChildCtx, new ToChild())
         })
 
         when:
@@ -299,7 +297,7 @@ class StateMachineImplAsyncActionsSpec extends Specification {
         settle()
 
         then:
-        trail.toList() == ['String', 'typed:ChildCtx', 'typed:ChildCtx', 'String', 'String', 'String', 'String']
+        trail.toList() == ['String', 'typed:ChildCtx', 'String', 'String', 'String', 'String']
     }
 
     def 'an action listener sees an async action under its own path'() {

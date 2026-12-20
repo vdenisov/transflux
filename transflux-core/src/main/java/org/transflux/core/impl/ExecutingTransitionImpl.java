@@ -326,8 +326,8 @@ class ExecutingTransitionImpl<T, C> {
     AsyncActionsTask.Unit<T> asyncActionUnit(CompositeMember<T, ?> member) {
         String id = member.action().id();
         Object active = getContext();
-        Object memberContext = acquireAsyncContext(active, member.mapping(), id);
-        if (member.calleeContext() != null && !member.mapping().isPassThrough()) {
+        Object memberContext = acquireAsyncContext(active, member.mapper(), id);
+        if (member.mapper() != null) {
             requireMappedContextAccepted(id, member.calleeContext(), memberContext);
         }
 
@@ -335,7 +335,7 @@ class ExecutingTransitionImpl<T, C> {
             stateMachine, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
         if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
-                                          id, describeAcquisition(active, memberContext, member.mapping()));
+                                          id, describeAcquisition(active, memberContext, member.mapper()));
         }
         return new AsyncActionsTask.Unit<>(view, (BoundAction<T, Object>) (BoundAction) member.action());
     }
@@ -345,16 +345,16 @@ class ExecutingTransitionImpl<T, C> {
      * context's own {@link ForkableContext#fork() fork}, then the transition's reference.
      *
      * @param parent the transition's context
-     * @param mapping the call site's context mapping
+     * @param mapper the call site's mapping, or {@code null} for pass-through
      * @param actionId the async action's id, for the failure message
      *
      * @return the async action's context
      *
      * @throws TransfluxContextException if {@code fork()} returns {@code null}
      */
-    private Object acquireAsyncContext(Object parent, ResolvedContextMapping mapping, String actionId) {
-        if (!mapping.isPassThrough()) {
-            return mapping.mapper().mapTo(entity, parent);
+    private Object acquireAsyncContext(Object parent, ContextMapper<Object, Object, Object> mapper, String actionId) {
+        if (mapper != null) {
+            return mapper.mapTo(entity, parent);
         }
 
         if (parent instanceof ForkableContext<?> forkable) {
@@ -376,13 +376,13 @@ class ExecutingTransitionImpl<T, C> {
      *
      * @param parent the transition's context
      * @param memberContext what the async action will run against
-     * @param mapping the call site's context mapping
+     * @param mapper the call site's mapping, or {@code null} for pass-through
      *
      * @return {@code "mapped:<type>"}, {@code "forked"} or {@code "shared"}
      */
     private static String describeAcquisition(Object parent, Object memberContext,
-                                              ResolvedContextMapping mapping) {
-        if (!mapping.isPassThrough()) {
+                                              ContextMapper<Object, Object, Object> mapper) {
+        if (mapper != null) {
             return "mapped:" + describeType(memberContext);
         }
         return memberContext == parent ? "shared" : "forked";

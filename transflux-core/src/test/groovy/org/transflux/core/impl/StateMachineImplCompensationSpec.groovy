@@ -505,11 +505,10 @@ class StateMachineImplCompensationSpec extends Specification {
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> applied.add(s); e.state = s } as StateApplier<Entity>)
             .step('charge', ChildCtx, new ChildCtxThrowingStep())
-            .mapper('child-from-parent', TestContext, ChildCtx, new ChildCtxMapper())
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->
-                    c.run('charge', 'child-from-parent')
+                    c.run('charge', new ChildCtxMapper())
                 })
             })
             .state('s2')
@@ -674,11 +673,10 @@ class StateMachineImplCompensationSpec extends Specification {
             .step('charge', ChildCtx, { StepDef<Entity, ChildCtx> s -> s
                 .using(new PlainChildCtxThrowingStep())
                 .withCompensation(new ChildCtxCompensation()) })
-            .mapper('child-from-parent', TestContext, ChildCtx, new DerivingChildCtxMapper())
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->
-                    c.run('charge', 'child-from-parent')
+                    c.run('charge', new DerivingChildCtxMapper())
                 })
             })
             .state('s2')
@@ -705,7 +703,6 @@ class StateMachineImplCompensationSpec extends Specification {
             .step('charge', ChildCtx, { StepDef<Entity, ChildCtx> s -> s
                 .using(new PlainChildCtxThrowingStep())
                 .withCompensation(new ChildCtxCompensation()) })
-            .mapper('child-from-parent', TestContext, ChildCtx, new DerivingChildCtxMapper())
             .operation('inner', ChildCtx, { OperationDef<Entity, ChildCtx> op ->
                 op.choice('route', { ChoiceDef<Entity, ChildCtx> cs ->
                     cs.branch('only', { BranchDef<Entity, ChildCtx> b ->
@@ -716,7 +713,7 @@ class StateMachineImplCompensationSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->
-                    c.run('inner', 'child-from-parent')
+                    c.run('inner', new DerivingChildCtxMapper())
                 })
             })
             .state('s2')
