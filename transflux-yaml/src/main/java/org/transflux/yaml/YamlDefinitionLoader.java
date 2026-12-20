@@ -155,6 +155,8 @@ public final class YamlDefinitionLoader {
         imports(root, List.of(identifier), new HashSet<>(Set.of(identifier)), def, readers);
         ComponentSections.read(root, def, readers);
         StateMachineSection.read(stateMachine, def, readers);
+        // Once every document is read, so a callee may be registered after its call site or in an import.
+        readers.actions().bindCallSites();
         root.rejectUnknownKeys();
         return def;
     }
@@ -291,7 +293,7 @@ public final class YamlDefinitionLoader {
 
         /**
          * Sets what a bean reference - {@code @name} - in a document's expressions resolves
-         * through, the loader's own (a state resolver or applier, a mapper) and those it hands the
+         * through, the loader's own (a state resolver or applier, an {@code input:} or {@code output:} value) and those it hands the
          * definition alike. A Spring host passes {@code applicationContext::getBean}. Without one,
          * an expression naming a bean fails when it is first evaluated.
          *

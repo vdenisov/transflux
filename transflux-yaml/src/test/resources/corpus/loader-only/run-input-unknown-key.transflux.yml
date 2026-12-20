@@ -1,0 +1,12 @@
+# error: root.transflux.yml -> run-input-unknown-key.transflux.yml:12:11: operation 'o' > run 's' > input: 'chargeID' names no writable property of org.transflux.yaml.LoaderFixtures$ChildCtx; a public setter or a public non-final field is one
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        input:
+          chargeID: ch-2

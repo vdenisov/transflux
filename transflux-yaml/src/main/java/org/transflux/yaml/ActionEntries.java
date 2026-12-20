@@ -33,9 +33,11 @@ import org.transflux.yaml.ConditionDescriptors.Target;
 import org.transflux.yaml.DeclarationSites.Namespace;
 import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
-import org.yaml.snakeyaml.nodes.ScalarNode;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -53,6 +55,11 @@ final class ActionEntries {
     private final ActionKeys actionKeys;
     private final DeclarationSites sites;
     private final Expressions expressions;
+
+    // The context each registered action declared, null for none: what an input: block builds.
+    private final Map<String, Class<?>> declaredContexts = new HashMap<>();
+    // Call-site checks that need every registration, run once the load has read them all.
+    private final List<Consumer<Map<String, Class<?>>>> deferred = new ArrayList<>();
 
     ActionEntries(Classes classes, Class<?> entityType, ConditionDescriptors conditions, ActionKeys actionKeys,
                   DeclarationSites sites, Expressions expressions) {
@@ -81,6 +88,7 @@ final class ActionEntries {
         sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id, () -> context == null
             ? machine.step(id, configurer)
             : machine.step(id, TypeArguments.<Class<Object>>overObjects(context), configurer));
+        declaredContexts.put(id, context);
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Step registered, id={}, context={}", id, name(context));
     }
@@ -96,11 +104,13 @@ final class ActionEntries {
     void registerOperation(NodeMap entry, StateMachineDef<?> def) {
         String id = entry.requiredId("operation");
         NodeMap within = entry.within("operation '" + id + "'");
-        Class<Object> context = TypeArguments.overObjects(registeredContext(within));
+        Class<?> declared = classes.optionalClass(within, "context", null);
+        Class<Object> context = TypeArguments.overObjects(registeredContext(declared));
         StateMachineDef<Object> machine = TypeArguments.overObjects(def);
         Consumer<OperationDef<Object, Object>> configurer = operation -> operation(within, operation, context);
         sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
             () -> machine.operation(id, context, configurer));
+        declaredContexts.put(id, declared);
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Operation registered, id={}, context={}", id, context.getName());
     }
@@ -116,11 +126,13 @@ final class ActionEntries {
     void registerChoice(NodeMap entry, StateMachineDef<?> def) {
         String id = entry.requiredId("choice");
         NodeMap within = entry.within("choice '" + id + "'");
-        Class<Object> context = TypeArguments.overObjects(registeredContext(within));
+        Class<?> declared = classes.optionalClass(within, "context", null);
+        Class<Object> context = TypeArguments.overObjects(registeredContext(declared));
         StateMachineDef<Object> machine = TypeArguments.overObjects(def);
         Consumer<ChoiceDef<Object, Object>> configurer = choice -> choice(within, id, choice, context);
         sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
             () -> machine.choice(id, context, configurer));
+        declaredContexts.put(id, declared);
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Choice registered, id={}, context={}", id, context.getName());
     }
@@ -161,26 +173,16 @@ final class ActionEntries {
     }
 
     /**
-     * Reads a mapper block - a class, or {@code mapTo} with an optional {@code mapFrom} - leaving
-     * the block's other keys to its caller.
+     * Checks every call site this load read against its callee's registered context, now that every
+     * document's registrations are known: an {@code input:} block is bound to it, and a {@code mapper:}
+     * class's callee type is checked against it where a document registers the callee.
      *
-     * @param block the block
-     * @param parent what the class must declare as its parent type; {@code null} leaves it unchecked
-     * @param child what the class must declare as its child type; {@code null} leaves it unchecked
-     *
-     * @return the mapper
-     *
-     * @throws DefinitionLoadException when the block holds neither or both forms, or either is
-     *         not valid
+     * @throws DefinitionLoadException when a callee's context type is unknown to an {@code input:} block,
+     *         or a call site does not fit it
      */
-    ContextMapper<?, ?, ?> mapper(NodeMap block, Expected parent, Expected child) {
-        if (block.exactlyOneOf("class", "mapTo").equals("class")) {
-            if (block.optionalNode("mapFrom") != null) {
-                throw block.error(block.keyNode("mapFrom"), "'mapFrom' needs 'mapTo' beside it; a class maps back itself");
-            }
-            return classes.instantiate(block, "class", ContextMapper.class, Expected.superOf(entityType), parent, child);
-        }
-        return expressions.mapper(block);
+    void bindCallSites() {
+        deferred.forEach(check -> check.accept(declaredContexts));
+        deferred.clear();
     }
 
     /**
@@ -217,14 +219,51 @@ final class ActionEntries {
                 + "'; a run: entry carries its callee's listeners with it");
         }
         Node mapper = within.optionalNode("mapper");
-        Object resolved = mapper == null ? null
-            : callSiteMapper(within, mapper, async, Expected.exactly(context));
+        NodeMap input = within.optionalMap("input", "input");
+        NodeMap output = within.optionalMap("output", "output");
+        if (mapper != null && (input != null || output != null)) {
+            throw within.error(within.keyNode("mapper"),
+                "'mapper' builds the callee's context itself; it cannot stand beside 'input' or 'output'");
+        }
+        if (output != null && async) {
+            throw within.error(within.keyNode("output"),
+                "'output' never runs for an async action; nothing waits to take its write-back");
+        }
+        if (output != null && input == null) {
+            throw within.error(within.keyNode("output"),
+                "'output' needs 'input' beside it; a write-back reads the context built for the callee");
+        }
 
+        ContextMapper<?, ?, ?> mapping = null;
+        String label = "none";
+        if (mapper != null) {
+            // The class the document named, not the instance: a host's factory may hand out a proxy.
+            Class<?> type = classes.requiredClass(within, "mapper", ContextMapper.class);
+            mapping = classes.instantiate(within, "mapper", type, ContextMapper.class, Expected.superOf(entityType),
+                Expected.superOf(context), null);
+            deferred.add(registered -> {
+                Class<?> callee = registered.get(id);
+                // A callee registered in Java, or without a context, leaves the class to the dispatch check.
+                String mismatch = callee == null ? null
+                    : TypeArguments.mismatch(type, ContextMapper.class, null, null, Expected.subOf(callee));
+                if (mismatch != null) {
+                    throw within.error(within.requiredNode("mapper"), mismatch);
+                }
+            });
+            label = type.getName();
+        } else if (input != null) {
+            CallSiteMapping declared = new CallSiteMapping(expressions, within, id, context, input, output);
+            deferred.add(declared::bind);
+            mapping = declared;
+            label = "input";
+        }
+
+        ContextMapper<?, ?, ?> resolved = mapping;
         within.at(within.requiredNode("run"), () -> {
             run(sequence, id, resolved);
             return null;
         });
-        Loggers.YAML_BINDING.debug("Action referenced, id={}, mapper={}", id, mapperLabel(resolved));
+        Loggers.YAML_BINDING.debug("Action referenced, id={}, mapping={}", id, label);
     }
 
     private void declaration(NodeMap within, String verb, ActionSequence<Object, Object, ?> sequence, String id,
@@ -240,46 +279,6 @@ final class ActionEntries {
         if (Loggers.YAML_BINDING.isDebugEnabled()) {
             Loggers.YAML_BINDING.debug("Action declared, id={}, form={}, context={}", id, verb, name(context));
         }
-    }
-
-    /**
-     * Reads a call site's {@code mapper:} - a registered mapper's id, or a block declaring one.
-     *
-     * @param within the entry holding the key
-     * @param mapper the key's value
-     * @param async whether the entry is a top-level member of a transition's async actions, where a
-     *              written write-back could never run
-     * @param parent what a mapper class must declare as its parent type; {@code null} leaves it unchecked
-     *
-     * @return the registered mapper's id, or the mapper the block declares
-     *
-     * @throws DefinitionLoadException when the block is not a mapper, or writes back where nothing takes it
-     */
-    private Object callSiteMapper(NodeMap within, Node mapper, boolean async, Expected parent) {
-        if (mapper instanceof ScalarNode) {
-            return within.requiredString("mapper");
-        }
-        NodeMap block = within.requiredMap("mapper").within("mapper");
-        // A registered or class mapper's write-back is invisible here; one written in the block is not.
-        if (async && block.optionalNode("mapFrom") != null) {
-            throw block.error(block.keyNode("mapFrom"),
-                "'mapFrom' never runs for an async action; nothing waits to take its write-back");
-        }
-        ContextMapper<?, ?, ?> instance = mapper(block, parent, null);
-        block.rejectUnknownKeys();
-        return instance;
-    }
-
-    /**
-     * @param mapper a call site's mapper as {@link #callSiteMapper} resolved it; {@code null} for none
-     *
-     * @return how the log names it: {@code none}, the registered mapper's id, or {@code inline}
-     */
-    private static String mapperLabel(Object mapper) {
-        if (mapper == null) {
-            return "none";
-        }
-        return mapper instanceof String mapperId ? mapperId : "inline";
     }
 
     private void step(NodeMap within, StepDef<Object, Object> step, Class<?> context) {
@@ -339,21 +338,18 @@ final class ActionEntries {
         owner.requiredNonEmptyList("actions", "action").forEach(entry -> member(owner, entry, sequence, context, false));
     }
 
-    private Class<?> registeredContext(NodeMap within) {
-        Class<?> declared = classes.optionalClass(within, "context", null);
+    private static Class<?> registeredContext(Class<?> declared) {
         // A registration naming no context is registered against Object, as the untyped Java one is.
         return declared == null ? Object.class : declared;
     }
 
     // One call per shape below, so each reaches the overload its static types select.
 
-    private static void run(ActionSequence<Object, Object, ?> sequence, String id, Object mapper) {
-        if (mapper == null) {
+    private static void run(ActionSequence<Object, Object, ?> sequence, String id, ContextMapper<?, ?, ?> mapping) {
+        if (mapping == null) {
             sequence.run(id);
-        } else if (mapper instanceof String mapperId) {
-            sequence.run(id, mapperId);
         } else {
-            sequence.run(id, TypeArguments.<ContextMapper<Object, Object, ?>>overObjects(mapper));
+            sequence.run(id, TypeArguments.<ContextMapper<Object, Object, ?>>overObjects(mapping));
         }
     }
 

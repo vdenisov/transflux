@@ -1,0 +1,10 @@
+# error: root.transflux.yml -> run-input-unregistered-callee.transflux.yml:9:14: operation 'o' > run 'elsewhere': 'input' builds the context of a registered action, and no document this load read registers 'elsewhere'; name a 'mapper' class instead
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+operations:
+  - id: o
+    actions:
+      - run: elsewhere
+        input: {}

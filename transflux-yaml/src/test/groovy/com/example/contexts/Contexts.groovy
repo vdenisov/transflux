@@ -21,6 +21,8 @@ package com.example.contexts
 // Inert classes the specification's YAML examples name.
 
 class ActivationContext {
+    String subscriptionId
+    String chargeId
 }
 
 class BillingContext {
@@ -30,10 +32,12 @@ class ComplexActivationContext {
 }
 
 class NotificationContext {
+    String subscriptionId
 }
 
 class PaymentContext {
-}
-
-class ReceiptContext {
+    String subscriptionId
+    String paymentMethodId
+    String currency
+    String chargeId
 }

@@ -1,0 +1,11 @@
+# error: root.transflux.yml -> run-mapper-wrong-callee-type.transflux.yml:11:17: operation 'o' > run 's': class org.transflux.yaml.LoaderFixtures$CtxMapper declares ContextMapper's N as org.transflux.yaml.LoaderFixtures$Ctx, where this position needs org.transflux.yaml.LoaderFixtures$ChildCtx or a subtype of it
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        mapper: org.transflux.yaml.LoaderFixtures$CtxMapper

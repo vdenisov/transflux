@@ -118,6 +118,16 @@ final class NodeMap {
     }
 
     /**
+     * @param key a key the mapping holds
+     *
+     * @return the key's value node as written, a null scalar included
+     */
+    Node valueNode(String key) {
+        asked.add(key);
+        return entries.get(key).getValueNode();
+    }
+
+    /**
      * @param key the key
      *
      * @return the key's value node, or {@code null} when the key is absent or its value is null

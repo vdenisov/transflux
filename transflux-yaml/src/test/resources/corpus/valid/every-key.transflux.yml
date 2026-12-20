@@ -43,15 +43,16 @@ operations:
     actions:
       - run: ctx-step
       - run: child
-        mapper: child-from-ctx
+        mapper: org.transflux.yaml.LoaderFixtures$ChildMapper
       - run: child
-        mapper:
-          class: org.transflux.yaml.LoaderFixtures$ChildMapper
-      - run: record
-        mapper:
-          mapTo: "#this"
-          mapFrom:
-            note: "note"
+        input:
+          note: "#context.note"
+          chargeId: ch-2
+        output:
+          chargeId: "#result.chargeId"
+      - run: child
+        input:
+          note: null
       - step: inline-step
         class: org.transflux.yaml.LoaderFixtures$RecordingStep
         compensation: org.transflux.yaml.LoaderFixtures$Undo
@@ -154,18 +155,6 @@ conditions:
   - id: ready
     expression: "priority > 5"
 
-mappers:
-  - id: child-from-ctx
-    parentType: org.transflux.yaml.LoaderFixtures$Ctx
-    childType: org.transflux.yaml.LoaderFixtures$ChildCtx
-    class: org.transflux.yaml.LoaderFixtures$ChildMapper
-  - id: child-from-ctx-expression
-    parentType: org.transflux.yaml.LoaderFixtures$Ctx
-    childType: org.transflux.yaml.LoaderFixtures$ChildCtx
-    mapTo: "#this"
-    mapFrom:
-      chargeId: "chargeId"
-
 triggers:
   - id: manual-go
     type: manual
@@ -240,7 +229,7 @@ stateMachine:
       asyncActions:
         - run: ctx-step
         - run: child
-          mapper: child-from-ctx
+          input: {note: "#entity.state"}
         - step: t-async-step
           class: org.transflux.yaml.LoaderFixtures$CtxStep
       preConditions:

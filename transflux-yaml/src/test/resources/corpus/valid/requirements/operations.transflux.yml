@@ -15,9 +15,9 @@ operations:
       - run: prepare-event-actor
       - run: validate-prerequisites
 
-      # A reference may carry a context mapper at the call site (§3.5.2)
+      # A reference may build its callee's context with a class at the call site (§3.5.2)
       - run: charge-card
-        mapper: billing-from-activation
+        mapper: com.example.mappers.BillingFromActivationMapper
 
       # Declared in place; the `step:` verb makes this one imperative
       - step: lock-resources
@@ -26,9 +26,10 @@ operations:
           onError:
             - lock-failure-audit
 
-      # Registered against a context of its own, so this position maps into it (§3.5.2)
+      # Registered against a context of its own, so this position builds it (§3.5.2)
       - run: notify-flow
-        mapper: notification-from-activation
+        input:
+          subscriptionId: "#context.subscriptionId"
 
       - choice: priority-routing
         branches:

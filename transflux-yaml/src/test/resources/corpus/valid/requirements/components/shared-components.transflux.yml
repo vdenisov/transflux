@@ -49,12 +49,6 @@ conditions:
   - id: business-hours
     expression: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
 
-mappers:
-  - id: billing-from-activation
-    parentType: com.example.contexts.ActivationContext
-    childType: com.example.contexts.BillingContext
-    class: com.example.mappers.BillingFromActivationMapper     # OR  mapTo: "<expression>" (§3.5)
-
 triggers:
   - id: manual-cancel
     type: manual

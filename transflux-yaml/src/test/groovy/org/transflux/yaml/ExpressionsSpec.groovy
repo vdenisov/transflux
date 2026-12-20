@@ -30,66 +30,56 @@ import static org.transflux.yaml.LoaderFixtures.Status
 class ExpressionsSpec extends Specification {
 
     private static final Expressions EXPRESSIONS = new Expressions(ExpressionsSpec.classLoader, null)
+    private static final Set<String> VARIABLES = ['entity', 'context', 'result'] as Set
 
-    def 'mapTo is evaluated against the parent context'() {
+    def 'an input value written as #form evaluates to #expected'() {
         given:
-        def mapper = EXPRESSIONS.mapper(map("mapTo: \"new ${ChildCtx.name}()\"\n"))
+        def value = EXPRESSIONS.value(map("a: ${text}\n"), 'a', VARIABLES)
 
         expect:
-        mapper.mapTo(null, new Ctx()) instanceof ChildCtx
+        EXPRESSIONS.evaluate(value, 'a', EXPRESSIONS.inputContext(new Order(state: 'x'), new Ctx()), String) == expected
+
+        where:
+        form                           | text              || expected
+        'an expression over its root'  | '"#this.state"'   || 'x'
+        'an expression over #entity'   | '"#entity.state"' || 'x'
+        'an expression over #context'  | '"#context.note"' || 'from-parent'
+        'unquoted text, a literal'     | 'state'           || 'state'
+        'a number, a literal'          | '42'              || '42'
+        'null'                         | 'null'            || null
+        'a quoted empty string'        | '""'              || ''
     }
 
-    def 'without mapFrom, a mapper writes nothing back'() {
+    def 'a literal converts to the type it is written into'() {
         given:
-        def mapper = EXPRESSIONS.mapper(map("mapTo: 'note'\n"))
-        def parent = new Ctx()
+        def context = EXPRESSIONS.inputContext(new Order(), null)
 
-        when:
-        mapper.mapFrom(parent, new ChildCtx(chargeId: 'ch-9'))
-
-        then:
-        mapper.mapTo(null, parent) == 'from-parent'
-        parent.chargeId == null
+        expect:
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: CHARGED\n"), 'a', VARIABLES), 'a', context, Status) == Status.CHARGED
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: 42\n"), 'a', VARIABLES), 'a', context, int) == 42
     }
 
-    def 'mapFrom assigns into the parent in document order, converting to the property type'() {
+    def "an output value reads the callee's context as its root and as #result, and the caller's as #context"() {
         given:
-        def mapper = EXPRESSIONS.mapper(map('''\
-            mapTo: 'note'
-            mapFrom:
-              chargeId: "chargeId"
-              status: "'CHARGED'"
-              note: "#parent.chargeId + '/' + note"
-            '''.stripIndent()))
-        def parent = new Ctx()
+        def context = EXPRESSIONS.outputContext(new Ctx(), new ChildCtx(chargeId: 'ch-9'))
 
-        when:
-        mapper.mapFrom(parent, new ChildCtx(note: 'child'))
-
-        then:
-        parent.chargeId == 'ch-1'
-        parent.status == Status.CHARGED
-        parent.note == 'ch-1/child'
+        expect:
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: '#this.chargeId'\n"), 'a', VARIABLES), 'a', context, String) == 'ch-9'
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: '#result.chargeId'\n"), 'a', VARIABLES), 'a', context, String) == 'ch-9'
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: '#context.note'\n"), 'a', VARIABLES), 'a', context, String) == 'from-parent'
     }
 
-    def 'a failing evaluation names the expression and the failure type, not the values'() {
+    def 'a failing evaluation names the key, the expression and the failure type, not the values'() {
         given:
-        def mapper = EXPRESSIONS.mapper(map("mapTo: 'missing'\nmapFrom:\n  status: \"'SECRET-VALUE'\"\n"))
+        def context = EXPRESSIONS.inputContext(new Order(), new Ctx(note: 'SECRET-VALUE'))
 
         when:
-        mapper.mapTo(null, new Ctx())
+        EXPRESSIONS.evaluate(EXPRESSIONS.value(map("a: '#context.note.missing'\n"), 'a', VARIABLES), 'a', context, String)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "Failed to evaluate SpEL expression 'missing': org.springframework.expression.spel.SpelEvaluationException"
-
-        when:
-        mapper.mapFrom(new Ctx(), new ChildCtx())
-
-        then:
-        def assignment = thrown(TransfluxValidationException)
-        assignment.message == "Failed to assign mapFrom target 'status': org.springframework.expression.spel.SpelEvaluationException"
-        !assignment.message.contains('SECRET-VALUE')
+        e.message == "Failed to evaluate 'a' (#context.note.missing) as java.lang.String:" +
+            ' org.springframework.expression.spel.SpelEvaluationException'
     }
 
     def 'a resolver reads the state off the entity, an enum contributing its name'() {
@@ -163,11 +153,11 @@ class ExpressionsSpec extends Specification {
         e.message.startsWith(message)
 
         where:
-        what                     | text                                           | read                                || message
-        'a malformed mapTo'      | "mapTo: 'a +'\n"                               | { EXPRESSIONS.mapper(it) }          || "doc.yml:1:8: Invalid SpEL expression 'a +': "
-        'a malformed target'     | "mapTo: 'a'\nmapFrom:\n  'a +': 'b'\n"         | { EXPRESSIONS.mapper(it) }          || "doc.yml:3:3: mapFrom: Invalid SpEL expression 'a +': "
-        'a malformed value'      | "mapTo: 'a'\nmapFrom:\n  a: 'b +'\n"           | { EXPRESSIONS.mapper(it) }          || "doc.yml:3:6: mapFrom: Invalid SpEL expression 'b +': "
-        'a mapFrom not a map'    | "mapTo: 'a'\nmapFrom: [a]\n"                   | { EXPRESSIONS.mapper(it) }          || "doc.yml:2:10: 'mapFrom' must be a mapping"
+        what                     | text             | read                                      || message
+        'a malformed expression' | "a: '#x +'\n"    | { EXPRESSIONS.value(it, 'a', VARIABLES) } || "doc.yml:1:4: Invalid SpEL expression '#x +': "
+        'an empty value'         | 'a:\n'           | { EXPRESSIONS.value(it, 'a', VARIABLES) } || "doc.yml:1:1: 'a' has no value; write null for none, and quote an expression, since an unquoted '#' starts a comment"
+        'a list'                 | 'a: [x]\n'       | { EXPRESSIONS.value(it, 'a', VARIABLES) } || "doc.yml:1:4: 'a' takes one value; a list or a mapping is not one"
+        'an unbound variable'    | "a: '#ff0000'\n" | { EXPRESSIONS.value(it, 'a', VARIABLES) } || "doc.yml:1:4: 'a' names #ff0000, which is not bound here; #context, #entity and #result are, and text starting with '#' or '@' is always an expression"
     }
 
     private static NodeMap map(String text) {

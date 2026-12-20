@@ -27,11 +27,6 @@
       "type": ["array", "null"],
       "items": {"$ref": "#/$defs/conditionRegistration"}
     },
-    "mappers": {
-      "description": "Registered context mappers.",
-      "type": ["array", "null"],
-      "items": {"$ref": "#/$defs/mapperRegistration"}
-    },
     "triggers": {
       "description": "Registered triggers.",
       "type": ["array", "null"],
@@ -53,6 +48,7 @@
     "className": {"description": "A fully qualified class name: its binary name, or a nested class's dotted source spelling.", "type": "string"},
     "optionalClassName": {"description": "A fully qualified class name: its binary name, or a nested class's dotted source spelling.", "type": ["string", "null"]},
     "flag": {"type": ["boolean", "null"]},
+    "mappingValue": {"description": "A SpEL expression when it starts with # or @, otherwise a literal converted to the type it is written into; null for none.", "type": ["string", "number", "boolean", "null"]},
     "positiveInt": {
       "description": "A positive whole number; the loader reads it with Integer.valueOf.",
       "type": ["integer", "null"],
@@ -176,10 +172,10 @@
       ]
     },
     "asyncActionEntry": {
-      "description": "A member of a transition's async actions: any member, except that nothing takes its write-back, so a run: entry's mapper written here may not carry mapFrom.",
+      "description": "A member of a transition's async actions: any member, except that nothing takes its write-back, so a run: entry written here carries no output.",
       "$ref": "#/$defs/actionEntry",
       "properties": {
-        "mapper": {"not": {"type": "object", "required": ["mapFrom"], "properties": {"mapFrom": {"not": {"type": "null"}}}}}
+        "output": {"type": "null"}
       }
     },
     "runEntry": {
@@ -187,13 +183,33 @@
       "type": "object",
       "properties": {
         "run": {"description": "The id of the action run here.", "$ref": "#/$defs/text"},
-        "mapper": {"description": "Maps the context at this call site.", "anyOf": [{"$ref": "#/$defs/callSiteMapper"}, {"type": "null"}]},
+        "mapper": {"description": "A ContextMapper class building the callee's context at this call site.", "$ref": "#/$defs/optionalClassName"},
+        "input": {
+          "description": "The callee's context, built from named values: a record's components, or another class's writable properties. The entity is the root; #entity and #context are bound.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/mappingValue"}
+        },
+        "output": {
+          "description": "Written back into the caller's context once the callee returned: its writable properties by name. The callee's context is the root and #result; #context is bound.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/mappingValue"}
+        },
         "step": {"type": "null"},
         "operation": {"type": "null"},
         "choice": {"type": "null"}
       },
       "required": ["run"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"required": ["mapper"], "properties": {"mapper": {"not": {"type": "null"}}}},
+          "then": {"properties": {"input": {"type": "null"}, "output": {"type": "null"}}}
+        },
+        {
+          "if": {"required": ["output"], "properties": {"output": {"not": {"type": "null"}}}},
+          "then": {"required": ["input"], "properties": {"input": {"not": {"type": "null"}}}}
+        }
+      ]
     },
     "stepEntry": {
       "description": "Declares a step in place.",
@@ -234,48 +250,6 @@
       },
       "required": ["choice"],
       "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/choiceBody"}],
-      "unevaluatedProperties": false
-    },
-
-    "mapperForms": {
-      "description": "A ContextMapper class, or mapTo with an optional mapFrom.",
-      "properties": {
-        "class": {"description": "A ContextMapper class.", "$ref": "#/$defs/optionalClassName"},
-        "mapTo": {"description": "A SpEL expression over the parent context producing the child.", "$ref": "#/$defs/optionalText"},
-        "mapFrom": {
-          "description": "Write-back assignments: parent property path -> SpEL over the child context, #parent bound.",
-          "type": ["object", "null"],
-          "additionalProperties": {"$ref": "#/$defs/text"}
-        }
-      },
-      "oneOf": [
-        {
-          "required": ["class"],
-          "properties": {"class": {"not": {"type": "null"}}, "mapTo": {"type": "null"}, "mapFrom": {"type": "null"}}
-        },
-        {"required": ["mapTo"], "properties": {"mapTo": {"not": {"type": "null"}}, "class": {"type": "null"}}}
-      ]
-    },
-    "callSiteMapper": {
-      "description": "A registered mapper's id, or a mapper declared at this call site.",
-      "anyOf": [{"$ref": "#/$defs/text"}, {"$ref": "#/$defs/mapperBlock"}]
-    },
-    "mapperBlock": {
-      "description": "A mapper declared at a call site; the position fixes both context types.",
-      "type": "object",
-      "$ref": "#/$defs/mapperForms",
-      "unevaluatedProperties": false
-    },
-    "mapperRegistration": {
-      "description": "A mapper registered once and named by id at call sites.",
-      "type": "object",
-      "properties": {
-        "id": {"description": "The mapper's id.", "$ref": "#/$defs/text"},
-        "parentType": {"description": "The context class mapped from.", "$ref": "#/$defs/className"},
-        "childType": {"description": "The context class mapped to.", "$ref": "#/$defs/className"}
-      },
-      "required": ["id", "parentType", "childType"],
-      "$ref": "#/$defs/mapperForms",
       "unevaluatedProperties": false
     },
 

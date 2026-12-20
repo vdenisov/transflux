@@ -1,0 +1,14 @@
+# error: root.transflux.yml -> run-mapper-block.transflux.yml:14:11: operation 'o' > run 's': 'mapper' must be a string
+# schema: /operations/0/actions/0/mapper
+# rule: runEntry /operations/0/actions/0/mapper
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        mapper:
+          class: org.transflux.yaml.LoaderFixtures$ChildMapper

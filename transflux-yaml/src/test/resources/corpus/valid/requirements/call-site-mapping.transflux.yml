@@ -1,0 +1,24 @@
+# requirements.md's call-site mapping example, as a library.
+apiVersion: transflux/v1
+
+operations:
+  - id: charge-card
+    context: com.example.contexts.PaymentContext
+    actions:
+      - run: authorize-payment
+
+  - id: activate
+    context: com.example.contexts.ActivationContext
+    actions:
+      # Named values build the callee's context; output writes results back
+      - run: charge-card
+        input:
+          subscriptionId: "#context.subscriptionId"
+          paymentMethodId: "#entity.paymentMethodId"
+          currency: EUR                                 # a literal
+        output:
+          chargeId: "#result.chargeId"                  # caller.chargeId  <-  callee.chargeId
+
+      # A class, for a mapping that needs logic or is shared between call sites
+      - run: charge-card
+        mapper: com.example.mappers.BillingFromActivationMapper

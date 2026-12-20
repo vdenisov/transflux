@@ -1,0 +1,14 @@
+# error: root.transflux.yml -> run-mapper-beside-input.transflux.yml:13:9: operation 'o' > run 's': 'mapper' builds the callee's context itself; it cannot stand beside 'input' or 'output'
+# schema: /operations/0/actions/0/input
+# rule: runEntry /operations/0/actions/0
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        mapper: org.transflux.yaml.LoaderFixtures$ChildMapper
+        input: {}

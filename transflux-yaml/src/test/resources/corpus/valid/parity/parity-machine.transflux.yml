@@ -20,12 +20,6 @@ conditions:
   - id: priority-high
     predicate: org.transflux.yaml.ParityMachine$PriorityHigh
 
-mappers:
-  - id: billing-from-activation
-    parentType: org.transflux.yaml.ParityMachine$Activation
-    childType: org.transflux.yaml.ParityMachine$Billing
-    class: org.transflux.yaml.ParityMachine$BillingFromActivation
-
 operations:
   - id: notification-flow
     context: org.transflux.yaml.ParityMachine$Activation
@@ -109,7 +103,12 @@ stateMachine:
       actions:
         - run: prepare
         - run: charge
-          mapper: billing-from-activation
+          mapper: org.transflux.yaml.ParityMachine$BillingFromActivation
+        - run: charge
+          input:
+            note: "#context.note"
+          output:
+            chargeId: "#result.chargeId"
         - run: notification-flow
       asyncActions:
         - run: audit

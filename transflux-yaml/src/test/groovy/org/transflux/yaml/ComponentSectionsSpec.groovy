@@ -108,62 +108,6 @@ class ComponentSectionsSpec extends Specification {
         'typed expression'        | "expression: 'priority > 5'\n                context: ${Object.name}"
     }
 
-    def 'a mapper registered with a class maps the context at the call site naming it'() {
-        given:
-        def sm = machine(load("""\
-            steps:
-              - id: child
-                context: ${ChildCtx.name}
-                class: ${ChildStep.name}
-            mappers:
-              - id: child-from-parent
-                parentType: ${Ctx.name}
-                childType: ${ChildCtx.name}
-                class: ${ChildMapper.name}
-            """), Ctx) { it.run('child', 'child-from-parent') }
-
-        when:
-        sm.entity(new Order()).transitionTo('b', new Ctx())
-
-        then:
-        TRAIL == ['child-step:mapped-from-parent']
-
-        cleanup:
-        sm?.close()
-    }
-
-    def 'a mapper registered with expressions maps, and writes back in document order'() {
-        given:
-        def sm = machine(load("""\
-            steps:
-              - id: child
-                context: ${ChildCtx.name}
-                class: ${ChildStep.name}
-            mappers:
-              - id: child-from-parent
-                parentType: ${Ctx.name}
-                childType: ${ChildCtx.name}
-                mapTo: "new ${ChildCtx.name}()"
-                mapFrom:
-                  chargeId: "chargeId"
-                  status: "'CHARGED'"
-                  note: "#parent.chargeId + '/' + note"
-            """), Ctx) { it.run('child', 'child-from-parent') }
-        def context = new Ctx()
-
-        when:
-        sm.entity(new Order()).transitionTo('b', context)
-
-        then: 'the enum property takes the string, and #parent sees the assignments before it'
-        TRAIL == ['child-step:null']
-        context.chargeId == 'ch-1'
-        context.status == Status.CHARGED
-        context.note == 'ch-1/null'
-
-        cleanup:
-        sm?.close()
-    }
-
     def 'a manual trigger fires through its own pre-conditions'() {
         given:
         def sm = machine(load("""\
@@ -294,10 +238,6 @@ class ComponentSectionsSpec extends Specification {
         'a condition with two forms'    | "conditions:\n  - id: c\n    expression: 'true'\n    class: ${PriorityCondition.name}\n" || "root.yml:6:5: condition 'c': exactly one of 'class', 'predicate', 'expression' is allowed; found both 'class' and 'expression'"
         'a registered condition sans id'| "conditions:\n  - expression: 'true'\n"                                               || "root.yml:5:5: condition: 'id' is required"
         'a malformed expression'        | "conditions:\n  - id: c\n    expression: 'priority >'\n"                            || "root.yml:6:17: condition 'c': Invalid SpEL expression 'priority >': Expression [priority >] @9: EL1042E: Problem parsing right operand"
-        'a mapper with both bodies'     | "mappers:\n  - id: m\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}\n    mapTo: x\n" || "root.yml:9:5: mapper 'm': exactly one of 'class', 'mapTo' is allowed; found both 'class' and 'mapTo'"
-        'mapFrom beside a class'        | "mappers:\n  - id: m\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}\n    mapFrom: {}\n" || "root.yml:9:5: mapper 'm': 'mapFrom' needs 'mapTo' beside it; a class maps back itself"
-        'a mapper of other types'       | "mappers:\n  - id: m\n    parentType: ${ChildCtx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}\n" || "root.yml:8:12: mapper 'm': class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs ${ChildCtx.name}"
-        'an unparsable mapTo'           | "mappers:\n  - id: m\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    mapTo: 'new ('\n" || "root.yml:8:12: mapper 'm': Invalid SpEL expression 'new (': Expression [new (] @4: EL1043E: Unexpected token. Expected 'qualified ID' but was 'lparen(()'"
         'an unknown trigger type'       | 'triggers:\n  - id: t\n    type: cron\n'                                             || "root.yml:6:11: trigger 't': 'type' must be one of manual, event, data, not 'cron'"
         'another kind\'s key'           | 'triggers:\n  - id: t\n    type: manual\n    event: E\n'                            || "root.yml:7:5: trigger 't': unknown key 'event'; expected one of id, type, context, preConditions"
         'an event trigger with no event'| 'triggers:\n  - id: t\n    type: event\n'                                            || "root.yml:5:5: trigger 't': 'event' is required"

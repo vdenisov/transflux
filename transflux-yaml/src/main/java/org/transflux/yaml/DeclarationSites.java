@@ -35,8 +35,8 @@ import java.util.function.Supplier;
 final class DeclarationSites {
 
     /**
-     * The id sets core checks a declaration against when it is made. Actions, conditions and
-     * mappers share one: a registration of any of the three is refused against the other two.
+     * The id sets core checks a declaration against when it is made. Actions and conditions
+     * share one: a registration of either is refused against the other.
      */
     enum Namespace { COMPONENT, TRIGGER, LISTENER, STATE, TRANSITION }
 

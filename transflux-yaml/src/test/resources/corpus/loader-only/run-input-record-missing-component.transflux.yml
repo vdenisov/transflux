@@ -1,0 +1,12 @@
+# error: root.transflux.yml -> run-input-record-missing-component.transflux.yml:12:11: operation 'o' > run 's' > input: 'cents' is required: record org.transflux.yaml.InputRecords$Charge is built through its canonical constructor, which takes every component
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.InputRecords$Charge
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        input:
+          note: n

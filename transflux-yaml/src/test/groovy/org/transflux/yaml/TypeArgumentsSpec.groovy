@@ -26,6 +26,7 @@ import spock.lang.Specification
 import java.util.function.Predicate
 
 import static org.transflux.yaml.TypeArguments.Expected.exactly
+import static org.transflux.yaml.TypeArguments.Expected.subOf
 import static org.transflux.yaml.TypeArguments.Expected.superOf
 
 class TypeArgumentsSpec extends Specification {
@@ -64,6 +65,14 @@ class TypeArgumentsSpec extends Specification {
         expect:
         TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Shipping), exactly(Billing)) == null
         TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Billing), exactly(Billing)) != null
+    }
+
+    def "a mapper's callee parameter takes the callee's context or a subtype of it"() {
+        expect:
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, null, subOf(Billing)) == null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, null, subOf(Object)) == null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, null, subOf(Shipping)) ==
+            "class ${BillingFromShipping.name} declares ContextMapper's N as ${Billing.name}, where this position needs ${Shipping.name} or a subtype of it"
     }
 
     def 'a one-parameter position is checked the same way'() {

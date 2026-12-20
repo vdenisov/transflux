@@ -1,5 +1,5 @@
-# error: async-actions-with-write-back.transflux.yml:17:13: state machine > transition 't' > async actions > run 's' > mapper: 'mapFrom' never runs for an async action; nothing waits to take its write-back
-# schema: /stateMachine/transitions/0/asyncActions/0/mapper
+# error: async-actions-with-write-back.transflux.yml:16:11: state machine > transition 't' > async actions > run 's': 'output' never runs for an async action; nothing waits to take its write-back
+# schema: /stateMachine/transitions/0/asyncActions/0/output
 apiVersion: transflux/v1
 steps:
   - id: s
@@ -12,7 +12,6 @@ stateMachine:
       to: b
       asyncActions:
         - run: s
-          mapper:
-            mapTo: "#this"
-            mapFrom:
-              note: "note"
+          input: {}
+          output:
+            note: "#result.note"

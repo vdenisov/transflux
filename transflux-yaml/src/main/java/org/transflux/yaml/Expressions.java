@@ -18,26 +18,35 @@
 
 package org.transflux.yaml;
 
+import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.expression.AccessException;
 import org.springframework.expression.BeanResolver;
+import org.springframework.expression.EvaluationException;
 import org.springframework.expression.Expression;
+import org.springframework.expression.ExpressionInvocationTargetException;
 import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.common.LiteralExpression;
+import org.springframework.expression.spel.SpelNode;
+import org.springframework.expression.spel.ast.VariableReference;
+import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.expression.spel.support.StandardTypeLocator;
-import org.transflux.core.action.ContextMapper;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateResolver;
 import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.Tag;
 
-import java.util.ArrayList;
+import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
  * The expressions a document writes where the Java DSL takes a lambda: the state resolver and
- * applier, and a mapper's {@code mapTo} and {@code mapFrom}. Each is parsed when
+ * applier, and the values of a {@code run:} entry's {@code input:} and {@code output:}. Each is parsed when
  * it is read, so a malformed one is refused at its line; conditions and event filters are not here,
  * since the definition they are handed to parses them itself. One instance serves one load, and
  * resolves {@code T(...)} type references through the loader's class loader, whichever thread evaluates.
@@ -66,29 +75,101 @@ final class Expressions {
     }
 
     /**
-     * Reads a mapper's {@code mapTo} and optional {@code mapFrom} into a context mapper.
+     * Reads one value of an {@code input:} or {@code output:} block: an expression when it starts
+     * with {@code #} or {@code @}, any other scalar a literal, converted to the type it is written into.
      *
-     * @param map the mapping holding {@code mapTo}
+     * @param block the block
+     * @param key the value's key
+     * @param variables the variables bound where the value is evaluated, beside {@code #this} and {@code #root}
      *
-     * @return a mapper evaluating {@code mapTo} against the parent context, and assigning each
-     *         {@code mapFrom} entry into the parent in document order
+     * @return the value, or {@code null} for one written as null
      *
-     * @throws DefinitionLoadException when an expression or a property path does not parse
+     * @throws DefinitionLoadException when the value is empty or not a scalar, or the expression
+     *         does not parse or names a variable not bound there
      */
-    ContextMapper<Object, Object, Object> mapper(NodeMap map) {
-        String mapTo = map.requiredString("mapTo");
-        Expression parsedMapTo = parse(map, map.requiredNode("mapTo"), mapTo);
-
-        List<Assignment> mapFrom = new ArrayList<>();
-        NodeMap entries = map.optionalMap("mapFrom", "mapFrom");
-        if (entries != null) {
-            for (String target : entries.keys()) {
-                String value = entries.requiredString(target);
-                mapFrom.add(new Assignment(parse(entries, entries.keyNode(target), target), target,
-                    parse(entries, entries.requiredNode(target), value), value));
-            }
+    Expression value(NodeMap block, String key, Set<String> variables) {
+        Node node = block.valueNode(key);
+        if (!(node instanceof ScalarNode scalar)) {
+            throw block.error(node, "'" + key + "' takes one value; a list or a mapping is not one");
         }
-        return new SpelContextMapper(this, parsedMapTo, mapTo, List.copyOf(mapFrom));
+        if (Tag.NULL.equals(scalar.getTag())) {
+            // An unquoted expression starts with '#', which YAML reads as a comment, leaving nothing.
+            if (scalar.getValue().isEmpty()) {
+                throw block.error(block.keyNode(key), "'" + key + "' has no value; write null for none, and quote an"
+                    + " expression, since an unquoted '#' starts a comment");
+            }
+            return null;
+        }
+        String text = scalar.getValue();
+        if (!text.startsWith("#") && !text.startsWith("@")) {
+            return new LiteralExpression(text);
+        }
+        Expression expression = parse(block, node, text);
+        // An unbound variable evaluates to null, so a literal mistaken for one, such as '#ff0000', would pass silently.
+        String unbound = unboundVariable(((SpelExpression) expression).getAST(), variables);
+        if (unbound != null) {
+            List<String> bound = variables.stream().sorted().map(variable -> "#" + variable).toList();
+            throw block.error(node, "'" + key + "' names " + unbound + ", which is not bound here; "
+                + String.join(", ", bound.subList(0, bound.size() - 1)) + " and " + bound.get(bound.size() - 1)
+                + " are, and text starting with '#' or '@' is always an expression");
+        }
+        return expression;
+    }
+
+    /**
+     * @param entity the entity
+     * @param context the caller's context
+     *
+     * @return the context an {@code input:} value is evaluated in: the entity as root, bound to
+     *         {@code #entity}, and the caller's context bound to {@code #context}
+     */
+    StandardEvaluationContext inputContext(Object entity, Object context) {
+        StandardEvaluationContext evaluation = entityContext(entity);
+        evaluation.setVariable("context", context);
+        return evaluation;
+    }
+
+    /**
+     * @param context the caller's context
+     * @param result the callee's context
+     *
+     * @return the context an {@code output:} value is evaluated in: the callee's context as root,
+     *         bound to {@code #result}, and the caller's bound to {@code #context}
+     */
+    StandardEvaluationContext outputContext(Object context, Object result) {
+        StandardEvaluationContext evaluation = context(result);
+        evaluation.setVariable("result", result);
+        evaluation.setVariable("context", context);
+        return evaluation;
+    }
+
+    /**
+     * Evaluates an {@code input:} or {@code output:} value, converting it to the type it is written into.
+     *
+     * @param value the value; {@code null} for one written as null
+     * @param key the value's key, for the failure message
+     * @param evaluation the evaluation context
+     * @param type the type it is written into
+     *
+     * @return the converted value
+     *
+     * @throws TransfluxValidationException when the evaluation or the conversion fails
+     */
+    Object evaluate(Expression value, String key, StandardEvaluationContext evaluation, Class<?> type) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            // Untyped first, so a null reaches the caller, which names the primitive it cannot be written into.
+            Object raw = value.getValue(evaluation);
+            return raw == null ? null
+                : evaluation.getTypeConverter().convertValue(raw, TypeDescriptor.forObject(raw), TypeDescriptor.valueOf(type));
+        } catch (EvaluationException e) {
+            rethrowHostFailure(e);
+            // The type alone: a failure's message may carry the host values it was evaluated against.
+            throw new TransfluxValidationException("Failed to evaluate '" + key + "' (" + value.getExpressionString()
+                + ") as " + type.getName() + ": " + e.getClass().getName(), e);
+        }
     }
 
     /**
@@ -178,35 +259,36 @@ final class Expressions {
         }
     }
 
-    private record Assignment(Expression target, String targetText, Expression value, String valueText) {
+    // SpEL wraps what a getter or a method throws; the host's unchecked failure goes on as it is, so a route matches it.
+    private static void rethrowHostFailure(EvaluationException e) {
+        Throwable cause = e instanceof ExpressionInvocationTargetException ? e.getCause() : null;
+        for (Throwable link = e.getCause(); cause == null && link != null; link = link.getCause()) {
+            if (link instanceof InvocationTargetException invocation) {
+                cause = invocation.getTargetException();
+            }
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        if (cause instanceof RuntimeException unchecked && !(cause instanceof EvaluationException)) {
+            throw unchecked;
+        }
     }
 
-    private record SpelContextMapper(Expressions expressions, Expression mapTo, String mapToText,
-                                     List<Assignment> mapFrom) implements ContextMapper<Object, Object, Object> {
-
-        @Override
-        public Object mapTo(Object entity, Object parentContext) {
-            return evaluate(mapTo, mapToText, expressions.context(parentContext));
-        }
-
-        @Override
-        public void mapFrom(Object parentContext, Object nestedContext) {
-            if (mapFrom.isEmpty()) {
-                return;
-            }
-            StandardEvaluationContext child = expressions.context(nestedContext);
-            child.setVariable("parent", parentContext);
-            StandardEvaluationContext parent = expressions.context(parentContext);
-            for (Assignment assignment : mapFrom) {
-                Object value = evaluate(assignment.value(), assignment.valueText(), child);
-                try {
-                    assignment.target().setValue(parent, value);
-                } catch (RuntimeException e) {
-                    throw new TransfluxValidationException("Failed to assign mapFrom target '"
-                        + assignment.targetText() + "': " + e.getClass().getName(), e);
-                }
+    private static String unboundVariable(SpelNode node, Set<String> variables) {
+        if (node instanceof VariableReference) {
+            String name = node.toStringAST().substring(1);
+            if (!name.equals("this") && !name.equals("root") && !variables.contains(name)) {
+                return node.toStringAST();
             }
         }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            String unbound = unboundVariable(node.getChild(i), variables);
+            if (unbound != null) {
+                return unbound;
+            }
+        }
+        return null;
     }
 
     /**

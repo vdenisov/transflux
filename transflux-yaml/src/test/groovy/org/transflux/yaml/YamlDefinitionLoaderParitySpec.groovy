@@ -58,7 +58,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         yaml == java
 
         and: 'the scenarios reached what the machine declares, so two equally broken machines cannot agree'
-        java.outcomes[0].executed == ['prepare', 'charge', 'notification-flow', 'notification-flow/render',
+        java.outcomes[0].executed == ['prepare', 'charge', 'charge', 'notification-flow', 'notification-flow/render',
                                       'notification-flow/render/render-body', 'notification-flow/tier',
                                       'notification-flow/tier/premium-notice']
         java.outcomes[0].chargeId == 'charge-for-p7'

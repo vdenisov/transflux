@@ -37,20 +37,28 @@ final class TypeArguments {
      * What one type parameter of the position's interface must resolve to.
      *
      * @param type the expected class
-     * @param contravariant whether a supertype of {@code type} is accepted, as for an entity
-     *        argument or the context of a step or a compensation, rather than {@code type} alone, as
-     *        for any other context
+     * @param variance which classes besides {@code type} are accepted
      */
-    record Expected(Class<?> type, boolean contravariant) {
+    record Expected(Class<?> type, Variance variance) {
 
+        /** A supertype of {@code type} is accepted too: an entity argument, a step's or a compensation's context. */
         static Expected superOf(Class<?> type) {
-            return new Expected(type, true);
+            return new Expected(type, Variance.SUPER);
         }
 
+        /** {@code type} alone: any other context. */
         static Expected exactly(Class<?> type) {
-            return new Expected(type, false);
+            return new Expected(type, Variance.EXACT);
+        }
+
+        /** A subtype of {@code type} is accepted too: what a mapping produces for a callee. */
+        static Expected subOf(Class<?> type) {
+            return new Expected(type, Variance.SUB);
         }
     }
+
+    /** Which classes besides the expected one a type parameter may resolve to. */
+    enum Variance { EXACT, SUPER, SUB }
 
     private TypeArguments() {
     }
@@ -83,11 +91,19 @@ final class TypeArguments {
                 continue;
             }
             Expected want = expected[i];
-            boolean fits = want.contravariant() ? declared.isAssignableFrom(want.type()) : declared == want.type();
+            boolean fits = switch (want.variance()) {
+                case EXACT -> declared == want.type();
+                case SUPER -> declared.isAssignableFrom(want.type());
+                case SUB -> want.type().isAssignableFrom(declared);
+            };
             if (!fits) {
                 return "class " + type.getName() + " declares " + position.getSimpleName() + "'s "
                     + parameters[i].getName() + " as " + declared.getName() + ", where this position needs "
-                    + want.type().getName() + (want.contravariant() ? " or a supertype of it" : "");
+                    + want.type().getName() + switch (want.variance()) {
+                        case EXACT -> "";
+                        case SUPER -> " or a supertype of it";
+                        case SUB -> " or a subtype of it";
+                    };
             }
         }
         return null;

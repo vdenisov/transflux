@@ -139,7 +139,7 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         "apiVersion: transflux/v1\nstateMachine:\n  entityType: ${Order.name}\n" || 'root.yml -> lib.yml:2:1: only the root document declares a state machine; this one is imported'
         'steps: []\n'                                                            || "root.yml -> lib.yml:1:1: 'apiVersion' is required"
         'apiVersion: transflux/v0\n'                                             || "root.yml -> lib.yml:1:13: 'apiVersion' must be 'transflux/v1', not 'transflux/v0'"
-        'apiVersion: transflux/v1\nstats: []\n'                                  || "root.yml -> lib.yml:2:1: unknown key 'stats'; expected one of apiVersion, imports, steps, operations, choices, conditions, mappers, triggers, listeners"
+        'apiVersion: transflux/v1\nstats: []\n'                                  || "root.yml -> lib.yml:2:1: unknown key 'stats'; expected one of apiVersion, imports, steps, operations, choices, conditions, triggers, listeners"
         'a: [1\n'                                                                || "root.yml -> lib.yml:2:1: not valid YAML: expected ',' or ']', but got <stream end>"
     }
 
@@ -224,30 +224,8 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         // A condition's rejection sits at its form, where core's own checks on it land too; and an
         // equal expression under one id is accepted by core, so the duplicate is a class.
         'condition' | "conditions:\n  - id: dup\n    class: ${PriorityCondition.name}"                                              || 6
-        'mapper'    | "mappers:\n  - id: dup\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}" || 5
         'trigger'   | "triggers:\n  - id: dup\n    type: manual"                                                                     || 5
         'listener'  | "listeners:\n  - id: dup\n    class: ${StateAudit.name}"                                                        || 5
-    }
-
-    def 'a step colliding with a mapper names the mapper as the first declaration'() {
-        when:
-        loader(
-            'root.yml': """                apiVersion: transflux/v1
-                imports:
-                  - lib.yml
-                steps:
-                  - id: x
-                    class: ${RecordingStep.name}
-                stateMachine:
-                  entityType: ${Order.name}
-                """,
-            'lib.yml' : "apiVersion: transflux/v1\nmappers:\n  - id: x\n    parentType: ${Ctx.name}\n    childType: ${ChildCtx.name}\n    class: ${ChildMapper.name}\n")
-            .load('root.yml', Order)
-
-        then:
-        def e = thrown(DefinitionLoadException)
-        e.message == "root.yml:5:9: step 'x': Step id 'x' is already registered as a mapper." +
-            " Ids are unique across the state machine wherever they are declared, so give one of them another id. 'x' was first declared at lib.yml:3:9"
     }
 
     def 'a listener declared in place on a state or the state machine names a registration it collides with'() {

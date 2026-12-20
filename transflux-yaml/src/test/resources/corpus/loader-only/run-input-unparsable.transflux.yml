@@ -1,0 +1,12 @@
+# error: root.transflux.yml -> run-input-unparsable.transflux.yml:12:17: operation 'o' > run 's' > input: Invalid SpEL expression '#context.note +': …
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        input:
+          note: "#context.note +"

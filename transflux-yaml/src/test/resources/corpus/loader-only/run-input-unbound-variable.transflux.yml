@@ -1,0 +1,12 @@
+# error: root.transflux.yml -> run-input-unbound-variable.transflux.yml:12:17: operation 'o' > run 's' > input: 'note' names #ff0000, which is not bound here; #context and #entity are, and text starting with '#' or '@' is always an expression
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        input:
+          note: "#ff0000"

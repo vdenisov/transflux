@@ -76,7 +76,7 @@ transitions:
         class: com.example.MirrorLedgerEntry
 ```
 
-The exact spelling of the `input:` / `output:` values is fixed with work item 25.
+A value is a SpEL expression when it starts with `#` or `@`, and a literal otherwise, converted to the type it is written into; `input:` evaluates against the entity, with `#entity` and `#context`, and `output:` against the callee's context, with `#result` and `#context`.
 
 The member grammar is the same in all five positions which hold a sequence - a transition's body, its tail, an operation, a branch and a default branch:
 

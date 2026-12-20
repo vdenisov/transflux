@@ -76,7 +76,6 @@ public final class ParityMachine {
                 .using(new Explode())
                 .onError("explode-error", new ExplodeError()))
             .condition("priority-high", new PriorityHigh())
-            .mapper("billing-from-activation", Activation.class, Billing.class, new BillingFromActivation())
             .operation("notification-flow", Activation.class, flow -> flow
                 .operation("render", render -> render
                     .step("render-body", new RenderBody()))
@@ -109,7 +108,12 @@ public final class ParityMachine {
                 .onStart("transition-audit")
                 .onComplete("transition-audit")
                 .run("prepare")
-                .run("charge", "billing-from-activation")
+                .run("charge", new BillingFromActivation())
+                .run("charge", (account, activation) -> {
+                    Billing billing = new Billing();
+                    billing.note = activation.note;
+                    return billing;
+                }, (activation, billing) -> activation.chargeId = billing.chargeId)
                 .run("notification-flow")
                 .asyncActions(tail -> tail
                     .run("audit")))

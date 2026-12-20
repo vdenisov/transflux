@@ -11,4 +11,4 @@ operations:
       - operation: inner
         actions:
           - run: s
-        mapper: m
+        mapper: org.transflux.yaml.LoaderFixtures$ChildMapper

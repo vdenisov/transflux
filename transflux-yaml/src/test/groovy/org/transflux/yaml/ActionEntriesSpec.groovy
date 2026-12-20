@@ -18,10 +18,14 @@
 
 package org.transflux.yaml
 
+import ch.qos.logback.classic.Level
 import org.transflux.core.ComponentFactory
 import org.transflux.core.action.ActionSequence
+import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.exception.TransfluxNoMatchException
 import org.transflux.core.exception.TransfluxValidationException
+import org.transflux.yaml.source.DefinitionResource
+import org.transflux.yaml.source.DefinitionSource
 import spock.lang.Specification
 import spock.util.concurrent.PollingConditions
 
@@ -286,41 +290,170 @@ class ActionEntriesSpec extends Specification {
         sm?.close()
     }
 
-    def 'a run entry maps through #form, and writes back when it runs in line'() {
+    def 'a run entry builds its callee\'s context from input, and output writes back into its own'() {
         given:
         def sm = loadDocument(document(
-            sections: """\
-                steps:
-                  - id: child
-                    context: ${ChildCtx.name}
-                    class: ${ChildStep.name}
-                mappers:
-                  - id: child-from-ctx
-                    parentType: ${Ctx.name}
-                    childType: ${ChildCtx.name}
-                    mapTo: "new ${ChildCtx.name}()"
-                    mapFrom:
-                      chargeId: "chargeId"
-                """,
+            sections: CHILD_STEP,
             context: Ctx.name,
-            body: "- run: child\n  mapper: ${mapper}")).build()
+            body: """\
+                - run: child
+                  input:
+                    note: "#context.note"
+                  output:
+                    chargeId: "#result.chargeId"
+                    status: CHARGED
+                """)).build()
         def context = new Ctx()
 
         when:
         def result = sm.entity(new Order()).transitionTo('b', context)
 
-        then:
+        then: 'the enum property takes the literal'
         result.success
-        TRAIL == ['child-step:null']
+        TRAIL == ['child-step:from-parent']
         context.chargeId == 'ch-1'
+        context.status == Status.CHARGED
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'an input value written as #form arrives as #expected'() {
+        given:
+        def sm = loadDocument(document(sections: CHILD_STEP, context: Ctx.name,
+            body: "- run: child\n  input:\n    note: ${value}")).build()
+
+        when:
+        sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        TRAIL == ["child-step:${expected}".toString()]
 
         cleanup:
         sm?.close()
 
         where:
-        form                  | mapper
-        'a registered mapper' | 'child-from-ctx'
-        'an expression block' | "{ mapTo: \"new ${ChildCtx.name}()\", mapFrom: { chargeId: \"chargeId\" } }"
+        form                           | value             || expected
+        'an expression over #context'  | '"#context.note"' || 'from-parent'
+        'an expression over #entity'   | '"#entity.state"' || 'a'
+        'unquoted text, a literal'     | 'state'           || 'state'
+        'a number, converted'          | '42'              || '42'
+        'null'                         | 'null'            || 'null'
+    }
+
+    def 'a run entry builds its callee\'s context with a mapper class'() {
+        given:
+        def sm = loadDocument(document(sections: CHILD_STEP, context: Ctx.name,
+            body: "- run: child\n  mapper: ${ChildMapper.name}")).build()
+
+        when:
+        sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        TRAIL == ['child-step:mapped-from-parent']
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'input may name a callee registered after it, in an imported document'() {
+        given:
+        def documents = [
+            'root.yml': document(context: Ctx.name, body: '- run: child\n  input: {note: "#context.note"}')
+                .replace('apiVersion: transflux/v1\n', 'apiVersion: transflux/v1\nimports:\n  - lib.yml\n'),
+            'lib.yml' : 'apiVersion: transflux/v1\n' + CHILD_STEP.stripIndent()]
+        def source = { String id -> Optional.of(new DefinitionResource(id, new ByteArrayInputStream(documents[id].bytes))) }
+        def sm = YamlDefinitionLoader.builder(source as DefinitionSource).build().load('root.yml', Order).build()
+
+        when:
+        sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        TRAIL == ['child-step:from-parent']
+
+        cleanup:
+        sm?.close()
+    }
+
+    def "a mapper class producing another context than the callee's registered one is refused at its line"() {
+        when:
+        loadDocument(document(sections: CHILD_STEP, context: Ctx.name, body: "- run: child\n  mapper: ${CtxMapper.name}"))
+
+        then:
+        def e = thrown(DefinitionLoadException)
+        e.declarationPath() == "state machine > transition 't' > run 'child'"
+        e.problem() == "class ${CtxMapper.name} declares ContextMapper's N as ${Ctx.name}, where this position needs ${ChildCtx.name} or a subtype of it"
+    }
+
+    def 'an unchecked exception #source in an input value throws reaches the transition as it is'() {
+        given:
+        def sm = loadDocument(document(sections: CHILD_STEP, context: Ctx.name,
+            body: "- run: child\n  input: {note: \"${value}\"}")).build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then: 'so a compensation route can match its type'
+        !result.success
+        type.isInstance(result.error)
+
+        cleanup:
+        sm?.close()
+
+        where:
+        source     | value                           || type
+        'a method' | '#context.note.substring(99)'   || StringIndexOutOfBoundsException
+        'a getter' | '#context.exploding'            || IllegalStateException
+    }
+
+    def 'null written into a primitive where the caller declares no context fails the call'() {
+        given:
+        def sm = loadDocument(document(sections: CHILD_STEP, body: '- run: child\n  input: {}\n  output: {attempts: null}')).build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        !result.success
+        result.error instanceof TransfluxContextException
+        result.error.message == "'output' of action 'child' writes null into 'attempts', whose type is the primitive int"
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'a literal that does not convert to the type it is written into is refused at its line'() {
+        when:
+        loadDocument(document(sections: CHILD_STEP, context: Ctx.name,
+            body: '- run: child\n  input: {}\n  output: {status: CHARGD}'))
+
+        then:
+        def e = thrown(DefinitionLoadException)
+        e.declarationPath() == "state machine > transition 't' > run 'child' > output"
+        e.problem().startsWith("'status' cannot be read as ${Status.name}: ")
+    }
+
+    def 'output keys are checked when the call runs where the caller declares no context, with a warning'() {
+        given:
+        def events = capture('org.transflux.yaml.binding')
+        def sm = loadDocument(document(sections: CHILD_STEP,
+            body: '- run: child\n  input: {}\n  output: {missing: "#result.chargeId"}')).build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        events.appender.list.findAll { it.level == Level.WARN }*.formattedMessage ==
+            ['Output keys not checked, the caller declares no context, actionId=child']
+        !result.success
+        result.error instanceof TransfluxContextException
+        result.error.subjectId == 'child'
+        result.error.message == "'output' of action 'child' writes 'missing', which names no writable property of ${Ctx.name};" +
+            ' a public setter or a public non-final field is one'
+
+        cleanup:
+        release(events)
+        sm?.close()
     }
 
     // ---- asyncActions ----
@@ -356,52 +489,45 @@ class ActionEntriesSpec extends Specification {
         'choice'    | "- choice: async\n  branches:\n    - id: always\n      condition:\n        expression: 'true'\n      actions:\n        - run: record"
     }
 
-    def 'an async action maps into the context of the action it runs'() {
+    def 'an async action builds the context of the action it runs with #form'() {
         given:
-        def sm = loadDocument(document(
-            sections: """\
-                mappers:
-                  - id: child-from-ctx
-                    parentType: ${Ctx.name}
-                    childType: ${ChildCtx.name}
-                    class: ${ChildMapper.name}
-                steps:
-                  - id: child
-                    context: ${ChildCtx.name}
-                    class: ${ChildStep.name}
-                """,
-            context: Ctx.name,
-            async: '- run: child\n  mapper: child-from-ctx')).build()
+        def sm = loadDocument(document(sections: CHILD_STEP, context: Ctx.name, async: "- run: child\n  ${mapping}")).build()
 
         when:
         sm.entity(new Order()).transitionTo('b', new Ctx())
 
         then:
         new PollingConditions(timeout: 5).eventually {
-            assert TRAIL == ['child-step:mapped-from-parent']
+            assert TRAIL == [trail]
         }
 
         cleanup:
         sm?.close()
+
+        where:
+        form             | mapping                             || trail
+        'input'          | 'input: {note: "#context.note"}'    || 'child-step:from-parent'
+        'a mapper class' | "mapper: ${ChildMapper.name}"       || 'child-step:mapped-from-parent'
     }
 
-    def 'refuses mapFrom written at a top-level async #form'() {
+    def 'refuses output written at a top-level async #form'() {
         when:
         loadDocument(document(async: entry))
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "state machine > transition 't' > async actions > ${form} > mapper".toString()
-        e.problem() == "'mapFrom' never runs for an async action; nothing waits to take its write-back"
+        e.declarationPath() == "state machine > transition 't' > async actions > ${form}".toString()
+        e.problem() == "'output' never runs for an async action; nothing waits to take its write-back"
 
         where:
         form      | entry
-        "run 'a'" | "- run: a\n  mapper: {mapTo: 'null', mapFrom: {x: y}}"
+        "run 'a'" | '- run: a\n  input: {}\n  output: {x: "#result.x"}'
     }
 
     def 'a member nested in an async action may still write back, into the action it sits in'() {
         when:
-        loadDocument(document(async: "- operation: o\n  actions:\n    - run: a\n      mapper: {mapTo: 'null', mapFrom: {x: y}}"))
+        loadDocument(document(sections: CHILD_STEP,
+            async: '- operation: o\n  actions:\n    - run: child\n      input: {}\n      output: {chargeId: "#result.chargeId"}'))
 
         then:
         noExceptionThrown()
@@ -443,10 +569,10 @@ class ActionEntriesSpec extends Specification {
         dispatched("{run: a${entry}}") == [overload]
 
         where:
-        entry                                    || overload
-        ''                                       || 'run(String)'
-        ', mapper: m'                            || 'run(String, String)'
-        ", mapper: {class: ${ChildMapper.name}}" || 'run(String, ContextMapper)'
+        entry                              || overload
+        ''                                 || 'run(String)'
+        ", mapper: ${ChildMapper.name}"    || 'run(String, ContextMapper)'
+        ', input: {}'                      || 'run(String, ContextMapper)'
     }
 
     def "a '#verb:' entry #shape reaches #overload"() {
@@ -480,10 +606,15 @@ class ActionEntriesSpec extends Specification {
         'a context on a reference'            | "- run: a\n  context: ${Ctx.name}"                                                                                    || " > run 'a'"                     | "unknown key 'context'"
         'a context on a declaration'          | "- step: s\n  context: ${Ctx.name}\n  class: ${RecordingStep.name}"                                                   || " > step 's'"                    | "unknown key 'context'"
         'a mapper on a declaration'           | "- operation: o\n  mapper: m\n  actions: [{run: a}]"                                                                  || " > operation 'o'"               | "unknown key 'mapper'"
-        'mapFrom beside a mapper class'       | "- run: a\n  mapper: {class: ${ChildMapper.name}, mapFrom: {}}"                                                       || " > run 'a' > mapper"            | "'mapFrom' needs 'mapTo' beside it"
-        'types on a call-site mapper'         | "- run: a\n  mapper: {mapTo: 'null', parentType: x}"                                                                  || " > run 'a' > mapper"            | "unknown key 'parentType'"
-        'a mapper over another parent'        | "- run: a\n  mapper: {class: ${ChildMapper.name}}"                                                                    || " > run 'a' > mapper"            | "class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs java.lang.Object"
-        'a mapper over another entity'        | "- run: a\n  mapper: {class: ${OtherEntityMapper.name}}"                                                              || " > run 'a' > mapper"            | "class ${OtherEntityMapper.name} declares ContextMapper's T as java.lang.String, where this position needs ${Order.name} or a supertype of it"
+        'input beside a mapper'               | "- run: a\n  mapper: ${ChildMapper.name}\n  input: {}"                                                                || " > run 'a'"                     | "'mapper' builds the callee's context itself; it cannot stand beside 'input' or 'output'"
+        'output without input'                | '- run: a\n  output: {x: y}'                                                                                          || " > run 'a'"                     | "'output' needs 'input' beside it; a write-back reads the context built for the callee"
+        'a mapper block'                      | '- run: a\n  mapper: {class: x}'                                                                                      || " > run 'a'"                     | "'mapper' must be a string"
+        'a mapper over another parent'        | "- run: a\n  mapper: ${ChildMapper.name}"                                                                             || " > run 'a'"                     | "class ${ChildMapper.name} declares ContextMapper's P as ${Ctx.name}, where this position needs java.lang.Object or a supertype of it"
+        'a mapper over another entity'        | "- run: a\n  mapper: ${OtherEntityMapper.name}"                                                                       || " > run 'a'"                     | "class ${OtherEntityMapper.name} declares ContextMapper's T as java.lang.String, where this position needs ${Order.name} or a supertype of it"
+        'an input value that is a mapping'    | '- run: a\n  input: {note: {x: y}}'                                                                                   || " > run 'a' > input"             | "'note' takes one value; a list or a mapping is not one"
+        'an unquoted expression'              | '- run: a\n  input:\n    note: #context.note'                                                                         || " > run 'a' > input"             | "'note' has no value; write null for none, and quote an expression, since an unquoted '#' starts a comment"
+        'input for an unregistered action'    | '- run: a\n  input: {}'                                                                                               || " > run 'a'"                     | "'input' builds the context of a registered action, and no document this load read registers 'a'; name a 'mapper' class instead"
+        'an unbound variable'                 | '- run: a\n  input: {note: "#ff0000"}'                                                                                || " > run 'a' > input"             | "'note' names #ff0000, which is not bound here; #context and #entity are, and text starting with '#' or '@' is always an expression"
         'a step class for another context'    | "- step: s\n  class: ${CtxStep.name}"                                                                                 || " > step 's'"                    | "class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs java.lang.Object or a supertype of it"
         'an operation with no actions'        | '- operation: o'                                                                                                      || " > operation 'o'"               | "'actions' is required"
         'a choice with no branches'           | '- choice: c'                                                                                                         || " > choice 'c'"                  | "'branches' is required"
@@ -491,6 +622,14 @@ class ActionEntriesSpec extends Specification {
         'a branch with a compensation'        | '- choice: c\n  branches: [{id: b, condition: x, actions: [{run: a}], compensation: x}]'                              || " > choice 'c' > branch 'b'"     | "unknown key 'compensation'"
         'a default with a context'            | '- choice: c\n  branches: [{id: b, condition: x, actions: [{run: a}]}]\n  default: {context: x, actions: [{run: a}]}' || " > choice 'c' > default branch" | "unknown key 'context'"
     }
+
+    /** A step registered against a context of its own, for a call site to build. */
+    private static final String CHILD_STEP = """\
+        steps:
+          - id: child
+            context: ${ChildCtx.name}
+            class: ${ChildStep.name}
+        """
 
     /** How a declaration is written, and the parameters of the overload it reaches. */
     private static final Map<String, Map<String, String>> SHAPES = [

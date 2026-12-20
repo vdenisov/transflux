@@ -532,11 +532,10 @@ apiVersion: transflux/v1        # required in every document
 imports:                        # optional (§3.1.4)
   - components/shared-components.transflux.yml
 
-steps: [ ... ]                  # seven component sections, each optional, in any document
+steps: [ ... ]                  # six component sections, each optional, in any document
 operations: [ ... ]
 choices: [ ... ]
 conditions: [ ... ]
-mappers: [ ... ]
 triggers: [ ... ]
 listeners: [ ... ]
 
@@ -603,12 +602,6 @@ conditions:
   - id: business-hours
     expression: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
 
-mappers:
-  - id: billing-from-activation
-    parentType: com.example.contexts.ActivationContext
-    childType: com.example.contexts.BillingContext
-    class: com.example.mappers.BillingFromActivationMapper     # OR  mapTo: "<expression>" (§3.5)
-
 triggers:
   - id: manual-cancel
     type: manual
@@ -669,7 +662,7 @@ triggers:
 ```yaml
 actions:
   - run: charge-card                # reference — the callee's form is its own business
-    mapper: billing-from-order      # optional call-site mapper (§3.5)
+    input: { amount: "#context.total" }   # optional mapping at the call site (§3.5.2)
 
   - step: lock-resources            # declaration, imperative
     class: com.example.actions.LockResourcesStep
@@ -684,8 +677,6 @@ actions:
 
 Why a verb rather than inferring from content: `id` would otherwise mean two opposite things. Under a reference it *resolves* an id declared elsewhere; under a declaration it *claims* one in the state-machine-wide namespace (§2.2.1). Inferring which from the presence of sibling keys makes forgetting `class:` degrade silently into a reference, and makes "unknown action id" and "id already claimed" indistinguishable to a validator that has to guess the author's intent. The verb states it, and — as in the Java DSL — lets a reader tell the two apart without reading the arguments. An `actions:` list is the only position an action occupies: a transition's body is one (§3.3.1), so there is no single-action key and no string shorthand.
 
-**3. Mappers — a string references, a block is the mapper itself.** A call site's `mapper:` takes a registered id, or a block holding `class:` or `mapTo:` (§3.5). The block form claims no id: it is the YAML spelling of passing a mapper instance at the call site, which has none in Java either.
-
 **What an inline declaration is visible to.** Every inline declaration claims its id state-machine-wide — moving it never forces a rename — but is *visible* only where it was declared:
 
 | Declared inline | Visible to |
@@ -697,11 +688,11 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 
 A reference that reaches for an inline declaration from outside is an error that says so — *declared inline on transition 't'; register it under `listeners:` to share it* — rather than an unknown id. What is shared is registered.
 
-**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, and a route's `exception:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
+**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
-- Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and listeners have one each; actions, conditions and mappers share one.
-- A declaration's `id` is **required**, except on an inline expression-based condition (the single auto-id exception of §2.2.1) and on a call-site mapper block.
+- Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and listeners have one each; actions and conditions share one.
+- A declaration's `id` is **required**, except on an inline expression-based condition (the single auto-id exception of §2.2.1).
 - An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `predicate` / `expression`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
 - Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
@@ -779,13 +770,13 @@ A library may import libraries. Imports are read depth first, each before the do
 
 #### 3.1.5 Classes Named by a Document
 
-A class name in a document is loaded through the class loader the host gives the loader — the thread context class loader current when the loader was built, by default — and a class whose instance the definition needs is created through a `ComponentFactory` (§6.2): its accessible no-argument constructor, by default, or whatever the host's factory hands out, which need only be usable at the position, so a container's proxy for the class will do. A class is named by its binary name, a nested class with `$` (`com.example.Listeners$AuditListener`); the dotted form Java source writes is accepted too, its dots read as `$` from the right until a class loads. A class that cannot be loaded, mentions one that cannot (an absent optional dependency), is not of the type its position takes, or cannot be instantiated is an error at the line that named it.
+A class name in a document is loaded through the class loader the host gives the loader — the thread context class loader current when the loader was built, by default — and a class whose instance the definition needs is created through a `ComponentFactory` (§6.2): its accessible no-argument constructor, by default, or whatever the host's factory hands out, which need only be usable at the position, so a container's proxy for the class will do. A class is named by its binary name, a nested class with `$` (`com.example.Listeners$AuditListener`); the dotted form Java source writes is accepted too, its dots read as `$` from the right until a class loads. A class that cannot be loaded, mentions one that cannot (an absent optional dependency), is not of the type its position takes, or cannot be instantiated is an error at the line that named it. The one class a document has built that is not a component is the callee's context an `input:` block fills (§3.5.2): it is data, so it is instantiated directly rather than through the factory.
 
 The loader then checks what javac would have checked for a Java host, as far as the class itself declares it:
 
 | The class declares | Checked |
 | --- | --- |
-| concrete type arguments on the position's interface, directly or through a superclass | at load: the entity argument is `entityType` or a supertype of it (§4.1); a step's or a compensation's context argument is the context the position runs against or a supertype of it, any other context argument exactly that context; a mapper's are exactly its `parentType` and `childType` |
+| concrete type arguments on the position's interface, directly or through a superclass | at load: the entity argument is `entityType` or a supertype of it (§4.1); a step's or a compensation's context argument is the context the position runs against or a supertype of it, any other context argument exactly that context; a `mapper:` class's caller-context argument is the context of its position or a supertype of it, and its callee's the callee's registered context or a subtype of it, where a document registers the callee |
 | a type variable there — a generic class named raw | at runtime: the framework's context checks at dispatch; an entity mismatch surfaces as a `ClassCastException` from inside the component |
 
 A component registered without `context:` is registered against `Object`, as the untyped Java registration is, and its context argument is not checked. What is declared on it — its compensation, its listeners, a trigger's conditions — runs against `Object` and is checked against it, as the Java configurer it maps to would check it; so is a transition or action listener registered without `context:`, since the untyped Java registration takes one typed against `Object`.
@@ -1085,9 +1076,9 @@ operations:
       - run: prepare-event-actor
       - run: validate-prerequisites
 
-      # A reference may carry a context mapper at the call site (§3.5.2)
+      # A reference may build its callee's context with a class at the call site (§3.5.2)
       - run: charge-card
-        mapper: billing-from-activation
+        mapper: com.example.mappers.BillingFromActivationMapper
 
       # Declared in place; the `step:` verb makes this one imperative
       - step: lock-resources
@@ -1096,9 +1087,10 @@ operations:
           onError:
             - lock-failure-audit
 
-      # Registered against a context of its own, so this position maps into it (§3.5.2)
+      # Registered against a context of its own, so this position builds it (§3.5.2)
       - run: notify-flow
-        mapper: notification-from-activation
+        input:
+          subscriptionId: "#context.subscriptionId"
 
       - choice: priority-routing
         branches:
@@ -1230,59 +1222,44 @@ A context is a plain host class, and `context:` names it — a bare class name a
 | a transition | the type a firing must supply (§3.3.1) |
 | a registered component — any kind | the type it was written against (§3.1.1) |
 
-A `step:` / `operation:` / `choice:` declared in an `actions:` list takes no `context:`: it runs against the enclosing list's context, as in Java (§4.5.2). An in-place step's `class:`, and any `compensation:`, may be written against that context or a supertype of it — an interface the context implements, or `Object` — and is handed the enclosing context as it is. An action that needs a context of its own is registered with `context:` and referenced with `run:`, through a `mapper:` where the enclosing context does not fit (§3.5.2).
+A `step:` / `operation:` / `choice:` declared in an `actions:` list takes no `context:`: it runs against the enclosing list's context, as in Java (§4.5.2). An in-place step's `class:`, and any `compensation:`, may be written against that context or a supertype of it — an interface the context implements, or `Object` — and is handed the enclosing context as it is. An action that needs a context of its own is registered with `context:` and referenced with `run:`, building that context with `input:` or a `mapper:` where the enclosing context does not fit (§3.5.2).
 
-#### 3.5.2 Mappers
+#### 3.5.2 Mapping at a Call Site
 
-A mapper turns the context at a call site into the one the callee runs against (`mapTo`), and may write results back when the callee returns (`mapFrom`). Mapping is a property of the call site, never of the callee (§4.5.2).
+A `run:` entry whose callee runs against a context of its own builds that context at the call, and may write results back when the callee returns. Mapping is a property of the call site, never of the callee (§4.5.2), and it has two spellings: `input:` and `output:` blocks of named values, or `mapper:` naming a `ContextMapper` class.
 
-<!-- corpus: mappers -->
+<!-- corpus: call-site-mapping -->
 ```yaml
-mappers:
-  # Class-based — a ContextMapper<P, N>, for a mapping that needs logic
-  - id: billing-from-activation
-    parentType: com.example.contexts.ActivationContext
-    childType: com.example.contexts.BillingContext
-    class: com.example.mappers.BillingFromActivationMapper
+operations:
+  - id: charge-card
+    context: com.example.contexts.PaymentContext
+    actions:
+      - run: authorize-payment
 
-  # Expression-based — a read-only projection
-  - id: notification-from-activation
-    parentType: com.example.contexts.ActivationContext
-    childType: com.example.contexts.NotificationContext
-    mapTo: "new com.example.contexts.NotificationContext(subscriptionId, activatedBy)"
+  - id: activate
+    context: com.example.contexts.ActivationContext
+    actions:
+      # Named values build the callee's context; output writes results back
+      - run: charge-card
+        input:
+          subscriptionId: "#context.subscriptionId"
+          paymentMethodId: "#entity.paymentMethodId"
+          currency: EUR                                 # a literal
+        output:
+          chargeId: "#result.chargeId"                  # caller.chargeId  <-  callee.chargeId
 
-  # Expression-based, writing back when the callee returns
-  - id: payment-from-activation
-    parentType: com.example.contexts.ActivationContext
-    childType: com.example.contexts.PaymentContext
-    mapTo: "new com.example.contexts.PaymentContext(subscriptionId, paymentMethodId)"
-    mapFrom:
-      chargeId: "chargeId"                          # parent.chargeId          <-  child.chargeId
-      activationResult: "result.status"             # parent.activationResult  <-  child.result.status
-      chargedAt: "#parent.chargedAt ?: completedAt"
+      # A class, for a mapping that needs logic or is shared between call sites
+      - run: charge-card
+        mapper: com.example.mappers.BillingFromActivationMapper
 ```
 
-A `mapTo:` expression is evaluated with the **parent context as root** and must produce the child context (§3.9); the entity is not in scope there.
+**`input:`** builds the callee's context, value by value. A record is built through its canonical constructor, and every component must be named — `null` for none. Any other class is built through its accessible no-argument constructor, and each key is written to a public setter or a public non-final field of that name, declared on a public class; a name with several setters is refused, since a value carries no type to choose one by. The class is the `context:` the callee is registered with, in the root document or any document it imports, and the loader checks every key against it: a misspelled key, a missing component or a `null` for a primitive is an error at its line. A callee registered without `context:`, or only through the Java DSL, gives `input:` nothing to build, and takes a `mapper:` class instead.
 
-`mapFrom:` is a map of assignments, applied in document order once the callee has returned. Each **key** is an assignable property path on the parent context, written through the way a state applier's expression is (§3.2.1), with the same type conversion. Each **value** is an expression evaluated with the **child context as root**, with the parent available as `#parent` for the occasional merge. It assigns *into* the parent rather than producing a new one, and that is not a limitation of the spelling: by the time a callee returns, the parent context is referenced by the host that will read results off it, by every compensation already on the rollback stack and by the enclosing actions, so a replacement object would carry values nothing looks at. The parent therefore needs writable properties, as it does for a Java `mapFrom`. `mapFrom:` requires `mapTo:` beside it; a write-back with logic in it is a class. A top-level member of a transition's `asyncActions:` never writes back (§4.5.3.2). Where the loader can see one — a `mapFrom:` in such a member's call-site block — it refuses it at its line; a registered mapper's `mapFrom:`, or a class that overrides `mapFrom`, is written elsewhere and is simply not applied there.
+**`output:`** writes into the caller's context once the callee returned, each key a public setter or a public non-final field of it. It assigns *into* the caller's context rather than producing a new one, and that is not a limitation of the spelling: by the time a callee returns, that context is referenced by the host that will read results off it, by every compensation already on the rollback stack and by the enclosing actions, so a replacement object would carry values nothing looks at. Where the caller declares a context, the keys are checked at load; where it declares none, they are checked when the call runs, and the loader logs a warning saying so. `output:` requires `input:` beside it, and is an error on a top-level member of a transition's `asyncActions:`, which never writes back (§4.5.3.2).
 
-At a call site, `mapper:` takes any of three forms. The two block forms need no `parentType` / `childType`: the position already fixes both.
+**A value** is a SpEL expression when it starts with `#` or `@`, and a literal otherwise — text, a number or a boolean, converted to the type it is written into with SpEL's standard conversion, an enum constant's name included, once, at load, wherever that type is known there; `null` writes `null`. An expression has to be quoted, since an unquoted `#` starts a YAML comment, and a key left with no value is an error rather than a `null`. An expression may name only the variables bound where it is evaluated: an unbound one would evaluate to `null`, so `"#ff0000"` is refused rather than written as nothing, and text that starts with `#` or `@` has no literal spelling - a `mapper:` class builds such a value. An exception the callee's constructor, a setter or a method an expression calls throws reaches the transition as it is, so a compensation route matches its type. In `input:` the entity is the root, also bound as `#entity`, and the caller's context is `#context`; in `output:` the callee's context is the root, also bound as `#result`, and the caller's is `#context` (§3.9).
 
-<!-- corpus: call-site-mappers -->
-```yaml
-actions:
-  - run: charge-card
-    mapper: billing-from-activation                       # a registered mapper
-
-  - run: charge-card
-    mapper:
-      class: com.example.mappers.BillingFromActivationMapper
-
-  - run: send-receipt
-    mapper:
-      mapTo: "new com.example.contexts.ReceiptContext(subscriptionId)"
-      # mapFrom: { ... }                                  # accepted here too
-```
+**`mapper:`** names a `ContextMapper` class (§4.5.2.1), instantiated as any `class:` key is, for a mapping that needs logic or one shared between call sites; where a document registers the callee, the context the class declares it produces is checked against the callee's at load (§3.1.5). It excludes `input:` and `output:`: the class writes back if it overrides `mapFrom`.
 
 #### 3.5.3 Context Usage Examples
 
@@ -1465,7 +1442,7 @@ stateMachine:
 
 ### 3.9 Expression Language Support
 
-Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:` or `mapTo:`, and wherever the Java DSL takes an expression string. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
+Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:`, in an `input:` or `output:` value starting with `#` or `@`, and wherever the Java DSL takes an expression string. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
 
 **In a condition, the entity is the evaluation root**, so its properties are written bare: `status == 'READY'`, not `entity.status`. Everything else is a named variable: `#context` (the firing context, possibly `null`), `#transition` (the read-only `Transition`), and `#entity` — the root again under a name, for the one thing a bare property cannot say, which is passing the whole entity to a method: `@validationService.validate(#entity)`. The other positions bind what their Java counterpart is handed, and nothing more:
 
@@ -1475,8 +1452,8 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `expre
 | an event trigger's `filter:` (§3.3.3) | the entity | `#event`, `#context`, `#entity` | boolean |
 | `stateResolver:` (§3.2.1) | the entity | `#entity` | the state id |
 | `stateApplier:` (§3.2.1) | the entity | — | none: the expression is assigned to |
-| a mapper's `mapTo:` (§3.5.2) | the parent context | — | the child context |
-| a mapper's `mapFrom:` entry (§3.5.2) | the child context | `#parent` | the value assigned to the entry's key, a property path on the parent |
+| an `input:` value (§3.5.2) | the entity | `#entity`, `#context` | the value of the callee's component or property the key names |
+| an `output:` value (§3.5.2) | the callee's context | `#result`, `#context` | the value written into the caller's property the key names |
 
 **An expression is parsed where it is declared**, in either DSL: a malformed one is refused by the def call that declares it — at its line, in a document — rather than at its first evaluation. It is still evaluated only when the position runs.
 
@@ -2080,7 +2057,7 @@ A definition that declares async actions has an executor built for it (§2.7.6).
 
 Each top-level member's context is produced on the submitting thread, before the transition returns. The host owns the context type, so Transflux imposes no concurrency model on it: two opt-in paths give a member a context of its own, and a documented fallback covers the rest.
 
-1. **A call-site mapper** on a `run` member produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: `run(id, to, from)` is refused at such a member, where it is written, and a mapper that overrides `mapFrom` is accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. Where the YAML loader can see a written write-back — a `mapFrom:` in a top-level member's call-site block — it refuses it at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
+1. **A call-site mapper** on a `run` member produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: `run(id, to, from)` is refused at such a member, where it is written, and a mapper that overrides `mapFrom` is accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. The YAML loader refuses an `output:` on a top-level member at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
 2. **`ForkableContext`.** A context implementing it gives each member a copy of its own:
 
    ```java

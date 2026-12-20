@@ -18,6 +18,11 @@
 
 package org.transflux.yaml
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import org.slf4j.LoggerFactory
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.action.ActionExecution
@@ -70,6 +75,22 @@ class LoaderFixtures {
         String text = document.stripIndent()
         def source = { String id -> Optional.of(new DefinitionResource(id, new ByteArrayInputStream(text.bytes))) }
         return YamlDefinitionLoader.builder(source as DefinitionSource).build().load('root.yml', entityType)
+    }
+
+    /** Captures everything on {@code name} until {@link #release}, which restores the level it had. */
+    static Map capture(String name) {
+        Logger logger = (Logger) LoggerFactory.getLogger(name)
+        ListAppender<ILoggingEvent> appender = new ListAppender<>()
+        appender.start()
+        logger.addAppender(appender)
+        Map captured = [logger: logger, appender: appender, level: logger.level]
+        logger.level = Level.TRACE
+        return captured
+    }
+
+    static void release(Map captured) {
+        captured.logger.detachAppender(captured.appender)
+        captured.logger.level = captured.level
     }
 
     /**
@@ -163,6 +184,11 @@ class LoaderFixtures {
         String note = 'from-parent'
         String chargeId
         Status status = Status.NEW
+        int attempts
+
+        String getExploding() {
+            throw new IllegalStateException('exploding')
+        }
     }
 
     static class ChildCtx {
@@ -284,6 +310,14 @@ class LoaderFixtures {
         @Override
         ChildCtx mapTo(Object entity, Ctx parent) {
             return new ChildCtx(note: "mapped-${parent.note}")
+        }
+    }
+
+    /** A mapping that produces a context no callee here runs against. */
+    static class CtxMapper implements ContextMapper<Object, Object, Ctx> {
+        @Override
+        Ctx mapTo(Object entity, Object parent) {
+            return new Ctx()
         }
     }
 

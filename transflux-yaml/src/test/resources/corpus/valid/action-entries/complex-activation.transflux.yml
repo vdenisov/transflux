@@ -30,16 +30,6 @@ conditions:
   - id: is-vip-customer
     expression: "priority == 42"
 
-mappers:
-  - id: billing-from-activation
-    parentType: org.transflux.yaml.LoaderFixtures$Ctx
-    childType: org.transflux.yaml.LoaderFixtures$ChildCtx
-    class: org.transflux.yaml.LoaderFixtures$ChildMapper
-  - id: notification-from-activation
-    parentType: org.transflux.yaml.LoaderFixtures$Ctx
-    childType: org.transflux.yaml.LoaderFixtures$ChildCtx
-    mapTo: "new org.transflux.yaml.LoaderFixtures$ChildCtx()"
-
 listeners:
   - id: lock-failure-audit
     class: org.transflux.yaml.LoaderFixtures$ActionAudit
@@ -59,7 +49,7 @@ operations:
       - run: validate-prerequisites
 
       - run: charge-card
-        mapper: billing-from-activation
+        mapper: org.transflux.yaml.LoaderFixtures$ChildMapper
 
       - step: lock-resources
         class: org.transflux.yaml.LoaderFixtures$CtxStep
@@ -68,7 +58,8 @@ operations:
             - lock-failure-audit
 
       - run: notify-flow
-        mapper: notification-from-activation
+        input:
+          note: "#context.note"
 
       - choice: priority-routing
         branches:
@@ -134,7 +125,8 @@ stateMachine:
       asyncActions:
         - run: async-notifications
         - run: external-integrations
-          mapper: notification-from-activation
+          input:
+            note: "#entity.state"
         - operation: reconciliation-sweep
           actions:
             - run: refresh-projections

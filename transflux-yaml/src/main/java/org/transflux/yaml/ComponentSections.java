@@ -19,10 +19,8 @@
 package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.ContextMapper;
 import org.transflux.core.condition.Condition;
 import org.transflux.yaml.DeclarationSites.Namespace;
-import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 
 import java.util.List;
@@ -34,7 +32,7 @@ import java.util.function.Supplier;
 /**
  * The component sections of one document, each entry registered on the definition the document
  * contributes to: {@code steps}, {@code operations}, {@code choices}, {@code conditions},
- * {@code mappers}, {@code triggers} and {@code listeners}.
+ * {@code triggers} and {@code listeners}.
  */
 final class ComponentSections {
 
@@ -71,7 +69,6 @@ final class ComponentSections {
             + sections.section(document, "operations", "an operation", sections.actions::registerOperation)
             + sections.section(document, "choices", "a choice", sections.actions::registerChoice)
             + sections.section(document, "conditions", "a condition", sections::condition)
-            + sections.section(document, "mappers", "a mapper", sections::mapper)
             + sections.section(document, "triggers", "a trigger", sections.triggers::register)
             + sections.section(document, "listeners", "a listener", sections.listeners::register);
         Loggers.YAML_BINDING.debug("Component sections read, identifier={}, components={}",
@@ -132,18 +129,5 @@ final class ComponentSections {
                 sites.claim(entry, entry.requiredNode("id"), Namespace.COMPONENT, id, call);
             }
         });
-    }
-
-    private void mapper(NodeMap entry, StateMachineDef<?> def) {
-        String id = entry.requiredId("mapper");
-        NodeMap within = entry.within("mapper '" + id + "'");
-        Class<Object> parentType = TypeArguments.overObjects(classes.requiredClass(within, "parentType", null));
-        Class<Object> childType = TypeArguments.overObjects(classes.requiredClass(within, "childType", null));
-        ContextMapper<Object, Object, Object> mapper = TypeArguments.overObjects(
-            actions.mapper(within, Expected.exactly(parentType), Expected.exactly(childType)));
-        sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
-            () -> machine.mapper(id, parentType, childType, mapper));
-        within.rejectUnknownKeys();
-        Loggers.YAML_BINDING.debug("Mapper registered, id={}, parentType={}", id, parentType.getName());
     }
 }

@@ -1,0 +1,14 @@
+# error: root.transflux.yml -> run-input-value-mapping.transflux.yml:14:17: operation 'o' > run 's' > input: 'note' takes one value; a list or a mapping is not one
+# schema: /operations/0/actions/0/input/note
+# rule: runEntry /operations/0/actions/0/input/note
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        input:
+          note: {x: y}

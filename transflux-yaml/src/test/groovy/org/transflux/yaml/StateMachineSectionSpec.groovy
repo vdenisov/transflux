@@ -19,10 +19,6 @@
 package org.transflux.yaml
 
 import ch.qos.logback.classic.Level
-import ch.qos.logback.classic.Logger
-import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.core.read.ListAppender
-import org.slf4j.LoggerFactory
 import spock.lang.Specification
 
 import static org.transflux.yaml.LoaderFixtures.*
@@ -406,22 +402,6 @@ class StateMachineSectionSpec extends Specification {
             indent(states, 2) + '\n' +
             '  transitions:\n    - id: t\n      from: a\n      to: b\n' +
             transition
-    }
-
-    /** Captures everything on {@code name} until {@link #release}, which restores the level it had. */
-    private static Map capture(String name) {
-        Logger logger = (Logger) LoggerFactory.getLogger(name)
-        ListAppender<ILoggingEvent> appender = new ListAppender<>()
-        appender.start()
-        logger.addAppender(appender)
-        Map captured = [logger: logger, appender: appender, level: logger.level]
-        logger.level = Level.TRACE
-        return captured
-    }
-
-    private static void release(Map captured) {
-        captured.logger.detachAppender(captured.appender)
-        captured.logger.level = captured.level
     }
 
     private static String indent(String text, int spaces) {

@@ -1,0 +1,14 @@
+# error: root.transflux.yml -> run-output-unknown-key.transflux.yml:14:11: operation 'o' > run 's' > output: 'missing' names no writable property of org.transflux.yaml.LoaderFixtures$Ctx, the caller's context; a public setter or a public non-final field is one
+apiVersion: transflux/v1
+steps:
+  - id: s
+    context: org.transflux.yaml.LoaderFixtures$ChildCtx
+    class: org.transflux.yaml.LoaderFixtures$ChildStep
+operations:
+  - id: o
+    context: org.transflux.yaml.LoaderFixtures$Ctx
+    actions:
+      - run: s
+        input: {}
+        output:
+          missing: "#result.note"
