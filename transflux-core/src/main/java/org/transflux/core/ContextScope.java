@@ -156,7 +156,7 @@ public interface ContextScope<T, C> {
      * Registers a transition listener instance against this scope's context type, for an owner to
      * attach by id.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param listener the listener; never {@code null}
      *
      * @return this scope for chaining
@@ -168,7 +168,7 @@ public interface ContextScope<T, C> {
     /**
      * Registers a transition listener against this scope's context type, for an owner to attach by id.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener
      *
      * @return this scope for chaining
@@ -181,7 +181,7 @@ public interface ContextScope<T, C> {
      * Registers an action listener instance against this scope's context type, for an owner to
      * attach by id.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param listener the listener; never {@code null}
      *
      * @return this scope for chaining
@@ -193,7 +193,7 @@ public interface ContextScope<T, C> {
     /**
      * Registers an action listener against this scope's context type, for an owner to attach by id.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener
      *
      * @return this scope for chaining

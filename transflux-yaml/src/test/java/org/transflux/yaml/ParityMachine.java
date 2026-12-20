@@ -92,8 +92,9 @@ public final class ParityMachine {
             .manualTrigger("manual-activate", Activation.class, trigger -> { })
             .stateListener("state-audit", new StateAudit())
             .transitionListener("transition-audit", new TransitionAudit())
+            .actionListener("action-audit", new ActionAudit())
             .onAnyStateExit("exit-audit", new ExitAudit())
-            .onAnyActionStart("action-audit", new ActionAudit())
+            .onAnyActionStart("action-audit")
             .onAnyActionComplete("action-audit")
             .onAnyActionError("action-audit")
 

@@ -57,6 +57,8 @@ listeners:
     class: org.transflux.yaml.ParityMachine$StateAudit
   - id: transition-audit
     class: org.transflux.yaml.ParityMachine$TransitionAudit
+  - id: action-audit
+    class: org.transflux.yaml.ParityMachine$ActionAudit
 
 stateMachine:
   id: accounts
@@ -75,9 +77,7 @@ stateMachine:
     onAnyStateExit:
       - id: exit-audit
         class: org.transflux.yaml.ParityMachine$ExitAudit
-    onAnyActionStart:
-      - id: action-audit
-        class: org.transflux.yaml.ParityMachine$ActionAudit
+    onAnyActionStart: [action-audit]
     onAnyActionComplete: [action-audit]
     onAnyActionError: [action-audit]
 

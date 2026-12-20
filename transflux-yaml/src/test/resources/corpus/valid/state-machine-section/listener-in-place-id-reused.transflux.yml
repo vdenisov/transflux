@@ -1,5 +1,9 @@
-# error: listener-inline-twice.transflux.yml:26:17: state machine > transition 'u' > listener 'l': Listener ID 'l' is declared on transition 't' via onStart and on transition 'u' via onStart; listener ids are unique across the state machine. 'l' was first declared at listener-inline-twice.transflux.yml:19:17
+# A listener id declared in place claims nothing beyond its hook: two hooks of one owner, another
+# owner and a registration each use 'l', and each is a listener of its own.
 apiVersion: transflux/v1
+listeners:
+  - id: l
+    class: org.transflux.yaml.LoaderFixtures$TransitionAudit
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
@@ -18,6 +22,9 @@ stateMachine:
         onStart:
           - id: l
             class: org.transflux.yaml.LoaderFixtures$TransitionAudit
+        onComplete:
+          - id: l
+            class: org.transflux.yaml.LoaderFixtures$TransitionAudit
     - id: u
       from: a
       to: c
@@ -25,3 +32,5 @@ stateMachine:
         onStart:
           - id: l
             class: org.transflux.yaml.LoaderFixtures$TransitionAudit
+        onError:
+          - l

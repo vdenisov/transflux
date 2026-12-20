@@ -508,20 +508,14 @@ class StateMachineSnapshot<T> {
      */
     private void buildStateListenerIndexes(StateMachineDefImpl<T> def) {
         ListenerRegistrations<T> binder = def.listenerBinder();
-        Map<String, StateListenerDefImpl<T>> globalScope =
-            ListenerRegistrations.ownScope(def.getGlobalEntryListeners(), def.getGlobalExitListeners());
-        List<BoundStateListener<T>> globalEntry =
-            binder.bindStates(def.getGlobalEntryListeners(), globalScope);
-        List<BoundStateListener<T>> globalExit =
-            binder.bindStates(def.getGlobalExitListeners(), globalScope);
+        List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalEntryListeners());
+        List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalExitListeners());
 
         for (StateDefImpl<T> sd : def.getStates().values()) {
-            Map<String, StateListenerDefImpl<T>> ownScope =
-                ListenerRegistrations.ownScope(sd.getEntryListeners(), sd.getExitListeners());
             entryListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getEntryListeners(), ownScope), globalEntry));
+                concatListeners(binder.bindStates(sd.getEntryListeners()), globalEntry));
             exitListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getExitListeners(), ownScope), globalExit));
+                concatListeners(binder.bindStates(sd.getExitListeners()), globalExit));
         }
     }
 
@@ -723,15 +717,10 @@ class StateMachineSnapshot<T> {
      */
     private BoundActionListeners<T, Object> bindGlobalActionListeners(StateMachineDefImpl<T> def) {
         ListenerRegistrations<T> binder = def.listenerBinder();
-        // The eight state-machine-wide hooks are one owner between them, so a reference at any of
-        // them reaches a listener declared at any other.
-        Map<String, ActionListenerDefImpl<T, Object>> scope = ListenerRegistrations.ownScope(
-            def.getGlobalActionStartListeners(), def.getGlobalActionCompleteListeners(),
-            def.getGlobalActionErrorListeners());
         return new BoundActionListeners<>(
-            binder.bindActions(def.getGlobalActionStartListeners(), scope),
-            binder.bindActions(def.getGlobalActionCompleteListeners(), scope),
-            binder.bindActions(def.getGlobalActionErrorListeners(), scope));
+            binder.bindActions(def.getGlobalActionStartListeners()),
+            binder.bindActions(def.getGlobalActionCompleteListeners()),
+            binder.bindActions(def.getGlobalActionErrorListeners()));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -740,12 +729,10 @@ class StateMachineSnapshot<T> {
                                                       BoundTransitionListeners<T, Object> globals,
                                                       ListenerRegistrations<T> binder,
                                                       SpelConditionEvaluator evaluator) {
-        Map<String, TransitionListenerDefImpl<T, C>> ownScope = ListenerRegistrations.ownScope(
-            td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners());
         BoundTransitionListeners<T, C> listeners = new BoundTransitionListeners<>(
-            concatListeners(binder.bindTransitions(td.getStartListeners(), ownScope), (List) globals.onStart()),
-            concatListeners(binder.bindTransitions(td.getCompleteListeners(), ownScope), (List) globals.onComplete()),
-            concatListeners(binder.bindTransitions(td.getErrorListeners(), ownScope), (List) globals.onError()));
+            concatListeners(binder.bindTransitions(td.getStartListeners()), (List) globals.onStart()),
+            concatListeners(binder.bindTransitions(td.getCompleteListeners()), (List) globals.onComplete()),
+            concatListeners(binder.bindTransitions(td.getErrorListeners()), (List) globals.onError()));
 
         return BoundTransition.from(td, (Map) conditionRegistry, listeners, evaluator);
     }
@@ -756,13 +743,10 @@ class StateMachineSnapshot<T> {
      */
     private BoundTransitionListeners<T, Object> bindGlobalTransitionListeners(StateMachineDefImpl<T> def) {
         ListenerRegistrations<T> binder = def.listenerBinder();
-        Map<String, TransitionListenerDefImpl<T, Object>> scope = ListenerRegistrations.ownScope(
-            def.getGlobalStartListeners(), def.getGlobalCompleteListeners(),
-            def.getGlobalErrorListeners());
         return new BoundTransitionListeners<>(
-            binder.bindTransitions(def.getGlobalStartListeners(), scope),
-            binder.bindTransitions(def.getGlobalCompleteListeners(), scope),
-            binder.bindTransitions(def.getGlobalErrorListeners(), scope));
+            binder.bindTransitions(def.getGlobalStartListeners()),
+            binder.bindTransitions(def.getGlobalCompleteListeners()),
+            binder.bindTransitions(def.getGlobalErrorListeners()));
     }
 
     private <X> List<X> concatListeners(List<X> own, List<X> global) {

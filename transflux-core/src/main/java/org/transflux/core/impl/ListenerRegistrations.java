@@ -27,8 +27,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Resolves a hook's listener entries - each one declared at that hook, or a reference to one
- * declared elsewhere - into bound listeners, for one build.
+ * Resolves a hook's listener entries - each one declared at that hook, or a reference to a
+ * registration - into bound listeners, for one build.
  *
  * @param <T> the entity type the surrounding state machine manages
  */
@@ -45,8 +45,7 @@ final class ListenerRegistrations<T> {
 
     /**
      * A resolver for a def built outside a state machine, which is what a unit test does: there are
-     * no registrations to reach, so a reference resolves against the owner's own declarations or
-     * fails.
+     * no registrations to reach, so a reference fails.
      *
      * @param <T> the entity type
      *
@@ -68,49 +67,21 @@ final class ListenerRegistrations<T> {
         return def == null ? Map.of() : def.getActionListenerRegistrations();
     }
 
-    List<BoundStateListener<T>> bindStates(List<ListenerEntry<StateListenerDefImpl<T>>> entries,
-                                           Map<String, StateListenerDefImpl<T>> ownScope) {
-        return bind(entries, ownScope, stateRegistrations(), boundStates,
-                    StateListenerDefImpl::buildBoundListener);
+    List<BoundStateListener<T>> bindStates(List<ListenerEntry<StateListenerDefImpl<T>>> entries) {
+        return bind(entries, stateRegistrations(), boundStates, StateListenerDefImpl::buildBoundListener);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     <C> List<BoundTransitionListener<T, C>> bindTransitions(
-            List<ListenerEntry<TransitionListenerDefImpl<T, C>>> entries,
-            Map<String, TransitionListenerDefImpl<T, C>> ownScope) {
-        return (List) bind(entries, ownScope, (Map) transitionRegistrations(),
-                           (Map) boundTransitions, TransitionListenerDefImpl::buildBoundListener);
+            List<ListenerEntry<TransitionListenerDefImpl<T, C>>> entries) {
+        return (List) bind(entries, (Map) transitionRegistrations(), (Map) boundTransitions,
+                           TransitionListenerDefImpl::buildBoundListener);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    <C> List<BoundActionListener<T, C>> bindActions(
-            List<ListenerEntry<ActionListenerDefImpl<T, C>>> entries,
-            Map<String, ActionListenerDefImpl<T, C>> ownScope) {
-        return (List) bind(entries, ownScope, (Map) actionRegistrations(),
-                           (Map) boundActions, ActionListenerDefImpl::buildBoundListener);
-    }
-
-    /**
-     * Collects the listeners an owner declared across its own hooks, which is the scope a
-     * reference from any of them resolves against first.
-     *
-     * @param hooks the owner's hook lists
-     * @param <D> the category's def type
-     *
-     * @return the owner's declarations keyed by id
-     */
-    @SafeVarargs
-    static <D> Map<String, D> ownScope(List<ListenerEntry<D>>... hooks) {
-        Map<String, D> scope = new HashMap<>();
-        for (List<ListenerEntry<D>> hook : hooks) {
-            for (ListenerEntry<D> entry : hook) {
-                if (!entry.isReference()) {
-                    scope.putIfAbsent(entry.id(), entry.declared());
-                }
-            }
-        }
-
-        return scope;
+    <C> List<BoundActionListener<T, C>> bindActions(List<ListenerEntry<ActionListenerDefImpl<T, C>>> entries) {
+        return (List) bind(entries, (Map) actionRegistrations(), (Map) boundActions,
+                           ActionListenerDefImpl::buildBoundListener);
     }
 
     /**
@@ -132,9 +103,8 @@ final class ListenerRegistrations<T> {
         return declared;
     }
 
-    private static <D, B> List<B> bind(List<ListenerEntry<D>> entries, Map<String, D> ownScope,
-                                       Map<String, D> registrations, Map<String, B> boundCache,
-                                       Function<D, B> bind) {
+    private static <D, B> List<B> bind(List<ListenerEntry<D>> entries, Map<String, D> registrations,
+                                       Map<String, B> boundCache, Function<D, B> bind) {
         if (entries.isEmpty()) {
             return List.of();
         }
@@ -143,13 +113,6 @@ final class ListenerRegistrations<T> {
         for (ListenerEntry<D> entry : entries) {
             if (!entry.isReference()) {
                 bound.add(bind.apply(entry.declared()));
-                continue;
-            }
-
-            // The owner's own declarations first, from any of its hooks, so one listener serves several.
-            D own = ownScope.get(entry.id());
-            if (own != null) {
-                bound.add(bind.apply(own));
                 continue;
             }
 

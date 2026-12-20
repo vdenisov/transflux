@@ -518,48 +518,41 @@ class StateMachineImplActionListenerSpec extends Specification {
                 'transition-complete', 'state-exit', 'state-entry']
     }
 
-    def "an action listener id colliding with a state listener id is rejected at build"() {
-        given:
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-        builder.onAnyStateEntry('dup', { e, ctx, change -> } as StateListener)
-               .state('s1')
-               .transition('t', 's1', 's2', { t ->
-                   t.step('act', { StepDef s ->
-                       s.using({ e, ctx, tr -> } as Step).onStart('dup', { e, ctx, x -> } as ActionListener)
-                   } as Consumer)
-               } as Consumer)
-               .state('s2')
+    def 'an action listener id declared in place claims nothing beyond its hook'() {
+        given: 'one id on a global state hook, a global action hook, a registration, an operation and the steps beneath it'
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d ->
+            d.onAnyStateEntry('dup', stateRecorder(log, 'state-entry'))
+             .onAnyActionStart('dup', recorder(log, 'global-start'))
+             .actionListener('dup', recorder(log, 'registered'))
+             .state('s1')
+             .transition('t', 's1', 's2', { t ->
+                 t.operation('outer', { OperationDef op ->
+                     op.onStart('dup', recorder(log, 'outer-start'))
+                       .onError('dup', recorder(log, 'outer-error'))
+                       .operation('a', { OperationDef a ->
+                           a.step('leaf', { StepDef s ->
+                               s.using({ e, ctx, tr -> } as Step).onComplete('dup', recorder(log, 'a-leaf'))
+                           } as Consumer)
+                       } as Consumer)
+                       .operation('b', { OperationDef b ->
+                           b.step('leaf', { StepDef s ->
+                               s.using({ e, ctx, tr -> } as Step).onComplete('dup', recorder(log, 'b-leaf'))
+                           } as Consumer)
+                       } as Consumer)
+                 } as Consumer)
+             } as Consumer)
+             .state('s2')
+        })
 
         when:
-        smd.build()
+        def result = sm.entity(entity).transitionTo('s2')
 
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup', declared on step 'act' via onStart, is already registered"
-    }
-
-    def 'a duplicate id across two actions is rejected at build'() {
-        given:
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-        builder.state('s1')
-            .transition('t', 's1', 's2', { t ->
-                t.operation('outer', { OperationDef op ->
-                    op.onStart('dup', { e, ctx, x -> } as ActionListener)
-                      .step('leaf', { StepDef s ->
-                          s.using({ e, ctx, tr -> } as Step).onError('dup', { e, ctx, x -> } as ActionListener)
-                      } as Consumer)
-                } as Consumer)
-            } as Consumer)
-               .state('s2')
-
-        when:
-        smd.build()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is declared on operation 'outer' via onStart and on step 'leaf' via onError; listener ids are unique across the state machine"
+        then: 'each declaration is its own listener'
+        result.success
+        log.findAll { it != 'global-start' } == ['outer-start', 'a-leaf', 'b-leaf', 'state-entry']
+        log.count('global-start') == 5
     }
 
     def 'building the same definition twice does not report its own action listeners as duplicates'() {

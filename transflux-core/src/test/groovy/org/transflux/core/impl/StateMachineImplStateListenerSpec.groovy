@@ -401,18 +401,24 @@ class StateMachineImplStateListenerSpec extends Specification {
         log == ['exit', 'entry']
     }
 
-    def 'a global listener id colliding with a per-state one is rejected'() {
-        when:
-        build({ d -> d
-            .state('s1', { st -> st
-                .onEntry('dup', recorder([], 'x')) })
+    def 'a listener id declared in place on a state, at both its hooks, and at a global hook is a listener each'() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1', { st -> st.onExit('dup', recorder(log, 's1-exit')) })
             .transition('t', 's1', 's2', {})
-            .state('s2')
-            .onAnyStateEntry('dup', recorder([], 'y')) })
+            .state('s2', { st -> st
+                .onEntry('dup', recorder(log, 's2-entry'))
+                .onExit('dup', recorder(log, 's2-exit')) })
+            .onAnyStateEntry('dup', recorder(log, 'global-entry')) })
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
 
         then:
-        def e = thrown(org.transflux.core.exception.TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already declared on state 's1' via onEntry"
+        result.success
+        log == ['s1-exit', 's2-entry', 'global-entry']
     }
 
 

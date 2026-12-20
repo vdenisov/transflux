@@ -182,7 +182,7 @@ Context precedence is shown once each: a mapping's `to`, evaluated at submission
 | Transition start / complete / error, branching on `firedBy` | `Contract` lifecycle audit |
 | Action listeners on a def, firing at every call site | `capture-funds`' `onError` audit, reached from `Offer` and `Milestone` |
 | Registered listener attached to several owners and globally | `audit-trail` |
-| One inline listener serving an owner's three hooks | `fund` on `Offer` |
+| One listener declared in place at each of an owner's three hooks under one id, a listener per hook | `fund` on `Offer` |
 | `onAny*` global listeners | `Contract` |
 | Async listener | domain-event publisher |
 | `withExecutionLogging(...)` | every machine; `includeContext` off |

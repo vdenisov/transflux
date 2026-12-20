@@ -382,7 +382,7 @@
       "unevaluatedProperties": false
     },
     "inlineListener": {
-      "description": "A listener declared in place; visible to this owner's other hooks, and its context is the owner's.",
+      "description": "A listener declared in place; referenced by nothing, its id unique among this hook's entries, and its context is the owner's.",
       "type": "object",
       "$ref": "#/$defs/listenerBody",
       "unevaluatedProperties": false
@@ -452,7 +452,7 @@
       "type": "object",
       "properties": {
         "async": {"description": "Sizes the pool async work runs on; async: {} keeps the default sizing.", "$ref": "#/$defs/asyncConfig"},
-        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They claim the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
+        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They attach under the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
       },
       "additionalProperties": false
     },

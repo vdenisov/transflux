@@ -447,6 +447,11 @@ class JavaDslSurfaceSpec extends Specification {
                 + 'COMPLETE,scoped-transition-instance,any,EXIT,exit-audit,ENTRY')
     }
 
+    def 'a listener declared in place at several hooks under one id is a listener per hook'() {
+        expect:
+        JavaDslSurface.inPlaceListenerShapes() == 'transition-START,action-START,body,transition-COMPLETE'
+    }
+
     def 'a component factory is a lambda, and may delegate to the reflective default'() {
         expect:
         JavaDslSurface.componentFactoryShapes() == 'TrackStep:true:OrderIsOpen'

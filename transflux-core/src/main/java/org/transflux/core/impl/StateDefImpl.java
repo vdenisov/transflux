@@ -41,14 +41,11 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
     private final List<ListenerEntry<StateListenerDefImpl<T>>> entryListeners = new ArrayList<>();
     private final List<ListenerEntry<StateListenerDefImpl<T>>> exitListeners = new ArrayList<>();
 
-    private final InPlaceListenerIds inPlaceListenerIds;
-
     StateDefImpl(StateMachineDefImpl<T> smd, String id) {
         super(id, "state", "State ID");
         requireNotNull(smd, "State machine definition");
 
         this.stateMachineDef = smd;
-        this.inPlaceListenerIds = new InPlaceListenerIds(smd, "state '" + id + "'");
     }
 
     @Override
@@ -56,7 +53,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         requireConfigurerActive("onEntry");
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(listener, "State listener");
-        entryListeners.add(declare(listenerId, "onEntry", l -> l.using(listener)));
+        declare(entryListeners, listenerId, "onEntry", l -> l.using(listener));
         return this;
     }
 
@@ -65,7 +62,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         requireConfigurerActive("onEntry");
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(configurer, "State listener configurer");
-        entryListeners.add(declare(listenerId, "onEntry", configurer));
+        declare(entryListeners, listenerId, "onEntry", configurer);
         return this;
     }
 
@@ -73,7 +70,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
     public StateDefImpl<T> onEntry(String listenerId) {
         requireConfigurerActive("onEntry");
         requireNotBlank(listenerId, "State listener ID");
-        entryListeners.add(ListenerEntry.reference(listenerId));
+        ListenerEntry.attach(entryListeners, ListenerEntry.reference(listenerId), defLabel(), "onEntry");
         return this;
     }
 
@@ -81,7 +78,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
     public StateDefImpl<T> onExit(String listenerId) {
         requireConfigurerActive("onExit");
         requireNotBlank(listenerId, "State listener ID");
-        exitListeners.add(ListenerEntry.reference(listenerId));
+        ListenerEntry.attach(exitListeners, ListenerEntry.reference(listenerId), defLabel(), "onExit");
         return this;
     }
 
@@ -90,7 +87,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         requireConfigurerActive("onExit");
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(listener, "State listener");
-        exitListeners.add(declare(listenerId, "onExit", l -> l.using(listener)));
+        declare(exitListeners, listenerId, "onExit", l -> l.using(listener));
         return this;
     }
 
@@ -99,7 +96,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         requireConfigurerActive("onExit");
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(configurer, "State listener configurer");
-        exitListeners.add(declare(listenerId, "onExit", configurer));
+        declare(exitListeners, listenerId, "onExit", configurer);
         return this;
     }
 
@@ -121,22 +118,11 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         return exitListeners;
     }
 
-    /**
-     * Returns the listener ids this state declares in place, for the state machine to claim when
-     * the state registers.
-     *
-     * @return the ids, with where each is declared
-     */
-    InPlaceListenerIds getInPlaceListenerIds() {
-        return inPlaceListenerIds;
-    }
-
-    private ListenerEntry<StateListenerDefImpl<T>> declare(String listenerId, String hook,
-                                                           Consumer<StateListenerDef<T>> configurer) {
+    private void declare(List<ListenerEntry<StateListenerDefImpl<T>>> listeners, String listenerId, String hook,
+                         Consumer<StateListenerDef<T>> configurer) {
         StateListenerDefImpl<T> listenerDef = new StateListenerDefImpl<>(listenerId);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        inPlaceListenerIds.declare(listenerId, hook);
-        return ListenerEntry.declared(listenerId, listenerDef);
+        ListenerEntry.attach(listeners, ListenerEntry.declared(listenerId, listenerDef), defLabel(), hook);
     }
 
     @Override

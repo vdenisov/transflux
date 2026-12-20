@@ -104,7 +104,7 @@ All components in Transflux (states, transitions, actions, conditions, triggers,
 
 **Component ID:**
 - **Required property** on every component definition.
-- Must be unique within its namespace. States, transitions, triggers and listeners each have a state-machine-wide namespace of their own; registered actions (in every authoring form) and registered conditions share one. An action or a condition declared in place claims no id there: nothing references it, its id is a segment of its qualified path and unique only among the declarations sharing its parent (§4.5.2.5), and it may equal a registered id.
+- Must be unique within its namespace. States, transitions, triggers and registered listeners each have a state-machine-wide namespace of their own; registered actions (in every authoring form) and registered conditions share one. An action, a condition or a listener declared in place claims no id there: nothing references it, so an action's id is a segment of its qualified path and unique only among the declarations sharing its parent (§4.5.2.5), a condition's or a listener's is unique only within its list, and each may equal a registered id.
 - Used for internal referencing, component lookup, and programmatic access.
 - Opaque strings; the library does not mandate a casing convention. Examples in this document use **kebab-case** for readability.
 
@@ -256,9 +256,9 @@ The three categories differ in what they can tell the host. A state listener ans
 
 **Listeners observe; they do not gate.** An exception thrown by a listener is caught and logged; it does not fail the transition, does not trigger compensation, does not suppress the listeners registered after it, and does not appear in the `TransitionResult`. This holds at every hook, and it is deliberate: no hook is positioned where failing the transition would be honest. The start hook runs before any step could have been compensated; the complete, exit and entry hooks run after the `StateApplier` has already committed; the transition's error hook runs after compensation is finished. The action hooks are the one position that sits in the middle of a live execution, which makes the rule stricter rather than weaker there: failing on an observer's behalf would compensate work the transition itself had no complaint about. Rejecting a transition is a pre-condition's job (§2.2.9).
 
-**Registration and ordering.** A listener attaches either to a single owner — a state, through `onEntry` / `onExit`; a transition or an action, through `onStart` / `onComplete` / `onError` — or to every owner of that kind, through the `onAnyStateEntry` / `onAnyStateExit` / `onAnyTransitionStart` / `onAnyTransitionComplete` / `onAnyTransitionError` / `onAnyActionStart` / `onAnyActionComplete` / `onAnyActionError` registrations on the state-machine definition. At each hook the owner's own listeners run first, in declaration order, followed by the global ones, also in declaration order. Every listener carries a required id per §2.2.1; listener ids form a single namespace, shared by all three categories and unique across the state machine.
+**Registration and ordering.** A listener attaches either to a single owner — a state, through `onEntry` / `onExit`; a transition or an action, through `onStart` / `onComplete` / `onError` — or to every owner of that kind, through the `onAnyStateEntry` / `onAnyStateExit` / `onAnyTransitionStart` / `onAnyTransitionComplete` / `onAnyTransitionError` / `onAnyActionStart` / `onAnyActionComplete` / `onAnyActionError` registrations on the state-machine definition. At each hook the owner's own listeners run first, in declaration order, followed by the global ones, also in declaration order. Every listener carries a required id per §2.2.1; registered listeners share one namespace across all three categories, and one declared in place is unique only among its hook's entries.
 
-**The id names the listener, not the attachment.** A listener is either declared in place at a hook or registered once on the state-machine definition — under its category, with the context type it was written against — and attached by id wherever it is wanted. Attaching claims nothing, so one registered listener sits on any number of owners and hooks, and everything declared on it, `withAsync` included, holds at every one of them; it is not additive either, so one hook attaching the same listener twice fails the build rather than notifying it twice; the build checks its context type against each owner it is attached to. A registration spanning every transition or every action — attached at one of the state-machine-wide hooks — takes `Object`, and one declared against a narrower context is refused there rather than at whichever owner it would first break on. The same listener may be attached to an owner and registered as a global at once: disabling it on that owner (below) then suppresses the global delivery only, because an owner's own listeners always receive everything. A listener declared in place claims its id state-machine-wide and is visible only to the definition it is declared on — that owner's other hooks may attach it by id, in either order, which is how one listener serves `onStart`, `onComplete` and `onError` without three ids; the state-machine-wide hooks count as one owner between them. It is not visible to the owner's members or to anything else, and a reference from outside is a build error that says to register it.
+**The id names the listener, not the attachment.** A listener is either declared in place at a hook or registered once on the state-machine definition — under its category, with the context type it was written against — and attached by id wherever it is wanted. Attaching claims nothing, so one registered listener sits on any number of owners and hooks, and everything declared on it, `withAsync` included, holds at every one of them. It is not additive either: a hook holds one id once, so attaching a listener twice at one hook, or beside a declaration of the same id, is refused where the second is written rather than notifying twice. The build checks a registration's context type against each owner it is attached to. A registration spanning every transition or every action — attached at one of the state-machine-wide hooks — takes `Object`, and one declared against a narrower context is refused there rather than at whichever owner it would first break on. The same listener may be attached to an owner and at a state-machine-wide hook at once, and is then notified at both. A listener declared in place is referenced by nothing, as an action or a condition declared in place is (§2.2.1): no hook reaches it by id, its owner's other hooks included. A listener serving several hooks is therefore registered, or declared at each of them — the same instance in Java, which is a listener per hook, each with its own `withAsync`.
 
 **An action listener attaches to the action, not to the call site.** It is declared on the action's own definition and fires at every invocation of that action — as a member of a transition's body, as a container member, and as a choice's branch member, declared in place or referenced by id. Which observers an action has is a property of the action, exactly as its compensation is; a by-id reference therefore carries no listener attachment of its own, and needs none. A transition's body is not itself an action (§2.2.5.1), so nothing notifies for it: the first action notification of a transition is its first member's, and there is no root node above that to observe.
 
@@ -677,21 +677,21 @@ actions:
 
 Why a verb rather than inferring from content: `id` would otherwise mean two opposite things. Under a reference it *resolves* the id of a registration; under a declaration it *names* a new action by its position (§2.2.1). Inferring which from the presence of sibling keys makes forgetting `class:` degrade silently into a reference, and makes "unknown action id" and "id already declared" indistinguishable to a validator that has to guess the author's intent. The verb states it, and — as in the Java DSL — lets a reader tell the two apart without reading the arguments. An `actions:` list is the only position an action occupies: a transition's body is one (§3.3.1), so there is no single-action key and no string shorthand.
 
-**What an inline declaration is visible to.** Nothing reaches an action or a condition declared inline, so neither claims an id beyond its position. A listener and a trigger declared inline are reached, by their owner's other hooks and by the host firing it, so both claim their id state-machine-wide:
+**What an inline declaration is visible to.** Nothing reaches an action, a condition or a listener declared inline, so none claims an id beyond its position. A trigger declared inline is reached by the host firing it, so it claims its id state-machine-wide:
 
 | Declared inline | Its id is unique | Visible to |
 | --- | --- | --- |
 | an action (`step:` / `operation:` / `choice:`) | under its parent, a segment of its qualified path (§4.5.2.5) | nothing; `run:` names registrations only |
 | a condition | within its list (one transition's `preConditions:`, its `postConditions:`, one trigger's conditions) | nothing |
-| a listener | across the state machine | the other hooks of the same owner, in either order - one listener serves `onStart`, `onComplete` and `onError` under one id; the state machine's `onAny*` hooks are one owner |
+| a listener | within its hook's list | nothing; a hook's references name registrations only, so a listener serving several hooks is registered |
 | a trigger | across the state machine | its transition alone; a host fires it by its id |
 
-A reference that reaches for a listener or a trigger declared inline from outside is an error that says so - *declared inline on transition 't'; register it under `listeners:` to share it* - rather than an unknown id. What is shared is registered.
+A reference that reaches for a trigger declared inline from outside is an error that says so - *declared inline on transition 't'* - rather than an unknown id. What is shared is registered.
 
 **Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
-- Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and listeners have one each; registered actions and registered conditions share one. An action or a condition declared inline is unique only under its parent or within its list (§4.5.2.5).
+- Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and registered listeners have one each; registered actions and registered conditions share one. An action, a condition or a listener declared inline is unique only under its parent or within its list (§4.5.2.5).
 - A declaration's `id` is **required**, except on an inline expression-based condition (the single auto-id exception of §2.2.1).
 - An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `predicate` / `expression`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
@@ -1360,6 +1360,8 @@ listeners:                                # the pool (§3.1.1)
   - id: subscription-activated
     class: com.example.listeners.SubscriptionActivatedListener
     async: true
+  - id: activation-audit
+    class: com.example.listeners.ActivationAuditListener
 
 steps:
   - id: charge-card
@@ -1381,7 +1383,8 @@ stateMachine:
         class: com.example.listeners.TransitionAuditListener
         async: true
     onAnyTransitionError:
-      - transition-audit                  # the same listener, reused by this owner's other hook
+      - id: transition-audit              # another hook, so another listener: the id is free here
+        class: com.example.listeners.TransitionAuditListener
     onAnyActionError:
       - action-failure-audit
 
@@ -1398,10 +1401,9 @@ stateMachine:
       from: trial
       to: active
       context: com.example.contexts.BillingContext    # the context charge-card is registered against
-      listeners:
+      listeners:                          # one registered listener at three hooks
         onStart:
-          - id: activation-audit
-            class: com.example.listeners.ActivationAuditListener
+          - activation-audit
         onComplete:
           - activation-audit
         onError:
@@ -1412,7 +1414,7 @@ stateMachine:
 
 **A listener entry** declared in place carries `id`, `class`, and `async: true` to deliver it on the executor (§2.2.10). Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
 
-**The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. A listener declared in place is visible to its owner's other hooks and to nothing else, which is what `activation-audit` and `transition-audit` do above; one class serving several hooks tells them apart by the phase in its payload.
+**The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. `activation-audit` above is one listener at three hooks. A listener declared in place is referenced by nothing, and its id is unique only among its hook's entries: `transition-audit` above is two listeners, one per hook, which is what writing the declaration under each hook means. One class serving several hooks tells them apart by the phase in its payload.
 
 **An action listener attaches to the action, not to the call site.** It is written on the action's declaration and fires wherever that action is invoked, so a `run:` entry carries the callee's listeners with it and accepts none of its own — `listeners:` on a `run:` entry is an error that names the action whose declaration it belongs on.
 
@@ -1438,7 +1440,7 @@ stateMachine:
 
 > **The `async` block sizes this state machine's pool**, mapping to `withAsyncPool(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — keeps the default sizing. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because async work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that declares neither async actions nor an async listener builds no pool, whatever this block says: the block sizes the pool, and the definition's async work is what asks for one.
 
-> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java); no other listener may take one.
+> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java), each declared in place at its own hook, where no other listener may take it.
 
 ### 3.9 Expression Language Support
 
@@ -1580,7 +1582,7 @@ def.state("draft", s -> s
         .run("notification-flow"));
 ```
 
-Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `trigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener, or one the same owner declared at another of its hooks. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
+Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `trigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener; a listener declared in place is referenced by nothing. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
 
 **Sharing across state machines** is a component library (§4.1.3).
 
@@ -2316,8 +2318,8 @@ stateMachineDef
 Each hook accepts a listener instance or a
 configurer (`Consumer<StateListenerDef<T>>` /
 `Consumer<TransitionListenerDef<T, C>>` / `Consumer<ActionListenerDef<T, C>>`) for the cases that
-also run async. Listener ids are unique across the state machine, and all three
-categories share one namespace.
+also run async. A listener declared at a hook is unique only among that hook's
+entries; registered listeners share one namespace across all three categories.
 
 Note the asymmetry the action category forces on the shorthand registrations: an action declared
 through `step(id, Step)` has no def behind it to hold an attachment, so a

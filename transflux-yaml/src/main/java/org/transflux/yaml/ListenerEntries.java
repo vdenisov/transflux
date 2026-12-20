@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Listeners as a document writes them: an entry in the {@code listeners:} pool, an owner's
@@ -62,7 +61,7 @@ final class ListenerEntries {
      *
      * @param name the hook's key, such as {@code onStart}
      * @param category the category every listener under the hook belongs to
-     * @param reference attaches a listener declared elsewhere by id
+     * @param reference attaches a registered listener by id
      * @param declaration declares a listener in place under an id, configured by the consumer
      */
     record Hook(String name, Category category, Consumer<String> reference,
@@ -116,8 +115,7 @@ final class ListenerEntries {
     }
 
     /**
-     * Reads the {@code listeners:} block of a state, a transition or the state machine, whose
-     * hooks refuse a taken listener id where it is declared.
+     * Reads an owner's {@code listeners:} block.
      *
      * @param owner the owner's mapping
      * @param context the owner's context; {@code null} for {@code Object}
@@ -126,23 +124,6 @@ final class ListenerEntries {
      * @throws DefinitionLoadException when an entry is neither a reference nor a declaration
      */
     void hooks(NodeMap owner, Class<?> context, List<Hook> hooks) {
-        hooks(owner, context, true, hooks);
-    }
-
-    /**
-     * Reads an action's {@code listeners:} block, whose listener ids core claims at build.
-     *
-     * @param owner the action's mapping
-     * @param context the action's context
-     * @param hooks the action's hooks, which are the keys the block allows
-     *
-     * @throws DefinitionLoadException when an entry is neither a reference nor a declaration
-     */
-    void actionHooks(NodeMap owner, Class<?> context, List<Hook> hooks) {
-        hooks(owner, context, false, hooks);
-    }
-
-    private void hooks(NodeMap owner, Class<?> context, boolean claimsIds, List<Hook> hooks) {
         NodeMap block = owner.optionalMap("listeners");
         if (block == null) {
             return;
@@ -150,13 +131,13 @@ final class ListenerEntries {
         for (Hook hook : hooks) {
             List<Node> entries = block.optionalList(hook.name());
             if (entries != null) {
-                entries.forEach(entry -> attach(block, entry, hook, context, claimsIds));
+                entries.forEach(entry -> attach(block, entry, hook, context));
             }
         }
         block.rejectUnknownKeys();
     }
 
-    private void attach(NodeMap block, Node entry, Hook hook, Class<?> context, boolean claimsIds) {
+    private void attach(NodeMap block, Node entry, Hook hook, Class<?> context) {
         Category category = hook.category();
         if (entry instanceof ScalarNode) {
             String id = block.referenceId(entry, "a reference names a listener by its id; this entry names none");
@@ -170,17 +151,10 @@ final class ListenerEntries {
         String id = declaration.requiredId("listener");
         NodeMap within = declaration.within("listener '" + id + "'");
         Class<?> type = classes.requiredClass(within, "class", category.type);
-        Supplier<Object> declare = () -> {
+        within.at(within.requiredNode("id"), () -> {
             hook.declaration().accept(id, listener -> configure(within, listener, type, category, context));
             return null;
-        };
-        // Only an id core claims now can collide now; recording the others could point a later
-        // rejection at a declaration it did not collide with.
-        if (claimsIds) {
-            sites.declare(within, within.requiredNode("id"), DeclarationSites.Namespace.LISTENER, id, declare);
-        } else {
-            within.at(within.requiredNode("id"), declare);
-        }
+        });
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Listener declared, id={}, hook={}", id, hook.name());
     }

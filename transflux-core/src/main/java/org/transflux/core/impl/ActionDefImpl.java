@@ -156,7 +156,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
 
     /**
      * Returns the listener defs collected for one hook, in declaration order. Read by the build
-     * when it claims listener ids against the state-machine-wide namespace.
+     * when it checks and binds the references among them.
      *
      * @param phase the hook to read
      *
@@ -220,19 +220,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      */
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {
         visitor.accept(this);
-    }
-
-    /**
-     * Reports the listeners declared directly on this def, hook by hook.
-     *
-     * @param sink receives {@code (listenerId, ownerLabel)} for each declared listener
-     */
-    protected final void emitOwnListenerIds(BiConsumer<String, String> sink) {
-        for (ActionPhase phase : ActionPhase.values()) {
-            for (ActionListenerDefImpl<T, C> ld : ListenerRegistrations.declaredOf(getListeners(phase))) {
-                sink.accept(ld.getId(), defLabel() + " via " + ActionListenerSink.hook(phase));
-            }
-        }
     }
 
     /**

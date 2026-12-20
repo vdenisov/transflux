@@ -98,19 +98,21 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         e.message.contains('transflux-log-state-entry')
     }
 
-    def 'its ids are taken, so a host listener cannot reuse one'() {
+    def 'its hooks hold its ids, so a host listener cannot reuse one there'() {
         given:
         def smd = definition()
         smd.withExecutionLogging()
 
         when:
-        smd.onAnyStateEntry(id, { e, c, change -> } as StateListener)
+        smd."$hook"(id, { e, c, change -> } as StateListener)
 
         then:
         thrown(TransfluxValidationException)
 
         where:
-        id << ['transflux-log-state-entry', 'transflux-log-state-exit']
+        hook              | id
+        'onAnyStateEntry' | 'transflux-log-state-entry'
+        'onAnyStateExit'  | 'transflux-log-state-exit'
     }
 
     def 'the ids are published as constants'() {

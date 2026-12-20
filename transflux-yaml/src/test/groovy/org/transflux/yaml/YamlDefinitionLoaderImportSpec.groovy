@@ -228,22 +228,20 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         'listener'  | "listeners:\n  - id: dup\n    class: ${StateAudit.name}"                                                        || 5
     }
 
-    def 'a listener declared in place on a state or the state machine names a registration it collides with'() {
+    def 'a listener declared in place may take an id an import registers: #position'() {
         when:
         loader(
             'root.yml': "apiVersion: transflux/v1\nimports:\n  - lib.yml\nstateMachine:\n  entityType: ${Order.name}\n" + owner,
             'lib.yml' : "apiVersion: transflux/v1\nlisteners:\n  - id: l\n    class: ${StateAudit.name}\n")
             .load('root.yml', Order)
 
-        then:
-        def e = thrown(DefinitionLoadException)
-        e.identifier() == 'root.yml'
-        e.problem() == "Listener ID 'l'${site} is already registered. 'l' was first declared at lib.yml:3:9"
+        then: 'it claims nothing beyond its hook'
+        noExceptionThrown()
 
         where:
-        owner                                                                                                         || site
-        "  states:\n    - id: a\n      listeners:\n        onEntry:\n          - id: l\n            class: ${StateAudit.name}\n" || ", declared on state 'a' via onEntry,"
-        "  listeners:\n    onAnyStateEntry:\n      - id: l\n        class: ${StateAudit.name}\n"                        || ''
+        position            | owner
+        'on a state'        | "  states:\n    - id: a\n      listeners:\n        onEntry:\n          - id: l\n            class: ${StateAudit.name}\n"
+        'at an onAny* hook' | "  listeners:\n    onAnyStateEntry:\n      - id: l\n        class: ${StateAudit.name}\n"
     }
 
     def 'a state or transition declared twice in one document names both lines'() {

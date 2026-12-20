@@ -68,7 +68,7 @@ final class ActionKeys {
             }
         }
 
-        listeners.actionHooks(map, context, List.of(
+        listeners.hooks(map, context, List.of(
             new Hook("onStart", Category.ACTION, def::onStart, (id, cfg) -> def.onStart(id, cfg::accept)),
             new Hook("onComplete", Category.ACTION, def::onComplete, (id, cfg) -> def.onComplete(id, cfg::accept)),
             new Hook("onError", Category.ACTION, def::onError, (id, cfg) -> def.onError(id, cfg::accept))));

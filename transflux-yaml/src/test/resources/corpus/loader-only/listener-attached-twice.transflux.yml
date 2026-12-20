@@ -1,4 +1,4 @@
-# error: transition 't' attaches listener 'audit' more than once at onStart; attaching is not additive
+# error: listener-attached-twice.transflux.yml:22:13: state machine > transition 't': transition 't' attaches listener 'audit' more than once at onStart; attaching is not additive
 apiVersion: transflux/v1
 listeners:
   - id: audit

@@ -62,16 +62,16 @@ public interface StateDef<T> {
     String getId();
 
     /**
-     * Attaches a listener declared elsewhere to this state's onEntry hook.
+     * Attaches a registered listener to this state's onEntry hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this state declared at
-     * either of its own hooks - in either order, which is how one listener serves both without
-     * needing two ids. A listener declared on another owner is visible to that owner alone, and
-     * naming one here is a build error that says so.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
      *
-     * @param listenerId the id of a registered or own-declared state listener
+     * @param listenerId the id of a registered state listener
      *
      * @return this state def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateDef<T> onEntry(String listenerId);
 
@@ -82,13 +82,13 @@ public interface StateDef<T> {
      * ahead of any listener registered through
      * {@link org.transflux.core.StateMachineDef#onAnyStateEntry(String, StateListener)}.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this StateDef instance for chaining inside the configurer body
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another state listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateDef<T> onEntry(String listenerId, StateListener<? super T> listener);
 
@@ -96,28 +96,27 @@ public interface StateDef<T> {
      * Attaches an entry listener declared through a configurer, for the cases where the listener
      * runs async.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this StateDef instance for chaining inside the configurer body
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another state listener is already registered under the same id, or the configurer
-     *         declares no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateDef<T> onEntry(String listenerId, Consumer<StateListenerDef<T>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this state's onExit hook.
+     * Attaches a registered listener to this state's onExit hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this state declared at
-     * either of its own hooks - in either order, which is how one listener serves both without
-     * needing two ids. A listener declared on another owner is visible to that owner alone, and
-     * naming one here is a build error that says so.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
      *
-     * @param listenerId the id of a registered or own-declared state listener
+     * @param listenerId the id of a registered state listener
      *
      * @return this state def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateDef<T> onExit(String listenerId);
 
@@ -129,13 +128,13 @@ public interface StateDef<T> {
      * any listener registered through
      * {@link org.transflux.core.StateMachineDef#onAnyStateExit(String, StateListener)}.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this StateDef instance for chaining inside the configurer body
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another state listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateDef<T> onExit(String listenerId, StateListener<? super T> listener);
 
@@ -143,14 +142,13 @@ public interface StateDef<T> {
      * Attaches an exit listener declared through a configurer, for the cases where the listener
      * runs async.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this StateDef instance for chaining inside the configurer body
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another state listener is already registered under the same id, or the configurer
-     *         declares no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateDef<T> onExit(String listenerId, Consumer<StateListenerDef<T>> configurer);
 

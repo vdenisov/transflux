@@ -377,31 +377,26 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         seen == ['audit']
     }
 
-    def 'a transition listener id colliding with a state listener id is rejected where the transition declares it'() {
-        when:
-        build({ d -> d
-            .state('s1', { st -> st
-                .onEntry('dup', stateRecorder([], 'x')) })
-            .transition('t', 's1', 's2', { t -> t.onStart('dup', recorder([], 'y')) })
-            .state('s2') })
-
-        then:
-        def e = thrown(org.transflux.core.exception.TransfluxValidationException)
-        e.message == "Listener ID 'dup' is declared on state 's1' via onEntry and on transition 't' via onStart; listener ids are unique across the state machine"
-    }
-
-    def 'a transition listener id reused on two transitions is rejected where the second declares it'() {
-        when:
-        build({ d -> d
-            .state('s1')
-            .transition('t1', 's1', 's2', { t -> t.onStart('dup', recorder([], 'x')) })
-            .transition('t2', 's1', 's3', { t -> t.onComplete('dup', recorder([], 'y')) })
+    def 'a transition listener id declared in place claims nothing beyond its hook'() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1', { st -> st.onExit('dup', stateRecorder(log, 'state-exit')) })
+            .transition('t1', 's1', 's2', { t -> t
+                .onStart('dup', recorder(log, 't1-start'))
+                .onComplete('dup', recorder(log, 't1-complete')) })
+            .transition('t2', 's1', 's3', { t -> t.onStart('dup', recorder(log, 't2-start')) })
+            .transitionListener('dup', recorder(log, 'registered'))
             .state('s2')
             .state('s3') })
 
-        then: 'the message names both transitions and hooks'
-        def e = thrown(org.transflux.core.exception.TransfluxValidationException)
-        e.message == "Listener ID 'dup' is declared on transition 't1' via onStart and on transition 't2' via onComplete; listener ids are unique across the state machine"
+        when:
+        def result = sm.entity(entity).execute('t1')
+
+        then:
+        result.success
+        log == ['t1-start', 't1-complete', 'state-exit']
     }
 
     def 'building the same definition twice does not report its own listeners as duplicates'() {

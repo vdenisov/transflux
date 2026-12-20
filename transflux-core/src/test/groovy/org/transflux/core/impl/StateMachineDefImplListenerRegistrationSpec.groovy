@@ -63,19 +63,20 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         d.onAnyTransitionStart('g', { en, c, x -> } as TransitionListener).onAnyTransitionStart('g')
     }
 
-    // A reference naming a listener declared in place in another category.
-    static final Closure GLOBAL_OTHER_CATEGORY = { d ->
-        d.onAnyTransitionStart('x', { en, c, x -> } as TransitionListener).onAnyStateEntry('x')
+    // A reference naming a listener declared in place, per kind of owner.
+    static final Closure TRANSITION_OWN = { d -> d
+        .transition('t', 's1', 's2', { t -> t.onStart('own', { en, c, x -> } as TransitionListener).onComplete('own') })
     }
-    static final Closure OWNER_OTHER_CATEGORY = { d -> d
-        .state('s3', { s -> s.onEntry('y', { en, c, ch -> } as StateListener) })
-        .transition('t', 's1', 's2', { t -> t.onStart('y') })
+    static final Closure STATE_OWN = { d -> d.state('s3', { s -> s.onExit('seen').onEntry('seen', { en, c, ch -> } as StateListener) }) }
+    static final Closure ANOTHER_OWNER = { d -> d
+        .state('s3', { s -> s.onEntry('local', { en, c, ch -> } as StateListener) })
+        .state('s4', { s -> s.onEntry('local') })
     }
-    static final Closure ACTION_OTHER_CATEGORY = { d -> d
-        .transition('u', 's1', 's2', { t ->
-            t.step('a', { a -> a.using({ en, c, x -> } as Step).onStart('z', { en, c, x -> } as ActionListener) }) })
-        .transition('t', 's1', 's2', { t -> t.onStart('z') })
+    static final Closure ACTION_OWN = { d -> d
+        .transition('t', 's1', 's2', { t ->
+            t.step('a', { a -> a.using({ en, c, x -> } as Step).onStart('z', { en, c, x -> } as ActionListener).onError('z') }) })
     }
+    static final Closure GLOBAL_OWN = { d -> d.onAnyStateEntry('g', { en, c, ch -> } as StateListener).onAnyStateExit('g') }
 
     def 'one registered listener serves several hooks and stays one listener'() {
         given:
@@ -95,38 +96,21 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         seen == ['START', 'COMPLETE']
     }
 
-    def 'a reference reaches a listener the same owner declared at another hook'() {
-        given:
-        def seen = []
-        def sm = build({ d -> d
-            .state('s1')
-            .transition('t', 's1', 's2', { t -> t
-                .onStart('own', { l -> l.using({ e, c, x -> seen << x.phase().toString() } as TransitionListener) })
-                .onComplete('own') })
-            .state('s2') })
-
+    def 'a reference to a listener declared in place is not registered, whichever owner declared it: #owner'() {
         when:
-        sm.entity(new Entity('s1')).transitionTo('s2')
+        build({ d -> declare.call(d.state('s1').state('s2')) })
 
-        then:
-        seen == ['START', 'COMPLETE']
-    }
+        then: 'a listener declared in place is referenced by nothing'
+        def e = thrown(TransfluxValidationException)
+        e.message == message
 
-    def 'a reference may precede the declaration it names'() {
-        given: 'references resolve at build, so a hook may name one declared further down'
-        def seen = []
-        def sm = build({ d -> d
-            .state('s1')
-            .transition('t', 's1', 's2', { t -> t
-                .onStart('later')
-                .onComplete('later', { l -> l.using({ e, c, x -> seen << x.phase().toString() } as TransitionListener) }) })
-            .state('s2') })
-
-        when:
-        sm.entity(new Entity('s1')).transitionTo('s2')
-
-        then:
-        seen == ['START', 'COMPLETE']
+        where:
+        owner                          | declare        || message
+        'a transition'                 | TRANSITION_OWN || "transition 't' attaches listener 'own', which is not a registered transition listener"
+        'a state, declared later'      | STATE_OWN      || "state 's3' attaches listener 'seen', which is not a registered state listener"
+        'another state'                | ANOTHER_OWNER  || "state 's4' attaches listener 'local', which is not a registered state listener"
+        'an action'                    | ACTION_OWN     || "step 'a' attaches listener 'z', which is not a registered action listener"
+        'the state-machine-wide hooks' | GLOBAL_OWN     || "the state machine attaches listener 'g', which is not a registered state listener"
     }
 
     def 'attaching an unregistered id fails the build'() {
@@ -140,20 +124,6 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains("attaches listener 'ghost'")
         e.message.contains('not a registered transition listener')
-    }
-
-    def "attaching another owner's declaration says so rather than calling it unknown"() {
-        when:
-        build({ d -> d
-            .state('s1', { s -> s
-                .onEntry('local', { l -> l.using({ e, c, ch -> } as StateListener) }) })
-            .transition('t', 's1', 's2', { t -> })
-            .state('s2', { s -> s.onEntry('local') }) })
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("is declared on state 's1'")
-        e.message.contains('register it')
     }
 
     def 'a reference reaching another category gets its own message'() {
@@ -317,45 +287,6 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         e.message.contains('audit')
     }
 
-    def "a global hook naming an owner's inline listener says where it was declared"() {
-        when:
-        build({ d -> d
-            .state('s1', { s -> s.onEntry('local', { l -> l.using({ e, c, ch -> } as StateListener) }) })
-            .onAnyStateEntry('local') })
-
-        then: 'the same message an owner-to-owner reference gets, not "not registered"'
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("is declared on state 's1'")
-        e.message.contains('register it')
-    }
-
-    def "an owner naming a listener declared at a global hook says where it was declared"() {
-        when:
-        build({ d -> d
-            .onAnyStateEntry('glob', { l -> l.using({ e, c, ch -> } as StateListener) })
-            .state('s1', { s -> s.onExit('glob') }) })
-
-        then: 'the eight onAny hooks are an owner too, so this is not an unknown id'
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('is declared on the state machine')
-        e.message.contains('register it')
-    }
-
-    def 'a reference reaching a listener declared in place in another category says so: #scenario'() {
-        when:
-        build({ d -> declare.call(d.state('s1').state('s2')) })
-
-        then: 'registering it would not help, so the advice is about the category, not visibility'
-        def e = thrown(TransfluxValidationException)
-        e.message == message
-
-        where:
-        scenario                         | declare                 || message
-        'between two global hooks'       | GLOBAL_OTHER_CATEGORY   || "the state machine attaches listener 'x', which is a transition listener declared on the state machine; a hook only reaches listeners of its own category"
-        'from a transition to a state'   | OWNER_OTHER_CATEGORY    || "transition 't' attaches listener 'y', which is a state listener declared on state 's3'; a hook only reaches listeners of its own category"
-        'from a transition to an action' | ACTION_OTHER_CATEGORY   || "transition 't' attaches listener 'z', which is an action listener declared on step 'a'; a hook only reaches listeners of its own category"
-    }
-
     def 'the untyped instance registration takes an Object-context listener, so nothing escapes the check'() {
         given: 'a listener written against a context, registered through the typed form'
         def sm = build({ d -> d
@@ -394,26 +325,6 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         'a state'                     | STATE_TWICE              || "state 's3' attaches listener 'seen' more than once at onEntry; attaching is not additive"
         'an action'                   | ACTION_TWICE             || "step 'a' attaches listener 'act' more than once at onError; attaching is not additive"
         'a state-machine-wide hook'   | GLOBAL_TWICE             || "the state machine attaches listener 'g' more than once at onAnyTransitionStart; attaching is not additive"
-    }
-
-    def "a transition's in-place listener ids stay free when its configurer throws"() {
-        given:
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-
-        when:
-        smd.transition('t', 's1', 's2', { t ->
-            t.onStart('audit', { en, c, x -> } as TransitionListener)
-            throw new IllegalStateException('bad configurer')
-        })
-
-        then:
-        thrown(IllegalStateException)
-
-        when:
-        smd.onAnyTransitionStart('audit', { en, c, x -> } as TransitionListener)
-
-        then:
-        noExceptionThrown()
     }
 
     def 'one listener at two hooks of one owner is still legal'() {

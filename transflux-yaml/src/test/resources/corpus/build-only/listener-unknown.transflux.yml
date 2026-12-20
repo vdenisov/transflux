@@ -1,4 +1,4 @@
-# error: transition 't' attaches listener 'l', which is a state listener declared on state 'a'; a hook only reaches listeners of its own category
+# error: transition 'u' attaches listener 'l', which is not a registered transition listener
 apiVersion: transflux/v1
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
@@ -8,15 +8,19 @@ stateMachine:
     expression: state
   states:
     - id: a
-      listeners:
-        onEntry:
-          - id: l
-            class: org.transflux.yaml.LoaderFixtures$StateAudit
     - id: b
+    - id: c
   transitions:
     - id: t
       from: a
       to: b
+      listeners:
+        onStart:
+          - id: l
+            class: org.transflux.yaml.LoaderFixtures$TransitionAudit
+    - id: u
+      from: a
+      to: c
       listeners:
         onStart:
           - l

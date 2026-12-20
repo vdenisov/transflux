@@ -19,14 +19,12 @@
 package org.transflux.core.impl;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The eight state-machine-wide listener hooks, each in declaration order, behind which the
  * per-owner listeners of whichever state, transition or action is involved run first. A pass over
- * the hooks iterates {@link #all()} or a category's map rather than naming lists, so none is missed.
+ * every hook iterates {@link #all()} rather than naming lists, so none is missed.
  * Transition and action hooks span owners of differing contexts and so are typed against
  * {@link Object}.
  *
@@ -43,33 +41,9 @@ final class GlobalListenerHooks<T> {
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionComplete = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionError = new ArrayList<>();
 
-    /** The state hooks by DSL method, in a fixed order. */
-    final Map<String, List<ListenerEntry<StateListenerDefImpl<T>>>> state = new LinkedHashMap<>();
-
-    /** The transition hooks by DSL method, in a fixed order. */
-    final Map<String, List<ListenerEntry<TransitionListenerDefImpl<T, Object>>>> transition = new LinkedHashMap<>();
-
-    /** The action hooks by DSL method, in a fixed order. */
-    final Map<String, List<ListenerEntry<ActionListenerDefImpl<T, Object>>>> action = new LinkedHashMap<>();
-
-    private final List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> all;
-
-    GlobalListenerHooks() {
-        state.put("onAnyStateEntry", stateEntry);
-        state.put("onAnyStateExit", stateExit);
-        transition.put("onAnyTransitionStart", transitionStart);
-        transition.put("onAnyTransitionComplete", transitionComplete);
-        transition.put("onAnyTransitionError", transitionError);
-        action.put("onAnyActionStart", actionStart);
-        action.put("onAnyActionComplete", actionComplete);
-        action.put("onAnyActionError", actionError);
-
-        List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> hooks = new ArrayList<>(8);
-        hooks.addAll(state.values());
-        hooks.addAll(transition.values());
-        hooks.addAll(action.values());
-        this.all = List.copyOf(hooks);
-    }
+    private final List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> all = List.of(
+        stateEntry, stateExit, transitionStart, transitionComplete, transitionError,
+        actionStart, actionComplete, actionError);
 
     /**
      * Returns all eight hooks, for a pass that treats every category alike.

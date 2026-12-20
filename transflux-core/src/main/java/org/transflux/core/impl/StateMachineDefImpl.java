@@ -43,7 +43,6 @@ import org.transflux.core.transition.TransitionListenerDef;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -110,7 +109,10 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** Binds this build's expressions; held on the definition for the reason {@link #listenerBinder} is. */
     private SpelConditionEvaluator conditionEvaluator;
 
-    /** Registered listeners, per category, sharing the state-machine-wide listener namespace. */
+    /**
+     * Registered listeners, per category, sharing the state-machine-wide listener namespace. A
+     * listener declared in place claims nothing there.
+     */
     private final Map<String, StateListenerDefImpl<T>> stateListenerRegistrations = new LinkedHashMap<>();
     private final Map<String, TransitionListenerDefImpl<T, ?>> transitionListenerRegistrations =
         new LinkedHashMap<>();
@@ -149,13 +151,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** The listeners attached to every state, transition or action rather than to one. */
     private final GlobalListenerHooks<T> globalHooks = new GlobalListenerHooks<>();
 
-    /**
-     * Listener ids claimed so far, each with where it was declared - {@code state 's' via onEntry}
-     * - or {@code null} for a registration or a state-machine-wide hook, so a collision can name
-     * both declarations. A state's and a transition's own listeners are claimed when the owner
-     * registers; an action's are claimed when the definition is built.
-     */
-    private final Map<String, String> listenerIds = new HashMap<>();
+    /** Names the eight state-machine-wide hooks in a rejection. */
+    private static final String GLOBAL_OWNER = "the state machine";
 
     /**
      * Creates an empty definition for the given entity class.
@@ -818,11 +815,10 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * Runs a registration's configurer, then claims its id and files it.
      * <p>
-     * In that order, for the reason the inline path gives: a configurer that throws leaves the id
-     * free for the caller's corrected retry. The listener has to have one by the time this returns
-     * - a registration is what an owner attaches by id, so discovering it declared nothing only
-     * when something attaches it would report the failure at the wrong place, and never at all for
-     * one nothing attaches.
+     * In that order: a configurer that throws leaves the id free for the caller's corrected
+     * retry. The listener has to have one by the time this returns - a registration is what an
+     * owner attaches by id, so discovering it declared nothing only when something attaches it
+     * would report the failure at the wrong place, and never at all for one nothing attaches.
      *
      * @param id the registration's id
      * @param def the freshly-constructed def
@@ -837,7 +833,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotNull(configurer, label);
         ConfigurableDefImpl.runConfigurer(def, (Consumer) configurer);
         def.requireListenerDeclared();
-        claimListenerId(id);
+        requireListenerIdFree(id);
         registrations.put(id, def);
     }
 
@@ -1033,7 +1029,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyStateEntry(String listenerId) {
         requireNotBlank(listenerId, "State listener ID");
-        globalHooks.stateEntry.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.stateEntry, ListenerEntry.reference(listenerId), "onAnyStateEntry");
         return this;
     }
 
@@ -1046,14 +1042,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public StateMachineDef<T> onAnyStateEntry(String listenerId, Consumer<StateListenerDef<T>> configurer) {
-        globalHooks.stateEntry.add(declareStateListener(listenerId, configurer));
+        attachGlobal(globalHooks.stateEntry, declareStateListener(listenerId, configurer), "onAnyStateEntry");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyStateExit(String listenerId) {
         requireNotBlank(listenerId, "State listener ID");
-        globalHooks.stateExit.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.stateExit, ListenerEntry.reference(listenerId), "onAnyStateExit");
         return this;
     }
 
@@ -1066,7 +1062,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public StateMachineDef<T> onAnyStateExit(String listenerId, Consumer<StateListenerDef<T>> configurer) {
-        globalHooks.stateExit.add(declareStateListener(listenerId, configurer));
+        attachGlobal(globalHooks.stateExit, declareStateListener(listenerId, configurer), "onAnyStateExit");
         return this;
     }
 
@@ -1091,7 +1087,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyTransitionStart(String listenerId) {
         requireNotBlank(listenerId, "Transition listener ID");
-        globalHooks.transitionStart.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.transitionStart, ListenerEntry.reference(listenerId), "onAnyTransitionStart");
         return this;
     }
 
@@ -1105,14 +1101,15 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyTransitionStart(String listenerId,
                                                    Consumer<TransitionListenerDef<T, Object>> configurer) {
-        globalHooks.transitionStart.add(declareTransitionListener(listenerId, configurer));
+        attachGlobal(globalHooks.transitionStart, declareTransitionListener(listenerId, configurer),
+                     "onAnyTransitionStart");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyTransitionComplete(String listenerId) {
         requireNotBlank(listenerId, "Transition listener ID");
-        globalHooks.transitionComplete.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.transitionComplete, ListenerEntry.reference(listenerId), "onAnyTransitionComplete");
         return this;
     }
 
@@ -1126,14 +1123,15 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyTransitionComplete(String listenerId,
                                                       Consumer<TransitionListenerDef<T, Object>> configurer) {
-        globalHooks.transitionComplete.add(declareTransitionListener(listenerId, configurer));
+        attachGlobal(globalHooks.transitionComplete, declareTransitionListener(listenerId, configurer),
+                     "onAnyTransitionComplete");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyTransitionError(String listenerId) {
         requireNotBlank(listenerId, "Transition listener ID");
-        globalHooks.transitionError.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.transitionError, ListenerEntry.reference(listenerId), "onAnyTransitionError");
         return this;
     }
 
@@ -1147,14 +1145,15 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyTransitionError(String listenerId,
                                                    Consumer<TransitionListenerDef<T, Object>> configurer) {
-        globalHooks.transitionError.add(declareTransitionListener(listenerId, configurer));
+        attachGlobal(globalHooks.transitionError, declareTransitionListener(listenerId, configurer),
+                     "onAnyTransitionError");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyActionStart(String listenerId) {
         requireNotBlank(listenerId, "Action listener ID");
-        globalHooks.actionStart.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.actionStart, ListenerEntry.reference(listenerId), "onAnyActionStart");
         return this;
     }
 
@@ -1168,14 +1167,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyActionStart(String listenerId,
                                                Consumer<ActionListenerDef<T, Object>> configurer) {
-        globalHooks.actionStart.add(declareActionListener(listenerId, configurer));
+        attachGlobal(globalHooks.actionStart, declareActionListener(listenerId, configurer), "onAnyActionStart");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyActionComplete(String listenerId) {
         requireNotBlank(listenerId, "Action listener ID");
-        globalHooks.actionComplete.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.actionComplete, ListenerEntry.reference(listenerId), "onAnyActionComplete");
         return this;
     }
 
@@ -1189,14 +1188,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyActionComplete(String listenerId,
                                                   Consumer<ActionListenerDef<T, Object>> configurer) {
-        globalHooks.actionComplete.add(declareActionListener(listenerId, configurer));
+        attachGlobal(globalHooks.actionComplete, declareActionListener(listenerId, configurer), "onAnyActionComplete");
         return this;
     }
 
     @Override
     public StateMachineDef<T> onAnyActionError(String listenerId) {
         requireNotBlank(listenerId, "Action listener ID");
-        globalHooks.actionError.add(ListenerEntry.reference(listenerId));
+        attachGlobal(globalHooks.actionError, ListenerEntry.reference(listenerId), "onAnyActionError");
         return this;
     }
 
@@ -1210,7 +1209,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> onAnyActionError(String listenerId,
                                                Consumer<ActionListenerDef<T, Object>> configurer) {
-        globalHooks.actionError.add(declareActionListener(listenerId, configurer));
+        attachGlobal(globalHooks.actionError, declareActionListener(listenerId, configurer), "onAnyActionError");
         return this;
     }
 
@@ -1269,81 +1268,19 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Claims the id of a listener registered on this definition or declared at a
-     * state-machine-wide hook, in the namespace every listener category shares.
+     * Refuses a registration's id when any category already registered it.
      *
-     * @param listenerId the id to claim; never {@code null} or blank
+     * @param listenerId the id; never {@code null} or blank
      *
-     * @throws TransfluxValidationException if the id is blank or already claimed
+     * @throws TransfluxValidationException if the id is blank or already registered
      */
-    void claimListenerId(String listenerId) {
+    private void requireListenerIdFree(String listenerId) {
         requireNotBlank(listenerId, "Listener ID");
-        if (listenerIds.containsKey(listenerId)) {
-            String first = listenerIds.get(listenerId);
-            throw new TransfluxValidationException("Listener ID '" + listenerId + "' is already "
-                + (first == null ? "registered" : "declared on " + first));
+        if (stateListenerRegistrations.containsKey(listenerId)
+            || transitionListenerRegistrations.containsKey(listenerId)
+            || actionListenerRegistrations.containsKey(listenerId)) {
+            throw new TransfluxValidationException("Listener ID '" + listenerId + "' is already registered");
         }
-        listenerIds.put(listenerId, null);
-    }
-
-    /**
-     * Refuses a listener id an owner is declaring in place when the state machine has already
-     * claimed it, without claiming it: the owner claims its ids once it registers.
-     *
-     * @param listenerId the id
-     * @param site where it is being declared, such as {@code state 's' via onEntry}
-     *
-     * @throws TransfluxValidationException if the id is already claimed
-     */
-    void requireListenerIdFree(String listenerId, String site) {
-        if (listenerIds.containsKey(listenerId)) {
-            throw new TransfluxValidationException(duplicateListener(listenerId, listenerIds.get(listenerId), site));
-        }
-    }
-
-    /**
-     * Claims the listener ids a registering owner declared in place, checking all of them before
-     * writing any, since the owner's configurer may have claimed one on this definition meanwhile.
-     *
-     * @param ids the owner's ids
-     *
-     * @throws TransfluxValidationException if one of them is already claimed
-     */
-    private void claimListenerIds(InPlaceListenerIds ids) {
-        ids.sites().forEach(this::requireListenerIdFree);
-        listenerIds.putAll(ids.sites());
-    }
-
-    /**
-     * Words a listener id declared twice.
-     *
-     * @param listenerId the id
-     * @param first where it was first declared; {@code null} for a registration or a
-     *        state-machine-wide hook
-     * @param site where it is declared again
-     *
-     * @return the message
-     */
-    static String duplicateListener(String listenerId, String first, String site) {
-        return first == null
-            ? "Listener ID '" + listenerId + "', declared on " + site + ", is already registered"
-            : "Listener ID '" + listenerId + "' is declared on " + first + " and on " + site
-                + "; listener ids are unique across the state machine";
-    }
-
-    /**
-     * Checks the listener ids owned by actions against the shared namespace.
-     * Runs per build over a throwaway copy of the eagerly-claimed ids, so building the same
-     * definition twice does not report the second build's own listeners as duplicates.
-     */
-    private void checkOwnedListenerIds() {
-        // Where each id was declared, for a message naming both; null for a registration or a state-machine-wide hook.
-        Map<String, String> claimed = new HashMap<>(listenerIds);
-
-        BiConsumer<String, String> actionListenerIds =
-            (listenerId, ownerLabel) -> claimOwnedListenerId(claimed, listenerId, ownerLabel);
-
-        visitActionDefs(def -> def.emitOwnListenerIds(actionListenerIds));
     }
 
     /**
@@ -1402,20 +1339,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
     }
 
-    /**
-     * Claims a listener id declared on an owner, naming both declarations when both are known.
-     *
-     * @param claimed where each claimed id was declared; {@code null} for one claimed at declaration
-     * @param listenerId the id
-     * @param site where it is declared, such as {@code transition 't' via onStart}
-     *
-     * @throws TransfluxValidationException if the id is already claimed
-     */
-    private static void claimOwnedListenerId(Map<String, String> claimed, String listenerId, String site) {
-        if (claimed.containsKey(listenerId)) {
-            throw new TransfluxValidationException(duplicateListener(listenerId, claimed.get(listenerId), site));
-        }
-        claimed.put(listenerId, site);
+    private static <D> void attachGlobal(List<ListenerEntry<D>> hook, ListenerEntry<D> entry, String hookName) {
+        ListenerEntry.attach(hook, entry, GLOBAL_OWNER, hookName);
     }
 
     private ListenerEntry<StateListenerDefImpl<T>> declareStateListener(String listenerId,
@@ -1423,10 +1348,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(configurer, "State listener configurer");
         StateListenerDefImpl<T> listenerDef = new StateListenerDefImpl<>(listenerId);
-        // Claimed only once the configurer has returned, so a configurer that throws leaves the id
-        // free for the caller's corrected retry.
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        claimListenerId(listenerId);
         return ListenerEntry.declared(listenerId, listenerDef);
     }
 
@@ -1435,10 +1357,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(configurer, "Transition listener configurer");
         TransitionListenerDefImpl<T, Object> listenerDef = new TransitionListenerDefImpl<>(listenerId);
-        // Claimed only once the configurer has returned, so a configurer that throws leaves the id
-        // free for the caller's corrected retry.
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        claimListenerId(listenerId);
         return ListenerEntry.declared(listenerId, listenerDef);
     }
 
@@ -1447,10 +1366,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(listenerId, "Action listener ID");
         requireNotNull(configurer, "Action listener configurer");
         ActionListenerDefImpl<T, Object> listenerDef = new ActionListenerDefImpl<>(listenerId);
-        // Claimed only once the configurer has returned, so a configurer that throws leaves the id
-        // free for the caller's corrected retry.
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        claimListenerId(listenerId);
         return ListenerEntry.declared(listenerId, listenerDef);
     }
 
@@ -1461,17 +1377,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Registers a configured state and claims the listener ids it declared in place, all or none.
+     * Registers a configured state.
      *
      * @param stateDef the state, its configurer returned
      *
-     * @throws TransfluxValidationException if the state id or one of the listener ids is taken
+     * @throws TransfluxValidationException if the state id is taken
      */
     private void registerState(StateDefImpl<T> stateDef) {
         // Checked again: the configurer may have declared the same id on the state machine it captured,
         // as a transition's or a trigger registration's may.
         requireStateIdFree(stateDef.getId());
-        claimListenerIds(stateDef.getInPlaceListenerIds());
         states.put(stateDef.getId(), stateDef);
     }
 
@@ -1500,7 +1415,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private void registerTransition(TransitionDefImpl<T, ?> td) {
         requireTransitionIdFree(td.getId());
-        claimListenerIds(td.getInPlaceListenerIds());
         transitionsById.put(td.getId(), td);
     }
 
@@ -1670,7 +1584,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private void validateContextCompatibilityAndCycles() {
         checkTransitionEndpoints();
-        checkOwnedListenerIds();
         checkTriggerAttachments();
         collectInlineMemberContexts();
         checkListenerAttachments();
@@ -1710,53 +1623,27 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Validates every one-argument listener hook: that the id resolves, that it resolves within
-     * its own category, and that the listener's context accepts the owner attaching it.
-     * <p>
-     * Resolution is owner-first - a reference reaches anything the same owner declared at any of
-     * its hooks, in either order - and then the registrations of that hook's category. Everything
-     * else gets a message naming what was actually found, because "unknown id" would be wrong: a
-     * listener declared on another owner exists, and so does one of another category.
+     * Validates every one-argument listener hook: that the id names a registration of the hook's
+     * own category, and that the listener's context accepts the owner attaching it. A listener
+     * declared in place is referenced by nothing, so it is not looked for.
      *
      * @throws TransfluxValidationException on the first reference that breaks one of those
      */
     private void checkListenerAttachments() {
-        Map<String, InPlaceListener> declaredElsewhere = new HashMap<>();
         for (StateDefImpl<T> sd : states.values()) {
-            collectOwnerDeclarations(declaredElsewhere, "state '" + sd.getId() + "'",
-                                     sd.getEntryListeners(), sd.getExitListeners());
+            checkReferences(sd.defLabel(), Object.class, stateListenerRegistrations, "state",
+                            sd.getEntryListeners(), sd.getExitListeners());
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            collectOwnerDeclarations(declaredElsewhere, "transition '" + td.getId() + "'",
-                                     td.getStartListeners(), td.getCompleteListeners(),
-                                     td.getErrorListeners());
+            checkReferences(td.defLabel(), td.getContextType(), transitionListenerRegistrations, "transition",
+                            td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners());
         }
-        globalHooks.all().forEach(hook -> collectOwnerDeclarations(declaredElsewhere, "the state machine", hook));
-        visitActionDefs(ad -> collectOwnerDeclarations(declaredElsewhere, ad.defLabel(),
-                                                       ad.getListeners(ActionPhase.START),
-                                                       ad.getListeners(ActionPhase.COMPLETE),
-                                                       ad.getListeners(ActionPhase.ERROR)));
+        visitActionDefs(ad -> checkReferences(ad.defLabel(), actionContext(ad), actionListenerRegistrations,
+                                              "action", ad.getListeners(ActionPhase.START),
+                                              ad.getListeners(ActionPhase.COMPLETE),
+                                              ad.getListeners(ActionPhase.ERROR)));
 
-        for (StateDefImpl<T> sd : states.values()) {
-            checkReferences("state '" + sd.getId() + "'", Object.class, declaredElsewhere,
-                            stateListenerRegistrations, "state",
-                            new Hook("onEntry", sd.getEntryListeners()), new Hook("onExit", sd.getExitListeners()));
-        }
-        for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            checkReferences("transition '" + td.getId() + "'", td.getContextType(), declaredElsewhere,
-                            transitionListenerRegistrations, "transition",
-                            new Hook("onStart", td.getStartListeners()),
-                            new Hook("onComplete", td.getCompleteListeners()),
-                            new Hook("onError", td.getErrorListeners()));
-        }
-        visitActionDefs(ad -> checkReferences(ad.defLabel(), actionContext(ad), declaredElsewhere,
-                                              actionListenerRegistrations, "action",
-                                              Arrays.stream(ActionPhase.values())
-                                                  .map(phase -> new Hook(ActionListenerSink.hook(phase),
-                                                                         ad.getListeners(phase)))
-                                                  .toArray(Hook[]::new)));
-
-        checkGlobalReferences(declaredElsewhere);
+        checkGlobalReferences();
     }
 
     /**
@@ -1779,55 +1666,28 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return inline != null ? inline : Object.class;
     }
 
-    @SafeVarargs
-    private void collectOwnerDeclarations(Map<String, InPlaceListener> declaredElsewhere, String owner,
-                                          List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>... hooks) {
-        for (List<? extends ListenerEntry<? extends ListenerDefImpl<?>>> hook : hooks) {
-            for (ListenerEntry<? extends ListenerDefImpl<?>> entry : hook) {
-                if (!entry.isReference()) {
-                    declaredElsewhere.put(entry.id(), new InPlaceListener(owner, entry.declared().category()));
-                }
-            }
-        }
-    }
-
     /**
-     * Checks one owner's references, what the owner itself declared at any of its hooks being
-     * reached before any registration, and refuses one listener attached twice at one hook.
+     * Checks one owner's references against the registrations of its hooks' category.
      *
      * @param ownerLabel names the owner in a rejection
      * @param ownerContext the context the owner runs against
-     * @param declaredElsewhere every inline declaration in the definition, with its owner and category
      * @param registrations the registrations of this hook's category
      * @param category the category name, for the rejection
      * @param hooks the owner's hooks
      */
-    private void checkReferences(
-            String ownerLabel, Class<?> ownerContext, Map<String, InPlaceListener> declaredElsewhere,
-            Map<String, ? extends ListenerDefImpl<?>> registrations, String category, Hook... hooks) {
-        Set<String> ownIds = new HashSet<>();
-        for (Hook hook : hooks) {
-            for (ListenerEntry<?> entry : hook.entries()) {
+    @SafeVarargs
+    private void checkReferences(String ownerLabel, Class<?> ownerContext,
+                                 Map<String, ? extends ListenerDefImpl<?>> registrations, String category,
+                                 List<? extends ListenerEntry<?>>... hooks) {
+        for (List<? extends ListenerEntry<?>> hook : hooks) {
+            for (ListenerEntry<?> entry : hook) {
                 if (!entry.isReference()) {
-                    ownIds.add(entry.id());
-                }
-            }
-        }
-        for (Hook hook : hooks) {
-            Set<String> attached = new HashSet<>();
-            for (ListenerEntry<?> entry : hook.entries()) {
-                if (!attached.add(entry.id())) {
-                    throw new TransfluxValidationException(ownerLabel + " attaches listener '" + entry.id()
-                        + "' more than once at " + hook.name() + "; attaching is not additive");
-                }
-                if (!entry.isReference() || ownIds.contains(entry.id())) {
                     continue;
                 }
 
                 ListenerDefImpl<?> registered = registrations.get(entry.id());
                 if (registered == null) {
-                    throw new TransfluxValidationException(unresolvedListener(
-                        ownerLabel, entry.id(), category, declaredElsewhere));
+                    throw new TransfluxValidationException(unresolvedListener(ownerLabel, entry.id(), category));
                 }
 
                 checkListenerContext(ownerLabel, ownerContext, registered);
@@ -1836,36 +1696,21 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Builds the message for a reference that did not resolve, naming what was found instead: a
-     * listener of another category, registered or declared in place, one declared on another
-     * owner, or nothing at all.
+     * Builds the message for a reference that did not resolve, naming a registration of another
+     * category when there is one.
      *
      * @param ownerLabel names the owner holding the reference
      * @param id the referenced listener id
      * @param category the category of the hook holding the reference
-     * @param declaredElsewhere every listener declared in place, with its owner and category
      *
      * @return the message
      */
-    private String unresolvedListener(String ownerLabel, String id, String category,
-                                      Map<String, InPlaceListener> declaredElsewhere) {
+    private String unresolvedListener(String ownerLabel, String id, String category) {
         String head = ownerLabel + " attaches listener '" + id + "', which ";
         ListenerDefImpl<?> registered = otherCategoryRegistrations(category).get(id);
         if (registered != null) {
             return head + "is registered as " + article(registered.category()) + " " + registered.category()
                 + " listener; a hook only reaches listeners of its own category";
-        }
-
-        InPlaceListener declared = declaredElsewhere.get(id);
-        // The category first: registering it would not help a hook of another category.
-        if (declared != null && !declared.category().equals(category)) {
-            return head + "is " + article(declared.category()) + " " + declared.category()
-                + " listener declared on " + declared.owner() + "; a hook only reaches listeners of its own category";
-        }
-        if (declared != null) {
-            return head + "is declared on " + declared.owner()
-                + "; a listener declared in place is visible to its own owner alone, so register it"
-                + " to attach it elsewhere";
         }
 
         return head + "is not a registered " + category + " listener";
@@ -1904,25 +1749,19 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * The eight state-machine-wide hooks are one owner, and they take {@code Object}: a hook
-     * spanning every transition, or every action, cannot promise one context, so a registration
-     * typed to anything narrower is refused here rather than at whichever owner it would break on.
-     *
-     * @param declaredElsewhere every listener declared in place, with its owner and category
+     * The eight state-machine-wide hooks take {@code Object}: a hook spanning every transition, or
+     * every action, cannot promise one context, so a registration typed to anything narrower is
+     * refused here rather than at whichever owner it would break on.
      *
      * @throws TransfluxValidationException on the first reference at a global hook that breaks a rule
      */
-    private void checkGlobalReferences(Map<String, InPlaceListener> declaredElsewhere) {
-        checkReferences("the state machine", Object.class, declaredElsewhere, stateListenerRegistrations,
-                        "state", hooksOf(globalHooks.state));
-        checkReferences("the state machine", Object.class, declaredElsewhere, transitionListenerRegistrations,
-                        "transition", hooksOf(globalHooks.transition));
-        checkReferences("the state machine", Object.class, declaredElsewhere, actionListenerRegistrations,
-                        "action", hooksOf(globalHooks.action));
-    }
-
-    private static Hook[] hooksOf(Map<String, ? extends List<? extends ListenerEntry<?>>> hooks) {
-        return hooks.entrySet().stream().map(e -> new Hook(e.getKey(), e.getValue())).toArray(Hook[]::new);
+    private void checkGlobalReferences() {
+        checkReferences(GLOBAL_OWNER, Object.class, stateListenerRegistrations, "state",
+                        globalHooks.stateEntry, globalHooks.stateExit);
+        checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
+                        globalHooks.transitionStart, globalHooks.transitionComplete, globalHooks.transitionError);
+        checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
+                        globalHooks.actionStart, globalHooks.actionComplete, globalHooks.actionError);
     }
 
     /**
@@ -2194,24 +2033,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             }
             return BoundAction.of(id, (Step) instance, ActionKind.STEP);
         }
-    }
-
-    /**
-     * A listener declared in place, as a rejection of a reference to it names it.
-     *
-     * @param owner names the owner it is declared on, such as {@code state 's'}
-     * @param category its category: {@code state}, {@code transition} or {@code action}
-     */
-    private record InPlaceListener(String owner, String category) {
-    }
-
-    /**
-     * One listener hook of an owner, named for a rejection.
-     *
-     * @param name the hook's DSL method, such as {@code onStart}
-     * @param entries what the hook holds, in declaration order
-     */
-    private record Hook(String name, List<? extends ListenerEntry<?>> entries) {
     }
 
     /**

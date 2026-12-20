@@ -396,7 +396,7 @@ public interface StateMachineDef<T> {
      * everything declared on it holds at each. A state listener takes its context as
      * {@code Object}, so there is no typed form.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
@@ -406,7 +406,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers a state listener declared through a configurer, for metadata or {@code withAsync}.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener; never {@code null}
      *
      * @return this state machine def for chaining
@@ -422,7 +422,7 @@ public interface StateMachineDef<T> {
      * owner attaching it. A listener that wants a narrower context registers through the typed
      * form instead.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
@@ -433,7 +433,7 @@ public interface StateMachineDef<T> {
      * Registers a transition listener written against a context class. The build checks it against
      * every transition it is attached to.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param contextType the context the listener was written against; never {@code null}
      * @param listener the listener instance; never {@code null}
      * @param <C> the listener's context type
@@ -446,7 +446,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers a transition listener declared through a configurer, against {@code Object}.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener; never {@code null}
      *
      * @return this state machine def for chaining
@@ -456,7 +456,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers a transition listener declared through a configurer, against a context class.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param contextType the context the listener was written against; never {@code null}
      * @param configurer callback that declares the listener; never {@code null}
      * @param <C> the listener's context type
@@ -475,7 +475,7 @@ public interface StateMachineDef<T> {
      * owner attaching it. A listener that wants a narrower context registers through the typed
      * form instead.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
@@ -486,7 +486,7 @@ public interface StateMachineDef<T> {
      * Registers an action listener written against a context class. The build checks it against
      * every action it is attached to.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param contextType the context the listener was written against; never {@code null}
      * @param listener the listener instance; never {@code null}
      * @param <C> the listener's context type
@@ -499,7 +499,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers an action listener declared through a configurer, against {@code Object}.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener; never {@code null}
      *
      * @return this state machine def for chaining
@@ -509,7 +509,7 @@ public interface StateMachineDef<T> {
     /**
      * Registers an action listener declared through a configurer, against a context class.
      *
-     * @param id the listener id, unique among this state machine's listeners
+     * @param id the listener id, unique among this state machine's registered listeners
      * @param contextType the context the listener was written against; never {@code null}
      * @param configurer callback that declares the listener; never {@code null}
      * @param <C> the listener's context type
@@ -770,7 +770,7 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      *
-     * @throws TransfluxValidationException if any of the listener ids is already taken
+     * @throws TransfluxValidationException if a hook already holds one of the listener ids
      */
     StateMachineDef<T> withExecutionLogging();
 
@@ -778,8 +778,8 @@ public interface StateMachineDef<T> {
      * Writes an execution trace for every state, transition and action of this state machine by
      * attaching the three shipped logging listeners globally and synchronously.
      * <p>
-     * They register under fixed ids, one per hook - the {@code *_LISTENER_ID} constants on
-     * {@link ExecutionLogging}. Declaring this twice therefore fails on the ids. A trace of a few
+     * They are declared in place under fixed ids, one per hook - the {@code *_LISTENER_ID}
+     * constants on {@link ExecutionLogging}. Declaring this twice therefore fails on the ids. A trace of a few
      * owners only is the listeners attached to those owners instead, through
      * {@link ExecutionLogging#stateListener()} and its siblings.
      *
@@ -787,21 +787,24 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      *
-     * @throws TransfluxValidationException if {@code logging} is {@code null}, or any of the
-     *         listener ids is already taken
+     * @throws TransfluxValidationException if {@code logging} is {@code null}, or a hook already
+     *         holds one of the listener ids
      */
     StateMachineDef<T> withExecutionLogging(ExecutionLogging<? super T> logging);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyStateEntry hook.
+     * Attaches a registered listener to the state-machine-wide onAnyStateEntry hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyStateEntry(String listenerId);
 
@@ -809,15 +812,15 @@ public interface StateMachineDef<T> {
      * Attaches a listener notified whenever an entity enters <b>any</b> state of this machine.
      *
      * <p>Global listeners run after the entered state's own entry listeners, in declaration
-     * order. They share one id namespace with the per-state listeners.
+     * order.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another state listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyStateEntry(String listenerId, StateListener<? super T> listener);
 
@@ -825,27 +828,29 @@ public interface StateMachineDef<T> {
      * Attaches a global entry listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another state listener is already registered under the same id, or the configurer
-     *         declares no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyStateEntry(String listenerId, Consumer<StateListenerDef<T>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyStateExit hook.
+     * Attaches a registered listener to the state-machine-wide onAnyStateExit hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyStateExit(String listenerId);
 
@@ -853,15 +858,15 @@ public interface StateMachineDef<T> {
      * Attaches a listener notified whenever an entity leaves <b>any</b> state of this machine.
      *
      * <p>Global listeners run after the departed state's own exit listeners, in declaration
-     * order. They share one id namespace with the per-state listeners.
+     * order.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another state listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyStateExit(String listenerId, StateListener<? super T> listener);
 
@@ -869,27 +874,29 @@ public interface StateMachineDef<T> {
      * Attaches a global exit listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all state listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another state listener is already registered under the same id, or the configurer
-     *         declares no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyStateExit(String listenerId, Consumer<StateListenerDef<T>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyTransitionStart hook.
+     * Attaches a registered listener to the state-machine-wide onAnyTransitionStart hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyTransitionStart(String listenerId);
 
@@ -897,17 +904,17 @@ public interface StateMachineDef<T> {
      * Attaches a listener notified when <b>any</b> transition of this machine starts.
      *
      * <p>Global listeners run after the starting transition's own start listeners, in declaration
-     * order. They share one id namespace with every other listener on this state machine. Because
+     * order. Because
      * they span transitions carrying different context types, they receive the firing context as
      * {@link Object}.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyTransitionStart(String listenerId, TransitionListener<? super T, Object> listener);
 
@@ -915,28 +922,30 @@ public interface StateMachineDef<T> {
      * Attaches a global start listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyTransitionStart(String listenerId,
                                             Consumer<TransitionListenerDef<T, Object>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyTransitionComplete hook.
+     * Attaches a registered listener to the state-machine-wide onAnyTransitionComplete hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyTransitionComplete(String listenerId);
 
@@ -944,13 +953,13 @@ public interface StateMachineDef<T> {
      * Attaches a listener notified when <b>any</b> transition of this machine completes
      * successfully.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyTransitionComplete(String listenerId, TransitionListener<? super T, Object> listener);
 
@@ -958,28 +967,30 @@ public interface StateMachineDef<T> {
      * Attaches a global completion listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyTransitionComplete(String listenerId,
                                                Consumer<TransitionListenerDef<T, Object>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyTransitionError hook.
+     * Attaches a registered listener to the state-machine-wide onAnyTransitionError hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyTransitionError(String listenerId);
 
@@ -987,13 +998,13 @@ public interface StateMachineDef<T> {
      * Attaches a listener notified when <b>any</b> transition of this machine fails, once any
      * compensations it registered have run.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyTransitionError(String listenerId, TransitionListener<? super T, Object> listener);
 
@@ -1001,28 +1012,30 @@ public interface StateMachineDef<T> {
      * Attaches a global error listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyTransitionError(String listenerId,
                                             Consumer<TransitionListenerDef<T, Object>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyActionStart hook.
+     * Attaches a registered listener to the state-machine-wide onAnyActionStart hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyActionStart(String listenerId);
 
@@ -1031,17 +1044,17 @@ public interface StateMachineDef<T> {
      * depth, and whichever form the action was authored in.
      *
      * <p>Global listeners run after the starting action's own start listeners, in declaration
-     * order. They share one id namespace with every other listener on this state machine. Because
+     * order. Because
      * they span actions declared against different context types, they receive the context as
      * {@link Object}.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     StateMachineDef<T> onAnyActionStart(String listenerId, ActionListener<? super T, Object> listener);
 
@@ -1049,35 +1062,37 @@ public interface StateMachineDef<T> {
      * Attaches a global action-start listener declared through a configurer, for the cases where
      * the listener runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     StateMachineDef<T> onAnyActionStart(String listenerId,
                                         Consumer<ActionListenerDef<T, Object>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyActionComplete hook.
+     * Attaches a registered listener to the state-machine-wide onAnyActionComplete hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyActionComplete(String listenerId);
 
     /**
      * Attaches a listener notified when <b>any</b> action of this machine returns normally.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
@@ -1087,7 +1102,7 @@ public interface StateMachineDef<T> {
     /**
      * Attaches a global action-complete listener declared through a configurer.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining
@@ -1096,15 +1111,18 @@ public interface StateMachineDef<T> {
                                            Consumer<ActionListenerDef<T, Object>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to the state-machine-wide onAnyActionError hook.
+     * Attaches a registered listener to the state-machine-wide onAnyActionError hook.
      * <p>
-     * The id names a registered listener, or one declared at any of the eight {@code onAny*}
-     * hooks, which count as one owner between them. A registration typed to anything but
-     * {@code Object} is refused here: a hook spanning every owner cannot promise one context.
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
      *
-     * @param listenerId the id of a registered or globally-declared listener
+     * @param listenerId the id of a registered listener
      *
      * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     StateMachineDef<T> onAnyActionError(String listenerId);
 
@@ -1114,7 +1132,7 @@ public interface StateMachineDef<T> {
      * <p>A failure is reported at every enclosing level as it propagates outwards, so a container
      * whose member threw is notified as well, carrying the same throwable.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this state machine def for chaining
@@ -1124,7 +1142,7 @@ public interface StateMachineDef<T> {
     /**
      * Attaches a global action-error listener declared through a configurer.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this state machine def for chaining

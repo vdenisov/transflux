@@ -21,7 +21,8 @@ steps:
           class: org.transflux.yaml.LoaderFixtures$ActionAudit
           async: true
       onError:
-        - record-audit
+        - id: record-audit
+          class: org.transflux.yaml.LoaderFixtures$ActionAudit
 
   - id: ctx-step
     class: org.transflux.yaml.LoaderFixtures$CtxStep
@@ -183,6 +184,8 @@ listeners:
   - id: ctx-transition-audit
     class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
     context: org.transflux.yaml.LoaderFixtures$Ctx
+  - id: state-machine-transition-audit
+    class: org.transflux.yaml.LoaderFixtures$TransitionAudit
 
 stateMachine:
   id: orders
@@ -198,8 +201,10 @@ stateMachine:
     onAnyTransitionStart:
       - id: global-transition-audit
         class: org.transflux.yaml.LoaderFixtures$TransitionAudit
-    onAnyTransitionComplete: [global-transition-audit]
-    onAnyTransitionError: [global-transition-audit]
+    onAnyTransitionComplete:
+      - id: global-transition-audit
+        class: org.transflux.yaml.LoaderFixtures$TransitionAudit
+    onAnyTransitionError: [state-machine-transition-audit]
     onAnyActionStart: [every-action]
     onAnyActionComplete: [every-action]
     onAnyActionError: [every-action]
@@ -260,4 +265,6 @@ stateMachine:
         onComplete:
           - id: t-audit
             class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
-        onError: [t-audit]
+        onError:
+          - id: t-audit
+            class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit

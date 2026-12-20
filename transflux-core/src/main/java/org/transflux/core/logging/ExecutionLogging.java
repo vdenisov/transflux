@@ -40,9 +40,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
 public final class ExecutionLogging<T> {
 
     /**
-     * The ids {@code StateMachineDef.withExecutionLogging(...)} registers its listeners under, one
-     * per hook. They share the state machine's listener id namespace, so no other listener may
-     * take one.
+     * The ids {@code StateMachineDef.withExecutionLogging(...)} declares its listeners under in
+     * place, one per hook. Each is held by its own hook, where no other listener may take it.
      */
     public static final String STATE_ENTRY_LISTENER_ID = "transflux-log-state-entry";
     public static final String STATE_EXIT_LISTENER_ID = "transflux-log-state-exit";

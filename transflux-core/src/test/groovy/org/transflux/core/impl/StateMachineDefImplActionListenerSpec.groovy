@@ -107,30 +107,33 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         smd.getGlobalActionErrorListeners()*.id() == ['third']
     }
 
-    def 'an action listener id reused across the three hooks is rejected'() {
+    def 'an action listener id reused on one hook is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyActionStart('dup', new NoopListener())
 
         when:
-        smd.onAnyActionError('dup', new NoopListener())
+        smd.onAnyActionStart('dup', new NoopListener())
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already registered"
+        e.message == "the state machine attaches listener 'dup' more than once at onAnyActionStart; attaching is not additive"
     }
 
-    def 'an action listener id colliding with a state listener id is rejected'() {
+    def 'an action listener id declared at a global hook claims nothing beyond it'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyStateEntry('dup', { e, ctx, change -> } as org.transflux.core.state.StateListener)
 
         when:
         smd.onAnyActionStart('dup', new NoopListener())
+        smd.onAnyActionError('dup', new NoopListener())
+        smd.actionListener('dup', new NoopListener())
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already registered"
+        noExceptionThrown()
+        smd.getGlobalActionStartListeners()*.id() == ['dup']
+        smd.getGlobalActionErrorListeners()*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {

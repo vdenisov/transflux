@@ -18,19 +18,22 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.exception.TransfluxValidationException;
+
+import java.util.List;
+
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * One attachment at a listener hook: a listener declared in place, or the id of one declared
- * elsewhere.
+ * One attachment at a listener hook: a listener declared in place, or the id of a registered one.
  * <p>
  * Both shapes share a list so that a hook notifies in declaration order however each of its
  * listeners was written - a reference declared between two inline listeners is delivered between
- * them. A reference carries the id alone; what it resolves to is decided at build, which is what
- * lets it name a listener the same owner declares further down.
+ * them. A reference carries the id alone and resolves at build, so it may name a registration
+ * made further down.
  *
- * @param id the listener's id - its own when declared here, the target's when a reference
+ * @param id the listener's id - its own when declared here, the registration's when a reference
  * @param declared the listener declared at this hook, or {@code null} when this is a reference
  * @param <D> the def type of the category this hook belongs to
  */
@@ -51,5 +54,27 @@ record ListenerEntry<D>(String id, D declared) {
 
     boolean isReference() {
         return declared == null;
+    }
+
+    /**
+     * Adds an entry to a hook, which holds one id once: an id names the listener in a WARN, and
+     * attaching is not additive.
+     *
+     * @param hook the hook's entries
+     * @param entry the entry to add
+     * @param owner names the owner in a rejection, such as {@code transition 't'}
+     * @param hookName the hook's DSL method, such as {@code onStart}
+     * @param <D> the category's def type
+     *
+     * @throws TransfluxValidationException if the hook already holds the entry's id
+     */
+    static <D> void attach(List<ListenerEntry<D>> hook, ListenerEntry<D> entry, String owner, String hookName) {
+        for (ListenerEntry<D> attached : hook) {
+            if (attached.id().equals(entry.id())) {
+                throw new TransfluxValidationException(owner + " attaches listener '" + entry.id()
+                    + "' more than once at " + hookName + "; attaching is not additive");
+            }
+        }
+        hook.add(entry);
     }
 }

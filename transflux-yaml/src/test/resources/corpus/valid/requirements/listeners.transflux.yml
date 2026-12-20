@@ -7,6 +7,8 @@ listeners:                                # the pool (§3.1.1)
   - id: subscription-activated
     class: com.example.listeners.SubscriptionActivatedListener
     async: true
+  - id: activation-audit
+    class: com.example.listeners.ActivationAuditListener
 
 steps:
   - id: charge-card
@@ -29,7 +31,8 @@ stateMachine:
         class: com.example.listeners.TransitionAuditListener
         async: true
     onAnyTransitionError:
-      - transition-audit                  # the same listener, reused by this owner's other hook
+      - id: transition-audit              # another hook, so another listener: the id is free here
+        class: com.example.listeners.TransitionAuditListener
     onAnyActionError:
       - action-failure-audit
 
@@ -46,10 +49,9 @@ stateMachine:
       from: trial
       to: active
       context: com.example.contexts.BillingContext    # the context charge-card is registered against
-      listeners:
+      listeners:                          # one registered listener at three hooks
         onStart:
-          - id: activation-audit
-            class: com.example.listeners.ActivationAuditListener
+          - activation-audit
         onComplete:
           - activation-audit
         onError:

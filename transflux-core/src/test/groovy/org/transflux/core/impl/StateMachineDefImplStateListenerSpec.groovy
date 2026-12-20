@@ -87,17 +87,30 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         smd.getGlobalExitListeners()*.id() == ['third']
     }
 
-    def 'a global listener id reused across the two hooks is rejected'() {
+    def 'a global listener id reused on one hook is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
-        smd.onAnyStateEntry('dup', new NoopListener())
+        smd.onAnyStateExit('dup', new NoopListener())
 
         when:
-        smd.onAnyStateExit('dup', new NoopListener())
+        smd.onAnyStateExit('dup')
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already registered"
+        e.message == "the state machine attaches listener 'dup' more than once at onAnyStateExit; attaching is not additive"
+    }
+
+    def 'a global listener id may be declared at both hooks'() {
+        given:
+        def smd = new StateMachineDefImpl<Object>(Object)
+
+        when:
+        smd.onAnyStateEntry('dup', new NoopListener())
+        smd.onAnyStateExit('dup', new NoopListener())
+
+        then:
+        smd.getGlobalEntryListeners()*.id() == ['dup']
+        smd.getGlobalExitListeners()*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {

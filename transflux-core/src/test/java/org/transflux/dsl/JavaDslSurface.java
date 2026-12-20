@@ -1326,6 +1326,35 @@ public final class JavaDslSurface {
     }
 
     /**
+     * One listener instance declared in place at a transition's three hooks under one id, which
+     * each hook holds on its own, and the same id declared again on a step: an id declared in place
+     * claims nothing beyond its hook.
+     *
+     * @return what the listeners recorded, joined
+     */
+    public static String inPlaceListenerShapes() {
+        Order order = new Order();
+        TransitionListener<Order, OrderCtx> audit = (o, ctx, x) -> o.trail.add("transition-" + x.phase());
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .state("s1")
+            .transition("t", "s1", "s2", OrderCtx.class, t -> t
+                .onStart("audit", audit)
+                .onComplete("audit", audit)
+                .onError("audit", audit)
+                .step("tracked", step -> step
+                    .onStart("audit", (o, ctx, x) -> o.trail.add("action-" + x.phase()))
+                    .using((o, ctx, tr) -> o.trail.add("body"))))
+            .state("s2")
+            .build()) {
+
+            sm.entity(order).transitionTo("s2", new OrderCtx());
+            return String.join(",", order.trail);
+        }
+    }
+
+    /**
      * A component factory written as a lambda, beside the reflective default it would wrap.
      *
      * @return the class of what each factory created, joined

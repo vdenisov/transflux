@@ -179,7 +179,7 @@ class StateMachineSectionSpec extends Specification {
         sm?.close()
     }
 
-    def 'state and transition listeners attach by reference and in place, one serving several hooks'() {
+    def 'state and transition listeners attach by reference and in place, one id declared at several hooks'() {
         given:
         def sm = loadDocument(document(
             sections: """\
@@ -204,7 +204,8 @@ class StateMachineSectionSpec extends Specification {
                     - id: transition-audit
                       class: ${TransitionAudit.name}
                   onComplete:
-                    - transition-audit
+                    - id: transition-audit
+                      class: ${TransitionAudit.name}
                 """)).build()
 
         when:

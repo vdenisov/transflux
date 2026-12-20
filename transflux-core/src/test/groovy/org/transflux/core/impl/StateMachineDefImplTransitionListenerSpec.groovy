@@ -82,17 +82,17 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         smd.getGlobalErrorListeners()*.id() == ['third']
     }
 
-    def 'a global transition-listener id reused across two hooks is rejected'() {
+    def 'a global transition-listener id reused on one hook is rejected'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
-        smd.onAnyTransitionStart('dup', new NoopListener())
+        smd.onAnyTransitionComplete('dup', new NoopListener())
 
         when:
         smd.onAnyTransitionComplete('dup', new NoopListener())
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already registered"
+        e.message == "the state machine attaches listener 'dup' more than once at onAnyTransitionComplete; attaching is not additive"
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
@@ -113,17 +113,18 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         smd.getGlobalStartListeners()*.id() == ['audit']
     }
 
-    def 'state and transition listeners share one id namespace'() {
+    def 'an id declared at a global hook claims nothing beyond it'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
         smd.onAnyStateEntry('dup', new NoopStateListener())
 
         when:
         smd.onAnyTransitionStart('dup', new NoopListener())
+        smd.onAnyTransitionComplete('dup', new NoopListener())
+        smd.transitionListener('dup', new NoopListener())
 
         then:
-        def e = thrown(TransfluxValidationException)
-        e.message == "Listener ID 'dup' is already registered"
+        noExceptionThrown()
     }
 
     @Unroll

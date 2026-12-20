@@ -250,7 +250,8 @@ class ActionEntriesSpec extends Specification {
                   - id: own
                     class: ${ActionAudit.name}
                 onComplete:
-                  - own
+                  - id: own
+                    class: ${ActionAudit.name}
             """)).build()
 
         when:

@@ -1,0 +1,21 @@
+# error: listener-in-place-twice-at-hook.transflux.yml:15:17: state machine > state 'a' > listener 'l': state 'a' attaches listener 'l' more than once at onEntry; attaching is not additive
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    expression: state
+  stateApplier:
+    expression: state
+  states:
+    - id: a
+      listeners:
+        onEntry:
+          - id: l
+            class: org.transflux.yaml.LoaderFixtures$StateAudit
+          - id: l
+            class: org.transflux.yaml.LoaderFixtures$StateAudit
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b

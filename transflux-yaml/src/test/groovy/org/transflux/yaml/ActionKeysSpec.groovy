@@ -117,7 +117,8 @@ class ActionKeysSpec extends Specification {
                     - id: own
                       class: ${EveryAudit.name}
                   onComplete:
-                    - own
+                    - id: own
+                      class: ${EveryAudit.name}
             """)) { it.run('record') }
 
         when:

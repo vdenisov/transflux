@@ -409,16 +409,16 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> dataTrigger(String id, Consumer<DataTriggerDef<T, C>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this transition's onStart hook.
+     * Attaches a registered listener to this transition's onStart hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this transition declared at
-     * any of its own hooks - in either order, so one listener can serve all three under a single
-     * id. Attaching claims nothing. A listener declared on another owner is visible to that owner
-     * alone, and naming one here is a build error that says so.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
      *
-     * @param listenerId the id of a registered or own-declared transition listener
+     * @param listenerId the id of a registered transition listener
      *
      * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     TransitionDef<T, C> onStart(String listenerId);
 
@@ -431,13 +431,13 @@ public interface TransitionDef<T, C>
      * Every start notification is followed by exactly one of {@link #onComplete} or
      * {@link #onError}.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, C> listener);
 
@@ -445,28 +445,27 @@ public interface TransitionDef<T, C>
      * Attaches a start listener declared through a configurer, for the cases where the listener
      * runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     TransitionDef<T, C> onStart(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this transition's onComplete hook.
+     * Attaches a registered listener to this transition's onComplete hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this transition declared at
-     * any of its own hooks - in either order, so one listener can serve all three under a single
-     * id. Attaching claims nothing. A listener declared on another owner is visible to that owner
-     * alone, and naming one here is a build error that says so.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
      *
-     * @param listenerId the id of a registered or own-declared transition listener
+     * @param listenerId the id of a registered transition listener
      *
      * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     TransitionDef<T, C> onComplete(String listenerId);
 
@@ -477,13 +476,13 @@ public interface TransitionDef<T, C>
      * <p>Complete and error partition the outcomes, so a completion listener never has to check
      * whether the transition worked — a failed transition reaches {@link #onError} instead.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     TransitionDef<T, C> onComplete(String listenerId, TransitionListener<? super T, C> listener);
 
@@ -491,28 +490,27 @@ public interface TransitionDef<T, C>
      * Attaches a completion listener declared through a configurer, for the cases where the
      * listener runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     TransitionDef<T, C> onComplete(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this transition's onError hook.
+     * Attaches a registered listener to this transition's onError hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this transition declared at
-     * any of its own hooks - in either order, so one listener can serve all three under a single
-     * id. Attaching claims nothing. A listener declared on another owner is visible to that owner
-     * alone, and naming one here is a build error that says so.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
      *
-     * @param listenerId the id of a registered or own-declared transition listener
+     * @param listenerId the id of a registered transition listener
      *
      * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
      */
     TransitionDef<T, C> onError(String listenerId);
 
@@ -523,13 +521,13 @@ public interface TransitionDef<T, C>
      * <p>The hook fires only for transitions that started: a rejection by a pre-condition notifies
      * nothing, because the transition never reached {@link #onStart}.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         or another listener is already registered under the same id
+     *         or the hook already holds the id
      */
     TransitionDef<T, C> onError(String listenerId, TransitionListener<? super T, C> listener);
 
@@ -537,14 +535,13 @@ public interface TransitionDef<T, C>
      * Attaches an error listener declared through a configurer, for the cases where the listener
      * runs async.
      *
-     * @param listenerId the listener id, unique among all listeners on this state machine
+     * @param listenerId the listener id, unique among this hook's listeners
      * @param configurer callback that configures the listener; never {@code null}
      *
      * @return this transition def for chaining
      *
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
-     *         another listener is already registered under the same id, or the configurer declares
-     *         no listener
+     *         the hook already holds the id, or the configurer declares no listener
      */
     TransitionDef<T, C> onError(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer);
 

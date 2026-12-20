@@ -150,15 +150,18 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
                       Compensation<? super T, ? super C> compensation);
 
     /**
-     * Attaches a listener declared elsewhere to this action's onStart hook.
+     * Attaches a registered listener to this action's onStart hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
+     * The listener rides on the action, so it fires at every call site that reaches it.
      *
-     * @param listenerId the id of a registered or own-declared action listener
+     * @param listenerId the id of a registered action listener
      *
      * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if the id is blank, or the hook
+     *         already holds it
      */
     SELF onStart(String listenerId);
 
@@ -174,14 +177,15 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      *
      * <p>Listeners observe and never gate: an exception thrown by one is logged and swallowed.
      *
-     * @param listenerId the listener id, unique across the state machine; never {@code null} or
+     * @param listenerId the listener id, unique among this hook's listeners; never {@code null} or
      *                   blank
      * @param listener the listener; never {@code null}
      *
      * @return this def for chaining
      *
      * @throws org.transflux.core.exception.TransfluxValidationException if either argument is
-     *         {@code null} or the id is blank, or if the configurer has already returned
+     *         {@code null}, the id is blank or the hook already holds it, or if the configurer has
+     *         already returned
      */
     SELF onStart(String listenerId, ActionListener<? super T, C> listener);
 
@@ -197,15 +201,18 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
     SELF onStart(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this action's onComplete hook.
+     * Attaches a registered listener to this action's onComplete hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
+     * The listener rides on the action, so it fires at every call site that reaches it.
      *
-     * @param listenerId the id of a registered or own-declared action listener
+     * @param listenerId the id of a registered action listener
      *
      * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if the id is blank, or the hook
+     *         already holds it
      */
     SELF onComplete(String listenerId);
 
@@ -235,15 +242,18 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
     SELF onComplete(String listenerId, Consumer<ActionListenerDef<T, C>> configurer);
 
     /**
-     * Attaches a listener declared elsewhere to this action's onError hook.
+     * Attaches a registered listener to this action's onError hook.
      * <p>
-     * The id names a listener registered on the state machine, or one this action declared at any
-     * of its own hooks. Attaching claims nothing, and the listener rides on the action, so it
-     * fires at every call site that reaches it.
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
+     * The listener rides on the action, so it fires at every call site that reaches it.
      *
-     * @param listenerId the id of a registered or own-declared action listener
+     * @param listenerId the id of a registered action listener
      *
      * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if the id is blank, or the hook
+     *         already holds it
      */
     SELF onError(String listenerId);
 

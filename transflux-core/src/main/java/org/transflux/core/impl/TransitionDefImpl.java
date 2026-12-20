@@ -86,8 +86,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> completeListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> errorListeners = new ArrayList<>();
 
-    private final InPlaceListenerIds inPlaceListenerIds;
-
     /**
      * Constructs a transition belonging to a definition.
      *
@@ -121,7 +119,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         this.sourceStateIds = List.copyOf(sourceStateIds);
         this.targetStateId = targetStateId;
         this.contextType = contextType;
-        this.inPlaceListenerIds = new InPlaceListenerIds(smd, "transition '" + id + "'");
         // One set: the paths of the body's members and the async actions' both start at the root.
         SiblingIds siblings = new SiblingIds(defLabel());
         this.body = OperationDefImpl.transitionBody(id, siblings);
@@ -462,7 +459,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public TransitionDef<T, C> onStart(String listenerId) {
         requireConfigurerActive("onStart");
         requireNotBlank(listenerId, "Transition listener ID");
-        startListeners.add(ListenerEntry.reference(listenerId));
+        ListenerEntry.attach(startListeners, ListenerEntry.reference(listenerId), defLabel(), "onStart");
         return this;
     }
 
@@ -470,7 +467,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public TransitionDef<T, C> onComplete(String listenerId) {
         requireConfigurerActive("onComplete");
         requireNotBlank(listenerId, "Transition listener ID");
-        completeListeners.add(ListenerEntry.reference(listenerId));
+        ListenerEntry.attach(completeListeners, ListenerEntry.reference(listenerId), defLabel(), "onComplete");
         return this;
     }
 
@@ -478,7 +475,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public TransitionDef<T, C> onError(String listenerId) {
         requireConfigurerActive("onError");
         requireNotBlank(listenerId, "Transition listener ID");
-        errorListeners.add(ListenerEntry.reference(listenerId));
+        ListenerEntry.attach(errorListeners, ListenerEntry.reference(listenerId), defLabel(), "onError");
         return this;
     }
 
@@ -487,7 +484,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onStart");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");
-        startListeners.add(declare(listenerId, "onStart", l -> l.using(listener)));
+        declare(startListeners, listenerId, "onStart", l -> l.using(listener));
         return this;
     }
 
@@ -496,7 +493,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onStart");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(configurer, "Transition listener configurer");
-        startListeners.add(declare(listenerId, "onStart", configurer));
+        declare(startListeners, listenerId, "onStart", configurer);
         return this;
     }
 
@@ -505,7 +502,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onComplete");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");
-        completeListeners.add(declare(listenerId, "onComplete", l -> l.using(listener)));
+        declare(completeListeners, listenerId, "onComplete", l -> l.using(listener));
         return this;
     }
 
@@ -514,7 +511,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onComplete");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(configurer, "Transition listener configurer");
-        completeListeners.add(declare(listenerId, "onComplete", configurer));
+        declare(completeListeners, listenerId, "onComplete", configurer);
         return this;
     }
 
@@ -523,7 +520,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onError");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");
-        errorListeners.add(declare(listenerId, "onError", l -> l.using(listener)));
+        declare(errorListeners, listenerId, "onError", l -> l.using(listener));
         return this;
     }
 
@@ -532,7 +529,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireConfigurerActive("onError");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(configurer, "Transition listener configurer");
-        errorListeners.add(declare(listenerId, "onError", configurer));
+        declare(errorListeners, listenerId, "onError", configurer);
         return this;
     }
 
@@ -564,32 +561,20 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     /**
-     * Returns the listener ids this transition declares in place, for the state machine to claim
-     * when the transition registers.
-     *
-     * @return the ids, with where each is declared
-     */
-    InPlaceListenerIds getInPlaceListenerIds() {
-        return inPlaceListenerIds;
-    }
-
-    /**
      * Declares a listener in place at one of this transition's hooks.
      *
+     * @param listeners the hook's entries
      * @param listenerId the listener's id
      * @param hook the hook's DSL method, such as {@code onStart}
      * @param configurer what declares the listener
      *
-     * @return the hook entry
-     *
-     * @throws TransfluxValidationException if the id is already taken
+     * @throws TransfluxValidationException if the hook already holds the id
      */
-    private ListenerEntry<TransitionListenerDefImpl<T, C>> declare(
-            String listenerId, String hook, Consumer<TransitionListenerDef<T, C>> configurer) {
+    private void declare(List<ListenerEntry<TransitionListenerDefImpl<T, C>>> listeners, String listenerId,
+                         String hook, Consumer<TransitionListenerDef<T, C>> configurer) {
         TransitionListenerDefImpl<T, C> listenerDef = new TransitionListenerDefImpl<>(listenerId);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        inPlaceListenerIds.declare(listenerId, hook);
-        return ListenerEntry.declared(listenerId, listenerDef);
+        ListenerEntry.attach(listeners, ListenerEntry.declared(listenerId, listenerDef), defLabel(), hook);
     }
 
     private List<BoundCondition<T, C>> buildBoundConditionList(List<ConditionDescriptor> descriptors,
