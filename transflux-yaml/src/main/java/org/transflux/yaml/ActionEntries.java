@@ -173,12 +173,12 @@ final class ActionEntries {
      * @throws DefinitionLoadException when the block holds neither or both forms, or either is
      *         not valid
      */
-    ContextMapper<?, ?> mapper(NodeMap block, Expected parent, Expected child) {
+    ContextMapper<?, ?, ?> mapper(NodeMap block, Expected parent, Expected child) {
         if (block.exactlyOneOf("class", "mapTo").equals("class")) {
             if (block.optionalNode("mapFrom") != null) {
                 throw block.error(block.keyNode("mapFrom"), "'mapFrom' needs 'mapTo' beside it; a class maps back itself");
             }
-            return classes.instantiate(block, "class", ContextMapper.class, parent, child);
+            return classes.instantiate(block, "class", ContextMapper.class, Expected.superOf(entityType), parent, child);
         }
         return expressions.mapper(block);
     }
@@ -265,7 +265,7 @@ final class ActionEntries {
             throw block.error(block.keyNode("mapFrom"),
                 "'mapFrom' never runs for an async action; nothing waits to take its write-back");
         }
-        ContextMapper<?, ?> instance = mapper(block, parent, null);
+        ContextMapper<?, ?, ?> instance = mapper(block, parent, null);
         block.rejectUnknownKeys();
         return instance;
     }
@@ -353,7 +353,7 @@ final class ActionEntries {
         } else if (mapper instanceof String mapperId) {
             sequence.run(id, mapperId);
         } else {
-            sequence.run(id, TypeArguments.<ContextMapper<Object, ?>>overObjects(mapper));
+            sequence.run(id, TypeArguments.<ContextMapper<Object, Object, ?>>overObjects(mapper));
         }
     }
 

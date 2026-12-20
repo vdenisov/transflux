@@ -43,7 +43,7 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
 
     static final Step STEP = { en, c, tr -> } as Step
 
-    static final ContextMapper MAPPER = { p -> p } as ContextMapper
+    static final ContextMapper MAPPER = { entity, p -> p } as ContextMapper
 
     static final AlwaysTrue ALWAYS = new AlwaysTrue()
 

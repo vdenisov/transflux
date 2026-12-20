@@ -191,9 +191,9 @@ class StateMachineImplCompensationSpec extends Specification {
     }
 
     /** Marks the child context so an assertion can tell it from the parent one. */
-    static class DerivingChildCtxMapper implements ContextMapper<TestContext, ChildCtx> {
+    static class DerivingChildCtxMapper implements ContextMapper<Object, TestContext, ChildCtx> {
         @Override
-        ChildCtx mapTo(TestContext parent) {
+        ChildCtx mapTo(Object entity, TestContext parent) {
             return new ChildCtx(tag: parent.tag + '-mapped')
         }
     }
@@ -214,9 +214,9 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    static class ChildCtxMapper implements ContextMapper<TestContext, ChildCtx> {
+    static class ChildCtxMapper implements ContextMapper<Object, TestContext, ChildCtx> {
         @Override
-        ChildCtx mapTo(TestContext parent) {
+        ChildCtx mapTo(Object entity, TestContext parent) {
             return new ChildCtx(tag: parent.tag)
         }
     }

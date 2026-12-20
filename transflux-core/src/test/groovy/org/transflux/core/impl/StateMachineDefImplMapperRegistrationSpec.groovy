@@ -38,9 +38,9 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
         String value
     }
 
-    static class PNMapper implements ContextMapper<P, N> {
+    static class PNMapper implements ContextMapper<Object, P, N> {
         @Override
-        N mapTo(P p) {
+        N mapTo(Object entity, P p) {
             def n = new N()
             n.value = p.value
             return n
@@ -81,7 +81,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
     def 'a lambda registers the read-only form, leaving mapFrom the default no-op'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
-        ContextMapper<P, N> fn = { P p ->
+        ContextMapper<Object, P, N> fn = { entity, P p ->
             def n = new N()
             n.value = p.value
             return n
@@ -95,7 +95,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
         mapperDef != null
         def built = ((MapperDefImpl) mapperDef).buildMapper()
         def parent = new P(value: 'hello')
-        def child = built.mapTo(parent)
+        def child = built.mapTo(null, parent)
         child instanceof N
         child.value == 'hello'
 
@@ -121,7 +121,7 @@ class StateMachineDefImplMapperRegistrationSpec extends Specification {
 
     def 'null mapper instance is rejected'() {
         when:
-        new StateMachineDefImpl<Entity>(Entity).mapper('x', P, N, (ContextMapper<P, N>) null)
+        new StateMachineDefImpl<Entity>(Entity).mapper('x', P, N, (ContextMapper<Object, P, N>) null)
 
         then:
         thrown(TransfluxValidationException)

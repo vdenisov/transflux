@@ -210,9 +210,9 @@ public final class ParityMachine {
         }
     }
 
-    public static final class BillingFromActivation implements ContextMapper<Activation, Billing> {
+    public static final class BillingFromActivation implements ContextMapper<Account, Activation, Billing> {
         @Override
-        public Billing mapTo(Activation parentContext) {
+        public Billing mapTo(Account account, Activation parentContext) {
             Billing billing = new Billing();
             billing.note = parentContext.note;
             return billing;

@@ -116,7 +116,7 @@ class StateMachineSnapshot<T> {
      * Registered mappers, resolved once: a built machine answers from what it was built with, not
      * from a def the host may have gone on registering into.
      */
-    private final Map<String, ContextMapper<Object, Object>> mappers = new LinkedHashMap<>();
+    private final Map<String, ContextMapper<Object, Object, Object>> mappers = new LinkedHashMap<>();
 
     private final Registry<T> componentRegistry;
 
@@ -139,7 +139,7 @@ class StateMachineSnapshot<T> {
                               .collect(Collectors.toMap(StateDefImpl::getId, StateImpl::new)));
 
         for (MapperDefImpl<?, ?> mapperDef : def.getMapperRegistrations().values()) {
-            this.mappers.put(mapperDef.getId(), (ContextMapper<Object, Object>) mapperDef.buildMapper());
+            this.mappers.put(mapperDef.getId(), (ContextMapper<Object, Object, Object>) mapperDef.buildMapper());
         }
 
         buildStateListenerIndexes(def);
@@ -209,7 +209,7 @@ class StateMachineSnapshot<T> {
      *
      * @return the mapper, or {@code null} if none was registered under that id
      */
-    ContextMapper<Object, Object> getMapper(String id) {
+    ContextMapper<Object, Object, Object> getMapper(String id) {
         return mappers.get(id);
     }
 

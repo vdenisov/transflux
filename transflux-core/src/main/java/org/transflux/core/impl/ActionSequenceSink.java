@@ -25,10 +25,13 @@ import org.transflux.core.action.ForkableContext;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
+import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -51,13 +54,27 @@ final class ActionSequenceSink<T, C> {
 
     private final List<ActionRef<T, C>> members = new ArrayList<>();
 
+    private final boolean asyncActions;
+
     /**
-     * Creates a sink for one member list.
+     * Creates a sink for one member list whose members are waited for.
      *
      * @param owner the def whose configurer guard gates every declaration
      */
     ActionSequenceSink(ConfigurableDefImpl owner) {
+        this(owner, false);
+    }
+
+    /**
+     * Creates a sink for one member list.
+     *
+     * @param owner the def whose configurer guard gates every declaration
+     * @param asyncActions whether the list is a transition's async actions, whose members never
+     *                     write back
+     */
+    ActionSequenceSink(ConfigurableDefImpl owner, boolean asyncActions) {
         this.owner = owner;
+        this.asyncActions = asyncActions;
     }
 
     void run(String id) {
@@ -72,11 +89,25 @@ final class ActionSequenceSink<T, C> {
         members.add(ActionRef.byId(id, MapperRef.byId(mapperId)));
     }
 
-    void run(String id, ContextMapper<C, ?> inlineMapper) {
+    void run(String id, ContextMapper<? super T, ? super C, ?> mapping) {
         owner.requireConfigurerActive("run");
         requireNotBlank(id, "Action reference ID");
-        requireNotNull(inlineMapper, "Inline mapper instance");
-        members.add(ActionRef.byId(id, MapperRef.inline(inlineMapper)));
+        requireNotNull(mapping, "Context mapping");
+        members.add(ActionRef.byId(id, MapperRef.inline(mapping)));
+    }
+
+    <N> void run(String id, BiFunction<? super T, ? super C, ? extends N> to,
+                 BiConsumer<? super C, ? super N> from) {
+        owner.requireConfigurerActive("run");
+        requireNotBlank(id, "Action reference ID");
+        requireNotNull(to, "Mapping function");
+        requireNotNull(from, "Write-back function");
+        if (asyncActions) {
+            throw new TransfluxValidationException(
+                "Action '" + id + "' in " + owner.defLabel() + " is given a write-back function,"
+                    + " which could never run: nothing waits for an async action to take its result");
+        }
+        members.add(ActionRef.byId(id, MapperRef.inline(new WriteBack<T, C, N>(to, from))));
     }
 
     void step(String id, Step<? super T, ? super C> step) {
@@ -258,6 +289,27 @@ final class ActionSequenceSink<T, C> {
                         + " contextType={}",
                     transitionId, ref.id(), scopeContext.getName());
             }
+        }
+    }
+
+    /**
+     * The two functions of {@code run(id, to, from)} as one mapping.
+     *
+     * @param to builds the callee's context
+     * @param from writes the callee's results back
+     */
+    private record WriteBack<T, C, N>(BiFunction<? super T, ? super C, ? extends N> to,
+                                      BiConsumer<? super C, ? super N> from)
+        implements ContextMapper<T, C, N> {
+
+        @Override
+        public N mapTo(T entity, C context) {
+            return to.apply(entity, context);
+        }
+
+        @Override
+        public void mapFrom(C context, N result) {
+            from.accept(context, result);
         }
     }
 }

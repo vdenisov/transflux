@@ -19,48 +19,43 @@
 package org.transflux.core.action;
 
 /**
- * Bridges a nested operation's context type {@code N} with its enclosing parent's context
- * type {@code P}.
+ * The mapping a call site writes when the caller's context does not fit the action it runs:
+ * {@link #mapTo(Object, Object) mapTo} builds the callee's object from the entity and the
+ * caller's context before the callee starts, and {@link #mapFrom(Object, Object) mapFrom} writes
+ * results back into the caller's context once it returned successfully.
  * <p>
- * When a member is declared or referenced with a narrower (or otherwise different) context type
- * than the sequence enclosing it, the runtime crosses the parent-to-child boundary by invoking
- * {@link #mapTo(Object)} to produce the child's context, runs the member with that context, and —
- * when the member returns successfully — invokes {@link #mapFrom(Object, Object)} so any results
- * the child wrote into its own context can flow back into the parent's. The default
- * {@code mapFrom} is a no-op, making the write-back side optional: a member whose results need
- * not propagate to the parent can omit it.
+ * A lambda is one, supplying {@code mapTo} and leaving {@code mapFrom} the default no-op; a class
+ * is shared between call sites by instantiating it at each.
  *
- * <p>Both mapper failures are attributed to the parent, since the boundary is the parent's:
- * a {@code mapTo} failure fails the parent at the nested action's position and the child never
- * starts, while a {@code mapFrom} failure fails the parent after the child has already completed
- * - the child's own completion stands, write-back or not.
+ * <p>Both failures are the caller's, since the boundary is: a {@code mapTo} failure fails the
+ * caller at the callee's position and the callee never starts, while a {@code mapFrom} failure
+ * fails it after the callee completed - the callee's own completion stands.
  *
- * @param <P> the enclosing parent's context type
- * @param <N> the nested operation's context type
+ * @param <T> the entity type
+ * @param <P> the caller's context type
+ * @param <N> the callee's context type
  */
-public interface ContextMapper<P, N> {
+public interface ContextMapper<T, P, N> {
 
     /**
-     * Maps the parent's context object to a fresh context object for the nested operation.
-     * Invoked once per nested-operation execution, before the nested operation starts.
+     * Builds the callee's context. Invoked once per call, before the callee starts.
      *
-     * @param parentContext the enclosing parent's context; never {@code null}
+     * @param entity the entity the transition runs on
+     * @param context the caller's context; {@code null} when the caller has none
      *
-     * @return the nested operation's context; should not be {@code null}
+     * @return the callee's context; {@code null} is refused for a callee that declared a context
      */
-    N mapTo(P parentContext);
+    N mapTo(T entity, P context);
 
     /**
-     * Folds the nested operation's context back into the parent's. Invoked once per
-     * nested-operation execution, after the nested operation returns successfully. The
-     * default implementation is a no-op; override when results from the child must flow
-     * back to the parent.
+     * Writes the callee's results back into the caller's context. Invoked once per call, after
+     * the callee returned successfully, and never for a transition's async actions. The default
+     * writes nothing.
      *
-     * @param parentContext the enclosing parent's context; never {@code null}
-     * @param nestedContext the nested operation's context produced by
-     *                      {@link #mapTo(Object)}; never {@code null}
+     * @param context the caller's context; {@code null} when the caller has none
+     * @param result the callee's context, as {@link #mapTo(Object, Object) mapTo} produced it
      */
-    default void mapFrom(P parentContext, N nestedContext) {
-        // no-op by default
+    default void mapFrom(P context, N result) {
+        // nothing is written back by default
     }
 }

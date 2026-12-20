@@ -47,21 +47,21 @@ final class OperationDefImpl<T, C>
     extends ActionDefImpl<T, C, OperationDefImpl<T, C>>
     implements OperationDef<T, C>, ActionSequenceDelegate<T, C, OperationDef<T, C>> {
 
-    private final ActionSequenceSink<T, C> members =
-        new ActionSequenceSink<>(this);
+    private final ActionSequenceSink<T, C> members;
 
     private CompositeOperationExecutor<T, C> executor;
 
     OperationDefImpl(String id) {
-        this(id, "operation", null);
+        this(id, "operation", null, false);
     }
 
     OperationDefImpl(String id, Class<C> declaredContextType) {
-        this(id, "operation", declaredContextType);
+        this(id, "operation", declaredContextType, false);
     }
 
-    private OperationDefImpl(String id, String kind, Class<C> declaredContextType) {
+    private OperationDefImpl(String id, String kind, Class<C> declaredContextType, boolean asyncActions) {
         super(id, kind, "Operation ID", declaredContextType);
+        this.members = new ActionSequenceSink<>(this, asyncActions);
     }
 
     /**
@@ -83,7 +83,7 @@ final class OperationDefImpl<T, C>
      * @return the body
      */
     static <T, C> OperationDefImpl<T, C> transitionBody(String transitionId) {
-        return new OperationDefImpl<>(transitionId, "transition", null);
+        return new OperationDefImpl<>(transitionId, "transition", null, false);
     }
 
     /**
@@ -98,7 +98,7 @@ final class OperationDefImpl<T, C>
      * @return the async actions' member list
      */
     static <T, C> OperationDefImpl<T, C> transitionAsyncActions(String transitionId) {
-        return new OperationDefImpl<>(transitionId, "async actions of transition", null);
+        return new OperationDefImpl<>(transitionId, "async actions of transition", null, true);
     }
 
     /**

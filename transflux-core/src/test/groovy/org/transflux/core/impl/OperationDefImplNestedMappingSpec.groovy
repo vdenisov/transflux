@@ -57,9 +57,9 @@ class OperationDefImplNestedMappingSpec extends Specification {
         }
     }
 
-    static class ParentChildMapper implements ContextMapper<ParentCtx, ChildCtx> {
+    static class ParentChildMapper implements ContextMapper<Object, ParentCtx, ChildCtx> {
         @Override
-        ChildCtx mapTo(ParentCtx p) {
+        ChildCtx mapTo(Object entity, ParentCtx p) {
             def n = new ChildCtx()
             n.subscriptionId = p.subscriptionId
             return n
@@ -129,7 +129,7 @@ class OperationDefImplNestedMappingSpec extends Specification {
 
     def 'an inline mapper lambda at the call site projects parent to child (mapFrom is no-op)'() {
         given:
-        ContextMapper<ParentCtx, ChildCtx> mapTo = { ParentCtx p ->
+        ContextMapper<Object, ParentCtx, ChildCtx> mapTo = { entity, ParentCtx p ->
             def n = new ChildCtx()
             n.subscriptionId = p.subscriptionId
             return n
@@ -154,11 +154,11 @@ class OperationDefImplNestedMappingSpec extends Specification {
         given:
         def sm = build(
             { smd -> smd.step('charge', ChildCtx, new ChildStep())
-                .mapper('parent-to-child', ParentCtx, ChildCtx, { ParentCtx p ->
+                .mapper('parent-to-child', ParentCtx, ChildCtx, { entity, ParentCtx p ->
                     def n = new ChildCtx()
                     n.subscriptionId = p.subscriptionId
                     return n
-                } as ContextMapper<ParentCtx, ChildCtx>) },
+                } as ContextMapper<Object, ParentCtx, ChildCtx>) },
             { t -> t.operation('outer', { OperationDef<Entity, ParentCtx> c ->
                 c.run('charge', 'parent-to-child')
             }) })

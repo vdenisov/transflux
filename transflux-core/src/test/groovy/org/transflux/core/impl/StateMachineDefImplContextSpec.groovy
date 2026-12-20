@@ -512,8 +512,8 @@ class StateMachineDefImplContextSpec extends Specification {
         }
     }
 
-    private static ContextMapper<CtxA, CtxB> aToB() {
-        return { CtxA parent -> new CtxB() } as ContextMapper
+    private static ContextMapper<Object, CtxA, CtxB> aToB() {
+        return { entity, CtxA parent -> new CtxB() } as ContextMapper
     }
 
     static class CtxA { }

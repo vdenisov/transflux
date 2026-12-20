@@ -165,10 +165,6 @@ public final class JavaDslSurface {
             copy.customerId = customerId;
             return copy;
         }
-
-        public NotifyCtx asNotify() {
-            return new NotifyCtx(orderId);
-        }
     }
 
     /** What a mapper produces at a boundary. */
@@ -203,9 +199,9 @@ public final class JavaDslSurface {
      * It writes back only what the child produced. Every mapped member gets its own {@code mapFrom}
      * call, so an unconditional write would have each boundary clobber the one before it.
      */
-    public static final class NotifyFromOrder implements ContextMapper<OrderCtx, NotifyCtx> {
+    public static final class NotifyFromOrder implements ContextMapper<Order, OrderCtx, NotifyCtx> {
         @Override
-        public NotifyCtx mapTo(OrderCtx parent) {
+        public NotifyCtx mapTo(Order order, OrderCtx parent) {
             return new NotifyCtx(parent.orderId);
         }
 
@@ -217,6 +213,19 @@ public final class JavaDslSurface {
         }
     }
 
+    /** A mapping written against supertypes of the entity and the context, so it is passed as it is. */
+    public static final class NotifyFromAnyOrder implements ContextMapper<Object, HasOrderId, NotifyCtx> {
+        @Override
+        public NotifyCtx mapTo(Object entity, HasOrderId parent) {
+            return new NotifyCtx(parent.orderId());
+        }
+    }
+
+    /** A mapping as a method, for the method-reference shape. */
+    public static NotifyCtx notifyFor(Order order, OrderCtx parent) {
+        return new NotifyCtx(parent.orderId);
+    }
+
     public static final class RecordingStep implements Step<Order, OrderCtx> {
         @Override
         public void execute(Order order, OrderCtx ctx, Transition t) {
@@ -224,10 +233,12 @@ public final class JavaDslSurface {
         }
     }
 
+    /** Leaves a receipt on its context, so a write-back has something to carry. */
     public static final class NotifyStep implements Step<Order, NotifyCtx> {
         @Override
         public void execute(Order order, NotifyCtx ctx, Transition t) {
             order.trail.add("notify:" + ctx.orderId);
+            ctx.receipt = "r-" + ctx.orderId;
         }
     }
 
@@ -254,15 +265,19 @@ public final class JavaDslSurface {
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
+                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
                     // pass-through: same context type on both sides
                     .run("record")
-                    // mapped: every shape that can carry a mapper
+                    // mapped: every shape that can carry a mapping
                     .run("notify", "notify-from-order")
-                    .run("notify", parent -> new NotifyCtx(parent.orderId))))
+                    .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
+                    .run("notify", new NotifyFromAnyOrder())
+                    .run("notify", JavaDslSurface::notifyFor)
+                    .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
+                         (parent, notify) -> parent.receipt = notify.receipt)))
             .state("s2")
             .build();
     }
@@ -281,7 +296,7 @@ public final class JavaDslSurface {
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
+                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
@@ -290,7 +305,9 @@ public final class JavaDslSurface {
                             .condition("always", (order, ctx) -> true)
                             .run("record")
                             .run("notify", "notify-from-order")
-                            .run("notify", parent -> new NotifyCtx(parent.orderId))
+                            .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
+                            .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
+                                 (parent, notify) -> parent.receipt = notify.receipt)
                             .step("branch-instance", (order, ctx, view) -> order.trail.add("branch-inline"))
                             .step("branch-configured", step -> step
                                 .using(new RecordingStep()))
@@ -303,7 +320,9 @@ public final class JavaDslSurface {
                         .defaultBranch(d -> d
                             .run("record")
                             .run("notify", "notify-from-order")
-                            .run("notify", parent -> new NotifyCtx(parent.orderId))
+                            .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
+                            .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
+                                 (parent, notify) -> parent.receipt = notify.receipt)
                             .step("default-instance", (order, ctx, view) -> order.trail.add("default-inline"))
                             .step("default-configured", step -> step
                                 .using(new RecordingStep()))
@@ -648,13 +667,15 @@ public final class JavaDslSurface {
             .step("record", new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-from-order", OrderCtx.class, NotifyCtx.class,
-                    parent -> new NotifyCtx(parent.orderId))
+                    (order, parent) -> new NotifyCtx(parent.orderId))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 // several members in a row, which the single-action slot could not hold
                 .run("record")
                 .run("notify", "notify-from-order")
-                .run("notify", parent -> new NotifyCtx(parent.orderId))
+                .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
+                .run("notify", (order, parent) -> new NotifyCtx(parent.orderId),
+                     (parent, notify) -> parent.receipt = notify.receipt)
 
                 // declarations, inheriting the transition's context
                 .step("inline", (order, ctx, view) -> order.trail.add("inline:" + ctx.orderId))
@@ -690,7 +711,7 @@ public final class JavaDslSurface {
                 .asyncActions(tail -> tail
                     .run("record")
                     .run("notify", "notify-from-order")
-                    .run("notify", parent -> new NotifyCtx(parent.orderId))
+                    .run("notify", (order, parent) -> new NotifyCtx(parent.orderId))
                     .step("a-inline", (order, ctx, view) -> order.trail.add("a-inline:" + ctx.orderId))
                     .step("a-configured", st -> st.using(new RecordingStep()))
                     .operation("a-group", g -> g.step("a-grouped", new RecordingStep()))
@@ -944,7 +965,7 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("notify", NotifyCtx.class, new NotifyStep())
             .mapper("notify-instance", OrderCtx.class, NotifyCtx.class, new NotifyFromOrder())
-            .mapper("notify-method-ref", OrderCtx.class, NotifyCtx.class, OrderCtx::asNotify)
+            .mapper("notify-method-ref", OrderCtx.class, NotifyCtx.class, JavaDslSurface::notifyFor)
             .mapperDef("notify-def", OrderCtx.class, NotifyCtx.class, m -> m
                 .using(new NotifyFromOrder()))
             .state("s1")

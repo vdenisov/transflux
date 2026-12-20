@@ -36,7 +36,7 @@ class ExpressionsSpec extends Specification {
         def mapper = EXPRESSIONS.mapper(map("mapTo: \"new ${ChildCtx.name}()\"\n"))
 
         expect:
-        mapper.mapTo(new Ctx()) instanceof ChildCtx
+        mapper.mapTo(null, new Ctx()) instanceof ChildCtx
     }
 
     def 'without mapFrom, a mapper writes nothing back'() {
@@ -48,7 +48,7 @@ class ExpressionsSpec extends Specification {
         mapper.mapFrom(parent, new ChildCtx(chargeId: 'ch-9'))
 
         then:
-        mapper.mapTo(parent) == 'from-parent'
+        mapper.mapTo(null, parent) == 'from-parent'
         parent.chargeId == null
     }
 
@@ -77,7 +77,7 @@ class ExpressionsSpec extends Specification {
         def mapper = EXPRESSIONS.mapper(map("mapTo: 'missing'\nmapFrom:\n  status: \"'SECRET-VALUE'\"\n"))
 
         when:
-        mapper.mapTo(new Ctx())
+        mapper.mapTo(null, new Ctx())
 
         then:
         def e = thrown(TransfluxValidationException)

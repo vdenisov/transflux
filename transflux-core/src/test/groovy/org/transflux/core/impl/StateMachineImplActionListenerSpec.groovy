@@ -65,9 +65,9 @@ class StateMachineImplActionListenerSpec extends Specification {
         }
     }
 
-    static class FailingMapFromMapper implements ContextMapper<ParentContext, ChildContext> {
+    static class FailingMapFromMapper implements ContextMapper<Object, ParentContext, ChildContext> {
         @Override
-        ChildContext mapTo(ParentContext parent) {
+        ChildContext mapTo(Object entity, ParentContext parent) {
             return new ChildContext(parent.tag + '-mapped')
         }
 
@@ -391,7 +391,7 @@ class StateMachineImplActionListenerSpec extends Specification {
                  .onStart('capture', { e, ctx, x -> seen << ctx } as ActionListener)
             } as Consumer)
              .mapper('child-from-parent', ParentContext, ChildContext,
-                     { ParentContext p -> new ChildContext(p.tag + '-mapped') } as ContextMapper)
+                     { ignored, ParentContext p -> new ChildContext(p.tag + '-mapped') } as ContextMapper)
              .state('s1')
              .transition('t', 's1', 's2', ParentContext, { t ->
                  t.operation('wrap', { OperationDef op ->

@@ -63,9 +63,9 @@ class OperationDefImplMemberMappingSpec extends Specification {
         }
     }
 
-    static class OrderToPaymentMapper implements ContextMapper<OrderCtx, PaymentCtx> {
+    static class OrderToPaymentMapper implements ContextMapper<Object, OrderCtx, PaymentCtx> {
         @Override
-        PaymentCtx mapTo(OrderCtx o) {
+        PaymentCtx mapTo(Object entity, OrderCtx o) {
             def p = new PaymentCtx()
             p.reference = o.orderId
             p.cents = o.amount * 100
@@ -118,7 +118,7 @@ class OperationDefImplMemberMappingSpec extends Specification {
 
     def 'step-level mapping at call site via an inline mapper lambda (read-only)'() {
         given:
-        ContextMapper<OrderCtx, PaymentCtx> mapTo = { OrderCtx o ->
+        ContextMapper<Object, OrderCtx, PaymentCtx> mapTo = { entity, OrderCtx o ->
             def p = new PaymentCtx()
             p.reference = o.orderId
             p.cents = o.amount * 100
@@ -159,11 +159,11 @@ class OperationDefImplMemberMappingSpec extends Specification {
         when:
         build(
             { smd -> smd.step('charge', PaymentCtx, new ChargeStep())
-                .mapper('wrong-parent', Number, PaymentCtx, { Number n ->
+                .mapper('wrong-parent', Number, PaymentCtx, { entity, Number n ->
                     def p = new PaymentCtx()
                     p.cents = n
                     return p
-                } as ContextMapper<Number, PaymentCtx>) },
+                } as ContextMapper<Object, Number, PaymentCtx>) },
             { t -> t.operation('outer', { OperationDef<Entity, OrderCtx> c ->
                 c.run('charge', 'wrong-parent')
             }) })
@@ -175,7 +175,7 @@ class OperationDefImplMemberMappingSpec extends Specification {
 
     def 'a call-site mapper producing null is refused when the member declares a context'() {
         given:
-        ContextMapper<OrderCtx, PaymentCtx> toNothing = { OrderCtx o -> null }
+        ContextMapper<Object, OrderCtx, PaymentCtx> toNothing = { entity, OrderCtx o -> null }
         def sm = build(
             { smd -> smd.step('charge', PaymentCtx, new ChargeStep()) },
             { t -> t.run('charge', toNothing) })
@@ -196,7 +196,7 @@ class OperationDefImplMemberMappingSpec extends Specification {
     def 'a call-site mapper may produce null for a member declared against Object'() {
         given:
         def seen = []
-        ContextMapper<OrderCtx, Object> toNothing = { OrderCtx o -> null }
+        ContextMapper<Object, OrderCtx, Object> toNothing = { entity, OrderCtx o -> null }
         def sm = build(
             { smd -> smd.step('ignores-context', { e, c, tr -> seen << c } as Step) },
             { t -> t.run('ignores-context', toNothing) })
@@ -207,6 +207,74 @@ class OperationDefImplMemberMappingSpec extends Specification {
         then:
         result.success
         seen == [null]
+    }
+
+    def 'the mapping receives the entity beside the context'() {
+        given:
+        def sm = build(
+            { smd -> smd.step('charge', PaymentCtx, new ChargeStep()) },
+            { t -> t.run('charge', { Entity e, OrderCtx o -> new PaymentCtx(reference: e.state + '-' + o.orderId, cents: 1) }) })
+        def entity = new Entity('s1')
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2', new OrderCtx(orderId: 'ord-6'))
+
+        then:
+        result.success
+        entity.trail == ['charge:s1-ord-6']
+    }
+
+    def "a write-back function writes the callee's results into the caller's context once it returned"() {
+        given:
+        def sm = build(
+            { smd -> smd.step('charge', PaymentCtx, new ChargeStep()) },
+            { t -> t.run('charge',
+                         { e, OrderCtx o -> new PaymentCtx(reference: o.orderId, cents: 1) },
+                         { OrderCtx o, PaymentCtx p -> o.chargeResult = p.result }) })
+        def ctx = new OrderCtx(orderId: 'ord-7')
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', ctx)
+
+        then: 'what the callee left on its own context arrived'
+        result.success
+        ctx.chargeResult == 'charged-ord-7-1'
+    }
+
+    def 'a caller with no context maps from the entity alone'() {
+        given:
+        def seen = []
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
+            .step('charge', PaymentCtx, new ChargeStep())
+            .state('s1')
+            .transition('t', 's1', 's2', Void, { TransitionDef<Entity, Void> t ->
+                t.run('charge', { Entity e, c -> seen << c; new PaymentCtx(reference: e.state, cents: 2) })
+            })
+            .state('s2')
+        def entity = new Entity('s1')
+
+        when:
+        def result = smd.build().entity(entity).transitionTo('s2')
+
+        then:
+        result.success
+        seen == [null]
+        entity.trail == ['charge:s1']
+    }
+
+    def 'run with a #missing function is refused where it is written'() {
+        when:
+        build({ smd -> smd.step('charge', PaymentCtx, new ChargeStep()) }, configurer)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "$missing function cannot be null"
+
+        where:
+        missing      | configurer
+        'Mapping'    | { t -> t.run('charge', null, { c, p -> }) }
+        'Write-back' | { t -> t.run('charge', { x, c -> new PaymentCtx() }, null) }
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDefImpl<Entity>> smdRegistrations,

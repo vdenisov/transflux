@@ -50,9 +50,9 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
         ForkableCtx fork() { return new ForkableCtx() }
     }
 
-    static class ToChild implements ContextMapper<Object, ChildCtx> {
+    static class ToChild implements ContextMapper<Object, Object, ChildCtx> {
         @Override
-        ChildCtx mapTo(Object parent) { return new ChildCtx() }
+        ChildCtx mapTo(Object entity, Object parent) { return new ChildCtx() }
     }
 
     static final Step<Object, Object> NOOP = { e, c, t -> } as Step
@@ -116,6 +116,36 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message == "Cannot call 'run' on async actions of transition 't' after its configurer has returned." +
             ' The reference is inert; declare children inside the configurer lambda.'
+    }
+
+    def 'a write-back function is refused on an async action, where nothing waits to take it'() {
+        given:
+        def td = transition()
+        td.beginConfigurer()
+
+        when:
+        td.asyncActions({ AsyncActionsDef tail ->
+            tail.run('child', { e, c -> new ChildCtx() }, { c, n -> })
+        } as Consumer)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Action 'child' in async actions of transition 't' is given a write-back function," +
+            ' which could never run: nothing waits for an async action to take its result'
+    }
+
+    def 'a member nested inside an async operation writes back into it'() {
+        given:
+        def td = transition()
+        td.beginConfigurer()
+
+        when:
+        td.asyncActions({ AsyncActionsDef tail ->
+            tail.operation('group', { op -> op.run('child', { e, c -> new ChildCtx() }, { c, n -> }) } as Consumer)
+        } as Consumer)
+
+        then:
+        noExceptionThrown()
     }
 
     def 'asyncActions is refused once the transition\'s configurer has returned'() {

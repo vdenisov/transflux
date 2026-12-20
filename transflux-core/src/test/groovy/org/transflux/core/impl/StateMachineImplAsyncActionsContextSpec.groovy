@@ -87,25 +87,24 @@ class StateMachineImplAsyncActionsContextSpec extends Specification {
     static class ChildCtx {
     }
 
-    /** Real classes rather than coerced closures, which would implement mapFrom as well. */
-    static class ToChild implements ContextMapper<Object, Object> {
+    static class ToChild implements ContextMapper<Object, Object, Object> {
         @Override
-        Object mapTo(Object parent) { return new ChildCtx() }
+        Object mapTo(Object entity, Object parent) { return new ChildCtx() }
     }
 
-    static class NullMapper implements ContextMapper<Object, Object> {
+    static class NullMapper implements ContextMapper<Object, Object, Object> {
         @Override
-        Object mapTo(Object parent) { return null }
+        Object mapTo(Object entity, Object parent) { return null }
     }
 
-    static class WrongMapper implements ContextMapper<Object, Object> {
+    static class WrongMapper implements ContextMapper<Object, Object, Object> {
         @Override
-        Object mapTo(Object parent) { return new PlainCtx() }
+        Object mapTo(Object entity, Object parent) { return new PlainCtx() }
     }
 
-    static class ThrowingMapper implements ContextMapper<Object, Object> {
+    static class ThrowingMapper implements ContextMapper<Object, Object, Object> {
         @Override
-        Object mapTo(Object parent) { throw new IllegalStateException('cannot project') }
+        Object mapTo(Object entity, Object parent) { throw new IllegalStateException('cannot project') }
     }
 
     ExecutorService executor

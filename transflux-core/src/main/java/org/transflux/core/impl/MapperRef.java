@@ -111,7 +111,7 @@ sealed interface MapperRef
      *
      * @return the inline-mapper reference
      */
-    static MapperRef inline(ContextMapper<?, ?> mapper) {
+    static MapperRef inline(ContextMapper<?, ?, ?> mapper) {
         return new InlineMapper(mapper);
     }
 
@@ -159,7 +159,7 @@ sealed interface MapperRef
 
         @Override
         public ResolvedContextMapping resolve(StateMachineSnapshot<?> stateMachine, String enclosingId) {
-            ContextMapper<Object, Object> mapper = stateMachine.getMapper(mapperId);
+            ContextMapper<Object, Object, Object> mapper = stateMachine.getMapper(mapperId);
             if (mapper == null) {
                 throw new TransfluxValidationException(
                     "OperationDef '" + enclosingId + "' references unknown mapper id '"
@@ -200,7 +200,7 @@ sealed interface MapperRef
      * @param mapper the mapper; never {@code null}
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineMapper(ContextMapper<?, ?> mapper) implements MapperRef {
+    record InlineMapper(ContextMapper<?, ?, ?> mapper) implements MapperRef {
         public InlineMapper {
             requireNotNull(mapper, "Inline mapper instance");
         }
@@ -208,7 +208,7 @@ sealed interface MapperRef
         @Override
         @SuppressWarnings("unchecked")
         public ResolvedContextMapping resolve(StateMachineSnapshot<?> stateMachine, String enclosingId) {
-            return ResolvedContextMapping.mapped((ContextMapper<Object, Object>) mapper);
+            return ResolvedContextMapping.mapped((ContextMapper<Object, Object, Object>) mapper);
         }
 
         @Override

@@ -34,18 +34,22 @@ import java.util.concurrent.TimeUnit
  */
 class JavaDslSurfaceSpec extends Specification {
 
-    def 'every mapper-bearing call shape builds and runs'() {
+    def 'every mapping call shape builds and runs'() {
         given:
         def sm = JavaDslSurface.mapperCallSites()
         def order = new JavaDslSurface.Order()
+        def ctx = new JavaDslSurface.OrderCtx()
 
         when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
+        def result = sm.entity(order).transitionTo('s2', ctx)
 
-        then: 'the three members ran, mapped ones against the mapped context'
+        then: 'every member ran, mapped ones against the mapped context'
         result.success
         order.state == 's2'
-        order.trail == ['recording', 'notify:o-1', 'notify:o-1']
+        order.trail == ['recording'] + ['notify:o-1'] * 5
+
+        and: "the write-back function carried the callee's receipt home"
+        ctx.receipt == 'r-o-1'
 
         cleanup:
         sm.close()
@@ -200,13 +204,16 @@ class JavaDslSurfaceSpec extends Specification {
         def sm = JavaDslSurface.branchMemberShapes()
         def order = new JavaDslSurface.Order()
 
+        def ctx = new JavaDslSurface.OrderCtx()
+
         when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
+        def result = sm.entity(order).transitionTo('s2', ctx)
 
         then: 'the taken branch ran its members; the default branch was not reached'
         result.success
         order.trail.contains('branch-inline')
         !order.trail.contains('default-inline')
+        ctx.receipt == 'r-o-1'
 
         cleanup:
         sm.close()
@@ -247,9 +254,10 @@ class JavaDslSurfaceSpec extends Specification {
         given:
         def sm = JavaDslSurface.transitionSequenceShapes()
         def order = new JavaDslSurface.Order()
+        def ctx = new JavaDslSurface.OrderCtx()
 
         when:
-        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
+        def result = sm.entity(order).transitionTo('s2', ctx)
 
         then: 'the synchronous members ran in the order written'
         result.success
@@ -263,11 +271,12 @@ class JavaDslSurfaceSpec extends Specification {
         paths.contains('group/grouped')
         paths.contains('route/branch-member')
 
-        and: 'both notify references are on the path, as is the one record'
-        paths.count { it == 'notify' } == 2
+        and: 'every notify reference is on the path, as is the one record'
+        paths.count { it == 'notify' } == 3
         paths.count { it == 'record' } == 1
-        order.trail.count { it == 'notify:o-1' } == 2
+        order.trail.count { it == 'notify:o-1' } == 3
         order.trail.count { it == 'recording' } == 4
+        ctx.receipt == 'r-o-1'
 
         cleanup:
         sm.close()

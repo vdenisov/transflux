@@ -40,7 +40,7 @@ final class MapperDefImpl<P, N> extends IdentifiedDefImpl
     private final Class<P> parentType;
     private final Class<N> childType;
 
-    private final InstanceSource<ContextMapper<P, N>> source;
+    private final InstanceSource<ContextMapper<?, P, N>> source;
 
     MapperDefImpl(String id, Class<P> parentType, Class<N> childType) {
         super(id, "mapper", "Mapper ID");
@@ -64,7 +64,7 @@ final class MapperDefImpl<P, N> extends IdentifiedDefImpl
     }
 
     @Override
-    public MapperDefImpl<P, N> using(ContextMapper<P, N> mapper) {
+    public MapperDefImpl<P, N> using(ContextMapper<?, P, N> mapper) {
         requireConfigurerActive("using");
         requireNotNull(mapper, "Context mapper");
         source.setInstance(mapper);
@@ -78,7 +78,7 @@ final class MapperDefImpl<P, N> extends IdentifiedDefImpl
      *
      * @throws TransfluxValidationException if no source has been set
      */
-    ContextMapper<P, N> buildMapper() {
+    ContextMapper<?, P, N> buildMapper() {
         if (!source.isSet()) {
             throw new TransfluxValidationException(
                 "MapperDef '" + getId() + "' has no source set; call using(...) before build");

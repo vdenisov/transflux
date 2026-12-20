@@ -25,6 +25,8 @@ import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 /**
@@ -66,8 +68,15 @@ interface ActionSequenceDelegate<T, C, SELF extends ActionSequence<T, C, SELF>>
     }
 
     @Override
-    default SELF run(String id, ContextMapper<C, ?> inlineMapper) {
-        sequenceSink().run(id, inlineMapper);
+    default SELF run(String id, ContextMapper<? super T, ? super C, ?> mapping) {
+        sequenceSink().run(id, mapping);
+        return sequenceSelf();
+    }
+
+    @Override
+    default <N> SELF run(String id, BiFunction<? super T, ? super C, ? extends N> to,
+                         BiConsumer<? super C, ? super N> from) {
+        sequenceSink().run(id, to, from);
         return sequenceSelf();
     }
 

@@ -139,7 +139,7 @@ final class ComponentSections {
         NodeMap within = entry.within("mapper '" + id + "'");
         Class<Object> parentType = TypeArguments.overObjects(classes.requiredClass(within, "parentType", null));
         Class<Object> childType = TypeArguments.overObjects(classes.requiredClass(within, "childType", null));
-        ContextMapper<Object, Object> mapper = TypeArguments.overObjects(
+        ContextMapper<Object, Object, Object> mapper = TypeArguments.overObjects(
             actions.mapper(within, Expected.exactly(parentType), Expected.exactly(childType)));
         sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
             () -> machine.mapper(id, parentType, childType, mapper));

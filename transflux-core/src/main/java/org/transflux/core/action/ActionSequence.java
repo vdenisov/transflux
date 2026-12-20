@@ -20,6 +20,8 @@ package org.transflux.core.action;
 
 import org.transflux.core.exception.TransfluxValidationException;
 
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 /**
@@ -43,10 +45,10 @@ import java.util.function.Consumer;
  * <p><b>Member context.</b> An action declared in place runs against the enclosing context
  * {@code C}. An action that needs a context of its own is registered with that type and
  * referenced: {@link #run(String) run(id)} hands the context over as it is, which requires the
- * callee's type to accept it, and the mapper-bearing forms take a registered {@link MapperDef} by
- * id or an inline {@link ContextMapper}, which a lambda satisfies for the read-only projection
- * case. The build pipeline validates that pass-through crossings are assignment-compatible and that
- * a registered mapper's parent and child types line up with the call site.
+ * callee's type to accept it, and the mapping forms build the callee's context at the call from
+ * the entity and this context, optionally writing results back. The build pipeline validates that
+ * pass-through crossings are assignment-compatible and that a registered mapper's parent and child
+ * types line up with the call site.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type the members run against
@@ -81,24 +83,40 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
     SELF run(String id, String mapperId);
 
     /**
-     * Appends a reference to the action registered under {@code id}, mapping the context at the
-     * call boundary with an inline {@link ContextMapper}.
+     * Appends a reference to the action registered under {@code id}, building its context at the
+     * call with {@code mapping}.
      * <p>
-     * A lambda is the read-only projection form: {@code ContextMapper} has one abstract method, so
-     * {@code run("id", parent -> child)} supplies {@code mapTo} and leaves
-     * {@link ContextMapper#mapFrom(Object, Object) mapFrom} the interface's no-op. There is
-     * deliberately no separate {@code Function} overload - it would carry the same descriptor and
-     * make every lambda written here ambiguous.
+     * A lambda is the form that writes nothing back - {@code run("id", (entity, c) -> child)} - and
+     * a {@link ContextMapper} class is the one shared between call sites, its
+     * {@link ContextMapper#mapFrom(Object, Object) mapFrom} writing back if it overrides it.
      *
      * @param id the registered action id
-     * @param inlineMapper the mapper to apply at the boundary
+     * @param mapping builds the callee's context from the entity and this position's context
      *
      * @return this def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} is blank or {@code inlineMapper} is
+     * @throws TransfluxValidationException if {@code id} is blank or {@code mapping} is
      *         {@code null}
      */
-    SELF run(String id, ContextMapper<C, ?> inlineMapper);
+    SELF run(String id, ContextMapper<? super T, ? super C, ?> mapping);
+
+    /**
+     * Appends a reference to the action registered under {@code id}, building its context with
+     * {@code to} and writing results back with {@code from} once it returned successfully.
+     *
+     * @param id the registered action id
+     * @param to builds the callee's context from the entity and this position's context
+     * @param from writes the callee's results back into this position's context
+     * @param <N> the callee's context type
+     *
+     * @return this def for chaining
+     *
+     * @throws TransfluxValidationException if {@code id} is blank, {@code to} or {@code from} is
+     *         {@code null}, or this is a transition's async actions, where nothing waits to take a
+     *         write-back
+     */
+    <N> SELF run(String id, BiFunction<? super T, ? super C, ? extends N> to,
+                 BiConsumer<? super C, ? super N> from);
 
     /**
      * Declares an imperative action inline at this position, from a supplied {@link Step}
@@ -163,7 +181,7 @@ public interface ActionSequence<T, C, SELF extends ActionSequence<T, C, SELF>> {
      *
      * <p>The members declared inside it receive the same context this position does. A group that
      * needs a context of its own is registered on the state machine and referenced with
-     * {@link #run(String, ContextMapper)}.
+     * {@link #run(String, ContextMapper)} or {@link #run(String, BiFunction, BiConsumer)}.
      *
      * @param id the operation's id; must be unique across the state machine
      * @param configurer callback that declares the members

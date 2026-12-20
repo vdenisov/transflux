@@ -1262,7 +1262,7 @@ mappers:
       chargedAt: "#parent.chargedAt ?: completedAt"
 ```
 
-A `mapTo:` expression is evaluated with the **parent context as root** and must produce the child context (§3.9); the entity is not in scope, since a mapper never sees one.
+A `mapTo:` expression is evaluated with the **parent context as root** and must produce the child context (§3.9); the entity is not in scope there.
 
 `mapFrom:` is a map of assignments, applied in document order once the callee has returned. Each **key** is an assignable property path on the parent context, written through the way a state applier's expression is (§3.2.1), with the same type conversion. Each **value** is an expression evaluated with the **child context as root**, with the parent available as `#parent` for the occasional merge. It assigns *into* the parent rather than producing a new one, and that is not a limitation of the spelling: by the time a callee returns, the parent context is referenced by the host that will read results off it, by every compensation already on the rollback stack and by the enclosing actions, so a replacement object would carry values nothing looks at. The parent therefore needs writable properties, as it does for a Java `mapFrom`. `mapFrom:` requires `mapTo:` beside it; a write-back with logic in it is a class. A top-level member of a transition's `asyncActions:` never writes back (§4.5.3.2). Where the loader can see one — a `mapFrom:` in such a member's call-site block — it refuses it at its line; a registered mapper's `mapFrom:`, or a class that overrides `mapFrom`, is written elsewhere and is simply not applied there.
 
@@ -1930,29 +1930,30 @@ Context mapping is a **call-site** property, not a callee property. A reusable c
 
 ##### 4.5.2.1 Definition Surface
 
-Every by-id reference takes the same `(actionId, [mapperSpec])` grammar, at every position that holds a member list:
+Every by-id reference takes the same grammar, at every position that holds a member list:
 
 | Form | Member |
 |---|---|
 | Pass-through | `.run("id")` |
 | Mapper by registered id | `.run("id", "mapperId")` |
-| Inline `ContextMapper<C, ?>` | `.run("id", mapperInstance)` |
-| Inline projection (a lambda, which *is* a `ContextMapper`) | `.run("id", parent -> child)` |
+| A mapping that writes nothing back | `.run("id", (entity, c) -> child)` |
+| A `ContextMapper` class, shared between call sites | `.run("id", new ChildFromParent())` |
+| A mapping with a write-back | `.run("id", (entity, c) -> child, (c, child) -> c.setResult(child.result()))` |
 
-The two inline rows are one overload, not two. A read-only projection is a `ContextMapper` that leaves `mapFrom` alone, so a lambda supplies it directly; there is deliberately no separate `Function<C, ?>` overload, because the two carry the same descriptor and a lambda written at the call site would match both. The same reasoning already removed the `Function` form from mapper *registration*.
+The second and third rows are one overload, `run(String, ContextMapper<? super T, ? super C, ?>)`: a lambda is a `ContextMapper` that leaves `mapFrom` alone. The last is `run(String, BiFunction, BiConsumer)` - the two functions are written at the call, and nothing has to be a class for its results to reach the caller. A mapping receives the entity as well as the caller's context, so a permission check reads the organization off the offer, and a mapping or a class written against a supertype of either is used as it is.
 
 An inline *declaration* (`.step("id", step)`, `.operation("id", configurer)`, `.choice("id", configurer)`) runs against the container's `C` and needs no boundary mapping. A step - an instance, or the one `using(...)` names - may be written against `C` or a supertype of it, `Step<? super T, ? super C>`, and is handed the container's context as it is. An action that needs a context of its own is registered with it and reached through a by-id reference, mapped where `C` does not fit.
 
-The `ContextMapper<P, N>` interface:
+The `ContextMapper<T, P, N>` interface:
 
 ```java
-public interface ContextMapper<P, N> {
-    N mapTo(P parent);                                // parent → child (input)
-    default void mapFrom(P parent, N child) {}        // child → parent (output); default no-op
+public interface ContextMapper<T, P, N> {
+    N mapTo(T entity, P context);                     // caller → callee (input)
+    default void mapFrom(P context, N result) {}      // callee → caller (output); default no-op
 }
 ```
 
-`mapFrom` defaults to a no-op, so a "read-only" mapper is just a lambda supplying `mapTo` — the shape a `Function<P, N>` would have had, which is why no `Function` overload exists to compete with it.
+`mapFrom` defaults to a no-op, so a mapping that writes nothing back is just a lambda supplying `mapTo`. Where the caller has no context - a `Void` transition - `mapTo` receives `null` and builds the callee's context from the entity alone.
 
 ##### 4.5.2.2 Mapper Registry
 
@@ -1961,7 +1962,7 @@ public interface ContextMapper<P, N> {
 ```java
 sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class, new OrderToPaymentMapper());
 sm.mapper("payment-from-order", OrderCtx.class, PaymentCtx.class,
-    order -> new PaymentCtx(order.total(), order.currency()));   // read-only: mapFrom stays no-op
+    (entity, order) -> new PaymentCtx(order.total(), order.currency()));   // mapFrom stays no-op
 sm.mapperDef("payment-from-order", OrderCtx.class, PaymentCtx.class, m ->   // configurer form
     m.using(new OrderToPaymentMapper()));
 ```
@@ -1980,11 +1981,11 @@ A reusable `charge-card` action knows only `PaymentCtx`. Three different parent 
 sm.step("charge-card", PaymentCtx.class, new ChargeCardStep());
 
 sm.mapper("payment-from-order",   OrderCtx.class,  PaymentCtx.class,
-    o -> new PaymentCtx(o.total(), o.currency()));
+    (entity, o) -> new PaymentCtx(o.total(), o.currency()));
 sm.mapper("payment-from-refund",  RefundCtx.class, PaymentCtx.class,
-    r -> new PaymentCtx(r.amount().negate(), r.currency()));
+    (entity, r) -> new PaymentCtx(r.amount().negate(), r.currency()));
 sm.mapper("payment-from-subscr",  SubscrCtx.class, PaymentCtx.class,
-    s -> new PaymentCtx(s.nextCharge(), s.currency()));
+    (entity, s) -> new PaymentCtx(s.nextCharge(), s.currency()));
 
 // Three call sites in three different containers — the child has no knowledge of any of them:
 orderOperation .run("charge-card", "payment-from-order");
@@ -1996,7 +1997,7 @@ One verb covers every reference, so the `(actionId, [mapperSpec])` grammar is th
 
 ```java
 sm.step("validate-address", AddressCtx.class, new ValidateAddressStep());
-sm.mapper("address-from-order",  OrderCtx.class,  AddressCtx.class, OrderCtx::shippingAddress);
+sm.mapper("address-from-order",  OrderCtx.class,  AddressCtx.class, (entity, o) -> o.shippingAddress());
 
 orderOperation.run("validate-address", "address-from-order");
 ```
@@ -2007,7 +2008,7 @@ For every by-id reference declared inside a container - including inside a choic
 
 - **Pass-through (no mapper):** the called member's required context type must be assignable from the caller's context type (`memberCtx.isAssignableFrom(callerCtx)`; `Object`-typed members always pass through). Otherwise a `TransfluxValidationException` is raised at `build()` time with a message pointing the user to supply a mapper.
 - **Mapper by id:** the registered mapper's `parentType` must be assignable from the caller's context and its `childType` must be assignable to the called member's required context. Mismatches are rejected at build time.
-- **Inline `ContextMapper<C, ?>` (a lambda included):** type-checked at the source where the lambda or class is declared (Java compile-time generics); runtime alignment is enforced at each dispatch, when the user-supplied value is invoked.
+- **A mapping at the call (a lambda, a class, or the two functions):** type-checked at the source where it is written (Java compile-time generics); what it produces is checked against the callee's declared context at each dispatch.
 
 ##### 4.5.2.5 Identity, Uniqueness, and Visibility
 
@@ -2049,7 +2050,7 @@ An **async action** is a different story: each top-level member of a transition'
 
 ##### 4.5.2.8 Void-Context Caller
 
-A transition with `Void` context (or a container typed `<T, Void>`) cannot pass-through to any member that declares a context of its own; a member registered under `Object.class` still passes through, and receives `null` (§2.2.7). A mapper from `Void` to a populated child context is expressible but rare — the mapper's `mapTo(null)` would have to fabricate the child shape from nothing. A registered mapper is admitted at such a call site only when its `parentType` is `Void` or `Object`, and anything else fails the build; an inline mapper is unchecked, as everywhere. The common case is to lift the caller's context type or to attach the child member to a sibling transition that carries a populated context.
+A transition with `Void` context (or a container typed `<T, Void>`) cannot pass-through to any member that declares a context of its own; a member registered under `Object.class` still passes through, and receives `null` (§2.2.7). A mapping from `Void` builds the callee's context from the entity alone - `mapTo` receives the entity and `null`. A registered mapper is admitted at such a call site only when its `parentType` is `Void` or `Object`, and anything else fails the build; a mapping written at the call is unchecked, as everywhere. The common case is to lift the caller's context type or to attach the child member to a sibling transition that carries a populated context.
 
 #### 4.5.3 A Transition's Async Actions
 
@@ -2060,7 +2061,7 @@ A transition holds two member lists: its body, which it runs and waits for, and 
     .run("reserve-escrow")
     .step("capture-funds", new CaptureFunds())
     .asyncActions(tail -> tail
-        .run("notify", c -> new NotifyInput("offer-funded", c))
+        .run("notify", (offer, c) -> new NotifyInput("offer-funded", c))
         .step("mirror-ledger-entry", new MirrorLedgerEntry())))
 ```
 
@@ -2079,7 +2080,7 @@ A definition that declares async actions has an executor built for it (§2.7.6).
 
 Each top-level member's context is produced on the submitting thread, before the transition returns. The host owns the context type, so Transflux imposes no concurrency model on it: two opt-in paths give a member a context of its own, and a documented fallback covers the rest.
 
-1. **A call-site mapper** on a `run` member produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: the member runs with the mapping already done and no mapper to write back with, so the write-back call is unreachable for it. A mapper that overrides `mapFrom` is therefore accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. Where the YAML loader can see a written write-back — a `mapFrom:` in a top-level member's call-site block — it refuses it at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
+1. **A call-site mapper** on a `run` member produces a distinctly shaped context — a notification that needs only an order id and an e-mail address, say — in the call-site grammar any other reference uses (§4.5.2.1). Its `mapTo` runs on the submitting thread, so a mapper takes precedence over `ForkableContext`: there is nothing left to fork. **Nothing is written back**, because nothing waits to take a write-back: `run(id, to, from)` is refused at such a member, where it is written, and a mapper that overrides `mapFrom` is accepted and has no effect there; the framework cannot tell such a mapper from a proxy that merely appears to override it (a JDK dynamic proxy declares every interface method, defaults included), so rejecting one would fail builds over the host container's implementation details. Where the YAML loader can see a written write-back — a `mapFrom:` in a top-level member's call-site block — it refuses it at its line (§3.5.2). A member nested inside an async operation writes back into that operation as usual.
 2. **`ForkableContext`.** A context implementing it gives each member a copy of its own:
 
    ```java

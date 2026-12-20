@@ -64,8 +64,8 @@ public interface MapperDef<P, N> {
      * Wires this def to a pre-constructed {@link ContextMapper} instance.
      *
      * <p>A lambda is the read-only form: {@link ContextMapper#mapFrom(Object, Object) mapFrom}
-     * defaults to a no-op, so {@code p -> child} wires a projection that folds nothing back into
-     * the parent's context.
+     * defaults to a no-op, so {@code (entity, p) -> child} wires a projection that folds nothing
+     * back into the parent's context.
      *
      * @param mapper the mapper to invoke at the parent-to-child boundary; never {@code null}
      *
@@ -73,5 +73,5 @@ public interface MapperDef<P, N> {
      *
      * @throws TransfluxValidationException if {@code mapper} is {@code null}
      */
-    MapperDef<P, N> using(ContextMapper<P, N> mapper);
+    MapperDef<P, N> using(ContextMapper<?, P, N> mapper);
 }

@@ -172,7 +172,7 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> op ->
                     op.run('child',
-                           { TestContext parent -> new ChildCtx(tag: 'secret-value') } as ContextMapper) }) })
+                           { entity, TestContext parent -> new ChildCtx(tag: 'secret-value') } as ContextMapper) }) })
             .state('s2')
 
         when:

@@ -35,7 +35,7 @@ class ActionSequenceDelegateSpec extends Specification {
     static class Ctx {}
 
     static final Step ACTION = { e, c, t -> } as Step
-    static final ContextMapper MAPPER = { p -> new Ctx() } as ContextMapper
+    static final ContextMapper MAPPER = { entity, p -> new Ctx() } as ContextMapper
     static final Consumer STEP = { s -> s.using(ACTION) } as Consumer
     static final Consumer CHOICE = { c -> } as Consumer
     static final Consumer OPERATION = { o -> } as Consumer
@@ -58,14 +58,15 @@ class ActionSequenceDelegateSpec extends Specification {
         member.mapperRef().getClass().simpleName == mapper
 
         where:
-        verb                | call                                     || ref               | mapper
-        'run'               | { d -> d.run('x') }                      || 'ById'            | 'PassThrough'
-        'run by mapper id'  | { d -> d.run('x', 'm') }                 || 'ById'            | 'ById'
-        'run inline mapper' | { d -> d.run('x', MAPPER) }              || 'ById'            | 'InlineMapper'
-        'step instance'     | { d -> d.step('x', ACTION) }             || 'InlineInstance'  | 'PassThrough'
-        'step configurer'   | { d -> d.step('x', STEP) }               || 'InlineDef'       | 'PassThrough'
-        'choice'            | { d -> d.choice('x', CHOICE) }           || 'Choice'          | 'PassThrough'
-        'operation'         | { d -> d.operation('x', OPERATION) }     || 'InlineOperation' | 'PassThrough'
+        verb                  | call                                                    || ref               | mapper
+        'run'                 | { d -> d.run('x') }                                     || 'ById'            | 'PassThrough'
+        'run by mapper id'    | { d -> d.run('x', 'm') }                                || 'ById'            | 'ById'
+        'run inline mapper'   | { d -> d.run('x', MAPPER) }                             || 'ById'            | 'InlineMapper'
+        'run with write-back' | { d -> d.run('x', { e, c -> new Ctx() }, { c, n -> }) } || 'ById'            | 'InlineMapper'
+        'step instance'       | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | 'PassThrough'
+        'step configurer'     | { d -> d.step('x', STEP) }                              || 'InlineDef'       | 'PassThrough'
+        'choice'              | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | 'PassThrough'
+        'operation'           | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | 'PassThrough'
     }
 
     @Unroll

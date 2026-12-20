@@ -189,7 +189,7 @@ class ExecutingTransitionImpl<T, C> {
      * @param bound the bound action to run; never {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
      */
-    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object> mapper) {
+    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object, Object> mapper) {
         runAction(bound, mapper, null);
     }
 
@@ -206,10 +206,10 @@ class ExecutingTransitionImpl<T, C> {
      *                      the check
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object> mapper,
+    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object, Object> mapper,
                    Class<?> calleeContext) {
         Object active = getContext();
-        Object child = mapper == null ? null : mapper.mapTo(active);
+        Object child = mapper == null ? null : mapper.mapTo(entity, active);
         // Before anything is recorded or captured, so a rejection is attributed the way a throwing
         // mapTo already is: the child never started.
         if (mapper != null) {
@@ -354,7 +354,7 @@ class ExecutingTransitionImpl<T, C> {
      */
     private Object acquireAsyncContext(Object parent, ResolvedContextMapping mapping, String actionId) {
         if (!mapping.isPassThrough()) {
-            return mapping.mapper().mapTo(parent);
+            return mapping.mapper().mapTo(entity, parent);
         }
 
         if (parent instanceof ForkableContext<?> forkable) {

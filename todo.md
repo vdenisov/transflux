@@ -58,7 +58,7 @@ The first stable release. Semantic versioning applies from this point on.
 
 **1.0 contract summary:**
 - Programmatic and YAML DSLs at parity.
-- Core abstractions: `StateMachine`, `State`, `Transition`, actions (a `Step` - a leaf Java body - an operation and a choice, declared in place or registered, with type-safe call-site mapping via `ContextMapper<P, N>`), `Context`, `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
+- Core abstractions: `StateMachine`, `State`, `Transition`, actions (a `Step` - a leaf Java body - an operation and a choice, declared in place or registered, with type-safe call-site mapping via `ContextMapper<T, P, N>`), `Context`, `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
 - Paired `StateResolver<T>` + `StateApplier<T>` (class / lambda / SpEL forms).
 - Condition Descriptor grammar (reference, class, predicate, expression).
 - Multi-branch conditional operations.

@@ -515,7 +515,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 seen << c.tag
             } as Step)
             .mapper('child-from-parent', TestContext, ChildCtx,
-                    { TestContext p -> new ChildCtx(tag: p.tag + '-mapped') } as ContextMapper)
+                    { entity, TestContext p -> new ChildCtx(tag: p.tag + '-mapped') } as ContextMapper)
             .state('s1')
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.operation('op', { OperationDef<Entity, TestContext> c ->
@@ -556,7 +556,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                         cs.branch('only', { BranchDef<Entity, TestContext> b ->
                             b.condition('always', { Entity e -> true } as Predicate)
                              .run('child-step',
-                                  { TestContext p -> new ChildCtx(tag: p.tag + '-inline') } as ContextMapper)
+                                  { entity, TestContext p -> new ChildCtx(tag: p.tag + '-inline') } as ContextMapper)
                         })
                     })
                 })

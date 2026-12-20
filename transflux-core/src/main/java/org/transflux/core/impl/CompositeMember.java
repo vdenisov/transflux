@@ -71,7 +71,7 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ResolvedContextMapping ma
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     void dispatch(ExecutingTransitionImpl<T, C> view) {
-        ContextMapper<Object, Object> mapper = mapping.isPassThrough() ? null : mapping.mapper();
+        ContextMapper<Object, Object, Object> mapper = mapping.isPassThrough() ? null : mapping.mapper();
         view.runAction((BoundAction) action, mapper, calleeContext);
     }
 }

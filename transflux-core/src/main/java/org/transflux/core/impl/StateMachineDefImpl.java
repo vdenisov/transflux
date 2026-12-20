@@ -645,7 +645,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public <P, N> StateMachineDef<T> mapper(String id,
                                             Class<P> parentType,
                                             Class<N> childType,
-                                            ContextMapper<P, N> mapper) {
+                                            ContextMapper<? super T, P, N> mapper) {
         requireNotBlank(id, "Mapper ID");
         requireNotNull(parentType, "Mapper parent type");
         requireNotNull(childType, "Mapper child type");

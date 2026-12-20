@@ -71,10 +71,9 @@ class StateMachineImplAsyncActionsSpec extends Specification {
         }
     }
 
-    /** A real class: a coerced closure would implement mapFrom as well. */
-    static class ToChild implements ContextMapper<Object, ChildCtx> {
+    static class ToChild implements ContextMapper<Object, Object, ChildCtx> {
         @Override
-        ChildCtx mapTo(Object parent) { return new ChildCtx() }
+        ChildCtx mapTo(Object entity, Object parent) { return new ChildCtx() }
     }
 
     ExecutorService executor

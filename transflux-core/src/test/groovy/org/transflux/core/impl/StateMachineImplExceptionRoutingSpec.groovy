@@ -105,9 +105,9 @@ class StateMachineImplExceptionRoutingSpec extends Specification {
         String tag
     }
 
-    static class ChildCtxMapper implements ContextMapper<TestContext, ChildCtx> {
+    static class ChildCtxMapper implements ContextMapper<Object, TestContext, ChildCtx> {
         @Override
-        ChildCtx mapTo(TestContext parent) {
+        ChildCtx mapTo(Object entity, TestContext parent) {
             return new ChildCtx(tag: parent.tag + '-mapped')
         }
     }

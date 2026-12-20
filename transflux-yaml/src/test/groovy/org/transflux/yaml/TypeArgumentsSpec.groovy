@@ -60,10 +60,10 @@ class TypeArgumentsSpec extends Specification {
         TypeArguments.mismatch(WrongContextStep, Step, superOf(Order), null) == null
     }
 
-    def 'both parameters of a mapper are invariant'() {
+    def 'both context parameters of a mapper are invariant'() {
         expect:
-        TypeArguments.mismatch(BillingFromShipping, ContextMapper, exactly(Shipping), exactly(Billing)) == null
-        TypeArguments.mismatch(BillingFromShipping, ContextMapper, exactly(Billing), exactly(Billing)) != null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Shipping), exactly(Billing)) == null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Billing), exactly(Billing)) != null
     }
 
     def 'a one-parameter position is checked the same way'() {
@@ -167,8 +167,8 @@ class TypeArgumentsSpec extends Specification {
         }
     }
 
-    static class BillingFromShipping implements ContextMapper<Shipping, Billing> {
-        Billing mapTo(Shipping parent) {
+    static class BillingFromShipping implements ContextMapper<Object, Shipping, Billing> {
+        Billing mapTo(Object entity, Shipping parent) {
             return new Billing()
         }
     }

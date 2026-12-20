@@ -389,16 +389,16 @@ class OperationDefImplSpec extends Specification {
         }
     }
 
-    static class FailingMapToMapper implements ContextMapper<NestedFailParentCtx, NestedFailChildCtx> {
+    static class FailingMapToMapper implements ContextMapper<Object, NestedFailParentCtx, NestedFailChildCtx> {
         @Override
-        NestedFailChildCtx mapTo(NestedFailParentCtx p) {
+        NestedFailChildCtx mapTo(Object entity, NestedFailParentCtx p) {
             throw new RuntimeException('mapTo-boom')
         }
     }
 
-    static class FailingMapFromMapper implements ContextMapper<NestedFailParentCtx, NestedFailChildCtx> {
+    static class FailingMapFromMapper implements ContextMapper<Object, NestedFailParentCtx, NestedFailChildCtx> {
         @Override
-        NestedFailChildCtx mapTo(NestedFailParentCtx p) {
+        NestedFailChildCtx mapTo(Object entity, NestedFailParentCtx p) {
             return new NestedFailChildCtx()
         }
 

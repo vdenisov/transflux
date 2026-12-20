@@ -667,9 +667,9 @@ public interface StateMachineDef<T> {
      * operation's required context.
      *
      * <p>A lambda is the read-only form: {@link ContextMapper#mapFrom(Object, Object) mapFrom}
-     * defaults to a no-op, so {@code p -> child} registers a projection that folds nothing back
-     * into the parent's context. Override {@code mapFrom} — which needs the class or an anonymous
-     * instance — when the child's results have to reach the caller.
+     * defaults to a no-op, so {@code (entity, p) -> child} registers a projection that folds
+     * nothing back into the parent's context. Override {@code mapFrom} — which needs the class or
+     * an anonymous instance — when the child's results have to reach the caller.
      *
      * @param id the mapper id
      * @param parentType the parent context class
@@ -684,7 +684,7 @@ public interface StateMachineDef<T> {
      *         mapper is already registered under {@code id}
      */
     <P, N> StateMachineDef<T> mapper(String id, Class<P> parentType, Class<N> childType,
-                                     ContextMapper<P, N> mapper);
+                                     ContextMapper<? super T, P, N> mapper);
 
     /**
      * Registers a mapper under {@code id} through a lambda configurer. Inside the configurer the

@@ -22,9 +22,9 @@ import org.transflux.core.action.ContextMapper
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
-class BillingFromActivationMapper<P, N> implements ContextMapper<P, N> {
+class BillingFromActivationMapper<T, P, N> implements ContextMapper<T, P, N> {
     @Override
-    N mapTo(P parentContext) {
+    N mapTo(T entity, P parentContext) {
         return null
     }
 }

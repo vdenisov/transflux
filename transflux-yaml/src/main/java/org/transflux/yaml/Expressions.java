@@ -75,7 +75,7 @@ final class Expressions {
      *
      * @throws DefinitionLoadException when an expression or a property path does not parse
      */
-    ContextMapper<Object, Object> mapper(NodeMap map) {
+    ContextMapper<Object, Object, Object> mapper(NodeMap map) {
         String mapTo = map.requiredString("mapTo");
         Expression parsedMapTo = parse(map, map.requiredNode("mapTo"), mapTo);
 
@@ -182,10 +182,10 @@ final class Expressions {
     }
 
     private record SpelContextMapper(Expressions expressions, Expression mapTo, String mapToText,
-                                     List<Assignment> mapFrom) implements ContextMapper<Object, Object> {
+                                     List<Assignment> mapFrom) implements ContextMapper<Object, Object, Object> {
 
         @Override
-        public Object mapTo(Object parentContext) {
+        public Object mapTo(Object entity, Object parentContext) {
             return evaluate(mapTo, mapToText, expressions.context(parentContext));
         }
 

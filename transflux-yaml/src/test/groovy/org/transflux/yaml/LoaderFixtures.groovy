@@ -280,10 +280,18 @@ class LoaderFixtures {
         }
     }
 
-    static class ChildMapper implements ContextMapper<Ctx, ChildCtx> {
+    static class ChildMapper implements ContextMapper<Object, Ctx, ChildCtx> {
         @Override
-        ChildCtx mapTo(Ctx parent) {
+        ChildCtx mapTo(Object entity, Ctx parent) {
             return new ChildCtx(note: "mapped-${parent.note}")
+        }
+    }
+
+    /** A mapping written for an entity type no machine here manages. */
+    static class OtherEntityMapper implements ContextMapper<String, Object, ChildCtx> {
+        @Override
+        ChildCtx mapTo(String entity, Object parent) {
+            return new ChildCtx()
         }
     }
 

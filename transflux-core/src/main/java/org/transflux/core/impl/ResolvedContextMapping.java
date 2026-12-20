@@ -32,9 +32,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
 final class ResolvedContextMapping {
     private static final ResolvedContextMapping PASS_THROUGH = new ResolvedContextMapping(null);
 
-    private final ContextMapper<Object, Object> mapper;
+    private final ContextMapper<Object, Object, Object> mapper;
 
-    private ResolvedContextMapping(ContextMapper<Object, Object> mapper) {
+    private ResolvedContextMapping(ContextMapper<Object, Object, Object> mapper) {
         this.mapper = mapper;
     }
 
@@ -55,7 +55,7 @@ final class ResolvedContextMapping {
      *
      * @return the mapped mapping
      */
-    static ResolvedContextMapping mapped(ContextMapper<Object, Object> mapper) {
+    static ResolvedContextMapping mapped(ContextMapper<Object, Object, Object> mapper) {
         requireNotNull(mapper, "Context mapper");
         return new ResolvedContextMapping(mapper);
     }
@@ -74,7 +74,7 @@ final class ResolvedContextMapping {
      *
      * @return the mapper or {@code null}
      */
-    ContextMapper<Object, Object> mapper() {
+    ContextMapper<Object, Object, Object> mapper() {
         return mapper;
     }
 }
