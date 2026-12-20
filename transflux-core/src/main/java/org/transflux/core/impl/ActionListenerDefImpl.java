@@ -39,13 +39,30 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
     private final InstanceSource<ActionListener<? super T, C>> source;
 
     ActionListenerDefImpl(String id) {
-        this(id, Object.class);
+        this(id, Object.class, null);
     }
 
     ActionListenerDefImpl(String id, Class<?> contextType) {
-        super(id, "action listener", "Action listener ID", contextType);
-        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Action listener source",
-                                           "ActionListenerDef '" + id + "'");
+        this(id, contextType, null);
+    }
+
+    private ActionListenerDefImpl(String id, Class<?> contextType, ConfigurableDefImpl parent) {
+        super(id, "action listener", "Action listener ID", contextType, parent);
+        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Action listener source", positionLabel());
+    }
+
+    /**
+     * Declares a listener in place on an owner, which names it by the owner's position.
+     *
+     * @param id the listener id
+     * @param owner the def whose hook declares it
+     * @param <T> the entity type
+     * @param <C> the owner's context type
+     *
+     * @return the def
+     */
+    static <T, C> ActionListenerDefImpl<T, C> inPlace(String id, ConfigurableDefImpl owner) {
+        return new ActionListenerDefImpl<>(id, Object.class, owner);
     }
 
     @Override
@@ -75,10 +92,6 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
      * @throws TransfluxValidationException if no listener source has been set
      */
     BoundActionListener<T, C> buildBoundListener() {
-        if (!source.isSet()) {
-            throw new TransfluxValidationException(
-                "Action listener '" + getId() + "' declares no listener; call using(...) in its configurer");
-        }
         return new BoundActionListener<>(getId(), isAsync(),
                                          source.resolve("Action listener"));
     }

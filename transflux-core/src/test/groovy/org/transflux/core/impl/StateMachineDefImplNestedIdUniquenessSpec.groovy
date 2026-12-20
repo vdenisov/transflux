@@ -165,7 +165,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
         where:
         scenario                 | cfg                    || expected
-        'one sequence'           | IN_ONE_SEQUENCE        || "Choice id 'twin' is already declared in place in operation 'outer'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'one sequence'           | IN_ONE_SEQUENCE        || "Choice id 'twin' is already declared in place in transition 't' > operation 'outer'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
         'body and async actions' | IN_BODY_AND_ASYNC      || "Step id 'x' is already declared in place in transition 't'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
         'declared, then run'     | RUN_AFTER_DECLARATION  || "transition 't' runs 'x' by reference and declares an action 'x' in place; both would report the same path, so give the one declared in place another id"
     }

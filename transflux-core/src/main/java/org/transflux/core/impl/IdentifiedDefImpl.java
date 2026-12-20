@@ -39,6 +39,17 @@ abstract class IdentifiedDefImpl extends ConfigurableDefImpl {
      * @param idLabel the label used by the blank-id check, e.g. {@code "State ID"}
      */
     protected IdentifiedDefImpl(String id, String kind, String idLabel) {
+        this(id, kind, idLabel, null);
+    }
+
+    /**
+     * @param id the def id; must be non-blank
+     * @param kind the human-readable kind name, embedded in {@link #defLabel()}
+     * @param idLabel the label used by the blank-id check
+     * @param parent the def this one is declared in, or {@code null} for a root
+     */
+    protected IdentifiedDefImpl(String id, String kind, String idLabel, ConfigurableDefImpl parent) {
+        super(parent);
         requireNotBlank(id, idLabel);
         this.id = id;
         this.kind = kind;
@@ -56,5 +67,10 @@ abstract class IdentifiedDefImpl extends ConfigurableDefImpl {
     @Override
     protected final String defLabel() {
         return kind + " '" + id + "'";
+    }
+
+    @Override
+    final String pathSegment() {
+        return kind + ":" + id;
     }
 }

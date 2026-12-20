@@ -33,7 +33,7 @@ import java.util.function.Consumer;
  * <p>
  * Holds the container's member references in declaration order. Building is two passes:
  * {@link #buildBound()} produces the {@link BoundAction}, and
- * {@link #bindMembers(Registry, String)} binds the members afterwards. They cannot be one pass for a
+ * {@link #bindMembers(Registry)} binds the members afterwards. They cannot be one pass for a
  * registered container: a member may name another registration, built in the same pass, so members
  * bind only once every registration is in the registry.
  *
@@ -48,19 +48,29 @@ final class OperationDefImpl<T, C>
 
     private CompositeOperationExecutor<T, C> executor;
 
-    OperationDefImpl(String id) {
-        this(id, "operation", null, false, null);
-    }
-
     OperationDefImpl(String id, Class<C> declaredContextType) {
-        this(id, "operation", declaredContextType, false, null);
+        this(id, "operation", declaredContextType, false, null, null);
     }
 
     private OperationDefImpl(String id, String kind, Class<C> declaredContextType, boolean asyncActions,
-                             SiblingIds siblings) {
-        super(id, kind, "Operation ID", declaredContextType);
-        this.members = new ActionSequenceSink<>(this, siblings != null ? siblings : new SiblingIds(defLabel()),
+                             SiblingIds siblings, ConfigurableDefImpl parent) {
+        super(id, kind, "Operation ID", declaredContextType, parent);
+        this.members = new ActionSequenceSink<>(this, siblings != null ? siblings : new SiblingIds(positionLabel()),
                                                 asyncActions);
+    }
+
+    /**
+     * Declares an operation in place, which takes the enclosing context and is named by its position.
+     *
+     * @param id the operation id
+     * @param parent the def whose sequence declares it
+     * @param <T> the entity type
+     * @param <C> the enclosing context type
+     *
+     * @return the def
+     */
+    static <T, C> OperationDefImpl<T, C> inPlace(String id, ConfigurableDefImpl parent) {
+        return new OperationDefImpl<>(id, "operation", null, false, null, parent);
     }
 
     /**
@@ -81,7 +91,7 @@ final class OperationDefImpl<T, C>
      * @return the body
      */
     static <T, C> OperationDefImpl<T, C> transitionBody(String transitionId, SiblingIds siblings) {
-        return new OperationDefImpl<>(transitionId, "transition", null, false, siblings);
+        return new OperationDefImpl<>(transitionId, "transition", null, false, siblings, null);
     }
 
     /**
@@ -97,7 +107,7 @@ final class OperationDefImpl<T, C>
      * @return the async actions' member list
      */
     static <T, C> OperationDefImpl<T, C> transitionAsyncActions(String transitionId, SiblingIds siblings) {
-        return new OperationDefImpl<>(transitionId, "async actions of transition", null, true, siblings);
+        return new OperationDefImpl<>(transitionId, "async actions of transition", null, true, siblings, null);
     }
 
     /**
@@ -179,7 +189,7 @@ final class OperationDefImpl<T, C>
     /**
      * Produces the {@link BoundAction} carrying this container's executor, listeners and
      * compensation table. The members it will iterate are installed by
-     * {@link #bindMembers(Registry, String)}; until then the executor holds none.
+     * {@link #bindMembers(Registry)}; until then the executor holds none.
      *
      * @return the bound operation
      *
@@ -189,8 +199,7 @@ final class OperationDefImpl<T, C>
     BoundAction<T, C> buildBound() {
         if (members.members().isEmpty()) {
             throw new TransfluxValidationException(
-                "OperationDef '" + getId()
-                    + "' has no members; call run(...), step(...), operation(...) or choice(...)"
+                positionLabel() + " has no members; call run(...), step(...), operation(...) or choice(...)"
                     + " at least once before build");
         }
 
@@ -209,27 +218,25 @@ final class OperationDefImpl<T, C>
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, scopeLabel, smDef);
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
+        members.checkRefs(scopeContext, smDef);
     }
 
     /**
      * Binds every member and installs them on the executor.
      *
      * @param registered the state machine's registrations
-     * @param positionLabel names this container's position in the definition tree
      *
      * @throws TransfluxValidationException if a referenced id names no registered action
      */
     @Override
-    void bindMembers(Registry<T> registered, String positionLabel) {
+    void bindMembers(Registry<T> registered) {
         if (executor == null) {
             throw new TransfluxValidationException(
-                "OperationDef '" + getId()
-                    + "' has no executor; state-machine construction did not build it");
+                positionLabel() + " has no executor; state-machine construction did not build it");
         }
 
-        executor.bind(members.bindMembers(registered, positionLabel));
+        executor.bind(members.bindMembers(registered));
     }
 
     @Override

@@ -78,6 +78,15 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
     }
     static final Closure GLOBAL_OWN = { d -> d.onAnyStateEntry('g', { en, c, ch -> } as StateListener).onAnyStateExit('g') }
 
+    // A listener declared in place whose configurer supplies none, per kind of owner.
+    static final Closure STATE_EMPTY = { d -> d.state('s3', { s -> s.onEntry('l', { l -> } as Consumer) }) }
+    static final Closure TRANSITION_EMPTY = { d -> d.transition('t', 's1', 's2', { t -> t.onError('l', { l -> } as Consumer) }) }
+    static final Closure ACTION_EMPTY = { d ->
+        d.transition('t', 's1', 's2', { t -> t.operation('op', { op ->
+            op.step('a', { a -> a.using({ en, c, x -> } as Step).onStart('l', { l -> } as Consumer) }) }) })
+    }
+    static final Closure GLOBAL_EMPTY = { d -> d.onAnyActionComplete('l', { l -> } as Consumer) }
+
     def 'one registered listener serves several hooks and stays one listener'() {
         given:
         def seen = []
@@ -109,7 +118,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         'a transition'                 | TRANSITION_OWN || "transition 't' attaches listener 'own', which is not a registered transition listener"
         'a state, declared later'      | STATE_OWN      || "state 's3' attaches listener 'seen', which is not a registered state listener"
         'another state'                | ANOTHER_OWNER  || "state 's4' attaches listener 'local', which is not a registered state listener"
-        'an action'                    | ACTION_OWN     || "step 'a' attaches listener 'z', which is not a registered action listener"
+        'an action'                    | ACTION_OWN     || "transition 't' > step 'a' attaches listener 'z', which is not a registered action listener"
         'the state-machine-wide hooks' | GLOBAL_OWN     || "the state machine attaches listener 'g', which is not a registered state listener"
     }
 
@@ -151,6 +160,21 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains('Context type mismatch')
         e.message.contains("transition 't'")
+    }
+
+    def 'a context mismatch on an action declared in place names its position'() {
+        when:
+        build({ d -> d
+            .actionListener('audit', Ctx, { l -> l.using({ e, c, x -> } as ActionListener) })
+            .state('s1')
+            .transition('t', 's1', 's2', OtherCtx, { t -> t
+                .operation('op', { op -> op.step('a', { a -> a.using({ en, c, x -> } as Step).onStart('audit') }) }) })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Context type mismatch: transition 't' > operation 'op' > step 'a' (context ${OtherCtx.name})" +
+            " attaches action listener 'audit' declared for context ${Ctx.name}"
     }
 
     def 'an untyped registration attaches to an owner carrying any context'() {
@@ -287,6 +311,22 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         e.message.contains('audit')
     }
 
+    def 'a listener declared in place with no listener is refused at the declaring call, naming #owner'() {
+        when:
+        build({ d -> declare.call(d.state('s1').state('s2')) })
+
+        then: 'an id declared in place repeats across owners, so the owner and the hook say which one'
+        def e = thrown(TransfluxValidationException)
+        e.message == message
+
+        where:
+        owner                          | declare          || message
+        'a state'                      | STATE_EMPTY      || "state 's3' declares listener 'l' at onEntry without a listener; call using(...) in its configurer"
+        'a transition'                 | TRANSITION_EMPTY || "transition 't' declares listener 'l' at onError without a listener; call using(...) in its configurer"
+        'an action declared in place'  | ACTION_EMPTY     || "transition 't' > operation 'op' > step 'a' declares listener 'l' at onStart without a listener; call using(...) in its configurer"
+        'the state-machine-wide hooks' | GLOBAL_EMPTY     || "the state machine declares listener 'l' at onAnyActionComplete without a listener; call using(...) in its configurer"
+    }
+
     def 'the untyped instance registration takes an Object-context listener, so nothing escapes the check'() {
         given: 'a listener written against a context, registered through the typed form'
         def sm = build({ d -> d
@@ -323,7 +363,7 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         'a transition, by reference'  | TRANSITION_TWICE         || "transition 't' attaches listener 'audit' more than once at onStart; attaching is not additive"
         'a transition, by its own id' | TRANSITION_OWN_TWICE     || "transition 't' attaches listener 'own' more than once at onStart; attaching is not additive"
         'a state'                     | STATE_TWICE              || "state 's3' attaches listener 'seen' more than once at onEntry; attaching is not additive"
-        'an action'                   | ACTION_TWICE             || "step 'a' attaches listener 'act' more than once at onError; attaching is not additive"
+        'an action'                   | ACTION_TWICE             || "transition 't' > step 'a' attaches listener 'act' more than once at onError; attaching is not additive"
         'a state-machine-wide hook'   | GLOBAL_TWICE             || "the state machine attaches listener 'g' more than once at onAnyTransitionStart; attaching is not additive"
     }
 

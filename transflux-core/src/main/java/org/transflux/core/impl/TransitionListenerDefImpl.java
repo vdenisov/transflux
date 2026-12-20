@@ -39,13 +39,31 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
     private final InstanceSource<TransitionListener<? super T, C>> source;
 
     TransitionListenerDefImpl(String id) {
-        this(id, Object.class);
+        this(id, Object.class, null);
     }
 
     TransitionListenerDefImpl(String id, Class<?> contextType) {
-        super(id, "transition listener", "Transition listener ID", contextType);
+        this(id, contextType, null);
+    }
+
+    private TransitionListenerDefImpl(String id, Class<?> contextType, ConfigurableDefImpl parent) {
+        super(id, "transition listener", "Transition listener ID", contextType, parent);
         this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Transition listener source",
-                                           "TransitionListenerDef '" + id + "'");
+                                           positionLabel());
+    }
+
+    /**
+     * Declares a listener in place on a transition, which names it by the transition's position.
+     *
+     * @param id the listener id
+     * @param owner the transition whose hook declares it
+     * @param <T> the entity type
+     * @param <C> the transition's context type
+     *
+     * @return the def
+     */
+    static <T, C> TransitionListenerDefImpl<T, C> inPlace(String id, ConfigurableDefImpl owner) {
+        return new TransitionListenerDefImpl<>(id, Object.class, owner);
     }
 
     @Override
@@ -75,11 +93,6 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
      * @throws TransfluxValidationException if no listener source has been set
      */
     BoundTransitionListener<T, C> buildBoundListener() {
-        if (!source.isSet()) {
-            throw new TransfluxValidationException(
-                "Transition listener '" + getId()
-                    + "' declares no listener; call using(...) in its configurer");
-        }
         return new BoundTransitionListener<>(getId(), isAsync(),
                                              source.resolve("Transition listener"));
     }

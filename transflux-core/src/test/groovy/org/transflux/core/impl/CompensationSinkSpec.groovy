@@ -113,6 +113,21 @@ class CompensationSinkSpec extends Specification {
         earlier << [RuntimeException, IllegalStateException]
     }
 
+    def 'a route refused on a step declared in place names its position'() {
+        given:
+        def def_ = StepDefImpl.<Object, Object>inPlace('s1', OperationDefImpl.transitionBody('t', new SiblingIds("transition 't'")))
+        def_.beginConfigurer()
+        def_.forException(RuntimeException, new NoopCompensation())
+
+        when:
+        def_.forException(IllegalStateException, new NoopCompensation())
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Compensation route on transition 't' > step 's1' for ${IllegalStateException.name} can never" +
+            " match: the route for ${RuntimeException.name} declared before it answers first"
+    }
+
     def 'a route is refused without its compensation'() {
         when:
         openStep().forException(IllegalStateException, null)
@@ -161,7 +176,7 @@ class CompensationSinkSpec extends Specification {
     def 'the choice drives the same sink as the other authoring forms'() {
         given:
         def fallback = new NoopCompensation()
-        def cond = new ChoiceDefImpl<Object, Object>('c1')
+        def cond = new ChoiceDefImpl<Object, Object>('c1', null)
         cond.beginConfigurer()
         cond.branch('b', { it.condition('b-cond', { e -> true } as Predicate).run('x') })
             .withCompensation(fallback)

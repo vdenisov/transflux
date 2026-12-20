@@ -43,7 +43,7 @@ class ActionSequenceDelegateSpec extends Specification {
     @Unroll
     def '#verb records the member its signature declares'() {
         given:
-        def owner = new OperationDefImpl<Object, Object>('op').tap { beginConfigurer() }
+        def owner = new OperationDefImpl<Object, Object>('op', null).tap { beginConfigurer() }
 
         when:
         def returned = call.call(owner)
@@ -92,9 +92,9 @@ class ActionSequenceDelegateSpec extends Specification {
 
         where:
         position           | open
-        'an operation'     | { new OperationDefImpl<Object, Object>('op').tap { beginConfigurer() } }
-        'a branch'         | { new BranchDefImpl<Object, Object>('b', new SiblingIds("choice 'c'")).tap { beginConfigurer() } }
-        'a default branch' | { new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c'")).tap { beginConfigurer() } }
+        'an operation'     | { new OperationDefImpl<Object, Object>('op', null).tap { beginConfigurer() } }
+        'a branch'         | { new BranchDefImpl<Object, Object>('b', new SiblingIds("choice 'c'"), new ChoiceDefImpl<Object, Object>('c', null)).tap { beginConfigurer() } }
+        'a default branch' | { new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c'"), new ChoiceDefImpl<Object, Object>('c', null)).tap { beginConfigurer() } }
         'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't', ['a'], 'b', Object).tap { beginConfigurer() } }
         'async actions'    | { asyncActions() }
     }

@@ -75,7 +75,8 @@ final class ActionListenerSink<T, C, D> {
     D reference(ActionPhase phase, String listenerId) {
         owner.requireConfigurerActive(hook(phase));
         requireNotBlank(listenerId, "Action listener ID");
-        ListenerEntry.attach(listFor(phase), ListenerEntry.reference(listenerId), owner.defLabel(), hook(phase));
+        ListenerEntry.attach(listFor(phase), ListenerEntry.reference(listenerId), owner.positionLabel(),
+                             hook(phase));
         return self;
     }
 
@@ -108,10 +109,10 @@ final class ActionListenerSink<T, C, D> {
     }
 
     private D store(ActionPhase phase, String listenerId, Consumer<ActionListenerDef<T, C>> configurer) {
-        ActionListenerDefImpl<T, C> listenerDef = new ActionListenerDefImpl<>(listenerId);
+        ActionListenerDefImpl<T, C> listenerDef = ActionListenerDefImpl.inPlace(listenerId, owner);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        ListenerEntry.attach(listFor(phase), ListenerEntry.declared(listenerId, listenerDef), owner.defLabel(),
-                             hook(phase));
+        ListenerEntry.attach(listFor(phase), ListenerEntry.declared(listenerId, listenerDef),
+                             owner.positionLabel(), hook(phase));
         return self;
     }
 

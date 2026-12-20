@@ -80,7 +80,7 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
     @Unroll
     def '#position rejects a blank id'() {
         given:
-        def def_ = new OperationDefImpl<Entity, Object>('outer')
+        def def_ = new OperationDefImpl<Entity, Object>('outer', null)
         def_.beginConfigurer()
 
         when:
@@ -97,7 +97,7 @@ class OperationDefImplMemberConfigurerSpec extends Specification {
 
     def 'a null member configurer is rejected'() {
         given:
-        def def_ = new OperationDefImpl<Entity, Object>('outer')
+        def def_ = new OperationDefImpl<Entity, Object>('outer', null)
         def_.beginConfigurer()
 
         when:

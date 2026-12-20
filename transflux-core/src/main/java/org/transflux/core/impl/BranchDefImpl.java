@@ -44,8 +44,10 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
     /**
      * @param branchId the branch's id
      * @param siblings the ids under the enclosing choice, which every branch shares
+     * @param choice the enclosing choice
      */
-    BranchDefImpl(String branchId, SiblingIds siblings) {
+    BranchDefImpl(String branchId, SiblingIds siblings, ConfigurableDefImpl choice) {
+        super(choice);
         requireNotBlank(branchId, "Branch ID");
         this.branchId = branchId;
         this.members = new ActionSequenceSink<>(this, siblings);
@@ -54,6 +56,11 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
     @Override
     protected String defLabel() {
         return "branch '" + branchId + "'";
+    }
+
+    @Override
+    String pathSegment() {
+        return "branch:" + branchId;
     }
 
     String getBranchId() {
@@ -72,12 +79,11 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void checkRefs(Class<?> scopeContext, String ownerLabel, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
         // The gate runs against the branch's context, which is the choice's - and a
         // choice may have declared one of its own, so this is a real boundary.
-        smDef.checkConditionRef(branchCondition.descriptor(), scopeContext, ownerLabel,
-                                "branch condition");
-        members.checkRefs(scopeContext, ownerLabel, smDef);
+        smDef.checkConditionRef(branchCondition.descriptor(), scopeContext, positionLabel(), "branch condition");
+        members.checkRefs(scopeContext, smDef);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

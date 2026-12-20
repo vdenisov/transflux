@@ -120,7 +120,7 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
 
     private void declare(List<ListenerEntry<StateListenerDefImpl<T>>> listeners, String listenerId, String hook,
                          Consumer<StateListenerDef<T>> configurer) {
-        StateListenerDefImpl<T> listenerDef = new StateListenerDefImpl<>(listenerId);
+        StateListenerDefImpl<T> listenerDef = StateListenerDefImpl.inPlace(listenerId, this);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
         ListenerEntry.attach(listeners, ListenerEntry.declared(listenerId, listenerDef), defLabel(), hook);
     }

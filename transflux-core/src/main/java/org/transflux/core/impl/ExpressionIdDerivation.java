@@ -56,8 +56,9 @@ final class ExpressionIdDerivation {
      * Returns a deterministic id for the given expression at the given location.
      *
      * @param expression the SpEL expression text; never {@code null} or blank
-     * @param path slash-separated location of the descriptor within the enclosing state
-     *             machine (for example {@code "transition[order->shipped]/preCondition[0]"});
+     * @param path the descriptor's location within the enclosing state machine, {@code kind:id}
+     *             segments joined by {@code /} and ending in its slot (for example
+     *             {@code "transition:t:pre[0]"} or {@code "transition:t/choice:c:branch[0]"});
      *             never {@code null}
      *
      * @return an id of the form {@code "expr-<12-char-hash>"}

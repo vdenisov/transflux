@@ -48,9 +48,9 @@ final class ConditionResolver {
      *
      * @param descriptor the descriptor to resolve; never {@code null}
      * @param registry the state machine's condition registry, keyed by id
-     * @param path slash-separated location of the descriptor within the enclosing state
-     *             machine, used for auto-id derivation on expression-based descriptors with
-     *             no explicit id
+     * @param path the descriptor's location within the enclosing state machine, in the form
+     *             {@link ExpressionIdDerivation#deriveId} takes, used for auto-id derivation on
+     *             expression-based descriptors with no explicit id
      * @param <T> the entity type
      * @param <C> the context type
      *

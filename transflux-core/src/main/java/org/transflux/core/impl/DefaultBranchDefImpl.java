@@ -37,14 +37,21 @@ final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
 
     /**
      * @param siblings the ids under the enclosing choice, which every branch shares
+     * @param choice the enclosing choice
      */
-    DefaultBranchDefImpl(SiblingIds siblings) {
+    DefaultBranchDefImpl(SiblingIds siblings, ConfigurableDefImpl choice) {
+        super(choice);
         this.members = new ActionSequenceSink<>(this, siblings);
     }
 
     @Override
     protected String defLabel() {
         return "default branch";
+    }
+
+    @Override
+    String pathSegment() {
+        return "default";
     }
 
     List<ActionRef<T, C>> getMembers() {
@@ -55,8 +62,8 @@ final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void checkRefs(Class<?> scopeContext, String ownerLabel, StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, ownerLabel, smDef);
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
+        members.checkRefs(scopeContext, smDef);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

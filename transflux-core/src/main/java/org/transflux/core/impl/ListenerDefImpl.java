@@ -33,8 +33,17 @@ abstract class ListenerDefImpl<SELF extends ListenerDefImpl<SELF>> extends Ident
     private final Class<?> contextType;
     private boolean async;
 
-    protected ListenerDefImpl(String id, String kind, String idLabel, Class<?> contextType) {
-        super(id, kind, idLabel);
+    /**
+     * @param id the listener id
+     * @param kind the kind named in diagnostics, such as {@code action listener}
+     * @param idLabel the label used when rejecting a blank id
+     * @param contextType the context the listener is declared against
+     * @param parent the owner a listener declared in place sits on, or {@code null} for a
+     *               registration or a state-machine-wide declaration
+     */
+    protected ListenerDefImpl(String id, String kind, String idLabel, Class<?> contextType,
+                              ConfigurableDefImpl parent) {
+        super(id, kind, idLabel, parent);
         this.contextType = requireNotNull(contextType, "Listener context type");
     }
 

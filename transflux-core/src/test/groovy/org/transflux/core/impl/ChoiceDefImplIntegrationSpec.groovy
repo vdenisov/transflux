@@ -624,8 +624,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
 
         where:
         scenario               | second                                          || expected
-        'declared in both'     | { b -> b.step('common', new TrailStep('dup')) } || "Step id 'common' is already declared in place in choice 'route'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
-        'run beside the other' | { b -> b.run('common') }                        || "choice 'route' runs 'common' by reference and declares an action 'common' in place; both would report the same path, so give the one declared in place another id"
+        'declared in both'     | { b -> b.step('common', new TrailStep('dup')) } || "Step id 'common' is already declared in place in transition 't' > operation 'op' > choice 'route'; an action declared in place is named by its path, so its id is unique among the actions under its parent - give one of them another id"
+        'run beside the other' | { b -> b.run('common') }                        || "transition 't' > operation 'op' > choice 'route' runs 'common' by reference and declares an action 'common' in place; both would report the same path, so give the one declared in place another id"
     }
 
     def 'a step several branches run is registered once and run from each'() {

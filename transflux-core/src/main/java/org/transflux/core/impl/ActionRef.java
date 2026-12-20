@@ -23,9 +23,9 @@ import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.Step;
 import org.transflux.core.exception.TransfluxValidationException;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -85,13 +85,14 @@ sealed interface ActionRef<T, C>
      * to the action it builds - members included, for a form that holds them.
      *
      * @param registered the state machine's registrations
-     * @param ownerLabel names the position holding this member, surfaced when it does not bind
+     * @param sequencePosition the position of the sequence holding this member, which a by-id
+     *                         reference names when it does not bind; a declaration carries its own
      *
      * @return the bound member
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel);
+    CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition);
 
     /**
      * Visits the def this reference carries, and everything declared beneath it, so the build can
@@ -119,10 +120,9 @@ sealed interface ActionRef<T, C>
     /**
      * Binds a member declared in place: built here, once per build, and run pass-through.
      */
-    private static <T, C> CompositeMember<T, C> declared(BoundAction<T, C> bound, String ownerLabel) {
+    private static <T, C> CompositeMember<T, C> declared(BoundAction<T, C> bound, Supplier<String> position) {
         if (Loggers.BUILD_BINDING.isDebugEnabled()) {
-            Loggers.BUILD_BINDING.debug("Action bound in place, position={}",
-                ownerLabel + " > " + bound.kind().name().toLowerCase(Locale.ROOT) + " '" + bound.id() + "'");
+            Loggers.BUILD_BINDING.debug("Action bound in place, position={}", position.get());
         }
         return new CompositeMember<>(bound, null, null);
     }
@@ -136,8 +136,9 @@ sealed interface ActionRef<T, C>
         return new ById<>(id, requireNotNull(mapper, "Context mapping"));
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, ActionKind kind) {
-        return new InlineInstance<>(id, step, kind);
+    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, ActionKind kind,
+                                         String position) {
+        return new InlineInstance<>(id, step, kind, position);
     }
 
     static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def) {
@@ -164,34 +165,43 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
+        public CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition) {
             Optional<Component<T>> found = registered.get(id);
             if (found.isEmpty()) {
-                throw new TransfluxValidationException(ownerLabel + " references unknown action id '" + id
+                throw new TransfluxValidationException(sequencePosition + " references unknown action id '" + id
                     + "': a reference reaches registered actions only, and an action declared in place"
                     + " is referenced by nothing");
             }
             if (!(found.get() instanceof Component.Action<T, ?> action)) {
-                throw new TransfluxValidationException(ownerLabel + " references id '" + id
+                throw new TransfluxValidationException(sequencePosition + " references id '" + id
                     + "' which is registered as a condition, not an action");
             }
             return CompositeMember.of(action, mapper);
         }
     }
 
+    /**
+     * A step declared in place from an instance, the one form with no def to carry its position.
+     *
+     * @param id the step's id
+     * @param step the step
+     * @param kind the declaring form
+     * @param position where the step is declared, composed by the sequence declaring it
+     */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, ActionKind kind)
+    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, ActionKind kind, String position)
         implements ActionRef<T, C> {
 
         public InlineInstance {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(step, "Step");
             requireNotNull(kind, "Inline action kind");
+            requireNotNull(position, "Position");
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
-            return declared(BoundAction.of(id, step, kind), ownerLabel);
+        public CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition) {
+            return declared(BoundAction.of(id, step, kind), () -> position);
         }
     }
 
@@ -214,8 +224,8 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
-            return declared(def.buildBoundAction(), ownerLabel);
+        public CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition) {
+            return declared(def.buildBoundAction(), def::positionLabel);
         }
 
         @Override
@@ -239,10 +249,10 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
-            CompositeMember<T, C> member = declared(def.buildBound(), ownerLabel);
+        public CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition) {
+            CompositeMember<T, C> member = declared(def.buildBound(), def::positionLabel);
             // After the choice is built, so a failure names the outer position first.
-            def.bindMembers(registered, ownerLabel + " > " + def.defLabel());
+            def.bindMembers(registered);
             return member;
         }
 
@@ -275,9 +285,9 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, String ownerLabel) {
-            CompositeMember<T, C> member = declared(def.buildBound(), ownerLabel);
-            def.bindMembers(registered, ownerLabel + " > " + def.defLabel());
+        public CompositeMember<T, C> bind(Registry<T> registered, String sequencePosition) {
+            CompositeMember<T, C> member = declared(def.buildBound(), def::positionLabel);
+            def.bindMembers(registered);
             return member;
         }
 

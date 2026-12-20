@@ -38,9 +38,25 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
     private final InstanceSource<StateListener<? super T>> source;
 
     StateListenerDefImpl(String id) {
-        super(id, "state listener", "State listener ID", Object.class);
-        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "State listener source",
-                                           "StateListenerDef '" + id + "'");
+        this(id, null);
+    }
+
+    private StateListenerDefImpl(String id, ConfigurableDefImpl parent) {
+        super(id, "state listener", "State listener ID", Object.class, parent);
+        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "State listener source", positionLabel());
+    }
+
+    /**
+     * Declares a listener in place on a state, which names it by the state's position.
+     *
+     * @param id the listener id
+     * @param owner the state whose hook declares it
+     * @param <T> the entity type
+     *
+     * @return the def
+     */
+    static <T> StateListenerDefImpl<T> inPlace(String id, ConfigurableDefImpl owner) {
+        return new StateListenerDefImpl<>(id, owner);
     }
 
     @Override
@@ -70,10 +86,6 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
      * @throws TransfluxValidationException if no listener source has been set
      */
     BoundStateListener<T> buildBoundListener() {
-        if (!source.isSet()) {
-            throw new TransfluxValidationException(
-                "State listener '" + getId() + "' declares no listener; call using(...) in its configurer");
-        }
         return new BoundStateListener<>(getId(), isAsync(),
                                         source.resolve("State listener"));
     }

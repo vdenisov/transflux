@@ -1313,7 +1313,7 @@ preConditions:
 
 **Resolution rules:**
 - A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
-- An inline declaration carries an `id`, which it claims in the namespace actions and conditions share (§2.2.1); only the expression form may omit it, and is then given one derived from the expression and its position.
+- An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then given one derived from the expression and its position.
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger) the key's value is one.
 
 **Form comparison:**

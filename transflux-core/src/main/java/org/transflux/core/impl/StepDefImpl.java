@@ -44,22 +44,36 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     private final InstanceSource<Step<? super T, ? super C>> source;
 
     /**
-     * Declares an action that names no context of its own, so it takes the enclosing position's.
-     * Used by the attachment sites that pass no context token, such as an action declared inline
-     * on a transition.
+     * Registers a step that names no context of its own, so it runs against {@code Object}. A step
+     * declared in place is created through {@link #inPlace} instead.
      *
      * @param id the action id
      */
     StepDefImpl(String id) {
-        super(id, "step", "Step ID", null);
-        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Step source",
-                                           "StepDef '" + id + "'");
+        this(id, null, null);
     }
 
     StepDefImpl(String id, Class<C> contextType) {
-        super(id, "step", "Step ID", requireNotNull(contextType, "Step context type"));
-        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Step source",
-                                           "StepDef '" + id + "'");
+        this(id, requireNotNull(contextType, "Step context type"), null);
+    }
+
+    private StepDefImpl(String id, Class<C> contextType, ConfigurableDefImpl parent) {
+        super(id, "step", "Step ID", contextType, parent);
+        this.source = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Step source", positionLabel());
+    }
+
+    /**
+     * Declares a step in place, which takes the enclosing context and is named by its position.
+     *
+     * @param id the step id
+     * @param parent the def whose sequence declares it
+     * @param <T> the entity type
+     * @param <C> the enclosing context type
+     *
+     * @return the def
+     */
+    static <T, C> StepDefImpl<T, C> inPlace(String id, ConfigurableDefImpl parent) {
+        return new StepDefImpl<>(id, null, parent);
     }
 
     @Override
@@ -88,12 +102,12 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
         // An imperative action declares no members, so there is nothing to check.
     }
 
     @Override
-    void bindMembers(Registry<T> registered, String positionLabel) {
+    void bindMembers(Registry<T> registered) {
         // An imperative action declares no members.
     }
 

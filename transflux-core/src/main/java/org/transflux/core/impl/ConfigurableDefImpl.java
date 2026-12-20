@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  * parents flip around a configurer invocation, and the {@link #requireConfigurerActive(String)}
  * guard that every mutator calls before applying its effect. Subclasses implement
  * {@link #defLabel()} to embed an identifying phrase ("state 'draft'", "forContext scope for
- * SubmitCtx", "default branch on choice 'route'") in the guard error message.
+ * SubmitCtx", "default branch") in the guard error message.
  *
  * <p>This is the id-less root; the id-bearing specialization lives on {@link IdentifiedDefImpl}.
  * Defs that have no user-facing id (forContext scopes, default branches, regular branches)
@@ -39,6 +39,22 @@ import java.util.function.Consumer;
 abstract class ConfigurableDefImpl {
 
     private boolean configurerActive;
+
+    /**
+     * The def this one is declared in, or {@code null} for a root.
+     */
+    private final ConfigurableDefImpl parent;
+
+    protected ConfigurableDefImpl() {
+        this(null);
+    }
+
+    /**
+     * @param parent the def this one is declared in, or {@code null} for a root
+     */
+    protected ConfigurableDefImpl(ConfigurableDefImpl parent) {
+        this.parent = parent;
+    }
 
     /**
      * Marks this def as actively under construction by its configurer lambda. Flipped by the
@@ -63,6 +79,37 @@ abstract class ConfigurableDefImpl {
      * @return the identifying phrase
      */
     protected abstract String defLabel();
+
+    /**
+     * Returns where this def sits in the definition tree, for a build or declaration message: the
+     * enclosing positions and this def, {@code outer > inner}. A def nothing encloses is a root and
+     * answers its {@link #defLabel()}.
+     *
+     * @return the position label
+     */
+    final String positionLabel() {
+        return parent == null ? defLabel() : parent.positionLabel() + " > " + defLabel();
+    }
+
+    /**
+     * Returns the same position as {@link #positionLabel()} in a form for hashing rather than
+     * reading, {@code kind:id} segments joined by {@code /}, so rewording a message leaves an id
+     * derived from it as it was.
+     *
+     * @return the structural path
+     */
+    final String structuralPath() {
+        return parent == null ? pathSegment() : parent.structuralPath() + "/" + pathSegment();
+    }
+
+    /**
+     * Returns this def's own segment of {@link #structuralPath()}.
+     *
+     * @return the segment
+     */
+    String pathSegment() {
+        return defLabel();
+    }
 
     /**
      * Throws {@link TransfluxValidationException} when called outside the configurer-active

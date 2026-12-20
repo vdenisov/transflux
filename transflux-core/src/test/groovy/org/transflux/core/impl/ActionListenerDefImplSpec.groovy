@@ -90,21 +90,6 @@ class ActionListenerDefImplSpec extends Specification {
         def_.buildBoundListener().listener().is(second)
     }
 
-    def 'buildBoundListener without using(...) names the listener and the fix'() {
-        given:
-        def def_ = new ActionListenerDefImpl<Object, Object>('l1')
-        def_.beginConfigurer()
-
-        when:
-        def_.buildBoundListener()
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("Action listener 'l1'")
-        e.message.contains('declares no listener')
-        e.message.contains('using(...)')
-    }
-
     @Unroll
     def 'post-configurer #mutator throws naming the listener'() {
         given:

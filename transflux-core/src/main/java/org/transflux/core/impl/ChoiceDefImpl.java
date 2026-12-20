@@ -46,7 +46,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * permissive and validation is centralized in {@link #buildBoundAction(Map)}.
  *
  * <p><b>Building takes two passes.</b> {@link #buildBoundAction(Map)} validates the shape,
- * resolves the branch conditions and produces the {@link BoundAction}; {@link #bindBranchMembers}
+ * resolves the branch conditions and produces the {@link BoundAction}; {@link #bindMembers}
  * then binds the branch members and installs them. They are separate because a registered choice is
  * built with every other registration, and its members may name any of them. A branch member that
  * names an unknown id therefore fails the build rather than the first execution that reaches that
@@ -74,13 +74,27 @@ final class ChoiceDefImpl<T, C>
 
     private final SiblingIds siblings;
 
-    ChoiceDefImpl(String id) {
-        this(id, null);
+    ChoiceDefImpl(String id, Class<C> declaredContextType) {
+        this(id, declaredContextType, null);
     }
 
-    ChoiceDefImpl(String id, Class<C> declaredContextType) {
-        super(id, "choice", "Choice ID", declaredContextType);
-        this.siblings = new SiblingIds(defLabel());
+    private ChoiceDefImpl(String id, Class<C> declaredContextType, ConfigurableDefImpl parent) {
+        super(id, "choice", "Choice ID", declaredContextType, parent);
+        this.siblings = new SiblingIds(positionLabel());
+    }
+
+    /**
+     * Declares a choice in place, which takes the enclosing context and is named by its position.
+     *
+     * @param id the choice id
+     * @param parent the def whose sequence declares it
+     * @param <T> the entity type
+     * @param <C> the enclosing context type
+     *
+     * @return the def
+     */
+    static <T, C> ChoiceDefImpl<T, C> inPlace(String id, ConfigurableDefImpl parent) {
+        return new ChoiceDefImpl<>(id, null, parent);
     }
 
     NoMatchBehavior getNoMatchBehavior() {
@@ -95,10 +109,10 @@ final class ChoiceDefImpl<T, C>
         for (BranchDefImpl<T, C> existing : branches) {
             if (existing.getBranchId().equals(branchId)) {
                 throw new TransfluxValidationException(
-                    "Branch ID '" + branchId + "' is already declared on choice '" + getId() + "'");
+                    "Branch ID '" + branchId + "' is already declared on " + positionLabel());
             }
         }
-        BranchDefImpl<T, C> branch = new BranchDefImpl<>(branchId, siblings);
+        BranchDefImpl<T, C> branch = new BranchDefImpl<>(branchId, siblings, this);
         ConfigurableDefImpl.runConfigurer(branch, configurer);
         branches.add(branch);
         return this;
@@ -110,9 +124,9 @@ final class ChoiceDefImpl<T, C>
         requireNotNull(configurer, "Default branch configurer");
         if (this.defaultBranch != null) {
             throw new TransfluxValidationException(
-                "Default branch is already declared on choice '" + getId() + "'");
+                "Default branch is already declared on " + positionLabel());
         }
-        DefaultBranchDefImpl<T, C> branch = new DefaultBranchDefImpl<>(siblings);
+        DefaultBranchDefImpl<T, C> branch = new DefaultBranchDefImpl<>(siblings, this);
         ConfigurableDefImpl.runConfigurer(branch, configurer);
         this.defaultBranch = branch;
         return this;
@@ -180,20 +194,17 @@ final class ChoiceDefImpl<T, C>
      * operation runs it over its own members.
      *
      * @param scopeContext the enclosing operation's context type
-     * @param ownLabel this choice's own full position label; each branch label extends it,
-     *                 so a message locates the branch rather than only naming it
      * @param smDef the state-machine def whose component registrations the check consults
      */
     @Override
-    void checkRefs(Class<?> scopeContext, String ownLabel, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.checkRefs(effectiveScope,
-                             branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"), smDef);
+            branch.checkRefs(effectiveScope, smDef);
         }
         if (defaultBranch != null) {
-            defaultBranch.checkRefs(effectiveScope, branchLabel(ownLabel, "default branch"), smDef);
+            defaultBranch.checkRefs(effectiveScope, smDef);
         }
     }
 
@@ -202,16 +213,15 @@ final class ChoiceDefImpl<T, C>
      * built by the first pass.
      *
      * @param registered the state machine's registrations
-     * @param ownLabel this choice's own full position label; each branch label extends it
      *
      * @throws TransfluxValidationException if a branch names an id no registered action carries,
      *         or if no executor was built for this choice
      */
-    void bindBranchMembers(Registry<T> registered, String ownLabel) {
+    @Override
+    void bindMembers(Registry<T> registered) {
         if (executor == null) {
             throw new TransfluxValidationException(
-                "Choice '" + getId()
-                    + "' has no executor; state-machine construction did not build it");
+                positionLabel() + " has no executor; state-machine construction did not build it");
         }
 
         List<ResolvedBranch<T, C>> resolved = new ArrayList<>(branches.size());
@@ -220,12 +230,11 @@ final class ChoiceDefImpl<T, C>
             resolved.add(new ResolvedBranch<>(
                 branch.getBranchId(),
                 executor.conditions.get(i),
-                branch.sequenceSink().bindMembers(
-                    registered, branchLabel(ownLabel, "branch '" + branch.getBranchId() + "'"))));
+                branch.sequenceSink().bindMembers(registered)));
         }
 
         List<CompositeMember<T, C>> defaultMembers = defaultBranch == null ? null
-            : defaultBranch.sequenceSink().bindMembers(registered, branchLabel(ownLabel, "default branch"));
+            : defaultBranch.sequenceSink().bindMembers(registered);
 
         executor.bind(resolved, defaultMembers);
     }
@@ -234,7 +243,7 @@ final class ChoiceDefImpl<T, C>
      * First build pass: validates this choice's shape, resolves each branch's condition, and
      * produces the {@link BoundAction} whose executable runs the matching branch
      * against the supplied transition view. The branch members are filled in later, by
-     * {@link #bindBranchMembers}.
+     * {@link #bindMembers}.
      *
      * @param conditionRegistry the resolved state-machine condition registry, used to bind
      *                          each branch's condition descriptor
@@ -250,8 +259,7 @@ final class ChoiceDefImpl<T, C>
         requireNotNull(conditionRegistry, "Condition registry");
 
         if (branches.isEmpty()) {
-            throw new TransfluxValidationException(
-                "Choice '" + getId() + "' must declare at least one branch");
+            throw new TransfluxValidationException(positionLabel() + " must declare at least one branch");
         }
 
         Set<String> seen = new HashSet<>();
@@ -260,28 +268,26 @@ final class ChoiceDefImpl<T, C>
             BranchDefImpl<T, C> branch = branches.get(i);
             if (!seen.add(branch.getBranchId())) {
                 throw new TransfluxValidationException(
-                    "Branch ID '" + branch.getBranchId()
-                        + "' is duplicated on choice '" + getId() + "'");
+                    "Branch ID '" + branch.getBranchId() + "' is duplicated on " + positionLabel());
             }
             if (branch.getDescriptor() == null) {
                 throw new TransfluxValidationException(
-                    "Branch '" + branch.getBranchId() + "' on choice '" + getId()
-                        + "' must declare a condition");
+                    branch.positionLabel() + " must declare a condition");
             }
             if (branch.getMembers().isEmpty()) {
                 throw new TransfluxValidationException(
-                    "Branch '" + branch.getBranchId() + "' on choice '" + getId()
-                        + "' must declare at least one action");
+                    branch.positionLabel() + " must declare at least one action");
             }
 
-            String path = "choice:" + getId() + ":branch[" + i + "]";
+            // The path, not the id: two choices declared in place may share an id.
+            String path = structuralPath() + ":branch[" + i + "]";
             conditions.add(ConditionResolver.resolve(branch.getDescriptor(), conditionRegistry, path,
                 conditionEvaluator()));
         }
 
         if (defaultBranch != null && defaultBranch.getMembers().isEmpty()) {
             throw new TransfluxValidationException(
-                "Default branch on choice '" + getId() + "' must declare at least one action");
+                defaultBranch.positionLabel() + " must declare at least one action");
         }
 
         // A fresh executor per build: the members a later pass installs belong to the machine
@@ -291,21 +297,11 @@ final class ChoiceDefImpl<T, C>
                                  buildCompensationRouter());
     }
 
-    /**
-     * Names one branch as a position in the definition tree: the enclosing position, then this
-     * choice, then the branch. A nested choice extends the same chain, so a message
-     * locates a branch rather than only naming it.
-     */
-    private String branchLabel(String ownLabel, String branchPart) {
-        return ownLabel + " > " + branchPart;
-    }
-
     @Override
     BoundAction<T, C> buildBound() {
         if (boundConditions == null) {
             throw new TransfluxValidationException(
-                "Choice '" + getId()
-                    + "' has no condition registry; state-machine construction did not seed it");
+                positionLabel() + " has no condition registry; state-machine construction did not seed it");
         }
         return buildBoundAction(boundConditions);
     }
@@ -332,18 +328,13 @@ final class ChoiceDefImpl<T, C>
         }
     }
 
-    @Override
-    void bindMembers(Registry<T> registered, String positionLabel) {
-        bindBranchMembers(registered, positionLabel);
-    }
-
     /**
      * Framework-built executor that evaluates the choice's branches in declaration
      * order and dispatches the first matching branch's members through the central action
      * runner.
      * <p>
      * The branch conditions arrive with the executor; the members are installed afterwards by
-     * {@link #bindBranchMembers}, once every registration is built.
+     * {@link #bindMembers}, once every registration is built.
      * Both are in place before any execution — the machine is not handed to a host until its
      * constructor returns.
      */

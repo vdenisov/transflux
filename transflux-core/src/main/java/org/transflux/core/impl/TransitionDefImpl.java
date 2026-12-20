@@ -572,7 +572,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     private void declare(List<ListenerEntry<TransitionListenerDefImpl<T, C>>> listeners, String listenerId,
                          String hook, Consumer<TransitionListenerDef<T, C>> configurer) {
-        TransitionListenerDefImpl<T, C> listenerDef = new TransitionListenerDefImpl<>(listenerId);
+        TransitionListenerDefImpl<T, C> listenerDef = TransitionListenerDefImpl.inPlace(listenerId, this);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
         ListenerEntry.attach(listeners, ListenerEntry.declared(listenerId, listenerDef), defLabel(), hook);
     }
@@ -586,7 +586,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         }
         List<BoundCondition<T, C>> bound = new ArrayList<>(descriptors.size());
         for (int i = 0; i < descriptors.size(); i++) {
-            String path = "transition:" + getId() + ":" + slot + "[" + i + "]";
+            String path = structuralPath() + ":" + slot + "[" + i + "]";
             bound.add(ConditionResolver.resolve(descriptors.get(i), registry, path, evaluator));
         }
         return Collections.unmodifiableList(bound);

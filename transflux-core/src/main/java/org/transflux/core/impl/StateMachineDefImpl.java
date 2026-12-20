@@ -1512,15 +1512,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Names a transition's body or async actions as a position in the definition tree. Each labels
-     * itself after the transition, so this is its own label and not a composition - it is a root,
-     * exactly as an SM-level container is.
-     */
-    private static String bodyLabel(ActionDefImpl<?, ?, ?> body) {
-        return body.defLabel();
-    }
-
-    /**
      * Binds every member - a container's own, and those of anything declared in place within it -
      * and installs the bound members on the executors that iterate them.
      * <p>
@@ -1535,12 +1526,12 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     void bindDeferredMembers(Registry<T> registered) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.bindMembers(registered, bodyLabel(op));
+                op.bindMembers(registered);
             }
         }
 
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.bindMembers(registered, composite.defLabel());
+            composite.bindMembers(registered);
         }
     }
 
@@ -1591,7 +1582,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             Class<?> transitionContext = td.getContextType();
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
                 // The member lists name no context of their own, so the transition is what declares one.
-                op.checkRefs(transitionContext, bodyLabel(op), this);
+                op.checkRefs(transitionContext, this);
             }
             OperationDefImpl<T, ?> asyncActions = td.getAsyncActionsDef();
             if (asyncActions != null) {
@@ -1602,7 +1593,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkRegisteredTriggerConditionRefs();
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
             Class<?> scopeContext = componentContextTypes.get(e.getKey());
-            e.getValue().checkRefs(scopeContext, e.getValue().defLabel(), this);
+            e.getValue().checkRefs(scopeContext, this);
         }
         detectCompositeCycles();
     }
@@ -1638,7 +1629,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             checkReferences(td.defLabel(), td.getContextType(), transitionListenerRegistrations, "transition",
                             td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners());
         }
-        visitActionDefs(ad -> checkReferences(ad.defLabel(), actionContext(ad), actionListenerRegistrations,
+        visitActionDefs(ad -> checkReferences(ad.positionLabel(), actionContext(ad), actionListenerRegistrations,
                                               "action", ad.getListeners(ActionPhase.START),
                                               ad.getListeners(ActionPhase.COMPLETE),
                                               ad.getListeners(ActionPhase.ERROR)));

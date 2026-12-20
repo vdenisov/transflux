@@ -65,9 +65,11 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * @param idLabel the label used when rejecting a blank id
      * @param declaredContextType the context declared at the declaration site, or {@code null}
      *                            when it declared none
+     * @param parent the def whose sequence declares this action in place, or {@code null} for a root
      */
-    protected ActionDefImpl(String id, String label, String idLabel, Class<C> declaredContextType) {
-        super(id, label, idLabel);
+    protected ActionDefImpl(String id, String label, String idLabel, Class<C> declaredContextType,
+                            ConfigurableDefImpl parent) {
+        super(id, label, idLabel, parent);
         this.declaredContextType = declaredContextType;
     }
 
@@ -236,11 +238,9 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * context and the state machine's registrations. A step no-ops.
      *
      * @param scopeContext the context type this action's members run against
-     * @param scopeLabel names this action's position (e.g. {@code "transition 't1' > operation 'op'"}),
-     *                   used in error messages
      * @param smDef the state-machine def whose registrations the check consults
      */
-    abstract void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef);
+    abstract void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef);
 
     /**
      * Build-time hook: binds every member this action declares - its own, and those inside any
@@ -250,10 +250,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * after it. A step no-ops.
      *
      * @param registered the state machine's registrations, which a by-id member binds against
-     * @param positionLabel names this action's position in the definition tree, extended by every
-     *                      position nested beneath it and surfaced when a member fails to bind
      */
-    abstract void bindMembers(Registry<T> registered, String positionLabel);
+    abstract void bindMembers(Registry<T> registered);
 
     /**
      * Records the context every action declared in place beneath this one runs against. A

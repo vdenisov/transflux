@@ -62,11 +62,12 @@ record ListenerEntry<D>(String id, D declared) {
      *
      * @param hook the hook's entries
      * @param entry the entry to add
-     * @param owner names the owner in a rejection, such as {@code transition 't'}
+     * @param owner names the owner in a rejection by its position, such as {@code transition 't' > step 'a'}
      * @param hookName the hook's DSL method, such as {@code onStart}
      * @param <D> the category's def type
      *
-     * @throws TransfluxValidationException if the hook already holds the entry's id
+     * @throws TransfluxValidationException if the hook already holds the entry's id, or the entry
+     *         declares a listener whose configurer supplied none
      */
     static <D> void attach(List<ListenerEntry<D>> hook, ListenerEntry<D> entry, String owner, String hookName) {
         for (ListenerEntry<D> attached : hook) {
@@ -74,6 +75,11 @@ record ListenerEntry<D>(String id, D declared) {
                 throw new TransfluxValidationException(owner + " attaches listener '" + entry.id()
                     + "' more than once at " + hookName + "; attaching is not additive");
             }
+        }
+        // Here rather than at build: an id declared in place repeats across owners, and only the hook knows which.
+        if (entry.declared() instanceof ListenerDefImpl<?> def && !def.hasListener()) {
+            throw new TransfluxValidationException(owner + " declares listener '" + entry.id() + "' at "
+                + hookName + " without a listener; call using(...) in its configurer");
         }
         hook.add(entry);
     }

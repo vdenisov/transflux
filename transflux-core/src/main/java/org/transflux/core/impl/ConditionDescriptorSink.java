@@ -159,7 +159,7 @@ final class ConditionDescriptorSink<T, C, D> {
         if (log != null) {
             ConditionDescriptor current = descriptor();
             warnIfSet(current == null ? null : describe(current), describe(descriptor),
-                      "Condition on " + owner.defLabel(), log);
+                      "Condition on " + owner.positionLabel(), log);
             descriptors.clear();
         } else {
             requireIdFree(descriptor);
@@ -182,7 +182,7 @@ final class ConditionDescriptorSink<T, C, D> {
             if (descriptor.id().equals(existing.id())
                     && (declares || !(existing instanceof ConditionDescriptor.Reference))) {
                 throw new TransfluxValidationException("Condition id '" + descriptor.id()
-                    + "' appears twice among the " + dslMethod + " conditions of " + owner.defLabel()
+                    + "' appears twice among the " + dslMethod + " conditions of " + owner.positionLabel()
                     + "; a condition declared in place is named by its list, so give one of them another id");
             }
         }

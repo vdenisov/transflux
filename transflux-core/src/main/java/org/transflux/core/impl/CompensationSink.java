@@ -57,7 +57,7 @@ final class CompensationSink<T, C, D> {
         this.owner = owner;
         this.self = self;
         this.fallback = new InstanceSource<>(Loggers.BUILD_VALIDATION, "Compensation source",
-                                                    owner.defLabel());
+                                             owner.positionLabel());
     }
 
     D withCompensationInstance(Compensation<? super T, ? super C> compensation) {
@@ -77,14 +77,14 @@ final class CompensationSink<T, C, D> {
         // Nothing is rolled back after one of these, so the route could never match.
         if (VirtualMachineError.class.isAssignableFrom(exceptionType)) {
             throw new TransfluxValidationException(
-                "Compensation route on " + owner.defLabel() + " is declared for "
+                "Compensation route on " + owner.positionLabel() + " is declared for "
                     + exceptionType.getName() + ", which can never match: no rollback runs after a"
                     + " VirtualMachineError");
         }
         for (BoundCompensationRoute<T, C> earlier : routes) {
             if (earlier.exceptionType().isAssignableFrom(exceptionType)) {
                 throw new TransfluxValidationException(
-                    "Compensation route on " + owner.defLabel() + " for " + exceptionType.getName()
+                    "Compensation route on " + owner.positionLabel() + " for " + exceptionType.getName()
                         + " can never match: the route for " + earlier.exceptionType().getName()
                         + " declared before it answers first");
             }
@@ -111,14 +111,16 @@ final class CompensationSink<T, C, D> {
             return declaredFallback == null ? null : BoundCompensationRouter.always(declaredFallback);
         }
 
-        Loggers.BUILD_BINDING.debug("Compensation routes bound, owner={}, routes={}",
-                                    owner.defLabel(), routes.size());
+        if (Loggers.BUILD_BINDING.isDebugEnabled()) {
+            Loggers.BUILD_BINDING.debug("Compensation routes bound, owner={}, routes={}",
+                                        owner.positionLabel(), routes.size());
+        }
 
         return new BoundCompensationRouter<>(routes, declaredFallback);
     }
 
     private TransfluxValidationException unreachableFallback() {
-        return new TransfluxValidationException("Compensation fallback on " + owner.defLabel()
+        return new TransfluxValidationException("Compensation fallback on " + owner.positionLabel()
             + " can never run: the route for " + Throwable.class.getName() + " answers every failure");
     }
 

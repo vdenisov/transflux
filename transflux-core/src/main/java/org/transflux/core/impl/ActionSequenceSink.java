@@ -103,7 +103,7 @@ final class ActionSequenceSink<T, C> {
         requireNotNull(from, "Write-back function");
         if (asyncActions) {
             throw new TransfluxValidationException(
-                "Action '" + id + "' in " + owner.defLabel() + " is given a write-back function,"
+                "Action '" + id + "' in " + owner.positionLabel() + " is given a write-back function,"
                     + " which could never run: nothing waits for an async action to take its result");
         }
         add(ActionRef.byId(id, untyped(new WriteBack<T, C, N>(to, from))));
@@ -113,14 +113,14 @@ final class ActionSequenceSink<T, C> {
         owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
-        add(ActionRef.inline(id, step, ActionKind.STEP));
+        add(ActionRef.inline(id, step, ActionKind.STEP, owner.positionLabel() + " > step '" + id + "'"));
     }
 
     void step(String id, Consumer<StepDef<T, C>> configurer) {
         owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(configurer, "Step configurer");
-        StepDefImpl<T, C> def = new StepDefImpl<>(id);
+        StepDefImpl<T, C> def = StepDefImpl.inPlace(id, owner);
         ConfigurableDefImpl.runConfigurer(def, configurer);
         add(ActionRef.inline(id, def));
     }
@@ -130,7 +130,7 @@ final class ActionSequenceSink<T, C> {
         requireNotBlank(id, "Choice ID");
         requireNotNull(configurer, "Choice configurer");
 
-        ChoiceDefImpl<T, C> def = new ChoiceDefImpl<>(id);
+        ChoiceDefImpl<T, C> def = ChoiceDefImpl.inPlace(id, owner);
         ConfigurableDefImpl.runConfigurer(def, configurer);
         add(ActionRef.choice(id, def));
     }
@@ -140,7 +140,7 @@ final class ActionSequenceSink<T, C> {
         requireNotBlank(id, "Operation ID");
         requireNotNull(configurer, "Operation configurer");
 
-        OperationDefImpl<T, C> def = new OperationDefImpl<>(id);
+        OperationDefImpl<T, C> def = OperationDefImpl.inPlace(id, owner);
         ConfigurableDefImpl.runConfigurer(def, configurer);
         add(ActionRef.operation(id, def));
     }
@@ -188,16 +188,16 @@ final class ActionSequenceSink<T, C> {
      * Binds every member: a reference against the registrations, a declaration by building it.
      *
      * @param registered the state machine's registrations
-     * @param ownerLabel names this sequence's position, extended by every position nested beneath it
      *
      * @return the bound members, in declaration order
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    List<CompositeMember<T, C>> bindMembers(Registry<T> registered, String ownerLabel) {
+    List<CompositeMember<T, C>> bindMembers(Registry<T> registered) {
         List<CompositeMember<T, C>> bound = new ArrayList<>(members.size());
+        String position = owner.positionLabel();
         for (ActionRef<T, C> ref : members) {
-            bound.add(ref.bind(registered, ownerLabel));
+            bound.add(ref.bind(registered, position));
         }
         return Collections.unmodifiableList(bound);
     }
@@ -231,10 +231,9 @@ final class ActionSequenceSink<T, C> {
      * that a nested declaration's members are checked too.
      *
      * @param scopeContext the enclosing context type; {@code null} is read as {@code Object}
-     * @param scopeLabel names this sequence in a rejection message
      * @param smDef the state-machine def whose component registrations the check consults
      */
-    void checkRefs(Class<?> scopeContext, String scopeLabel, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
         for (ActionRef<T, C> ref : members) {
@@ -244,14 +243,14 @@ final class ActionSequenceSink<T, C> {
                 if (byId.mapper() == null && componentCtx != Object.class
                         && !componentCtx.isAssignableFrom(effectiveScope)) {
                     throw new TransfluxValidationException(
-                        "Context type mismatch: " + scopeLabel + " (context " + effectiveScope.getName()
+                        "Context type mismatch: " + owner.positionLabel() + " (context " + effectiveScope.getName()
                             + ") references action '" + byId.id() + "' declared for context "
                             + componentCtx.getName() + " without a mapper; supply a mapper to bridge the boundary");
                 }
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().checkRefs(effectiveScope, scopeLabel + " > " + choice.def().defLabel(), smDef);
+                choice.def().checkRefs(effectiveScope, smDef);
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().checkRefs(effectiveScope, scopeLabel + " > " + nested.def().defLabel(), smDef);
+                nested.def().checkRefs(effectiveScope, smDef);
             }
         }
     }

@@ -114,7 +114,7 @@ class ChoiceDefImplListenerSpec extends Specification {
     }
 
     private static ChoiceDefImpl<Object, Object> choice() {
-        def def_ = new ChoiceDefImpl<Object, Object>('c1')
+        def def_ = new ChoiceDefImpl<Object, Object>('c1', null)
         def_.beginConfigurer()
         return def_
     }

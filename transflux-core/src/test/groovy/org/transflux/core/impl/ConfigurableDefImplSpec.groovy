@@ -142,19 +142,19 @@ class ConfigurableDefImplSpec extends Specification {
 
         where:
         desc                  | mutator                  | factory                                         | action                                                                | label
-        'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1') } | { it.run('s') }                                                       | "operation 'op1'"
-        'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1') } | { it.run('o') }                                                       | "operation 'op1'"
-        'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1') } | { it.choice('cc', {}) }                                               | "operation 'op1'"
-        'composite operation' | 'withCompensation'       | { new OperationDefImpl<Object, Object>('op1') } | { it.withCompensation(NOOP_COMP) }                                    | "operation 'op1'"
-        'composite operation' | 'forException'           | { new OperationDefImpl<Object, Object>('op1') } | { it.forException(RuntimeException, NOOP_COMP) }                      | "operation 'op1'"
+        'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('s') }                                                       | "operation 'op1'"
+        'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('o') }                                                       | "operation 'op1'"
+        'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1', null) } | { it.choice('cc', {}) }                                               | "operation 'op1'"
+        'composite operation' | 'withCompensation'       | { new OperationDefImpl<Object, Object>('op1', null) } | { it.withCompensation(NOOP_COMP) }                                    | "operation 'op1'"
+        'composite operation' | 'forException'           | { new OperationDefImpl<Object, Object>('op1', null) } | { it.forException(RuntimeException, NOOP_COMP) }                      | "operation 'op1'"
         'step'                | 'using'                  | { new StepDefImpl<Object, Object>('op1') }      | { it.using(OTHER_NOOP_STEP) }                                         | "step 'op1'"
         'step'                | 'withCompensation'       | { new StepDefImpl<Object, Object>('op1') }      | { it.withCompensation(NOOP_COMP) }                                    | "step 'op1'"
         'step'                | 'forException'           | { new StepDefImpl<Object, Object>('op1') }      | { it.forException(RuntimeException, NOOP_COMP) }                      | "step 'op1'"
-        'choice'              | 'branch'                 | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.branch('b', {}) }                                                | "choice 'c1'"
-        'choice'              | 'defaultBranch'          | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.defaultBranch({}) }                                              | "choice 'c1'"
-        'choice'              | 'onNoMatch'              | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.onNoMatch(NoMatchBehavior.SILENT) }                              | "choice 'c1'"
-        'choice'              | 'withCompensation'       | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.withCompensation(NOOP_COMP) }                                    | "choice 'c1'"
-        'choice'              | 'forException'           | { new ChoiceDefImpl<Object, Object>('c1') }     | { it.forException(RuntimeException, NOOP_COMP) }                      | "choice 'c1'"
+        'choice'              | 'branch'                 | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.branch('b', {}) }                                                | "choice 'c1'"
+        'choice'              | 'defaultBranch'          | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.defaultBranch({}) }                                              | "choice 'c1'"
+        'choice'              | 'onNoMatch'              | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.onNoMatch(NoMatchBehavior.SILENT) }                              | "choice 'c1'"
+        'choice'              | 'withCompensation'       | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.withCompensation(NOOP_COMP) }                                    | "choice 'c1'"
+        'choice'              | 'forException'           | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.forException(RuntimeException, NOOP_COMP) }                      | "choice 'c1'"
         'branch'              | 'condition'              | { newBranch() }                                 | { it.condition('cnd') }                                               | "branch 'b1'"
         'branch'              | 'step'                   | { newBranch() }                                 | { it.run('s') }                                                       | "branch 'b1'"
         'default branch'      | 'step'                   | { newDefaultBranch() }                          | { it.run('s') }                                                       | 'default branch'
@@ -169,11 +169,11 @@ class ConfigurableDefImplSpec extends Specification {
     }
 
     private static BranchDefImpl<Object, Object> newBranch() {
-        new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'"))
+        new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'"), new ChoiceDefImpl<Object, Object>('c1', null))
     }
 
     private static DefaultBranchDefImpl<Object, Object> newDefaultBranch() {
-        new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'"))
+        new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'"), new ChoiceDefImpl<Object, Object>('c1', null))
     }
 
     private static ContextScopeImpl<Object, Object> newScope() {

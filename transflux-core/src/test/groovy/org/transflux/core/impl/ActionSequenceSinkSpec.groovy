@@ -204,13 +204,13 @@ class ActionSequenceSinkSpec extends Specification {
      */
     private static final List<Map> OWNERS = [
         [name    : 'operation',
-         open    : { def d = new OperationDefImpl<Object, Object>('op1'); d.beginConfigurer(); d },
+         open    : { def d = new OperationDefImpl<Object, Object>('op1', null); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'branch',
-         open    : { def d = new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'")); d.beginConfigurer(); d },
+         open    : { def d = new BranchDefImpl<Object, Object>('b1', new SiblingIds("choice 'c1'"), new ChoiceDefImpl<Object, Object>('c1', null)); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'default branch',
-         open    : { def d = new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'")); d.beginConfigurer(); d },
+         open    : { def d = new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c1'"), new ChoiceDefImpl<Object, Object>('c1', null)); d.beginConfigurer(); d },
          members : { it.getMembers() }],
         [name    : 'transition body',
          open    : { def d = new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object); d.beginConfigurer(); d },

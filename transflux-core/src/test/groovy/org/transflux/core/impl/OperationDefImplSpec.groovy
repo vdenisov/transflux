@@ -40,7 +40,7 @@ class OperationDefImplSpec extends Specification {
 
     def "constructor should reject null/blank id"() {
         when:
-        new OperationDefImpl<TestEntity, TestContext>(id)
+        new OperationDefImpl<TestEntity, TestContext>(id, null)
 
         then:
         thrown(TransfluxValidationException)
@@ -57,7 +57,7 @@ class OperationDefImplSpec extends Specification {
             .transition('t1', TRIAL.id, ACTIVE.id, {})
             .state(ACTIVE.id)
             .build()
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1')
+        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null)
 
         when:
         composite.buildBound()
@@ -70,7 +70,7 @@ class OperationDefImplSpec extends Specification {
 
     def "step(...) overloads should be appendable in any combination and order"() {
         given:
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
+        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .step('a-id', new AppendStep('a'))
             .run('b-id')
             .step('c-id', { it.using(new AppendStep('c')) } as Consumer)
@@ -94,7 +94,7 @@ class OperationDefImplSpec extends Specification {
             .state(ACTIVE.id)
         def sm = smd.build()
 
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
+        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .run('c-id').run('a-id').run('b-id')
 
         def entity = new TestEntity('TRIAL')
@@ -107,7 +107,7 @@ class OperationDefImplSpec extends Specification {
 
         when:
         def bound = composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, "operation 'op1'")
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry)
         bound.action.execute(entity, view.context, view)
 
         then:
@@ -126,7 +126,7 @@ class OperationDefImplSpec extends Specification {
             .state(ACTIVE.id)
             .build()
 
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
+        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .withCompensation(compensation)
             .run('a-id')
 
@@ -144,12 +144,12 @@ class OperationDefImplSpec extends Specification {
             .state(ACTIVE.id)
         def sm = smd.build()
 
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1').tap { beginConfigurer() }
+        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .run('known').run('missing')
 
         when:
         composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, "operation 'op1'")
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry)
 
         then:
         def e = thrown(TransfluxValidationException)

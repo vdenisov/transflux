@@ -65,7 +65,7 @@ class ActionDefImplListenerSpec extends Specification {
 
     def 'a declarative container carries listeners the same way'() {
         given:
-        def def_ = new OperationDefImpl<Object, Object>('op')
+        def def_ = new OperationDefImpl<Object, Object>('op', null)
         def_.beginConfigurer()
 
         when:

@@ -129,7 +129,21 @@ class StepDefImplSpec extends Specification {
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("StepDef 's1'")
+        e.message == "step 's1' has no step set; call using(...) before build"
+    }
+
+    def 'a step declared in place without using(...) names its position'() {
+        given:
+        def def_ = StepDefImpl.<Object, Object>inPlace('s1',
+            OperationDefImpl.inPlace('op', OperationDefImpl.transitionBody('t', new SiblingIds("transition 't'"))))
+        def_.beginConfigurer()
+
+        when:
+        def_.buildBoundAction()
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "transition 't' > operation 'op' > step 's1' has no step set; call using(...) before build"
     }
 
     def 'a def that declares no compensation binds none'() {
