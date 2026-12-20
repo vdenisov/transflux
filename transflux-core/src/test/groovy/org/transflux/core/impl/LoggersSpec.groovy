@@ -66,7 +66,6 @@ class LoggersSpec extends Specification {
         leafNames().toSorted() == [
             'org.transflux.build.binding',
             'org.transflux.build.lifecycle',
-            'org.transflux.build.registry',
             'org.transflux.build.validation',
             'org.transflux.execution.action',
             'org.transflux.execution.async',

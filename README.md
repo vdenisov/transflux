@@ -71,7 +71,6 @@ Transflux logs through SLF4J and ships no binding or configuration of its own â€
 | --- | --- |
 | `org.transflux.build.lifecycle` | build phase boundaries; one completion line per build |
 | `org.transflux.build.validation` | ref / context / cycle checks, id claims, definition-time overwrites |
-| `org.transflux.build.registry` | scope population, parenting, flattening |
 | `org.transflux.build.binding` | defs to bound records â€” what each id resolved to, and where each action declared in place was bound |
 | `org.transflux.execution.transition` | transition lifecycle: start, applier, outcome |
 | `org.transflux.execution.action` | per-action dispatch, nesting, call-site context mapping, id resolution |

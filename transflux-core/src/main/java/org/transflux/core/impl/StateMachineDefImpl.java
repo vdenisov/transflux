@@ -895,8 +895,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         ConfigurableDefImpl.runConfigurer(def, (Consumer) configurer);
         requireTriggerIdFree(id);
         triggerRegistrations.put(id, def);
-        Loggers.BUILD_REGISTRY.debug("Trigger registered, triggerId={}, kind={}, contextType={}",
-                                     new Object[] {id, kind, contextType.getName()});
+        Loggers.BUILD_VALIDATION.debug("Trigger registered, triggerId={}, kind={}, contextType={}",
+                                       new Object[] {id, kind, contextType.getName()});
     }
 
     private void requireTriggerIdFree(String id) {

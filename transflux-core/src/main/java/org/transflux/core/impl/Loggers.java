@@ -43,9 +43,6 @@ final class Loggers {
     /** Ref, context and cycle checks; id claims; definition-time setter overwrites. */
     static final Logger BUILD_VALIDATION = LoggerFactory.getLogger("org.transflux.build.validation");
 
-    /** Scope population, parenting and flattening. */
-    static final Logger BUILD_REGISTRY = LoggerFactory.getLogger("org.transflux.build.registry");
-
     /** Defs to bound records; what each id resolved to, and where each action declared in place was bound. */
     static final Logger BUILD_BINDING = LoggerFactory.getLogger("org.transflux.build.binding");
 

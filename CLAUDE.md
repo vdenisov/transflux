@@ -157,7 +157,6 @@ The level a condition reports at follows its volume, not its kind: a pre- or pos
 | --- | --- |
 | `org.transflux.build.lifecycle` | build phase boundaries; the one completion line per build |
 | `org.transflux.build.validation` | ref / context / cycle checks, id claims, definition-time overwrites |
-| `org.transflux.build.registry` | scope population, parenting, flattening |
 | `org.transflux.build.binding` | defs to bound records; what each id resolved to, and where each action declared in place was bound |
 | `org.transflux.execution.transition` | lifecycle: state resolution, outcome, applier |
 | `org.transflux.execution.action` | per-action dispatch, nesting, call-site mapping |

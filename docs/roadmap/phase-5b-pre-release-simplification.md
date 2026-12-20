@@ -277,8 +277,9 @@ The tail is in effect an expressive form of an async listener on the transition'
 
 - A loop is a property of an action: `repeatWhile(condition)` on the def of a step, an operation or a choice, `while:` in YAML. Java can't spell `while`.
 - The condition takes the standard condition forms and is checked before each iteration, so zero iterations is legal. It reads what the action receives: the flow's context in place, its own type for a registered action.
-- `maxIterations` is optional and is a guard: reaching it fails the transition.
-- Each iteration is a full invocation: its compensation is captured and its listeners fire every time, and after a failure every iteration's entries drain in LIFO order. Whether a reported path carries an iteration index is decided with work item 27.
+- `maxIterations` is optional and is a guard: reaching it fails the transition with `TransfluxIterationLimitException`, named after the setter, a `TransfluxExecutionException` carrying the action's path and the limit, so a compensation route tells it apart by type.
+- Each iteration is a full invocation: its compensation is captured and its listeners fire every time, and after a failure every iteration's entries drain in LIFO order. A reported path carries no iteration index: each iteration records the same path again, as a registered action run twice from one container already does, and `ActionPath` stays a list of ids.
+- The context is produced once for the whole loop, before the condition is first checked, never per iteration: pass-through hands the context over as it is, and a mapping's `to` runs once, so the condition and every iteration see one object - which is what lets a counter or a cursor in it advance - and its `from` writes back once, after the loop ends normally.
 - The instance form `step(id, step)` has no def to carry a loop.
 
 ```java
@@ -586,7 +587,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 
 ### 6.2 The action model - one series, in this order
 
-Each item removes surface the next one would otherwise have to edit; 27 is the only addition and comes last.
+Each item removes surface the next one would otherwise have to edit; 27 is the only addition and comes last, after 12, so its condition forms are declared once on a self-typed `ActionDef` rather than redeclared on `StepDef`, `OperationDef` and `ChoiceDef` to narrow their return type.
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -595,11 +596,11 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | 5 | C5 (2.5): the rejection policy removed altogether - `AsyncRejectionPolicy`, its setters, YAML `onRejection:`, the blocking handler and its checks; a refused submission runs on the submitting thread. YAML `async:` with no value is still refused as "write `async: {}` for the default pool", though since item 24 the block only sizes a pool: reword or accept it, with the schema's `config` description and `requirements.md` §3.8 | M | 23 | done |
 | 16 | C1 (2.3): in-place declarations lose their own-context shapes; `? super C` on the in-place instance form | M | 23 | done |
 | 25 | M3, M6 (2.4): the mapping sees the entity and the context; the write-back is a second function at the call; registered mappers go; YAML `input:` / `output:` blocks, or `mapper:` naming a class | M | 16 | done |
-| 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place action id is unique under its parent path, an in-place condition id within its list, and neither claims the shared namespace; a choice matching nothing reports its path | L | 24, 16 | done |
-| 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | - | ready |
+| 26 | M2 (2.3): in-place declarations are referenced by nothing - the per-container scopes, the scope stack, `flatten()` and the choice's scope go; an in-place action id is unique under its parent path, an in-place condition id within its list, and neither claims the shared namespace; a choice matching nothing reports its path; the `build.registry` logger is removed, its one line moved to `build.validation` (that last commit is in the working tree, held for review) | L | 24, 16 | done |
+| 12 | A1: self-typed `ActionDef` | S | 4, 14, 15, 24-26 | ready |
 | 29 | In-place listener ids: an in-place listener is a private registration, attached by id from its owner's other hooks. Either it stays so, with its id state-machine-wide, or it is referenced by nothing and a listener serving several hooks is registered; owner-scoped ids which keep the references are rejected, as an owner's in-place id would shadow a registration | S-M | 26 | open |
 | 30 | Messages name an action declared in place by its position: listener-id and listener-attachment rejections, and `SiblingIds`, name the owner by its label (`step 'a'`), which repeats once in-place ids do; an id-less branch expression derives its id from `choice:<id>:branch[i]`, so two in-place choices of one id derive one condition id. Thread the position label the bind pass already composes | S | 26 | open |
-| 12 | A1: self-typed `ActionDef` | S | 4, 14, 15, and the series above (fewer methods to move) | ready |
+| 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | 12 | ready |
 
 ### 6.3 Last
 
