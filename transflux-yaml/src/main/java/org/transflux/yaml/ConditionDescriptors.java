@@ -29,13 +29,14 @@ import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import static org.transflux.core.condition.Expression.spel;
 
 /**
  * The condition descriptor grammar, at every position that takes a condition: a string references
- * a registered condition, a block declares one with exactly one of {@code class},
- * {@code predicate} or {@code expression}.
+ * a registered condition, a block declares one with exactly one of {@code class} - a
+ * {@code Condition}, a {@code BiPredicate} or a {@code Predicate} - or {@code expression}.
  */
 final class ConditionDescriptors {
 
@@ -172,7 +173,7 @@ final class ConditionDescriptors {
         block.optionalNode("id");
         String id = block.within("condition").optionalString("id");
         NodeMap within = block.within(id == null ? "condition" : "condition '" + id + "'");
-        String form = within.exactlyOneOf("class", "predicate", "expression");
+        String form = within.exactlyOneOf("class", "expression");
         if (id == null && (idRequired || !form.equals("expression"))) {
             if (within.holds("id")) {
                 throw within.error(within.keyNode("id"), "'id' requires a value");
@@ -185,22 +186,15 @@ final class ConditionDescriptors {
 
         switch (form) {
             case "class" -> {
-                Condition<?, ?> condition = classes.instantiate(within, form, Condition.class,
-                    Expected.superOf(entityType), exactly(context));
+                Runnable declare = oneForm(within, form,
+                    Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
+                        Expected.superOf(entityType), exactly(context)),
+                    Form.of(BiPredicate.class, instance -> target.predicate(id, (BiPredicate<?, ?>) instance),
+                        Expected.superOf(entityType), exactly(context)),
+                    Form.of(Predicate.class, instance -> target.predicate(id, (Predicate<?>) instance),
+                        Expected.superOf(entityType)));
                 within.at(at, () -> {
-                    target.condition(id, condition);
-                    return null;
-                });
-            }
-            case "predicate" -> {
-                Object predicate = predicate(within, form,
-                    new Expected[] {Expected.superOf(entityType), exactly(context)}, Expected.superOf(entityType));
-                within.at(at, () -> {
-                    if (predicate instanceof BiPredicate<?, ?> bi) {
-                        target.predicate(id, bi);
-                    } else {
-                        target.predicate(id, (Predicate<?>) predicate);
-                    }
+                    declare.run();
                     return null;
                 });
             }
@@ -217,30 +211,52 @@ final class ConditionDescriptors {
     }
 
     /**
-     * Instantiates a class that is a {@code BiPredicate} or a {@code Predicate}, and not both - a
-     * Java host could not pass such a class to either overload.
+     * One shape a class at a key may have: the interface it implements, the type arguments it must
+     * declare on it, and what to do with the instance.
+     *
+     * @param type the interface
+     * @param apply what to do with an instance of a class implementing it
+     * @param expected the type arguments the class must declare on {@code type}, one per parameter
+     */
+    record Form(Class<?> type, Consumer<Object> apply, Expected[] expected) {
+
+        static Form of(Class<?> type, Consumer<Object> apply, Expected... expected) {
+            return new Form(type, apply, expected);
+        }
+    }
+
+    /**
+     * Instantiates the class a key names as the one of {@code forms} it implements. A class
+     * implementing several could be passed to no single Java overload, so it is refused.
      *
      * @param map the mapping holding the key
      * @param key the key naming the class
-     * @param bi the type arguments a {@code BiPredicate} must declare
-     * @param mono the type argument a {@code Predicate} must declare
+     * @param forms the shapes the class may have
      *
-     * @return the instance, a {@link BiPredicate} or a {@link Predicate}
+     * @return what applies the instance as its form, to run where a def call's rejection is
+     *         attributed to the document
      *
-     * @throws DefinitionLoadException when the class is neither, is both, or cannot be instantiated
+     * @throws DefinitionLoadException when the class implements none or several of the forms, or
+     *         cannot be instantiated
      */
-    Object predicate(NodeMap map, String key, Expected[] bi, Expected mono) {
+    Runnable oneForm(NodeMap map, String key, Form... forms) {
         Class<?> type = classes.requiredClass(map, key, null);
-        boolean isBi = BiPredicate.class.isAssignableFrom(type);
-        boolean isMono = Predicate.class.isAssignableFrom(type);
-        if (isBi == isMono) {
-            throw map.error(map.requiredNode(key), "class " + type.getName() + (isBi
-                ? " implements both BiPredicate and Predicate; implement one"
-                : " is neither a BiPredicate nor a Predicate"));
+        List<Form> matching = Stream.of(forms).filter(form -> form.type().isAssignableFrom(type)).toList();
+        if (matching.size() != 1) {
+            throw map.error(map.requiredNode(key), "class " + type.getName() + (matching.isEmpty()
+                ? " is not " + list(Stream.of(forms).map(form -> "a " + form.type().getSimpleName()).toList(), " or ")
+                : " implements " + (matching.size() == 2 ? "both " : "")
+                    + list(matching.stream().map(form -> form.type().getSimpleName()).toList(), " and ")
+                    + "; implement one"));
         }
-        return isBi
-            ? classes.instantiate(map, key, type, BiPredicate.class, bi)
-            : classes.instantiate(map, key, type, Predicate.class, mono);
+        Form form = matching.get(0);
+        Object instance = classes.instantiate(map, key, type, form.type(), form.expected());
+        return () -> form.apply().accept(instance);
+    }
+
+    private static String list(List<String> items, String last) {
+        int end = items.size() - 1;
+        return end == 0 ? items.get(0) : String.join(", ", items.subList(0, end)) + last + items.get(end);
     }
 
     private static Expected exactly(Class<?> context) {

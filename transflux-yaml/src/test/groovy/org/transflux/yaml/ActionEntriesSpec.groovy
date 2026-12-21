@@ -93,7 +93,7 @@ class ActionEntriesSpec extends Specification {
                       - id: typed
                         condition:
                           id: ctx-bi
-                          predicate: ${CtxBi.name}
+                          class: ${CtxBi.name}
                         actions:
                           - step: in-route
                             class: ${CtxStep.name}
@@ -159,7 +159,7 @@ class ActionEntriesSpec extends Specification {
                 - id: any
                   condition:
                     id: priority-bi
-                    predicate: ${PriorityBi.name}
+                    class: ${PriorityBi.name}
                   actions:
                     - step: on-any
                       class: ${RecordingStep.name}

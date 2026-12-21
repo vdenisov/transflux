@@ -72,7 +72,7 @@ stateMachine:
           type: data
           condition:
             id: payment-has-failed
-            predicate: com.example.triggers.PaymentFailedPredicate
+            class: com.example.triggers.PaymentFailedPredicate
 
     - id: suspended-to-cancelled
       from: suspended

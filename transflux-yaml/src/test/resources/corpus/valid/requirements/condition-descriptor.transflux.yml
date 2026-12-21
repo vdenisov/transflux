@@ -11,18 +11,15 @@ stateMachine:
         # 1. Reference to a registered condition
         - payment-method-valid
 
-        # 2. Inline class-based — a full Condition<T, C> implementation
+        # 2a. A class: a Condition<T, C>, which also sees the transition it is evaluated for
         - id: payment-method-present
           class: com.example.conditions.PaymentMethodPresentCondition
 
-        # 3. Inline predicate-based — a BiPredicate<T, C>-style class (lighter than Condition<T, C>;
-        #    useful for stateless boolean tests over (entity, context)). A class implementing
-        #    Predicate<T> is accepted for entity-only tests; the context is then ignored. A class
-        #    implementing both is refused, as a Java call passing it would be ambiguous.
+        # 2b. A class: a BiPredicate<T, C> over (entity, context), or a Predicate<T> over the
+        #     entity alone. A class implementing more than one of the three is refused, as a
+        #     Java call passing it would be ambiguous.
         - id: payment-method-current
-          predicate: com.example.predicates.PaymentMethodCurrentPredicate
+          class: com.example.predicates.PaymentMethodCurrentPredicate
 
-        # 4. Inline expression — SpEL (§3.9); the one form that may omit its id
+        # 3. An expression — SpEL (§3.9); the one form that may omit its id
         - expression: "paymentMethodId != null"
-
-        # 5. (Java DSL only) InstanceBased — attach a pre-built Condition<T, C> instance under an explicit id.

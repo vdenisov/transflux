@@ -2,19 +2,19 @@
 apiVersion: transflux/v1
 
 triggers:
-  # Class-based — full Condition<T, C> implementation
+  # A class — a full Condition<T, C>
   - id: priority-change-class
     type: data
     condition:
       id: priority-changed
       class: com.example.triggers.SubscriptionPriorityChangedCondition
 
-  # Predicate-based — a lighter BiPredicate<T, C>-style class
+  # A class — a lighter BiPredicate<T, C>, under the same key
   - id: payment-failed
     type: data
     condition:
       id: payment-has-failed
-      predicate: com.example.triggers.PaymentFailedPredicate
+      class: com.example.triggers.PaymentFailedPredicate
 
   # Expression-based — inline SpEL; the one form that may omit its id
   - id: priority-change-expression

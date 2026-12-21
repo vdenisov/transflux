@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> class-implementing-two-forms.transflux.yml:5:12: condition 'c': class org.transflux.yaml.LoaderFixtures$BothPredicates implements both BiPredicate and Predicate; implement one
+apiVersion: transflux/v1
+conditions:
+  - id: c
+    class: org.transflux.yaml.LoaderFixtures$BothPredicates

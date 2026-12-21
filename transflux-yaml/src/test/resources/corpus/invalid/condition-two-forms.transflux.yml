@@ -1,7 +1,7 @@
-# error: root.transflux.yml -> condition-two-forms.transflux.yml:7:5: condition 'c': exactly one of 'class', 'predicate', 'expression' is allowed; found both 'class' and 'predicate'
-# schema: /conditions/0/predicate
+# error: root.transflux.yml -> condition-two-forms.transflux.yml:7:5: condition 'c': exactly one of 'class', 'expression' is allowed; found both 'class' and 'expression'
+# schema: /conditions/0/expression
 apiVersion: transflux/v1
 conditions:
   - id: c
     class: org.transflux.yaml.LoaderFixtures$PriorityCondition
-    predicate: org.transflux.yaml.LoaderFixtures$PriorityPredicate
+    expression: "priority > 3"

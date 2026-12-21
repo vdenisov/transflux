@@ -36,7 +36,7 @@ operations:
           - id: high-priority-branch
             condition:
               id: is-high-priority
-              predicate: com.example.predicates.HighPriorityPredicate
+              class: com.example.predicates.HighPriorityPredicate
             actions:
               - step: high-priority-processing
                 class: com.example.actions.HighPriorityStep

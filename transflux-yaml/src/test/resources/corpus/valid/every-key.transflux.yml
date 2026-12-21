@@ -62,7 +62,7 @@ operations:
         class: org.transflux.yaml.LoaderFixtures$RecordingStep
         while:
           id: inline-while
-          predicate: org.transflux.yaml.LoaderFixtures$CtxBi
+          class: org.transflux.yaml.LoaderFixtures$CtxBi
         compensation: org.transflux.yaml.LoaderFixtures$Undo
         compensationRoutes:
           - exception: java.lang.IllegalStateException
@@ -70,7 +70,7 @@ operations:
       - operation: nested
         while:
           id: nested-while
-          predicate: org.transflux.yaml.LoaderFixtures$PriorityPredicate
+          class: org.transflux.yaml.LoaderFixtures$PriorityPredicate
         actions:
           - run: ctx-step
       - choice: nested-choice
@@ -135,7 +135,7 @@ choices:
       - id: high
         condition:
           id: high-priority
-          predicate: org.transflux.yaml.LoaderFixtures$PriorityPredicate
+          class: org.transflux.yaml.LoaderFixtures$PriorityPredicate
         actions:
           - run: record
       - id: classy
@@ -169,7 +169,7 @@ conditions:
     class: org.transflux.yaml.LoaderFixtures$PriorityCondition
   - id: ctx-bi
     context: org.transflux.yaml.LoaderFixtures$Ctx
-    predicate: org.transflux.yaml.LoaderFixtures$CtxBi
+    class: org.transflux.yaml.LoaderFixtures$CtxBi
   - id: ready
     expression: "priority > 5"
 
@@ -259,7 +259,7 @@ stateMachine:
         - expression: "priority >= 0"
       postConditions:
         - id: post
-          predicate: org.transflux.yaml.LoaderFixtures$CtxBi
+          class: org.transflux.yaml.LoaderFixtures$CtxBi
       triggers:
         - ready-data
         - id: t-manual
@@ -267,7 +267,7 @@ stateMachine:
           preConditions:
             - ready
             - id: t-manual-pre
-              predicate: org.transflux.yaml.LoaderFixtures$CtxBi
+              class: org.transflux.yaml.LoaderFixtures$CtxBi
         - id: t-event
           type: event
           event: GO

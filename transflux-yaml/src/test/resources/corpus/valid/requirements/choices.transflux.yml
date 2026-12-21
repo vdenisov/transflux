@@ -11,7 +11,7 @@ operations:
           - id: critical-priority
             condition:
               id: is-critical-priority
-              predicate: com.example.predicates.CriticalPriorityPredicate
+              class: com.example.predicates.CriticalPriorityPredicate
             actions:
               - step: escalate-immediately
                 class: com.example.actions.EscalateStep

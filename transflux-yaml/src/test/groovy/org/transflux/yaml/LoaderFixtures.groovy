@@ -273,6 +273,18 @@ class LoaderFixtures {
         }
     }
 
+    static class ConditionAndBi implements Condition<Order, Object>, BiPredicate<Order, Object> {
+        @Override
+        boolean test(Order entity, Object context, Transition transition) {
+            return true
+        }
+
+        @Override
+        boolean test(Order entity, Object context) {
+            return true
+        }
+    }
+
     static class BothPredicates implements BiPredicate<Order, Object>, Predicate<Order> {
         @Override
         boolean test(Order entity, Object context) {

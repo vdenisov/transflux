@@ -83,7 +83,7 @@ class StateMachineSectionSpec extends Specification {
                   - id: inline-class
                     class: ${PriorityCondition.name}
                   - id: inline-predicate
-                    predicate: ${PriorityBi.name}
+                    class: ${PriorityBi.name}
                   - expression: 'priority > 5'
                 postConditions:
                   - id: after
@@ -104,7 +104,7 @@ class StateMachineSectionSpec extends Specification {
             context: ${Ctx.name}
             preConditions:
               - id: typed
-                predicate: ${CtxBi.name}
+                class: ${CtxBi.name}
             listeners:
               onComplete:
                 - id: typed-audit

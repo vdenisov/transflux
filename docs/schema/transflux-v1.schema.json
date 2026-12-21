@@ -269,28 +269,17 @@
       "anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/conditionBlock"}]
     },
     "conditionForms": {
-      "description": "Exactly one of class, predicate or expression.",
+      "description": "Exactly one of class or expression.",
       "properties": {
-        "class": {"description": "A Condition class.", "$ref": "#/$defs/optionalClassName"},
-        "predicate": {
-          "description": "A BiPredicate over (entity, context) or a Predicate over the entity.",
+        "class": {
+          "description": "A Condition, a BiPredicate over (entity, context) or a Predicate over the entity, implementing one of the three.",
           "$ref": "#/$defs/optionalClassName"
         },
         "expression": {"description": "A SpEL expression with the entity as root.", "$ref": "#/$defs/optionalText"}
       },
       "oneOf": [
-        {
-          "required": ["class"],
-          "properties": {"class": {"not": {"type": "null"}}, "predicate": {"type": "null"}, "expression": {"type": "null"}}
-        },
-        {
-          "required": ["predicate"],
-          "properties": {"predicate": {"not": {"type": "null"}}, "class": {"type": "null"}, "expression": {"type": "null"}}
-        },
-        {
-          "required": ["expression"],
-          "properties": {"expression": {"not": {"type": "null"}}, "class": {"type": "null"}, "predicate": {"type": "null"}}
-        }
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "expression": {"type": "null"}}},
+        {"required": ["expression"], "properties": {"expression": {"not": {"type": "null"}}, "class": {"type": "null"}}}
       ]
     },
     "conditionBlock": {

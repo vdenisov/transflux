@@ -164,12 +164,17 @@ final class TriggerEntries {
         }
         Node at = trigger.requiredNode("filter");
         if (filter.exactlyOneOf("class", "expression").equals("class")) {
-            Object predicate = conditions.predicate(filter, "class",
-                new Expected[] {Expected.exactly(Object.class), Expected.superOf(entityType)},
-                Expected.exactly(Object.class));
-            filter.at(at, () -> predicate instanceof BiPredicate<?, ?> bi
-                ? def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(bi))
-                : def.filter(TypeArguments.<Predicate<Object>>overObjects(predicate)));
+            Runnable declare = conditions.oneForm(filter, "class",
+                ConditionDescriptors.Form.of(BiPredicate.class,
+                    instance -> def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(instance)),
+                    Expected.exactly(Object.class), Expected.superOf(entityType)),
+                ConditionDescriptors.Form.of(Predicate.class,
+                    instance -> def.filter(TypeArguments.<Predicate<Object>>overObjects(instance)),
+                    Expected.exactly(Object.class)));
+            filter.at(at, () -> {
+                declare.run();
+                return null;
+            });
         } else {
             String expression = filter.requiredString("expression");
             filter.at(filter.requiredNode("expression"), () -> def.filter(spel(expression)));

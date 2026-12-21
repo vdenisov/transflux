@@ -18,7 +18,7 @@ steps:
 
 conditions:
   - id: priority-high
-    predicate: org.transflux.yaml.ParityMachine$PriorityHigh
+    class: org.transflux.yaml.ParityMachine$PriorityHigh
 
 operations:
   - id: notification-flow

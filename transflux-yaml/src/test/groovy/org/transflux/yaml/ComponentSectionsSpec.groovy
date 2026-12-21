@@ -102,8 +102,8 @@ class ComponentSectionsSpec extends Specification {
         where:
         form                      | declaration
         'class'                   | "class: ${PriorityCondition.name}"
-        'BiPredicate'             | "predicate: ${PriorityBi.name}"
-        'Predicate'               | "predicate: ${PriorityPredicate.name}"
+        'BiPredicate'             | "class: ${PriorityBi.name}"
+        'Predicate'               | "class: ${PriorityPredicate.name}"
         'expression'              | "expression: 'priority > 5'"
         'typed expression'        | "expression: 'priority > 5'\n                context: ${Object.name}"
     }
@@ -117,7 +117,7 @@ class ComponentSectionsSpec extends Specification {
                 preConditions:
                   - expression: 'priority > 5'
                   - id: urgent-too
-                    predicate: ${PriorityPredicate.name}
+                    class: ${PriorityPredicate.name}
             """)) { it.trigger('go') }
 
         expect:
@@ -188,7 +188,7 @@ class ComponentSectionsSpec extends Specification {
                 context: ${Ctx.name}
                 preConditions:
                   - id: ctx-ok
-                    predicate: ${CtxBi.name}
+                    class: ${CtxBi.name}
             """), Ctx) { it.trigger('go') }
 
         expect:
@@ -235,7 +235,7 @@ class ComponentSectionsSpec extends Specification {
         'another context argument'      | "steps:\n  - id: s\n    context: ${ChildCtx.name}\n    class: ${CtxStep.name}\n"    || "root.yml:7:12: step 's': class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs ${ChildCtx.name} or a supertype of it"
         'an id claimed twice'           | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n  - id: s\n    class: ${RecordingStep.name}\n" || "root.yml:7:9: step 's': Step id 's' is already registered by another step. Registered actions and conditions share one id namespace across the state machine, so give one of them another id, or declare it once and reference it by id. 's' was first declared at root.yml:5:9"
         'a condition with a name'       | "conditions:\n  - id: c\n    expression: 'true'\n    name: C\n"                     || "root.yml:7:5: condition 'c': unknown key 'name'; expected one of context, id, expression"
-        'a condition with two forms'    | "conditions:\n  - id: c\n    expression: 'true'\n    class: ${PriorityCondition.name}\n" || "root.yml:6:5: condition 'c': exactly one of 'class', 'predicate', 'expression' is allowed; found both 'class' and 'expression'"
+        'a condition with two forms'    | "conditions:\n  - id: c\n    expression: 'true'\n    class: ${PriorityCondition.name}\n" || "root.yml:6:5: condition 'c': exactly one of 'class', 'expression' is allowed; found both 'class' and 'expression'"
         'a registered condition sans id'| "conditions:\n  - expression: 'true'\n"                                               || "root.yml:5:5: condition: 'id' is required"
         'a malformed expression'        | "conditions:\n  - id: c\n    expression: 'priority >'\n"                            || "root.yml:6:17: condition 'c': Invalid SpEL expression 'priority >': Expression [priority >] @9: EL1042E: Problem parsing right operand"
         'an unknown trigger type'       | 'triggers:\n  - id: t\n    type: cron\n'                                             || "root.yml:6:11: trigger 't': 'type' must be one of manual, event, data, not 'cron'"

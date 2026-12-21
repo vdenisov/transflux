@@ -253,7 +253,7 @@ Provides validation and gating mechanisms for transitions. `Condition<T, C>` is 
 - **PostCondition** — validates successful transition completion. If a post-condition is not met, the transition is rolled back and registered compensation actions are executed.
 - **Loop condition** — decides, before each iteration, whether a looping action runs again (§2.2.5.2).
 
-A condition's authoring shape — reference, instance, predicate, or expression — is defined uniformly by the **Condition Descriptor** grammar (see §3.6.1 and §4.7). YAML adds a fifth, `class:`, which the factory resolves into the instance form; the Java DSL takes the instance directly and so has no class shape of its own.
+A condition's authoring shape — a reference, a condition object (a `Condition`, a `BiPredicate` or a `Predicate`), or an expression — is defined uniformly by the **Condition Descriptor** grammar (see §3.6.1 and §4.7). The Java DSL takes the object directly; YAML names its class under `class:`, which the factory resolves into the object.
 
 #### 2.2.10 Listener System
 
@@ -611,7 +611,7 @@ conditions:
     class: com.example.conditions.PaymentMethodValidCondition
 
   - id: high-priority
-    predicate: com.example.predicates.HighPriorityPredicate
+    class: com.example.predicates.HighPriorityPredicate
 
   - id: business-hours
     expression: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
@@ -702,12 +702,12 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 
 A reference that reaches for a trigger declared inline from outside is an error that says so - *declared inline on transition 't'* - rather than an unknown id. What is shared is registered.
 
-**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `predicate` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
+**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
 - Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and registered listeners have one each; registered actions and registered conditions share one. An action, a condition or a listener declared inline is unique only under its parent or within its list (§4.5.2.5).
 - A declaration's `id` is **required**, except on an inline expression-based condition, which is named by its text (§2.2.1).
-- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `predicate` / `expression`.
+- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `expression`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
 - Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
 
@@ -876,7 +876,7 @@ stateMachine:
           type: data
           condition:
             id: payment-has-failed
-            predicate: com.example.triggers.PaymentFailedPredicate
+            class: com.example.triggers.PaymentFailedPredicate
 
     - id: suspended-to-cancelled
       from: suspended
@@ -1019,19 +1019,19 @@ A data trigger's `condition:` follows the standard Condition Descriptor grammar 
 <!-- corpus: data-triggers -->
 ```yaml
 triggers:
-  # Class-based — full Condition<T, C> implementation
+  # A class — a full Condition<T, C>
   - id: priority-change-class
     type: data
     condition:
       id: priority-changed
       class: com.example.triggers.SubscriptionPriorityChangedCondition
 
-  # Predicate-based — a lighter BiPredicate<T, C>-style class
+  # A class — a lighter BiPredicate<T, C>, under the same key
   - id: payment-failed
     type: data
     condition:
       id: payment-has-failed
-      predicate: com.example.triggers.PaymentFailedPredicate
+      class: com.example.triggers.PaymentFailedPredicate
 
   # Expression-based — inline SpEL; the one form that may omit its id
   - id: priority-change-expression
@@ -1111,7 +1111,7 @@ operations:
           - id: high-priority-branch
             condition:
               id: is-high-priority
-              predicate: com.example.predicates.HighPriorityPredicate
+              class: com.example.predicates.HighPriorityPredicate
             actions:
               - step: high-priority-processing
                 class: com.example.actions.HighPriorityStep
@@ -1173,7 +1173,7 @@ operations:
           - id: critical-priority
             condition:
               id: is-critical-priority
-              predicate: com.example.predicates.CriticalPriorityPredicate
+              class: com.example.predicates.CriticalPriorityPredicate
             actions:
               - step: escalate-immediately
                 class: com.example.actions.EscalateStep
@@ -1326,7 +1326,7 @@ log.info("Activated subscription {} at {} with result {}",
 
 #### 3.6.1 Condition Descriptor
 
-A condition appears at six positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, an action's loop, and a data trigger's gate. They share a single grammar — the **Condition Descriptor** — with five authoring forms, three of which both DSLs express. The other two are each one DSL's way of naming a condition object: `InstanceBased` attaches a pre-built `Condition<T, C>` and is Java-only, since a live object has no YAML serialization; `ClassBased` names a class and is YAML-only, since the Java DSL holds the object already and the factory (§6.2) is what turns a class name into one.
+A condition appears at six positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, an action's loop, and a data trigger's gate. They share a single grammar — the **Condition Descriptor** — with three forms: a reference to a registered condition, a condition object, and an expression. A condition object is one of three shapes: a `Condition<T, C>`, which also sees the transition it is evaluated for; a `BiPredicate<T, C>` over `(entity, context)`; or a `Predicate<T>` over the entity alone. The Java DSL takes the object, or a lambda, directly. A document names its class under `class:`, the factory (§6.2) turns the name into the object, and the loader picks the shape by the one of the three interfaces the class implements.
 
 <!-- corpus: condition-descriptor -->
 ```yaml
@@ -1334,34 +1334,30 @@ preConditions:
   # 1. Reference to a registered condition
   - payment-method-valid
 
-  # 2. Inline class-based — a full Condition<T, C> implementation
+  # 2a. A class: a Condition<T, C>, which also sees the transition it is evaluated for
   - id: payment-method-present
     class: com.example.conditions.PaymentMethodPresentCondition
 
-  # 3. Inline predicate-based — a BiPredicate<T, C>-style class (lighter than Condition<T, C>;
-  #    useful for stateless boolean tests over (entity, context)). A class implementing
-  #    Predicate<T> is accepted for entity-only tests; the context is then ignored. A class
-  #    implementing both is refused, as a Java call passing it would be ambiguous.
+  # 2b. A class: a BiPredicate<T, C> over (entity, context), or a Predicate<T> over the
+  #     entity alone. A class implementing more than one of the three is refused, as a
+  #     Java call passing it would be ambiguous.
   - id: payment-method-current
-    predicate: com.example.predicates.PaymentMethodCurrentPredicate
+    class: com.example.predicates.PaymentMethodCurrentPredicate
 
-  # 4. Inline expression — SpEL (§3.9); the one form that may omit its id
+  # 3. An expression — SpEL (§3.9); the one form that may omit its id
   - expression: "paymentMethodId != null"
-
-  # 5. (Java DSL only) InstanceBased — attach a pre-built Condition<T, C> instance under an explicit id.
 ```
 
 **Resolution rules:**
-- A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
+- A **string** is a reference. A **block** is an inline declaration and carries exactly one of `class` or `expression`.
 - An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then named by its text (§2.2.1).
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger, `while:` on an action) the key's value is one.
 
-**Form comparison:**
-- A **`Condition<T, C>` instance** (form 5, Java DSL only) is the right choice when the host already has a configured `Condition` (DI-wired, holds runtime state) and wants to attach it to a single site without re-routing through the `StateMachineDef.condition(id, ...)` registry.
-- A **`Condition<T, C>` class name** (form 2, YAML only) is how a document points at that same full-featured shape — one that holds injected dependencies and sees the transition it is evaluated for. The factory resolves it to an instance before registration, so it reaches the runtime as form 5 does.
-- A **`BiPredicate<T, C>`** (form 3) is the minimal shape — a simple boolean test over `(entity, context)`.
-- An **expression** (form 4) is for one-off inline logic that doesn't justify a Java class.
-- A **reference** (form 1) shares a single definition across many positions.
+**Choosing a form:**
+- A **`Condition<T, C>`** is the full shape: it may hold injected dependencies and tells apart the transitions it is attached to. In Java an instance attaches a configured, DI-wired object to one site without going through the `StateMachineDef.condition(id, ...)` registry.
+- A **`BiPredicate<T, C>`** or **`Predicate<T>`** is the minimal shape, a boolean test.
+- An **expression** is for one-off inline logic that doesn't justify a Java class.
+- A **reference** shares a single definition across many positions.
 
 One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class` or `expression`, no id, and cannot reference a registered condition.
 
@@ -2250,7 +2246,7 @@ t.preCondition("has-payment-method", spel("paymentMethodId != null"))
     .preCondition(spel("paymentMethodId != null"));
 ```
 
-The authoring forms above (reference, full `Condition<T>` instance, `BiPredicate<T, C>` — or its convenience `Predicate<T>` overload — and SpEL expression) are the Java-reachable arms of the Condition Descriptor (§3.6.1). YAML reaches one the Java DSL does not: `class:`, which the factory resolves into the instance form before registration, so the two DSLs describe the same descriptor grammar with the class name serving as YAML's way of naming an object it cannot hold.
+The authoring forms above (reference, full `Condition<T>` instance, `BiPredicate<T, C>` — or its convenience `Predicate<T>` overload — and SpEL expression) are the Java-reachable arms of the Condition Descriptor (§3.6.1). YAML names the object by its class under `class:` instead, the factory resolving it before registration and the loader choosing the shape by the interface the class implements, so the two DSLs describe the same descriptor grammar with the class name serving as YAML's way of naming an object it cannot hold.
 
 **One name per condition position.** Every form at a position shares its verb - `condition(...)` for a registration, a branch and a data trigger, `preCondition(...)` / `postCondition(...)` on a transition, `repeatWhile(...)` on an action - typed and untyped alike. The forms are told apart by type, which is what lets an implicitly-typed lambda select one: `Condition` takes three parameters, `BiPredicate` two, `Predicate` one, and an expression is an `Expression`. That type is what frees the one-argument form for both a reference and an expression: `condition("registered-id")` names a registration, `condition(spel("..."))` declares an expression, and the same holds for an event trigger's `filter(...)`. `Expression` names no language in a signature; `spel(...)` is the factory that does, so another language would be one more factory rather than another overload at every position.
 
