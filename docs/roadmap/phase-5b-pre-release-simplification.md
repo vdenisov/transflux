@@ -542,7 +542,7 @@ What is wrong, with sizes and line numbers as of Phase 5 - M2 (2.3) removes the 
 - The build goes back and forth between the two: the def validates, constructs the snapshot, whose constructor calls back into `def.bindCompositeScopes`, `def.buildBoundOperations`, `def.bindDeferredMembers(this)`, `def.flattenCompositeScopes()`, after which the def validates again.
 - Build products are stored on the definition objects: `ActionDefImpl.scopeRegistry`, `.listenerBinder`, `.conditionEvaluator`; `OperationDefImpl.executor`; `ChoiceDefImpl.executor` and `.boundConditions`; `StateMachineDefImpl.listenerBinder`, `.conditionEvaluator`, `inlineMemberContexts`. `buildSnapshot` seeds two of them onto every def and nulls them in a `finally`. This is where the documented restriction "one definition object is built by one thread at a time" comes from.
 
-The split: a `DefinitionValidator` takes the `check*` block out of the def; the snapshot keeps the data and the lookups and hands execution to a `TransitionEngine`, notification to a `ListenerNotifier` and the trigger scan to a `TriggerDispatcher`. Methods move and nothing is rewritten, so none of the specs should change.
+The split: a `DefinitionValidator` takes the `check*` block out of the def; the snapshot keeps the data and the lookups and hands execution to a `TransitionEngine`, notification to a `ListenerNotifier`, and its inner `EntityBindingImpl` - every host entry point, the trigger scan included - becomes a top-level class. Methods move and nothing is rewritten, so the specs change only where they construct a `LiveExecution`.
 
 | Alternative | Verdict | Reason |
 | --- | --- | --- |

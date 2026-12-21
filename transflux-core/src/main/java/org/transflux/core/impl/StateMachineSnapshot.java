@@ -23,9 +23,6 @@ import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.State;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateResolver;
-import org.transflux.core.transition.ProcessResult;
-import org.transflux.core.transition.Transition;
-import org.transflux.core.transition.TransitionResult;
 import org.transflux.core.trigger.Trigger;
 
 import java.util.ArrayList;
@@ -36,7 +33,6 @@ import java.util.stream.Collectors;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
-import static org.transflux.core.impl.ThrowingUtils.sneakyGet;
 
 /**
  * One built version of a state machine: the states, transitions, triggers, listeners and registries
@@ -195,7 +191,7 @@ class StateMachineSnapshot<T> {
 
     StateMachine.EntityBinding<T> entity(T entity) {
         requireNotNull(entity, "Entity");
-        return new EntityBindingImpl(entity);
+        return new EntityBindingImpl<>(this, engine, entity);
     }
 
     String resolveCurrentState(T entity) {
@@ -275,8 +271,8 @@ class StateMachineSnapshot<T> {
      *
      * @return the record, or {@code null} when that transition does not leave that state
      */
-    private BoundTransition<T, ?> leavingOrNull(String sourceStateId, String transitionId) {
-        for (BoundTransition<T, ?> candidate : transitionsBySource.getOrDefault(sourceStateId, List.of())) {
+    BoundTransition<T, ?> leavingOrNull(String sourceStateId, String transitionId) {
+        for (BoundTransition<T, ?> candidate : transitionsLeaving(sourceStateId)) {
             if (candidate.id().equals(transitionId)) {
                 return candidate;
             }
@@ -414,7 +410,7 @@ class StateMachineSnapshot<T> {
      *
      * @throws TransfluxValidationException if the trigger sits on no transition leaving that state
      */
-    private BoundTransition<T, ?> manualTarget(TriggerImpl trigger, String currentStateId) {
+    BoundTransition<T, ?> manualTarget(TriggerImpl trigger, String currentStateId) {
         BoundTransition<T, ?> transition = manualTargetOrNull(trigger, currentStateId);
         if (transition == null) {
             Map<String, BoundTransition<T, ?>> bySource =
@@ -437,7 +433,7 @@ class StateMachineSnapshot<T> {
      *
      * @return the transition the trigger fires from that state, or {@code null}
      */
-    private BoundTransition<T, ?> manualTargetOrNull(TriggerImpl trigger, String currentStateId) {
+    BoundTransition<T, ?> manualTargetOrNull(TriggerImpl trigger, String currentStateId) {
         return manualTriggerTargets.getOrDefault(trigger.getId(), Map.of()).get(currentStateId);
     }
 
@@ -523,7 +519,7 @@ class StateMachineSnapshot<T> {
         return declared != null ? declared : Object.class;
     }
 
-    private BoundTransition<T, ?> findTransition(String sourceStateId, String targetStateId) {
+    BoundTransition<T, ?> findTransition(String sourceStateId, String targetStateId) {
         BoundTransition<T, ?> match = findTransitionOrNull(sourceStateId, targetStateId);
         if (match == null) {
             throw new TransfluxValidationException(
@@ -545,8 +541,8 @@ class StateMachineSnapshot<T> {
      *
      * @throws TransfluxValidationException if several transitions lead there
      */
-    private BoundTransition<T, ?> findTransitionOrNull(String sourceStateId, String targetStateId) {
-        List<BoundTransition<T, ?>> leaving = transitionsBySource.getOrDefault(sourceStateId, List.of());
+    BoundTransition<T, ?> findTransitionOrNull(String sourceStateId, String targetStateId) {
+        List<BoundTransition<T, ?>> leaving = transitionsLeaving(sourceStateId);
 
         // A plain loop: this is on every transitionTo(target), and the ambiguous case is an error path.
         BoundTransition<T, ?> match = null;
@@ -573,70 +569,36 @@ class StateMachineSnapshot<T> {
     }
 
     /**
-     * The single point every trigger-driven execution passes through, which is why the fired line is
-     * emitted here rather than at each dispatch site — {@code Trigger fired} is then a complete
-     * record of firings, manual ones included.
+     * Lists the transitions leaving one state, which a targeted lookup and a query scan.
+     *
+     * @param sourceStateId the state the entity is in
+     *
+     * @return the transitions leaving that state, in declaration order; empty when none does
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private TransitionResult<T> fireWith(T entity, Object firingContext,
-                                         BoundTransition<T, ?> transition, TriggerImpl trigger) {
-        Loggers.TRIGGER.debug("Trigger fired, triggerId={}, transitionId={}", trigger.getId(), transition.id());
-        return engine.execute(entity, firingContext, (BoundTransition) transition, trigger);
+    List<BoundTransition<T, ?>> transitionsLeaving(String sourceStateId) {
+        return transitionsBySource.getOrDefault(sourceStateId, List.of());
     }
 
     /**
-     * Reports whether a firing context satisfies a transition's declared context type: {@code Object}
-     * accepts anything, {@code null} included, {@code Void} only {@code null}, and any other type a
-     * non-null instance of it.
-     * <p>
-     * Targeted entry points turn a {@code false} here into a rejection, while the dispatch entry
-     * points treat it as ineligibility and keep scanning — so a trigger's filter or gate never sees
-     * a context its own transition would refuse.
+     * Lists the event triggers an event dispatch scans from one state, first match winning.
      *
-     * @param transition the transition whose declared context type applies
-     * @param firingContext the host-supplied context; may be {@code null}
+     * @param currentStateId the state the entity is in
      *
-     * @return {@code true} if the context is acceptable
+     * @return the event triggers leaving that state with their transitions, in scan order
      */
-    private static boolean contextFits(BoundTransition<?, ?> transition, Object firingContext) {
-        Class<?> expected = transition.contextType();
-        if (expected == Void.class) {
-            return firingContext == null;
-        }
-        if (expected == null || expected == Object.class) {
-            return true;
-        }
-        return expected.isInstance(firingContext);
+    List<TriggerBinding<T, EventTriggerImpl<T>>> eventTriggersLeaving(String currentStateId) {
+        return eventTriggersBySource.getOrDefault(currentStateId, List.of());
     }
 
     /**
-     * The same mismatch as {@link #contextMismatchMessage}, rendered as one compact token for the
-     * {@code reason=} field of a trigger-scan line, so a host can grep {@code context-incompatible}
-     * across a scan and still read which types disagreed.
+     * Lists the data triggers a data-change dispatch scans from one state, first match winning.
      *
-     * <p>The token holds no {@code ", "} and no whitespace: those separate the {@code key=} fields
-     * of the surrounding line, and a consumer splitting on them must not find a phantom field inside
-     * one field's value.
+     * @param currentStateId the state the entity is in
+     *
+     * @return the data triggers leaving that state with their transitions, in scan order
      */
-    private static String contextMismatchReason(BoundTransition<?, ?> transition, Object firingContext) {
-        String expected = transition.contextType() == Void.class
-            ? "Void"
-            : transition.contextType().getName();
-        return "context-incompatible(expects=" + expected
-            + ";got=" + LiveExecution.describeType(firingContext) + ")";
-    }
-
-    private static String contextMismatchMessage(BoundTransition<?, ?> transition, Object firingContext) {
-        if (transition.contextType() == Void.class) {
-            return "Context type mismatch: transition '" + transition.id()
-                + "' expects Void (no context) but received "
-                + firingContext.getClass().getName();
-        }
-        String received = firingContext == null
-            ? ", but no context was supplied"
-            : " but received " + firingContext.getClass().getName();
-        return "Context type mismatch: transition '" + transition.id()
-            + "' expects " + transition.contextType().getName() + received;
+    List<TriggerBinding<T, DataTriggerImpl<T, ?>>> dataTriggersLeaving(String currentStateId) {
+        return dataTriggersBySource.getOrDefault(currentStateId, List.of());
     }
 
     /**
@@ -646,269 +608,6 @@ class StateMachineSnapshot<T> {
      * @param <T> the entity type the surrounding state machine manages
      * @param <X> the concrete trigger kind
      */
-    private record TriggerBinding<T, X extends TriggerImpl>(X trigger, BoundTransition<T, ?> transition) {
-    }
-
-    private class EntityBindingImpl implements StateMachine.EntityBinding<T> {
-        private final T entity;
-
-        EntityBindingImpl(T entity) {
-            this.entity = entity;
-        }
-
-        @Override
-        public TransitionResult<T> transitionTo(String targetStateId) {
-            return transitionTo(targetStateId, null);
-        }
-
-        @Override
-        public TransitionResult<T> transitionTo(String targetStateId, Object firingContext) {
-            requireNotBlank(targetStateId, "Target state ID");
-
-            String currentStateId = resolveCurrentState(entity);
-            BoundTransition<T, ?> transition = findTransition(currentStateId, targetStateId);
-            verifyFireContext(transition, firingContext);
-            return engine.execute(entity, firingContext, transition);
-        }
-
-        @Override
-        public TransitionResult<T> execute(String transitionId) {
-            return execute(transitionId, null);
-        }
-
-        @Override
-        public TransitionResult<T> execute(String transitionId, Object firingContext) {
-            requireNotBlank(transitionId, "Transition ID");
-
-            String currentStateId = resolveCurrentState(entity);
-            BoundTransition<T, ?> declared = StateMachineSnapshot.this.getTransition(transitionId);
-            BoundTransition<T, ?> transition = leavingOrNull(currentStateId, transitionId);
-
-            if (transition == null) {
-                List<String> sources = declared.sourceStateIds();
-                throw new TransfluxValidationException(
-                    String.format("Entity is in state '%s' but transition '%s' requires source state %s",
-                        currentStateId, transitionId,
-                        sources.size() == 1 ? "'" + sources.get(0) + "'" : "one of " + sources)
-                );
-            }
-
-            verifyFireContext(transition, firingContext);
-            return engine.execute(entity, firingContext, transition);
-        }
-
-        @Override
-        public TransitionResult<T> fire(String triggerId) {
-            return fire(triggerId, null);
-        }
-
-        @Override
-        public TransitionResult<T> fire(String triggerId, Object firingContext) {
-            requireNotBlank(triggerId, "Trigger ID");
-
-            TriggerImpl trigger = StateMachineSnapshot.this.getTriggerImpl(triggerId);
-            trigger.checkDirectlyFireable();
-
-            String currentStateId = resolveCurrentState(entity);
-            BoundTransition<T, ?> transition = StateMachineSnapshot.this.manualTarget(trigger, currentStateId);
-
-            verifyFireContext(transition, firingContext);
-            return fireWith(entity, firingContext, transition, trigger);
-        }
-
-        @Override
-        public ProcessResult<T> processEvent(String eventId, Object eventData) {
-            return processEvent(eventId, eventData, null);
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public ProcessResult<T> processEvent(String eventId, Object eventData, Object context) {
-            requireNotBlank(eventId, "Event ID");
-
-            String currentStateId = resolveCurrentState(entity);
-            // A trigger listening for another event was never a candidate, so it gets no skip line -
-            // one per unrelated trigger would bury the reasons that do explain a fired() == false.
-            // The count is the explanation instead, as it is for wrong-source-state, and 'leaving'
-            // separates "nothing here listens for this event" from "no event trigger leaves at all".
-            List<TriggerBinding<T, EventTriggerImpl<T>>> leaving = eventTriggersLeaving(currentStateId);
-            if (Loggers.TRIGGER.isDebugEnabled()) {
-                // Counted here rather than filtered into a list the scan below would reuse: the
-                // count exists for this line alone, and the scan runs on every event dispatch.
-                long candidates = leaving.stream()
-                    .filter(binding -> binding.trigger().getEventId().equals(eventId))
-                    .count();
-                Loggers.TRIGGER.debug("Event dispatch scan, eventId={}, currentState={}, candidates={}, leaving={}",
-                                      eventId, currentStateId, candidates, leaving.size());
-            }
-
-            for (TriggerBinding<T, EventTriggerImpl<T>> binding : leaving) {
-                EventTriggerImpl<T> trigger = binding.trigger();
-                if (!trigger.getEventId().equals(eventId)) {
-                    continue;
-                }
-                if (!contextFits(binding.transition(), context)) {
-                    logSkippedIncompatibleContext(trigger, binding.transition(), context);
-                    continue;
-                }
-                boolean matches = sneakyGet(() -> trigger.matches(eventData, entity, context),
-                    "Event trigger '" + trigger.getId() + "' filter failed");
-                if (!matches) {
-                    logSkipped(trigger, "filter-rejected");
-                    continue;
-                }
-                return ProcessResult.fired(trigger.getId(),
-                    fireWith(entity, context, binding.transition(), trigger));
-            }
-
-            Loggers.TRIGGER.debug("No trigger fired, eventId={}, currentState={}", eventId, currentStateId);
-            return ProcessResult.notFired();
-        }
-
-        @Override
-        public ProcessResult<T> processDataChange() {
-            return processDataChange(null);
-        }
-
-        @Override
-        public ProcessResult<T> processDataChange(Object context) {
-            String currentStateId = resolveCurrentState(entity);
-            List<TriggerBinding<T, DataTriggerImpl<T, ?>>> candidates = dataTriggersLeaving(currentStateId);
-            if (Loggers.TRIGGER.isDebugEnabled()) {
-                Loggers.TRIGGER.debug("Data change dispatch scan, currentState={}, candidates={}",
-                                      currentStateId, candidates.size());
-            }
-
-            for (TriggerBinding<T, DataTriggerImpl<T, ?>> binding : candidates) {
-                DataTriggerImpl<T, ?> trigger = binding.trigger();
-                if (!contextFits(binding.transition(), context)) {
-                    logSkippedIncompatibleContext(trigger, binding.transition(), context);
-                    continue;
-                }
-                if (!gateHolds(trigger, binding.transition(), context)) {
-                    logSkipped(trigger, "gate-rejected");
-                    continue;
-                }
-                return ProcessResult.fired(trigger.getId(),
-                    fireWith(entity, context, binding.transition(), trigger));
-            }
-
-            Loggers.TRIGGER.debug("No trigger fired, currentState={}", currentStateId);
-            return ProcessResult.notFired();
-        }
-
-        @Override
-        public boolean canTransitionTo(String targetStateId) {
-            return canTransitionTo(targetStateId, null);
-        }
-
-        @Override
-        public boolean canTransitionTo(String targetStateId, Object context) {
-            requireNotBlank(targetStateId, "Target state ID");
-            StateMachineSnapshot.this.getState(targetStateId);
-
-            BoundTransition<T, ?> transition = findTransitionOrNull(resolveCurrentState(entity), targetStateId);
-            return transition != null && wouldStart(transition, null, context);
-        }
-
-        @Override
-        public boolean canFire(String triggerId) {
-            return canFire(triggerId, null);
-        }
-
-        @Override
-        public boolean canFire(String triggerId, Object context) {
-            TriggerImpl trigger = StateMachineSnapshot.this.getTriggerImpl(triggerId);
-            trigger.checkDirectlyFireable();
-
-            BoundTransition<T, ?> transition = manualTargetOrNull(trigger, resolveCurrentState(entity));
-            return transition != null && wouldStart(transition, trigger, context);
-        }
-
-        @Override
-        public List<Transition> availableTransitions() {
-            return availableTransitions(null);
-        }
-
-        @Override
-        public List<Transition> availableTransitions(Object context) {
-            List<Transition> available = new ArrayList<>();
-            for (BoundTransition<T, ?> transition
-                    : transitionsBySource.getOrDefault(resolveCurrentState(entity), List.of())) {
-                if (wouldStart(transition, null, context)) {
-                    available.add(TransitionImpl.of(transition));
-                }
-            }
-            return List.copyOf(available);
-        }
-
-        /**
-         * Answers a query the way {@link TransitionEngine#execute} would decide it before its
-         * start hook, without entering the transition: the context check, then the pre-conditions.
-         *
-         * @param transition the transition queried
-         * @param trigger the trigger whose pre-conditions also apply, or {@code null}
-         * @param context the firing context
-         *
-         * @return whether the transition would start
-         */
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        private boolean wouldStart(BoundTransition<T, ?> transition, TriggerImpl trigger, Object context) {
-            boolean fits = contextFits(transition, context);
-            BoundCondition<T, ?> rejecting = fits
-                ? TransitionEngine.firstRejecting((BoundTransition) transition, trigger, entity, context,
-                                 TransitionImpl.of(transition))
-                : null;
-
-            if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
-                String reason = !fits ? contextMismatchReason(transition, context)
-                    : rejecting != null ? "pre-condition-rejected(" + rejecting.id() + ")"
-                    : "none";
-                Loggers.EXECUTION_TRANSITION.debug("Transition queried, transitionId={}, startable={}, reason={}",
-                                                   transition.id(), fits && rejecting == null, reason);
-            }
-            return fits && rejecting == null;
-        }
-
-        private void logSkipped(Trigger trigger, String reason) {
-            Loggers.TRIGGER.debug("Trigger skipped, triggerId={}, reason={}", trigger.getId(), reason);
-        }
-
-        /** Guarded separately: the reason token is built by concatenation, not by the logger. */
-        private void logSkippedIncompatibleContext(Trigger trigger, BoundTransition<T, ?> transition,
-                                                   Object context) {
-            if (Loggers.TRIGGER.isDebugEnabled()) {
-                logSkipped(trigger, contextMismatchReason(transition, context));
-            }
-        }
-
-        private List<TriggerBinding<T, EventTriggerImpl<T>>> eventTriggersLeaving(String currentStateId) {
-            return eventTriggersBySource.getOrDefault(currentStateId, List.of());
-        }
-
-        private List<TriggerBinding<T, DataTriggerImpl<T, ?>>> dataTriggersLeaving(String currentStateId) {
-            return dataTriggersBySource.getOrDefault(currentStateId, List.of());
-        }
-
-        /**
-         * Evaluates a data trigger's gate ahead of any transition being entered, so the gate never
-         * touches the reentrancy guard. The gate is a condition and therefore sees topology only;
-         * a held gate fires a fresh execution.
-         */
-        @SuppressWarnings("unchecked")
-        private <C> boolean gateHolds(DataTriggerImpl<T, C> trigger, BoundTransition<T, ?> transition,
-                                      Object context) {
-            C ctx = (C) context;
-            Transition probe = TransitionImpl.of(transition);
-            return sneakyGet(() -> trigger.gate().evaluate(BoundCondition.Role.TRIGGER_GATE, entity, ctx, probe),
-                "Data trigger '" + trigger.getId() + "' gate condition failed");
-        }
-
-        private void verifyFireContext(BoundTransition<T, ?> transition, Object firingContext) {
-            if (contextFits(transition, firingContext)) {
-                return;
-            }
-            throw new TransfluxValidationException(contextMismatchMessage(transition, firingContext));
-        }
+    record TriggerBinding<T, X extends TriggerImpl>(X trigger, BoundTransition<T, ?> transition) {
     }
 }
