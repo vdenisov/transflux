@@ -99,7 +99,7 @@ class OperationDefImplSpec extends Specification {
 
         def entity = new TestEntity('TRIAL')
         def execution = new LiveExecution<TestEntity, TestContext>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot(),
+            ((StateMachineImpl<TestEntity>) sm).snapshot().notifier,
             ((StateMachineImpl<TestEntity>) sm).snapshot().transitions['t1'],
             entity,
             new TestContext()

@@ -20,32 +20,22 @@ package org.transflux.core.impl;
 
 import org.transflux.core.StateMachine;
 import org.transflux.core.exception.TransfluxConditionException;
-import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
-import org.transflux.core.action.ActionExecution;
-import org.transflux.core.action.ActionPhase;
-import org.transflux.core.action.ForkableContext;
 import org.transflux.core.state.State;
 import org.transflux.core.state.StateApplier;
-import org.transflux.core.state.StateChange;
-import org.transflux.core.state.StatePhase;
 import org.transflux.core.state.StateResolver;
 import org.transflux.core.transition.ProcessResult;
 import org.transflux.core.transition.ActionPath;
 import org.transflux.core.transition.Transition;
-import org.transflux.core.transition.TransitionExecution;
-import org.transflux.core.transition.TransitionListener;
 import org.transflux.core.transition.TransitionPhase;
 import org.transflux.core.transition.TransitionResult;
 import org.transflux.core.trigger.Trigger;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -95,21 +85,7 @@ class StateMachineSnapshot<T> {
     private final Map<String, Map<String, BoundTransition<T, ?>>> manualTriggerTargets =
         new LinkedHashMap<>();
 
-    /**
-     * State listeners indexed by the state they observe, in notification order: the state's own
-     * listeners first, then the ones registered against every state. Merging at build time keeps
-     * notification a single map lookup.
-     */
-    private final Map<String, List<BoundStateListener<T>>> entryListenersByState = new LinkedHashMap<>();
-    private final Map<String, List<BoundStateListener<T>>> exitListenersByState = new LinkedHashMap<>();
-
-    /**
-     * Listeners registered against every action, bound once. They are notified after the running
-     * action's own listeners rather than merged into each bound action, because one bound action is
-     * shared by every call site that reaches it and merging would bind the same global listener
-     * once per action.
-     */
-    private final BoundActionListeners<T, Object> globalActionListeners;
+    private final ListenerNotifier<T> notifier;
 
     private final Registry<T> componentRegistry;
 
@@ -131,8 +107,11 @@ class StateMachineSnapshot<T> {
         this.states.putAll(def.getStates().values().stream()
                               .collect(Collectors.toMap(StateDefImpl::getId, StateImpl::new)));
 
-        buildStateListenerIndexes(def);
-        this.globalActionListeners = bindGlobalActionListeners(def);
+        Map<String, List<BoundStateListener<T>>> entryListenersByState = new LinkedHashMap<>();
+        Map<String, List<BoundStateListener<T>>> exitListenersByState = new LinkedHashMap<>();
+        buildStateListenerIndexes(def, entryListenersByState, exitListenersByState);
+        this.notifier = new ListenerNotifier<>(handle, states, entryListenersByState, exitListenersByState,
+                                               bindGlobalActionListeners(def));
 
         RegistryImpl<T> registry = new RegistryImpl<>();
         this.componentRegistry = registry;
@@ -507,7 +486,9 @@ class StateMachineSnapshot<T> {
      * Resolves every declared state's entry and exit listeners into notification order. The
      * globals are bound once and shared across states rather than rebound per state.
      */
-    private void buildStateListenerIndexes(StateMachineDefImpl<T> def) {
+    private void buildStateListenerIndexes(StateMachineDefImpl<T> def,
+                                           Map<String, List<BoundStateListener<T>>> entryListenersByState,
+                                           Map<String, List<BoundStateListener<T>>> exitListenersByState) {
         ListenerRegistrations<T> binder = def.listenerBinder();
         List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalEntryListeners());
         List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalExitListeners());
@@ -518,198 +499,6 @@ class StateMachineSnapshot<T> {
             exitListenersByState.put(sd.getId(),
                 concatListeners(binder.bindStates(sd.getExitListeners()), globalExit));
         }
-    }
-
-    private <C> void notifyStateChange(BoundTransition<T, C> transition, T entity, C context) {
-        notifyStateListeners(transition.sourceStateId(), StatePhase.EXIT, transition, entity, context);
-        notifyStateListeners(transition.targetStateId(), StatePhase.ENTRY, transition, entity, context);
-    }
-
-    /**
-     * Notifies one state's listeners, in order, isolating each from the others and from the
-     * transition. A listener that throws is logged and skipped: listeners observe, and both hooks
-     * run after the state has been committed, where failing the transition would not be honest.
-     */
-    private <C> void notifyStateListeners(String stateId, StatePhase phase,
-                                          BoundTransition<T, C> transition, T entity, C context) {
-        List<BoundStateListener<T>> listeners = phase == StatePhase.ENTRY
-            ? entryListenersByState.get(stateId)
-            : exitListenersByState.get(stateId);
-
-        if (listeners == null || listeners.isEmpty()) {
-            return;
-        }
-
-        StateChange change =
-            new StateChange(phase, states.get(stateId), TransitionImpl.of(transition));
-
-        for (BoundStateListener<T> listener : listeners) {
-            deliver(listener.id(), listener.async(), context, ctx -> {
-                try {
-                    listener.listener().onState(entity, ctx, change);
-                } catch (Exception | Error e) {
-                    ThrowingUtils.rethrowIfFatal(e);
-                    // The class name, never the message: a host's own exception can carry anything
-                    // at all, including the entity the listener was handed.
-                    Loggers.EXECUTION_LISTENER.warn(
-                        "State listener threw, listenerId={}, phase={}, stateId={}, errorType={}",
-                        listener.id(), phase, stateId, e.getClass().getName());
-                }
-            });
-        }
-    }
-
-    /**
-     * Notifies one hook of a transition's listeners, in order, isolating each from the others and
-     * from the transition. A listener that throws is logged and skipped: listeners observe, and no
-     * hook is positioned where failing the transition would be honest — the start hook runs before
-     * any step could be compensated, and the two terminal hooks after the outcome is settled.
-     */
-    private <C> void notifyTransitionListeners(BoundTransition<T, C> transition, TransitionPhase phase,
-                                               T entity, C context, Trigger firedBy,
-                                               TransitionResult<T> result) {
-        List<BoundTransitionListener<T, C>> listeners = transition.boundListeners().forPhase(phase);
-        if (listeners.isEmpty()) {
-            return;
-        }
-
-        TransitionExecution<T> execution = new TransitionExecution<>(
-            phase, TransitionImpl.of(transition), firedBy, result);
-
-        for (BoundTransitionListener<T, C> listener : listeners) {
-            // The payload record is invariant, so a listener written against a supertype cannot be
-            // handed it directly; it only ever produces T, which is what makes the cast sound.
-            @SuppressWarnings("unchecked")
-            TransitionListener<T, C> target = (TransitionListener<T, C>) listener.listener();
-            deliver(listener.id(), listener.async(), context, ctx -> {
-                try {
-                    target.onTransition(entity, ctx, execution);
-                } catch (Exception | Error e) {
-                    ThrowingUtils.rethrowIfFatal(e);
-                    Loggers.EXECUTION_LISTENER.warn(
-                        "Transition listener threw, listenerId={}, phase={}, transitionId={}, errorType={}",
-                        listener.id(), phase, transition.id(), e.getClass().getName());
-                }
-            });
-        }
-    }
-
-    /**
-     * Notifies one hook of an action's listeners - the action's own first, then the ones registered
-     * against every action - isolating each from the others and from the execution. A listener that
-     * throws is logged and skipped: listeners observe, and this hook sits in the middle of a live
-     * execution, where failing on an observer's behalf would compensate work the transition itself
-     * had no complaint about.
-     *
-     * @param bound the action being run
-     * @param phase which hook is firing
-     * @param entity the entity the transition is running against
-     * @param context the context the action itself runs against - the mapped child context at a
-     *                mapped call site
-     * @param path the action's qualified path within this execution
-     * @param transition the read-only view of the transition being executed - the caller's own, so
-     *                   that the one view built per execution serves every notification in it
-     * @param error the failure at {@link ActionPhase#ERROR}, otherwise {@code null}
-     * @param duration how long the body ran, or {@code null} at {@link ActionPhase#START}
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    <C> void notifyActionListeners(BoundAction<T, C> bound, ActionPhase phase, T entity, C context,
-                                   ActionPath path, Transition transition, Throwable error,
-                                   Duration duration) {
-        List<BoundActionListener<T, C>> own = bound.listeners().forPhase(phase);
-        List<BoundActionListener<T, Object>> global = globalActionListeners.forPhase(phase);
-        if (own.isEmpty() && global.isEmpty()) {
-            return;
-        }
-
-        ActionExecution execution = new ActionExecution(
-            phase, path, bound.kind(), transition, error, duration);
-
-        for (BoundActionListener<T, C> listener : own) {
-            notifyActionListener(listener, entity, context, execution);
-        }
-        for (BoundActionListener<T, Object> listener : global) {
-            notifyActionListener((BoundActionListener) listener, entity, context, execution);
-        }
-    }
-
-    private <C> void notifyActionListener(BoundActionListener<T, C> listener, T entity, C context,
-                                          ActionExecution execution) {
-        deliver(listener.id(), listener.async(), context, ctx -> {
-            try {
-                listener.listener().onAction(entity, ctx, execution);
-            } catch (Exception | Error e) {
-                ThrowingUtils.rethrowIfFatal(e);
-                Loggers.EXECUTION_LISTENER.warn(
-                    "Action listener threw, listenerId={}, phase={}, actionPath={}, errorType={}",
-                    listener.id(), execution.phase(), execution.path(), e.getClass().getName());
-            }
-        });
-    }
-
-    /**
-     * Notifies one listener, in line or on the executor as it declared.
-     * <p>
-     * An async notification is fire-and-forget like an async action, and runs under the same mark:
-     * it may not drive this state machine. Nothing about it can fail the transition - a context that
-     * will not fork, or an executor that fails outright, loses this one notification with a warning;
-     * one the executor refuses runs on this thread instead.
-     *
-     * @param listenerId the listener's id, for diagnostics
-     * @param async whether the listener is notified on the executor
-     * @param context the context the listener would receive in line
-     * @param notification the invocation, carrying its own catch-and-warn
-     * @param <C> the context type
-     */
-    private <C> void deliver(String listenerId, boolean async, C context, Consumer<C> notification) {
-        if (!async) {
-            notification.accept(context);
-            return;
-        }
-
-        C listenerContext;
-        try {
-            listenerContext = forkForListener(context, listenerId);
-        } catch (Exception | Error e) {
-            ThrowingUtils.rethrowIfFatal(e);
-            Loggers.EXECUTION_LISTENER.warn("Async listener not notified, listenerId={}, errorType={}",
-                                            listenerId, e.getClass().getName());
-            return;
-        }
-
-        Runnable task = () -> {
-            enterAsyncWork();
-            try {
-                notification.accept(listenerContext);
-            } finally {
-                exitAsyncWork();
-            }
-        };
-
-        try {
-            handle.submitAsync(task, "listener '" + listenerId + "'");
-        } catch (Exception | Error e) {
-            // A host executor failing outright: a listener has no transition to fail - which may
-            // have committed already - so it is lost.
-            ThrowingUtils.rethrowIfFatal(e);
-            Loggers.EXECUTION_ASYNC.warn("Async listener not started, listenerId={}, errorType={}",
-                                         listenerId, e.getClass().getName());
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <C> C forkForListener(C context, String listenerId) {
-        if (!(context instanceof ForkableContext<?> forkable)) {
-            return context;
-        }
-
-        Object forked = forkable.fork();
-        if (forked == null) {
-            throw new TransfluxContextException(listenerId,
-                "ForkableContext returned null while notifying async listener '" + listenerId
-                    + "'; fork() must produce a context");
-        }
-        return (C) forked;
     }
 
     /**
@@ -847,7 +636,7 @@ class StateMachineSnapshot<T> {
 
         C context = (C) firingContext;
         Instant startedAt = Instant.now();
-        LiveExecution<T, C> execution = new LiveExecution<>(this, transition, entity, context);
+        LiveExecution<T, C> execution = new LiveExecution<>(notifier, transition, entity, context);
 
         // Gates the terminal hooks: a pre-condition that rejects or throws never reached the start
         // hook, so it must not produce an unmatched error notification.
@@ -871,7 +660,7 @@ class StateMachineSnapshot<T> {
             }
 
             started = true;
-            notifyTransitionListeners(transition, TransitionPhase.START, entity, context, firingTrigger, null);
+            notifier.notifyTransitionListeners(transition, TransitionPhase.START, entity, context, firingTrigger, null);
 
             BoundAction<T, C> body = transition.boundAction();
             if (body != null) {
@@ -906,9 +695,9 @@ class StateMachineSnapshot<T> {
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
                                                transitionId, succeeded.executedPath().size());
 
-            notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
+            notifier.notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
                                       firingTrigger, succeeded);
-            notifyStateChange(transition, entity, context);
+            notifier.notifyStateChange(transition, entity, context);
             submitAsyncActions(execution, transition);
 
             return succeeded;
@@ -1002,7 +791,7 @@ class StateMachineSnapshot<T> {
         }
 
         if (started) {
-            notifyTransitionListeners(transition, TransitionPhase.ERROR, entity, context,
+            notifier.notifyTransitionListeners(transition, TransitionPhase.ERROR, entity, context,
                                       firingTrigger, failed);
         }
 

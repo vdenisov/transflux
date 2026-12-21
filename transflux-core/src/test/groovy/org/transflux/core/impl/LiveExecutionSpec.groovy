@@ -48,7 +48,7 @@ class LiveExecutionSpec extends Specification {
 
         def sm = ((StateMachineImpl) smd.build()).snapshot()
         def execution = new LiveExecution<TestEntity, TestContext>(
-            sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
+            sm.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
         execution.runAction(sm.getBoundAction('probe'), null)
@@ -66,7 +66,7 @@ class LiveExecutionSpec extends Specification {
         def ctx = new TestContext('parent')
         def childCtx = new TestContext('child')
         def execution = new LiveExecution<TestEntity, TestContext>(
-            sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), ctx)
+            sm.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), ctx)
 
         when:
         execution.pushCompensation(ActionPath.of('s1'),
@@ -83,7 +83,7 @@ class LiveExecutionSpec extends Specification {
         given:
         def sm = ((StateMachineImpl) viewHostStateMachine()).snapshot()
         def execution = new LiveExecution<TestEntity, TestContext>(
-            sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
+            sm.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
         execution.pushCompensation(ActionPath.of('s1'), null, new TestContext())

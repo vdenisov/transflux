@@ -506,7 +506,7 @@ class StateMachineImplSpec extends Specification {
         def sm = ((StateMachineImpl<TestEntity>) smd.build()).snapshot()
         def entity = new TestEntity('e1', 'TRIAL')
         def ctx = new TestContext()
-        def execution = new LiveExecution<TestEntity, TestContext>(sm, sm.transitions['trial-to-active'], entity, ctx)
+        def execution = new LiveExecution<TestEntity, TestContext>(sm.notifier, sm.transitions['trial-to-active'], entity, ctx)
 
         when: "the body is what a transition runs, so driving it reproduces the real dispatch"
         sm.transitions['trial-to-active'].boundAction.action.execute(entity, ctx, execution)

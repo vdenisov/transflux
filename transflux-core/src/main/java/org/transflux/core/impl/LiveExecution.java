@@ -48,7 +48,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 class LiveExecution<T, C> {
-    private final StateMachineSnapshot<T> stateMachine;
+    private final ListenerNotifier<T> notifier;
     private final BoundTransition<T, C> boundTransition;
 
     private final T entity;
@@ -67,12 +67,12 @@ class LiveExecution<T, C> {
 
     private final Transition readOnly;
 
-    LiveExecution(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
+    LiveExecution(ListenerNotifier<T> notifier, BoundTransition<T, C> boundTransition,
                   T entity, C context) {
-        requireNotNull(stateMachine, "State machine");
+        requireNotNull(notifier, "Listener notifier");
         requireNotNull(boundTransition, "Bound transition");
 
-        this.stateMachine = stateMachine;
+        this.notifier = notifier;
         this.boundTransition = boundTransition;
         this.entity = entity;
         this.context = context;
@@ -285,8 +285,8 @@ class LiveExecution<T, C> {
                 Loggers.EXECUTION_ACTION.trace("Action entered, path={}, context={}", path,
                                                mapped ? "mapped:" + describeType(effective) : "pass-through");
             }
-            stateMachine.notifyActionListeners(bound, ActionPhase.START, entity, effective, path,
-                                               readOnly, null, null);
+            notifier.notifyActionListeners(bound, ActionPhase.START, entity, effective, path,
+                                           readOnly, null, null);
             // Restarted after START so the duration is the body's, not its listeners'.
             startedNanos = System.nanoTime();
             if (mapped) {
@@ -299,8 +299,8 @@ class LiveExecution<T, C> {
             } else {
                 ((Executable) bound.action()).execute(entity, effective, this);
             }
-            stateMachine.notifyActionListeners(bound, ActionPhase.COMPLETE, entity, effective, path,
-                                               readOnly, null, elapsedSince(startedNanos));
+            notifier.notifyActionListeners(bound, ActionPhase.COMPLETE, entity, effective, path,
+                                           readOnly, null, elapsedSince(startedNanos));
             Loggers.EXECUTION_ACTION.trace("Action completed, path={}", path);
         } catch (Exception | Error e) {
             // Every start is closed by a terminal notification - unless the JVM itself is suspect,
@@ -308,8 +308,8 @@ class LiveExecution<T, C> {
             if (ThrowingUtils.isFatal(e)) {
                 throw e;
             }
-            stateMachine.notifyActionListeners(bound, ActionPhase.ERROR, entity, effective, path,
-                                               readOnly, e, elapsedSince(startedNanos));
+            notifier.notifyActionListeners(bound, ActionPhase.ERROR, entity, effective, path,
+                                           readOnly, e, elapsedSince(startedNanos));
             if (Loggers.EXECUTION_ACTION.isTraceEnabled()) {
                 Loggers.EXECUTION_ACTION.trace("Action failed, path={}, errorType={}", path,
                                                e.getClass().getName());
@@ -382,7 +382,7 @@ class LiveExecution<T, C> {
         }
 
         LiveExecution<T, Object> execution = new LiveExecution<>(
-            stateMachine, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
+            notifier, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
         if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
                                           id, describeAcquisition(active, memberContext, member.mapper()));
