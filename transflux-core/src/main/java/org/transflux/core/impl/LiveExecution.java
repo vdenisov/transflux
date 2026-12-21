@@ -47,9 +47,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <T> the entity type the enclosing state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-// shortcut: the name outlived the public ExecutingTransition it implemented; renamed when the
-// engine is split out of StateMachineSnapshot.
-class ExecutingTransitionImpl<T, C> {
+class LiveExecution<T, C> {
     private final StateMachineSnapshot<T> stateMachine;
     private final BoundTransition<T, C> boundTransition;
 
@@ -69,8 +67,8 @@ class ExecutingTransitionImpl<T, C> {
 
     private final Transition readOnly;
 
-    ExecutingTransitionImpl(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
-                            T entity, C context) {
+    LiveExecution(StateMachineSnapshot<T> stateMachine, BoundTransition<T, C> boundTransition,
+                  T entity, C context) {
         requireNotNull(stateMachine, "State machine");
         requireNotNull(boundTransition, "Bound transition");
 
@@ -124,8 +122,8 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Pushes the supplied nested-operation id onto this view's operation-nesting stack. While
-     * the stack is non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
+     * Pushes the supplied nested-operation id onto this execution's operation-nesting stack.
+     * While the stack is non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
      * {@code parent-op-id/.../child-step-id}. Each push must be paired with a matching
      * {@link #exitOperation()} call.
      *
@@ -137,7 +135,7 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Pops the most recently pushed nested-operation id from this view's operation-nesting
+     * Pops the most recently pushed nested-operation id from this execution's operation-nesting
      * stack.
      *
      * @throws TransfluxValidationException if the nesting stack is empty
@@ -359,9 +357,9 @@ class ExecutingTransitionImpl<T, C> {
 
     /**
      * Prepares one member of the transition's async actions to run detached: the context it runs
-     * against, and a view of its own whose rollback and nesting stacks start empty. Called on the
-     * submitting thread once the transition has committed, so every write here happens-before the
-     * member starts and nothing is shared afterwards.
+     * against, and an execution of its own whose rollback and nesting stacks start empty. Called on
+     * the submitting thread once the transition has committed, so every write here happens-before
+     * the member starts and nothing is shared afterwards.
      *
      * <p>What a mapper produced is checked here, against the context type the callee declared.
      * Unchecked, a mapper that produces the wrong type surfaces as a {@code ClassCastException} on
@@ -383,13 +381,13 @@ class ExecutingTransitionImpl<T, C> {
             requireMappedContextAccepted(id, member.calleeContext(), memberContext);
         }
 
-        ExecutingTransitionImpl<T, Object> view = new ExecutingTransitionImpl<>(
+        LiveExecution<T, Object> execution = new LiveExecution<>(
             stateMachine, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
         if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
                                           id, describeAcquisition(active, memberContext, member.mapper()));
         }
-        return new AsyncActionsTask.Unit<>(view, (BoundAction<T, Object>) (BoundAction) member.action());
+        return new AsyncActionsTask.Unit<>(execution, (BoundAction<T, Object>) (BoundAction) member.action());
     }
 
     /**
@@ -489,8 +487,8 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Returns the qualified path of the innermost action running on this view, as it was recorded
-     * on the executed path.
+     * Returns the qualified path of the innermost action running in this execution, as it was
+     * recorded on the executed path.
      *
      * @return the running action's path
      *
@@ -526,10 +524,10 @@ class ExecutingTransitionImpl<T, C> {
     }
 
     /**
-     * Pushes an action's compensation table onto this view's LIFO rollback stack at the supplied
-     * qualified path. A {@code null} router is a no-op; this lets callers forward the result of
-     * resolving an action's compensation channels unconditionally without first checking it for
-     * {@code null}.
+     * Pushes an action's compensation table onto this execution's LIFO rollback stack at the
+     * supplied qualified path. A {@code null} router is a no-op; this lets callers forward the
+     * result of resolving an action's compensation channels unconditionally without first checking
+     * it for {@code null}.
      *
      * <p>The context is captured alongside the table and handed back at rollback time, so a
      * compensation registered behind a call-site mapper is compensated against the child context

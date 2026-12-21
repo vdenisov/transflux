@@ -51,9 +51,9 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
     }
 
     /**
-     * Invokes this member against the supplied execution view.
+     * Invokes this member against the supplied execution.
      *
-     * <p>Every member goes through {@link ExecutingTransitionImpl#runAction}, whatever form it was
+     * <p>Every member goes through {@link LiveExecution#runAction}, whatever form it was
      * authored in, so compensation capture, id recording and nesting are identical here and at
      * every other dispatch site. Pass-through mode runs the member against the parent context
      * verbatim; mapped mode produces a child context via {@code mapTo}, runs against it, then
@@ -68,10 +68,10 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
      * but its compensations still run: a compensation is captured before the action executes and
      * the enclosing transition drains the whole stack on any failure, whatever completed.
      *
-     * @param view the execution view this member runs against
+     * @param execution the execution this member runs against
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void dispatch(ExecutingTransitionImpl<T, C> view) {
-        view.runAction((BoundAction) action, mapper, calleeContext);
+    void dispatch(LiveExecution<T, C> execution) {
+        execution.runAction((BoundAction) action, mapper, calleeContext);
     }
 }

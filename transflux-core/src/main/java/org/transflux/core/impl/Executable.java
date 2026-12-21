@@ -35,9 +35,9 @@ interface Executable<T, C> {
      *
      * @param entity the entity under transition
      * @param context the context the action runs against; may be {@code null}
-     * @param view the live execution
+     * @param execution the live execution
      */
-    void execute(T entity, C context, ExecutingTransitionImpl<T, C> view);
+    void execute(T entity, C context, LiveExecution<T, C> execution);
 
     /**
      * Returns the compensation the action itself supplies, read before {@link #execute} runs.

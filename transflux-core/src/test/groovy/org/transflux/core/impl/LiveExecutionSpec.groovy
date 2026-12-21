@@ -29,7 +29,7 @@ import spock.lang.Specification
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.TRIAL
 
-class ExecutingTransitionImplSpec extends Specification {
+class LiveExecutionSpec extends Specification {
 
     static class TestEntity {
         String state
@@ -47,17 +47,17 @@ class ExecutingTransitionImplSpec extends Specification {
         smd.state(ACTIVE.id)
 
         def sm = ((StateMachineImpl) smd.build()).snapshot()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
+        def execution = new LiveExecution<TestEntity, TestContext>(
             sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
-        view.runAction(sm.getBoundAction('probe'), null)
+        execution.runAction(sm.getBoundAction('probe'), null)
 
         then:
         handed.size() == 1
-        handed[0].is(view.asReadOnly())
+        handed[0].is(execution.asReadOnly())
         handed[0] instanceof TransitionImpl
-        view.executedPath*.toString() == ['probe']
+        execution.executedPath*.toString() == ['probe']
     }
 
     def "pushCompensation should record the context the compensated action ran against"() {
@@ -65,15 +65,15 @@ class ExecutingTransitionImplSpec extends Specification {
         def sm = ((StateMachineImpl) viewHostStateMachine()).snapshot()
         def ctx = new TestContext('parent')
         def childCtx = new TestContext('child')
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
+        def execution = new LiveExecution<TestEntity, TestContext>(
             sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), ctx)
 
         when:
-        view.pushCompensation(ActionPath.of('s1'),
-                              BoundCompensationRouter.always({ e, c, f -> } as Compensation), childCtx)
+        execution.pushCompensation(ActionPath.of('s1'),
+                                   BoundCompensationRouter.always({ e, c, f -> } as Compensation), childCtx)
 
         then:
-        def drained = view.drainCompensationsLifo()
+        def drained = execution.drainCompensationsLifo()
         drained.size() == 1
         drained[0].context().is(childCtx)
         drained[0].path().toString() == 's1'
@@ -82,14 +82,14 @@ class ExecutingTransitionImplSpec extends Specification {
     def "pushCompensation should ignore a null router"() {
         given:
         def sm = ((StateMachineImpl) viewHostStateMachine()).snapshot()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
+        def execution = new LiveExecution<TestEntity, TestContext>(
             sm, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
-        view.pushCompensation(ActionPath.of('s1'), null, new TestContext())
+        execution.pushCompensation(ActionPath.of('s1'), null, new TestContext())
 
         then:
-        view.drainCompensationsLifo().isEmpty()
+        execution.drainCompensationsLifo().isEmpty()
     }
 
     private static viewHostStateMachine() {

@@ -257,9 +257,9 @@ final class OperationDefImpl<T, C>
         }
 
         @Override
-        public void execute(T entity, C context, ExecutingTransitionImpl<T, C> view) {
+        public void execute(T entity, C context, LiveExecution<T, C> execution) {
             for (CompositeMember<T, C> member : members) {
-                member.dispatch(view);
+                member.dispatch(execution);
             }
         }
     }

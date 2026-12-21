@@ -506,15 +506,15 @@ class StateMachineImplSpec extends Specification {
         def sm = ((StateMachineImpl<TestEntity>) smd.build()).snapshot()
         def entity = new TestEntity('e1', 'TRIAL')
         def ctx = new TestContext()
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(sm, sm.transitions['trial-to-active'], entity, ctx)
+        def execution = new LiveExecution<TestEntity, TestContext>(sm, sm.transitions['trial-to-active'], entity, ctx)
 
         when: "the body is what a transition runs, so driving it reproduces the real dispatch"
-        sm.transitions['trial-to-active'].boundAction.action.execute(entity, ctx, view)
+        sm.transitions['trial-to-active'].boundAction.action.execute(entity, ctx, execution)
 
         then:
         ctx.tag == 'e1:stamped'
         ctx.counter == 1
-        view.executedPath*.toString() == ['flow', 'flow/stamp']
+        execution.executedPath*.toString() == ['flow', 'flow/stamp']
     }
 
     static class ContextStampStep implements Step<TestEntity, TestContext> {

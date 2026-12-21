@@ -27,9 +27,9 @@ import java.util.List;
  * order, each its own unit - a failure is logged and rolls back that member's work, and the next
  * member still runs.
  * <p>
- * The mapper handed to {@link ExecutingTransitionImpl#runAction} is always {@code null}: any mapping
- * was applied when the unit was prepared, so its view already carries the member's context, and the
- * write-back at the end of that method is unreachable here by construction.
+ * The mapper handed to {@link LiveExecution#runAction} is always {@code null}: any mapping was
+ * applied when the unit was prepared, so its execution already carries the member's context, and
+ * the write-back at the end of that method is unreachable here by construction.
  *
  * @param <T> the entity type the enclosing state machine manages
  */
@@ -38,11 +38,11 @@ final class AsyncActionsTask<T> implements Runnable {
     /**
      * One prepared member.
      *
-     * @param view the member's own view, carrying its context and an empty rollback stack
+     * @param execution the member's own execution, carrying its context and an empty rollback stack
      * @param action the member to run
      * @param <T> the entity type
      */
-    record Unit<T>(ExecutingTransitionImpl<T, Object> view, BoundAction<T, Object> action) {
+    record Unit<T>(LiveExecution<T, Object> execution, BoundAction<T, Object> action) {
     }
 
     private final StateMachineSnapshot<T> stateMachine;
@@ -67,7 +67,7 @@ final class AsyncActionsTask<T> implements Runnable {
 
     private static <T> void runUnit(Unit<T> unit) {
         try {
-            unit.view().runAction(unit.action(), null);
+            unit.execution().runAction(unit.action(), null);
             Loggers.EXECUTION_ASYNC.trace("Async action completed, path={}", unit.action().id());
         } catch (Exception | Error e) {
             // A non-fatal Error is contained as an exception is: the transition has committed and
@@ -76,7 +76,7 @@ final class AsyncActionsTask<T> implements Runnable {
             // A top-level member's path is its own id. The one place its failure is reported: nothing joins it.
             ActionPath path = ActionPath.of(unit.action().id());
             Loggers.EXECUTION_ASYNC.warn("Async action failed, path={}, errorType={}", path, e.getClass().getName());
-            CompensationDrain.forAsyncAction(unit.view(), unit.view().getEntity(), e, path);
+            CompensationDrain.forAsyncAction(unit.execution(), unit.execution().getEntity(), e, path);
         }
     }
 }

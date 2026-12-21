@@ -210,17 +210,17 @@ class StateMachineSnapshot<T> {
     /**
      * Runs a transition's body - its members, in order.
      * <p>
-     * Invoked directly rather than through {@link ExecutingTransitionImpl#runAction}, because the
+     * Invoked directly rather than through {@link LiveExecution#runAction}, because the
      * body is not an action: it has no id in the action namespace, so there is nothing to qualify
      * a path with, nothing to capture a compensation for, and no listener to notify. The executor
      * dispatches each member, and every member takes the one execution path from there.
      * <p>
-     * The entity and context come off the view rather than from the caller: the cast is raw, so
-     * javac cannot check them, and the view is where every member reads them from anyway.
+     * The entity and context come off the execution rather than from the caller: the cast is raw, so
+     * javac cannot check them, and the execution is where every member reads them from anyway.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static <T, C> void runBody(ExecutingTransitionImpl<T, C> view, BoundAction<T, C> body) {
-        ((Executable) body.action()).execute(view.getEntity(), view.getContext(), view);
+    private static <T, C> void runBody(LiveExecution<T, C> execution, BoundAction<T, C> body) {
+        ((Executable) body.action()).execute(execution.getEntity(), execution.getContext(), execution);
     }
 
     StateApplier<? super T> getStateApplier() {
@@ -847,7 +847,7 @@ class StateMachineSnapshot<T> {
 
         C context = (C) firingContext;
         Instant startedAt = Instant.now();
-        ExecutingTransitionImpl<T, C> view = new ExecutingTransitionImpl<>(this, transition, entity, context);
+        LiveExecution<T, C> execution = new LiveExecution<>(this, transition, entity, context);
 
         // Gates the terminal hooks: a pre-condition that rejects or throws never reached the start
         // hook, so it must not produce an unmatched error notification.
@@ -865,9 +865,9 @@ class StateMachineSnapshot<T> {
             // compensation stack is provably still empty. The post-condition loop further down
             // throws instead, because by then it is not.
             BoundCondition<T, C> rejecting = firstRejecting(
-                transition, firingTrigger, entity, context, view.asReadOnly());
+                transition, firingTrigger, entity, context, execution.asReadOnly());
             if (rejecting != null) {
-                return preConditionRejected(entity, transition, rejecting, view, startedAt);
+                return preConditionRejected(entity, transition, rejecting, execution, startedAt);
             }
 
             started = true;
@@ -875,7 +875,7 @@ class StateMachineSnapshot<T> {
 
             BoundAction<T, C> body = transition.boundAction();
             if (body != null) {
-                runBody(view, body);
+                runBody(execution, body);
             }
 
             // Thrown rather than returned so a violation unwinds through the catch below, which
@@ -883,7 +883,7 @@ class StateMachineSnapshot<T> {
             // path a post-condition that *throws* already takes, and it leaves the state applier
             // below unreached, so the entity's state is not committed.
             for (BoundCondition<T, C> pc : transition.boundPostConditions()) {
-                if (!pc.evaluate(BoundCondition.Role.POST_CONDITION, entity, context, view.asReadOnly())) {
+                if (!pc.evaluate(BoundCondition.Role.POST_CONDITION, entity, context, execution.asReadOnly())) {
                     throw new TransfluxConditionException(
                         pc.id(), TransfluxConditionException.Role.POST_CONDITION, transitionId);
                 }
@@ -901,7 +901,7 @@ class StateMachineSnapshot<T> {
 
             TransitionResult<T> succeeded = new TransitionResult<>(
                 true, entity, sourceStateId, targetStateId, transitionId, null,
-                view.getExecutedPath(), null, startedAt, Instant.now());
+                execution.getExecutedPath(), null, startedAt, Instant.now());
 
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
                                                transitionId, succeeded.executedPath().size());
@@ -909,19 +909,19 @@ class StateMachineSnapshot<T> {
             notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
                                       firingTrigger, succeeded);
             notifyStateChange(transition, entity, context);
-            submitAsyncActions(view, transition);
+            submitAsyncActions(execution, transition);
 
             return succeeded;
 
         } catch (Exception e) {
-            return rollBack(view, transition, entity, context, firingTrigger, e, started, startedAt);
+            return rollBack(execution, transition, entity, context, firingTrigger, e, started, startedAt);
         } catch (Error e) {
             // Rolled back and reported to listeners like any other failure, then rethrown - an
             // Error is never turned into a result. The exception is a JVM that can no longer be
             // trusted to run rollback handlers. Nothing past the applier can land here: observers
             // contain their own failures.
             if (!ThrowingUtils.isFatal(e)) {
-                rollBack(view, transition, entity, context, firingTrigger, e, started, startedAt);
+                rollBack(execution, transition, entity, context, firingTrigger, e, started, startedAt);
             }
             throw e;
         } finally {
@@ -938,10 +938,10 @@ class StateMachineSnapshot<T> {
      * Nothing here fails the transition: it has committed and its listeners have been told, so a
      * failure is logged and contained.
      *
-     * @param view the transition's view, whose context the members take
+     * @param execution the transition's execution, whose context the members take
      * @param transition the committed transition
      */
-    private <C> void submitAsyncActions(ExecutingTransitionImpl<T, C> view, BoundTransition<T, C> transition) {
+    private <C> void submitAsyncActions(LiveExecution<T, C> execution, BoundTransition<T, C> transition) {
         BoundAction<T, C> asyncActions = transition.boundAsyncActions();
         if (asyncActions == null) {
             return;
@@ -952,7 +952,7 @@ class StateMachineSnapshot<T> {
             List<AsyncActionsTask.Unit<T>> units = new ArrayList<>(members.size());
             for (CompositeMember<T, C> member : members) {
                 try {
-                    units.add(view.asyncActionUnit(member));
+                    units.add(execution.asyncActionUnit(member));
                 } catch (Exception | Error e) {
                     ThrowingUtils.rethrowIfFatal(e);
                     Loggers.EXECUTION_ASYNC.warn("Async action not started, path={}, errorType={}",
@@ -984,16 +984,16 @@ class StateMachineSnapshot<T> {
      *
      * @return the failure result
      */
-    private <C> TransitionResult<T> rollBack(ExecutingTransitionImpl<T, C> view,
+    private <C> TransitionResult<T> rollBack(LiveExecution<T, C> execution,
                                              BoundTransition<T, C> transition, T entity, C context,
                                              TriggerImpl firingTrigger, Throwable failure,
                                              boolean started, Instant startedAt) {
         List<ActionPath> compensatedPath =
-            CompensationDrain.forTransition(view, entity, failure, transition.id());
+            CompensationDrain.forTransition(execution, entity, failure, transition.id());
 
         TransitionResult<T> failed = new TransitionResult<>(
             false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(), failure,
-            view.getExecutedPath(), compensatedPath, startedAt, Instant.now());
+            execution.getExecutedPath(), compensatedPath, startedAt, Instant.now());
 
         if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
             Loggers.EXECUTION_TRANSITION.debug(
@@ -1051,7 +1051,7 @@ class StateMachineSnapshot<T> {
     private static <T, C> TransitionResult<T> preConditionRejected(T entity,
                                                                    BoundTransition<T, C> transition,
                                                                    BoundCondition<T, C> rejecting,
-                                                                   ExecutingTransitionImpl<T, C> view,
+                                                                   LiveExecution<T, C> execution,
                                                                    Instant startedAt) {
         Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
                                            transition.id(), rejecting.id());
@@ -1061,7 +1061,7 @@ class StateMachineSnapshot<T> {
             new TransfluxConditionException(rejecting.id(),
                                             TransfluxConditionException.Role.PRE_CONDITION,
                                             transition.id()),
-            view.getExecutedPath(), null, startedAt, Instant.now());
+            execution.getExecutedPath(), null, startedAt, Instant.now());
     }
 
     /**
@@ -1115,7 +1115,7 @@ class StateMachineSnapshot<T> {
             ? "Void"
             : transition.contextType().getName();
         return "context-incompatible(expects=" + expected
-            + ";got=" + ExecutingTransitionImpl.describeType(firingContext) + ")";
+            + ";got=" + LiveExecution.describeType(firingContext) + ")";
     }
 
     private static String contextMismatchMessage(BoundTransition<?, ?> transition, Object firingContext) {

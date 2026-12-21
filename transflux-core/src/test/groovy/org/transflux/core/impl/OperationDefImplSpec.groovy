@@ -98,7 +98,7 @@ class OperationDefImplSpec extends Specification {
             .run('c-id').run('a-id').run('b-id')
 
         def entity = new TestEntity('TRIAL')
-        def view = new ExecutingTransitionImpl<TestEntity, TestContext>(
+        def execution = new LiveExecution<TestEntity, TestContext>(
             ((StateMachineImpl<TestEntity>) sm).snapshot(),
             ((StateMachineImpl<TestEntity>) sm).snapshot().transitions['t1'],
             entity,
@@ -108,11 +108,11 @@ class OperationDefImplSpec extends Specification {
         when:
         def bound = composite.buildBound()
         composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry)
-        bound.action.execute(entity, view.context, view)
+        bound.action.execute(entity, execution.context, execution)
 
         then:
         entity.trail == ['c', 'a', 'b']
-        view.executedPath*.toString() == ['c-id', 'a-id', 'b-id']
+        execution.executedPath*.toString() == ['c-id', 'a-id', 'b-id']
     }
 
     def "declared compensation rides onto the bound container"() {

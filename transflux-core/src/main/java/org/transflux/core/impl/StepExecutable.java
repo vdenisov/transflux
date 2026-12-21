@@ -37,8 +37,8 @@ record StepExecutable<T, C>(Step<? super T, ? super C> step) implements Executab
     }
 
     @Override
-    public void execute(T entity, C context, ExecutingTransitionImpl<T, C> view) {
-        step.execute(entity, context, view.asReadOnly());
+    public void execute(T entity, C context, LiveExecution<T, C> execution) {
+        step.execute(entity, context, execution.asReadOnly());
     }
 
     @Override

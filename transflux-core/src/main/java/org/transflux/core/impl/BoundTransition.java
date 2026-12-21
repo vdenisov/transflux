@@ -33,7 +33,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <p>This type does not implement {@link org.transflux.core.transition.Transition}. The topology
  * accessors user code sees are answered by {@link TransitionImpl}, which copies the strings out of
- * this record; {@link ExecutingTransitionImpl} holds a {@code BoundTransition} for the execution it
+ * this record; {@link LiveExecution} holds a {@code BoundTransition} for the execution it
  * runs. Members of the {@code Bound*} family are framework-internal data carriers; user code should
  * not reference this type directly.
  *

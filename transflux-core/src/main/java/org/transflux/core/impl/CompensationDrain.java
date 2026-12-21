@@ -41,7 +41,7 @@ final class CompensationDrain {
     /**
      * Unwinds a transition's stack after it failed.
      *
-     * @param view the failed transition's view, whose stack is drained
+     * @param execution the failed transition's execution, whose stack is drained
      * @param entity the entity under transition
      * @param failure the throwable that ended the transition; every entry routes against this one
      * @param transitionId the transition's id, for diagnostics
@@ -50,9 +50,9 @@ final class CompensationDrain {
      *
      * @return the paths that actually rolled back, in the order they did
      */
-    static <T, C> List<ActionPath> forTransition(ExecutingTransitionImpl<T, C> view, T entity,
+    static <T, C> List<ActionPath> forTransition(LiveExecution<T, C> execution, T entity,
                                                  Throwable failure, String transitionId) {
-        List<BoundCompensation<T, C>> drained = view.drainCompensationsLifo();
+        List<BoundCompensation<T, C>> drained = execution.drainCompensationsLifo();
         if (!drained.isEmpty()) {
             // Candidates rather than a count: an action whose routes all miss the failure is on
             // the stack but rolls back nothing. The class name, never the message: an exception
@@ -69,7 +69,7 @@ final class CompensationDrain {
      * Unwinds one async action's stack after it failed. The transition which submitted it has
      * committed, and the other async actions have stacks of their own.
      *
-     * @param view the async action's view, whose stack is drained
+     * @param execution the async action's execution, whose stack is drained
      * @param entity the entity the async action ran against
      * @param failure the throwable that ended the async action
      * @param actionPath the async action's path, for diagnostics
@@ -78,9 +78,9 @@ final class CompensationDrain {
      *
      * @return the paths that actually rolled back, in the order they did
      */
-    static <T, C> List<ActionPath> forAsyncAction(ExecutingTransitionImpl<T, C> view, T entity,
+    static <T, C> List<ActionPath> forAsyncAction(LiveExecution<T, C> execution, T entity,
                                                   Throwable failure, ActionPath actionPath) {
-        List<BoundCompensation<T, C>> drained = view.drainCompensationsLifo();
+        List<BoundCompensation<T, C>> drained = execution.drainCompensationsLifo();
         if (!drained.isEmpty()) {
             Loggers.EXECUTION_COMPENSATION.info(
                 "Draining async action compensations, actionPath={}, candidates={}, errorType={}",

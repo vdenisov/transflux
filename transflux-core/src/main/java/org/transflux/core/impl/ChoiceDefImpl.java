@@ -332,33 +332,33 @@ final class ChoiceDefImpl<T, C>
         }
 
         @Override
-        public void execute(T entity, C context, ExecutingTransitionImpl<T, C> view) {
+        public void execute(T entity, C context, LiveExecution<T, C> execution) {
             for (ResolvedBranch<T, C> branch : resolvedBranches) {
                 if (branch.condition().evaluate(BoundCondition.Role.BRANCH, entity, context,
-                                                view.asReadOnly())) {
-                    dispatchMembers(branch.members(), view);
+                                                execution.asReadOnly())) {
+                    dispatchMembers(branch.members(), execution);
                     return;
                 }
             }
 
             if (defaultMembers != null) {
-                dispatchMembers(defaultMembers, view);
+                dispatchMembers(defaultMembers, execution);
                 return;
             }
 
             // The path, not the id: a registered choice runs at every call site that reaches it, and
             // an id declared in place is unique only beneath its parent.
             switch (noMatchBehavior) {
-                case ERROR -> throw new TransfluxNoMatchException(view.currentPath());
+                case ERROR -> throw new TransfluxNoMatchException(execution.currentPath());
                 case WARN -> Loggers.EXECUTION_CONDITION.warn(
-                    "Choice matched no branch and has no default, actionPath={}", view.currentPath());
+                    "Choice matched no branch and has no default, actionPath={}", execution.currentPath());
                 case SILENT -> { /* skip silently */ }
             }
         }
 
-        private void dispatchMembers(List<CompositeMember<T, C>> members, ExecutingTransitionImpl<T, C> view) {
+        private void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution) {
             for (CompositeMember<T, C> member : members) {
-                member.dispatch(view);
+                member.dispatch(execution);
             }
         }
     }

@@ -531,7 +531,7 @@ sm.executeTransition(entity, "active")               (removed, C7)
 
 - The build is split by responsibility with no logic change, as the last work item of the phase, when the full DSL scope has emerged and the cuts of section 2 have removed code from both classes.
 - A per-build context is revisited once that split is done.
-- `ExecutingTransitionImpl` is renamed in the split: since item 24 it implements no interface and is one execution's state - entity, context, executed path, nesting and compensation stacks - plus `runAction`, the engine's core.
+- `ExecutingTransitionImpl` is renamed `LiveExecution` in the split: since item 24 it implements no interface and is one execution's state - entity, context, executed path, nesting and compensation stacks - plus `runAction`, the engine's core.
 
 Nothing here changes behaviour or the public API. It is done before Phase 6 because the hardening lands on top of whatever shape the build has.
 
@@ -645,7 +645,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed; the per-build context is revisited when it is done | M | everything above | ready |
+| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed `LiveExecution`; the per-build context is revisited when it is done | M | everything above | ready |
 
 There is no item 21: deleting `flatten()` is part of 26.
 
