@@ -231,14 +231,14 @@ final class ActionSequenceSink<T, C> {
      * that a nested declaration's members are checked too.
      *
      * @param scopeContext the enclosing context type; {@code null} is read as {@code Object}
-     * @param smDef the state-machine def whose component registrations the check consults
+     * @param validator the build's validator, which reads the registrations the check consults
      */
-    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
         for (ActionRef<T, C> ref : members) {
             if (ref instanceof ActionRef.ById<T, ?> byId) {
-                Class<?> componentCtx = smDef.componentContextTypeOrDefault(byId.id());
+                Class<?> componentCtx = validator.componentContextTypeOrDefault(byId.id());
                 // A mapping's types are erased; what it produces is checked against the callee at each dispatch.
                 if (byId.mapper() == null && componentCtx != Object.class
                         && !componentCtx.isAssignableFrom(effectiveScope)) {
@@ -248,9 +248,9 @@ final class ActionSequenceSink<T, C> {
                             + componentCtx.getName() + " without a mapper; supply a mapper to bridge the boundary");
                 }
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().checkRefs(effectiveScope, smDef);
+                choice.def().checkRefs(effectiveScope, validator);
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().checkRefs(effectiveScope, smDef);
+                nested.def().checkRefs(effectiveScope, validator);
             }
         }
     }

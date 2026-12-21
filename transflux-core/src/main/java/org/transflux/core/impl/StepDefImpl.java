@@ -102,7 +102,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
         // An imperative action declares no members, so there is nothing to check.
     }
 

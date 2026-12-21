@@ -178,11 +178,11 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * the context the action runs against, and that a limit has a loop to limit.
      *
      * @param runsAgainst the context this action runs against
-     * @param smDef the state-machine def whose registrations the check consults
+     * @param validator the build's validator, which reads the registrations the check consults
      *
      * @throws TransfluxValidationException if either does not hold
      */
-    final void checkLoop(Class<?> runsAgainst, StateMachineDefImpl<?> smDef) {
+    final void checkLoop(Class<?> runsAgainst, DefinitionValidator<?> validator) {
         ConditionDescriptor descriptor = loopCondition.descriptor();
         if (descriptor == null) {
             if (maxIterations != null) {
@@ -191,7 +191,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
             }
             return;
         }
-        smDef.checkConditionRef(descriptor, runsAgainst, positionLabel(), "loop condition");
+        validator.checkConditionRef(descriptor, runsAgainst, positionLabel(), "loop condition");
     }
 
     /**
@@ -359,9 +359,9 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * context and the state machine's registrations. A step no-ops.
      *
      * @param scopeContext the context type this action's members run against
-     * @param smDef the state-machine def whose registrations the check consults
+     * @param validator the build's validator, which reads the registrations the check consults
      */
-    abstract void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef);
+    abstract void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator);
 
     /**
      * Build-time hook: binds every member this action declares - its own, and those inside any

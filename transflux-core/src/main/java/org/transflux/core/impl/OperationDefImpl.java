@@ -218,8 +218,8 @@ final class OperationDefImpl<T, C>
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
-        members.checkRefs(scopeContext, smDef);
+    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
+        members.checkRefs(scopeContext, validator);
     }
 
     /**

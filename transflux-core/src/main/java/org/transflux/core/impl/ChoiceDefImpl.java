@@ -188,17 +188,17 @@ final class ChoiceDefImpl<T, C>
      * operation runs it over its own members.
      *
      * @param scopeContext the enclosing operation's context type
-     * @param smDef the state-machine def whose component registrations the check consults
+     * @param validator the build's validator, which reads the registrations the check consults
      */
     @Override
-    void checkRefs(Class<?> scopeContext, StateMachineDefImpl<T> smDef) {
+    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
         Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
 
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.checkRefs(effectiveScope, smDef);
+            branch.checkRefs(effectiveScope, validator);
         }
         if (defaultBranch != null) {
-            defaultBranch.checkRefs(effectiveScope, smDef);
+            defaultBranch.checkRefs(effectiveScope, validator);
         }
     }
 
