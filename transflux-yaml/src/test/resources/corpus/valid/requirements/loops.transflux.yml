@@ -17,5 +17,5 @@ steps:
     context: com.example.contexts.PaymentContext
     while:
       id: not-charged
-      expression: "#context.chargeId == null"
+      spel: "#context.chargeId == null"
     maxIterations: 3

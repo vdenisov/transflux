@@ -38,7 +38,7 @@ operations:
           - id: standard
             condition:
               id: standard-priority
-              expression: "priority >= 3"
+              spel: "priority >= 3"
             actions:
               - step: standard-notice
                 class: org.transflux.yaml.ParityMachine$StandardNotice
@@ -121,7 +121,7 @@ stateMachine:
           type: event
           event: OVERDUE
           filter:
-            expression: "#event == 'LATE'"
+            spel: "#event == 'LATE'"
 
     - id: reactivate
       from: suspended
@@ -134,7 +134,7 @@ stateMachine:
           class: org.transflux.yaml.ParityMachine$Attempt
           while:
             id: under-two
-            expression: "#context.attempts < 2"
+            spel: "#context.attempts < 2"
           maxIterations: 3
 
     - id: close
@@ -144,7 +144,7 @@ stateMachine:
         - id: closing
           type: data
           condition:
-            expression: "priority < 0"
+            spel: "priority < 0"
 
     - id: terminate
       from: active

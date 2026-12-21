@@ -6,5 +6,5 @@ choices:
     branches:
       - id: b
         condition:
-          expression: 'true'
+          spel: 'true'
         actions: []

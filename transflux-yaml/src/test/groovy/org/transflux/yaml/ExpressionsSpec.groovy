@@ -84,7 +84,7 @@ class ExpressionsSpec extends Specification {
 
     def 'a resolver reads the state off the entity, an enum contributing its name'() {
         given:
-        def resolver = EXPRESSIONS.resolver(map("expression: 'status'\n"))
+        def resolver = EXPRESSIONS.resolver(map("spel: 'status'\n"))
 
         expect:
         resolver.resolveState(new EnumOrder(status: Status.CHARGED)) == 'CHARGED'
@@ -92,7 +92,7 @@ class ExpressionsSpec extends Specification {
 
     def 'a resolver renders a non-enum state through toString, and passes null through'() {
         given:
-        def resolver = EXPRESSIONS.resolver(map("expression: 'state'\n"))
+        def resolver = EXPRESSIONS.resolver(map("spel: 'state'\n"))
 
         expect:
         resolver.resolveState(new Order(state: 'a')) == 'a'
@@ -101,7 +101,7 @@ class ExpressionsSpec extends Specification {
 
     def 'a resolver binds the entity under #entity as well as at the root'() {
         given:
-        def resolver = EXPRESSIONS.resolver(map("expression: \"#entity.state + '/' + priority\"\n"))
+        def resolver = EXPRESSIONS.resolver(map("spel: \"#entity.state + '/' + priority\"\n"))
 
         expect:
         resolver.resolveState(new Order(state: 'a', priority: 7)) == 'a/7'
@@ -109,7 +109,7 @@ class ExpressionsSpec extends Specification {
 
     def 'an applier assigns the state id, converting it to an enum-typed property'() {
         given:
-        def applier = EXPRESSIONS.applier(map("expression: 'status'\n"))
+        def applier = EXPRESSIONS.applier(map("spel: 'status'\n"))
         def order = new EnumOrder()
 
         when:
@@ -121,7 +121,7 @@ class ExpressionsSpec extends Specification {
 
     def 'an applier assigns a String-typed property'() {
         given:
-        def applier = EXPRESSIONS.applier(map("expression: 'state'\n"))
+        def applier = EXPRESSIONS.applier(map("spel: 'state'\n"))
         def order = new Order()
 
         when:
@@ -133,7 +133,7 @@ class ExpressionsSpec extends Specification {
 
     def 'an applier that cannot assign names the target and the failure type, not the value'() {
         given:
-        def applier = EXPRESSIONS.applier(map("expression: 'priority'\n"))
+        def applier = EXPRESSIONS.applier(map("spel: 'priority'\n"))
 
         when:
         applier.applyState(new Order(), 'SECRET-VALUE')

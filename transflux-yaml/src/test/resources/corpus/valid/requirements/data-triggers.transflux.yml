@@ -20,7 +20,7 @@ triggers:
   - id: priority-change-expression
     type: data
     condition:
-      expression: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+      spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
 
   # Reference to a registered condition
   - id: ready-and-high-priority

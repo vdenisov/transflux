@@ -16,7 +16,7 @@ steps:
 conditions:
   - id: nullable-class
     class:
-    expression: "priority > 0"
+    spel: "priority > 0"
 
 stateMachine:
   id: ~

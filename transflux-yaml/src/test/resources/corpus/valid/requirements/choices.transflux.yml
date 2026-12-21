@@ -22,7 +22,7 @@ operations:
 
           - id: high-priority
             condition:
-              expression: "priority >= 8 && customerTier == 'PREMIUM'"
+              spel: "priority >= 8 && customerTier == 'PREMIUM'"
             actions:
               - step: priority-processing
                 class: com.example.actions.PriorityProcessingStep
@@ -39,7 +39,7 @@ operations:
 
           - id: time-sensitive
             condition:
-              expression: "deadline.isBefore(T(java.time.LocalDate).now().plusDays(1))"
+              spel: "deadline.isBefore(T(java.time.LocalDate).now().plusDays(1))"
             actions:
               - step: urgent-processing
                 class: com.example.actions.UrgentProcessingStep

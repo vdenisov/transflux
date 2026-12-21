@@ -12,7 +12,7 @@ operations:
         branches:
           - id: b
             condition:
-              expression: 'true'
+              spel: 'true'
             actions:
               - run: s
         onNoMatch: IGNORE

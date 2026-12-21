@@ -1,8 +1,8 @@
-# error: sm-resolver-both-forms.transflux.yml:8:5: state machine > state resolver: exactly one of 'class', 'expression' is allowed; found both 'class' and 'expression'
-# schema: /stateMachine/stateResolver/expression
+# error: sm-resolver-both-forms.transflux.yml:8:5: state machine > state resolver: exactly one of 'class', 'spel' is allowed; found both 'class' and 'spel'
+# schema: /stateMachine/stateResolver/spel
 apiVersion: transflux/v1
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
     class: org.transflux.yaml.LoaderFixtures$OrderResolver
-    expression: state
+    spel: state

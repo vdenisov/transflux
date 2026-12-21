@@ -55,16 +55,16 @@
       "minimum": 1,
       "maximum": 2147483647
     },
-    "classOrExpression": {
-      "description": "A class, or a SpEL expression.",
+    "classOrSpel": {
+      "description": "A class, or a SpEL expression under spel.",
       "type": "object",
       "properties": {
         "class": {"$ref": "#/$defs/optionalClassName"},
-        "expression": {"description": "The SpEL expression.", "$ref": "#/$defs/optionalText"}
+        "spel": {"description": "The SpEL expression.", "$ref": "#/$defs/optionalText"}
       },
       "oneOf": [
-        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "expression": {"type": "null"}}},
-        {"required": ["expression"], "properties": {"expression": {"not": {"type": "null"}}, "class": {"type": "null"}}}
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "spel": {"type": "null"}}},
+        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}}}
       ],
       "additionalProperties": false
     },
@@ -269,17 +269,17 @@
       "anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/conditionBlock"}]
     },
     "conditionForms": {
-      "description": "Exactly one of class or expression.",
+      "description": "Exactly one of class or spel.",
       "properties": {
         "class": {
           "description": "A Condition, a BiPredicate over (entity, context) or a Predicate over the entity, implementing one of the three.",
           "$ref": "#/$defs/optionalClassName"
         },
-        "expression": {"description": "A SpEL expression with the entity as root.", "$ref": "#/$defs/optionalText"}
+        "spel": {"description": "A SpEL expression with the entity as root.", "$ref": "#/$defs/optionalText"}
       },
       "oneOf": [
-        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "expression": {"type": "null"}}},
-        {"required": ["expression"], "properties": {"expression": {"not": {"type": "null"}}, "class": {"type": "null"}}}
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "spel": {"type": "null"}}},
+        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}}}
       ]
     },
     "conditionBlock": {
@@ -287,7 +287,7 @@
       "type": "object",
       "properties": {"id": {"description": "The condition's id; only an expression may omit it.", "$ref": "#/$defs/optionalText"}},
       "$ref": "#/$defs/conditionForms",
-      "if": {"not": {"required": ["expression"], "properties": {"expression": {"not": {"type": "null"}}}}},
+      "if": {"not": {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}}}},
       "then": {"required": ["id"], "properties": {"id": {"not": {"type": "null"}}}},
       "unevaluatedProperties": false
     },
@@ -312,7 +312,7 @@
         "event": {"description": "Event: the event id it fires on.", "$ref": "#/$defs/optionalText"},
         "filter": {
           "description": "Event: judges the event - a BiPredicate<Object, T> or Predicate<Object> class, or an expression with the event as #event.",
-          "anyOf": [{"$ref": "#/$defs/classOrExpression"}, {"type": "null"}]
+          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
         "condition": {"description": "Data: the gate that fires it.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]}
       },
@@ -432,11 +432,11 @@
         "entityType": {"description": "The entity class; must be the class the host loads the document for.", "$ref": "#/$defs/className"},
         "stateResolver": {
           "description": "Reads the entity's state: a StateResolver class, or an expression over the entity.",
-          "anyOf": [{"$ref": "#/$defs/classOrExpression"}, {"type": "null"}]
+          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
         "stateApplier": {
           "description": "Writes the entity's state: a StateApplier class, or an assignable property path.",
-          "anyOf": [{"$ref": "#/$defs/classOrExpression"}, {"type": "null"}]
+          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
         "listeners": {"description": "State-machine-wide listeners, by hook.", "anyOf": [{"$ref": "#/$defs/globalHooks"}, {"type": "null"}]},
         "config": {"description": "Executor and trace logging.", "anyOf": [{"$ref": "#/$defs/config"}, {"type": "null"}]},

@@ -17,12 +17,12 @@ stateMachine:
   # State resolver — read the current state
   stateResolver:
     class: com.example.resolvers.SubscriptionStateResolver
-    # OR  expression: "status"
+    # OR  spel: "status"
 
   # State applier — finalize the transition by writing the new state (optional, §2.2.12)
   stateApplier:
     class: com.example.appliers.SubscriptionStateApplier
-    # OR  expression: "status"            # an assignable property path
+    # OR  spel: "status"            # an assignable property path
 
   # listeners: { ... }                    # state-machine-wide listeners (§3.7)
   # config: { ... }                       # executor and trace logging (§3.8)
@@ -60,7 +60,7 @@ stateMachine:
           branches:
             - id: low-risk-retry
               condition:
-                expression: "@riskService.isLowRisk(id)"
+                spel: "@riskService.isLowRisk(id)"
               actions:
                 - run: schedule-retry-payment
           default:

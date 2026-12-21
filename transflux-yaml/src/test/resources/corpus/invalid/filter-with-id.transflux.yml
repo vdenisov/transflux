@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> filter-with-id.transflux.yml:9:7: trigger 'g' > filter: unknown key 'id'; expected only expression
+# error: root.transflux.yml -> filter-with-id.transflux.yml:9:7: trigger 'g' > filter: unknown key 'id'; expected only spel
 # schema: /triggers/0/filter/id
 apiVersion: transflux/v1
 triggers:
@@ -7,4 +7,4 @@ triggers:
     event: GO
     filter:
       id: f
-      expression: "#event != null"
+      spel: "#event != null"

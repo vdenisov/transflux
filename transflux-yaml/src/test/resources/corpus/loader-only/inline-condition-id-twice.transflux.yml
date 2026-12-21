@@ -1,11 +1,11 @@
-# error: inline-condition-id-twice.transflux.yml:20:23: state machine > transition 't' > condition 'ready': Condition id 'ready' appears twice among the preCondition conditions of transition 't'; a condition declared in place is named by its list, so give one of them another id
+# error: inline-condition-id-twice.transflux.yml:20:17: state machine > transition 't' > condition 'ready': Condition id 'ready' appears twice among the preCondition conditions of transition 't'; a condition declared in place is named by its list, so give one of them another id
 apiVersion: transflux/v1
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
-    expression: state
+    spel: state
   stateApplier:
-    expression: state
+    spel: state
   states:
     - id: a
     - id: b
@@ -15,6 +15,6 @@ stateMachine:
       to: b
       preConditions:
         - id: ready
-          expression: 'true'
+          spel: 'true'
         - id: ready
-          expression: 'false'
+          spel: 'false'

@@ -6,5 +6,5 @@ triggers:
     type: event
     event: PAYMENT_METHOD_VALIDATED
     filter:
-      expression: "#event.validation == 'CONFIRMED'"
+      spel: "#event.validation == 'CONFIRMED'"
       # OR  class: com.example.triggers.ConfirmedValidationFilter

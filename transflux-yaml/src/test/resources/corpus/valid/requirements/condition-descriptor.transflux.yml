@@ -22,4 +22,4 @@ stateMachine:
           class: com.example.predicates.PaymentMethodCurrentPredicate
 
         # 3. An expression — SpEL (§3.9); the one form that may omit its id
-        - expression: "paymentMethodId != null"
+        - spel: "paymentMethodId != null"

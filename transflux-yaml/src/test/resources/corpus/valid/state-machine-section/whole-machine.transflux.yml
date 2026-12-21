@@ -6,9 +6,9 @@ stateMachine:
   version: 1.0.0
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
-    expression: 'state'
+    spel: 'state'
   stateApplier:
-    expression: 'state'
+    spel: 'state'
   states:
     - id: a
       listeners:

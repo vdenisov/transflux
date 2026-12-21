@@ -45,7 +45,7 @@ operations:
 
           - id: medium-priority-branch
             condition:
-              expression: "priority >= 5 && priority < 8"
+              spel: "priority >= 5 && priority < 8"
             actions:
               - step: medium-priority-processing
                 class: com.example.actions.MediumPriorityStep

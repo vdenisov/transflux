@@ -36,7 +36,7 @@ import static org.transflux.core.condition.Expression.spel;
 /**
  * The condition descriptor grammar, at every position that takes a condition: a string references
  * a registered condition, a block declares one with exactly one of {@code class} - a
- * {@code Condition}, a {@code BiPredicate} or a {@code Predicate} - or {@code expression}.
+ * {@code Condition}, a {@code BiPredicate} or a {@code Predicate} - or {@code spel}.
  */
 final class ConditionDescriptors {
 
@@ -173,14 +173,14 @@ final class ConditionDescriptors {
         block.optionalNode("id");
         String id = block.within("condition").optionalString("id");
         NodeMap within = block.within(id == null ? "condition" : "condition '" + id + "'");
-        String form = within.exactlyOneOf("class", "expression");
-        if (id == null && (idRequired || !form.equals("expression"))) {
+        String form = within.exactlyOneOf("class", "spel");
+        if (id == null && (idRequired || !form.equals("spel"))) {
             if (within.holds("id")) {
                 throw within.error(within.keyNode("id"), "'id' requires a value");
             }
             throw within.error(within.node(), idRequired
                 ? "'id' is required"
-                : "'id' is required; only a condition written as an expression may omit it");
+                : "'id' is required; only a condition written as 'spel' may omit it");
         }
         Node at = within.requiredNode(form);
 

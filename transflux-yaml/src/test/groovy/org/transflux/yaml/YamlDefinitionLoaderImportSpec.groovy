@@ -317,9 +317,9 @@ class YamlDefinitionLoaderImportSpec extends Specification {
             stateMachine:
               entityType: ${Order.name}
               stateResolver:
-                expression: 'state'
+                spel: 'state'
               stateApplier:
-                expression: 'state'
+                spel: 'state'
               states:
                 - id: a
                 - id: b

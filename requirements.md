@@ -601,7 +601,7 @@ choices:
     branches:
       - id: premium
         condition:
-          expression: "customerTier == 'PREMIUM'"
+          spel: "customerTier == 'PREMIUM'"
         actions:
           - run: notification-flow
     onNoMatch: SILENT
@@ -614,7 +614,7 @@ conditions:
     class: com.example.predicates.HighPriorityPredicate
 
   - id: business-hours
-    expression: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
+    spel: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
 
 triggers:
   - id: manual-cancel
@@ -626,12 +626,12 @@ triggers:
     type: event
     event: PAYMENT_METHOD_VALIDATED
     filter:
-      expression: "#event.validation == 'CONFIRMED'"
+      spel: "#event.validation == 'CONFIRMED'"
 
   - id: data-priority-change
     type: data
     condition:
-      expression: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+      spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
 
 # One pool for all three listener categories. The category is read off the interface the class
 # implements; `type: state | transition | action` is required only when it implements several.
@@ -702,12 +702,12 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 
 A reference that reaches for a trigger declared inline from outside is an error that says so - *declared inline on transition 't'* - rather than an unknown id. What is shared is registered.
 
-**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `expression` on a state resolver or a filter; `class` / `expression` on a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
+**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `spel` on a state resolver, a filter or a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
 - Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and registered listeners have one each; registered actions and registered conditions share one. An action, a condition or a listener declared inline is unique only under its parent or within its list (§4.5.2.5).
 - A declaration's `id` is **required**, except on an inline expression-based condition, which is named by its text (§2.2.1).
-- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `expression`.
+- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `spel`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
 - Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
 
@@ -821,12 +821,12 @@ stateMachine:
   # State resolver — read the current state
   stateResolver:
     class: com.example.resolvers.SubscriptionStateResolver
-    # OR  expression: "status"
+    # OR  spel: "status"
 
   # State applier — finalize the transition by writing the new state (optional, §2.2.12)
   stateApplier:
     class: com.example.appliers.SubscriptionStateApplier
-    # OR  expression: "status"            # an assignable property path
+    # OR  spel: "status"            # an assignable property path
 
   # listeners: { ... }                    # state-machine-wide listeners (§3.7)
   # config: { ... }                       # executor and trace logging (§3.8)
@@ -864,7 +864,7 @@ stateMachine:
           branches:
             - id: low-risk-retry
               condition:
-                expression: "@riskService.isLowRisk(id)"
+                spel: "@riskService.isLowRisk(id)"
               actions:
                 - run: schedule-retry-payment
           default:
@@ -1002,7 +1002,7 @@ triggers:
     type: event
     event: PAYMENT_METHOD_VALIDATED
     filter:
-      expression: "#event.validation == 'CONFIRMED'"
+      spel: "#event.validation == 'CONFIRMED'"
       # OR  class: com.example.triggers.ConfirmedValidationFilter
 ```
 
@@ -1037,7 +1037,7 @@ triggers:
   - id: priority-change-expression
     type: data
     condition:
-      expression: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+      spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
 
   # Reference to a registered condition
   - id: ready-and-high-priority
@@ -1120,7 +1120,7 @@ operations:
 
           - id: medium-priority-branch
             condition:
-              expression: "priority >= 5 && priority < 8"
+              spel: "priority >= 5 && priority < 8"
             actions:
               - step: medium-priority-processing
                 class: com.example.actions.MediumPriorityStep
@@ -1184,7 +1184,7 @@ operations:
 
           - id: high-priority
             condition:
-              expression: "priority >= 8 && customerTier == 'PREMIUM'"
+              spel: "priority >= 8 && customerTier == 'PREMIUM'"
             actions:
               - step: priority-processing
                 class: com.example.actions.PriorityProcessingStep
@@ -1201,7 +1201,7 @@ operations:
 
           - id: time-sensitive
             condition:
-              expression: "deadline.isBefore(T(java.time.LocalDate).now().plusDays(1))"
+              spel: "deadline.isBefore(T(java.time.LocalDate).now().plusDays(1))"
             actions:
               - step: urgent-processing
                 class: com.example.actions.UrgentProcessingStep
@@ -1247,7 +1247,7 @@ steps:
     context: com.example.contexts.PaymentContext
     while:
       id: not-charged
-      expression: "#context.chargeId == null"
+      spel: "#context.chargeId == null"
     maxIterations: 3
 ```
 
@@ -1345,11 +1345,11 @@ preConditions:
     class: com.example.predicates.PaymentMethodCurrentPredicate
 
   # 3. An expression — SpEL (§3.9); the one form that may omit its id
-  - expression: "paymentMethodId != null"
+  - spel: "paymentMethodId != null"
 ```
 
 **Resolution rules:**
-- A **string** is a reference. A **block** is an inline declaration and carries exactly one of `class` or `expression`.
+- A **string** is a reference. A **block** is an inline declaration and carries exactly one of `class` or `spel`.
 - An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then named by its text (§2.2.1).
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger, `while:` on an action) the key's value is one.
 
@@ -1359,7 +1359,7 @@ preConditions:
 - An **expression** is for one-off inline logic that doesn't justify a Java class.
 - A **reference** shares a single definition across many positions.
 
-One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class` or `expression`, no id, and cannot reference a registered condition.
+One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class` or `spel`, no id, and cannot reference a registered condition.
 
 #### 3.6.2 Registered Conditions
 
@@ -1374,7 +1374,7 @@ conditions:
     context: com.example.contexts.ActivationContext
 
   - id: business-hours
-    expression: "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).of(9, 0)) and T(java.time.LocalTime).now().isBefore(T(java.time.LocalTime).of(17, 0))"
+    spel: "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).of(9, 0)) and T(java.time.LocalTime).now().isBefore(T(java.time.LocalTime).of(17, 0))"
 ```
 
 ### 3.7 Listeners and Hooks
@@ -1480,7 +1480,7 @@ stateMachine:
 
 ### 3.9 Expression Language Support
 
-Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:`, in an `input:` or `output:` value starting with `#` or `@`, and wherever the Java DSL takes an `Expression` - written `spel("...")`, a static factory of `org.transflux.core.condition.Expression`. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
+Transflux uses SpEL (Spring Expression Language) wherever a document says `spel:`, in an `input:` or `output:` value starting with `#` or `@`, and wherever the Java DSL takes an `Expression` - written `spel("...")`, a static factory of `org.transflux.core.condition.Expression`. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
 
 **In a condition, the entity is the evaluation root**, so its properties are written bare: `status == 'READY'`, not `entity.status`. Everything else is a named variable: `#context` (the firing context, possibly `null`), `#transition` (the read-only `Transition`), and `#entity` — the root again under a name, for the one thing a bare property cannot say, which is passing the whole entity to a method: `@validationService.validate(#entity)`. The other positions bind what their Java counterpart is handed, and nothing more:
 
@@ -1504,25 +1504,25 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `expre
 conditions:
   # Simple field access
   - id: status-ready
-    expression: "status == 'READY'"
+    spel: "status == 'READY'"
 
   # Method calls (with DI integration when available)
   - id: checkout-fulfilled
-    expression: "@checkoutService.isCheckoutFulfilled(checkoutUid)"
+    spel: "@checkoutService.isCheckoutFulfilled(checkoutUid)"
 
   # Date/time conditions
   - id: business-hours
-    expression: |
+    spel: |
       T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).of(9, 0)) &&
       T(java.time.LocalTime).now().isBefore(T(java.time.LocalTime).of(17, 0))
 
   # Collection operations
   - id: all-milestones-active
-    expression: "milestones.![state].contains('INACTIVE') == false"
+    spel: "milestones.![state].contains('INACTIVE') == false"
 
   # Conditional logic
   - id: priority-based-validation
-    expression: |
+    spel: |
       priority > 8 ?
         @validationService.strictValidation(#entity) :
         @validationService.basicValidation(#entity)
@@ -1532,13 +1532,13 @@ triggers:
   - id: ready-and-high-priority
     type: data
     condition:
-      expression: "status == 'PENDING' && priority > 5"
+      spel: "status == 'PENDING' && priority > 5"
 
   - id: pending-and-expedited
     type: data
     condition:
       # Expedite if pending and the request is marked as expedited in context.
-      expression: "status == 'PENDING' && (#context?.expedited ?: false)"
+      spel: "status == 'PENDING' && (#context?.expedited ?: false)"
 ```
 
 ---

@@ -163,7 +163,8 @@ final class TriggerEntries {
             return;
         }
         Node at = trigger.requiredNode("filter");
-        if (filter.exactlyOneOf("class", "expression").equals("class")) {
+        String form = filter.exactlyOneOf("class", "spel");
+        if (form.equals("class")) {
             Runnable declare = conditions.oneForm(filter, "class",
                 ConditionDescriptors.Form.of(BiPredicate.class,
                     instance -> def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(instance)),
@@ -176,8 +177,8 @@ final class TriggerEntries {
                 return null;
             });
         } else {
-            String expression = filter.requiredString("expression");
-            filter.at(filter.requiredNode("expression"), () -> def.filter(spel(expression)));
+            String expression = filter.requiredString(form);
+            filter.at(filter.requiredNode(form), () -> def.filter(spel(expression)));
         }
         filter.rejectUnknownKeys();
     }

@@ -75,7 +75,7 @@ operations:
           - run: ctx-step
       - choice: nested-choice
         while:
-          expression: "priority > 10"
+          spel: "priority > 10"
         maxIterations: 2
         branches:
           - id: when-ready
@@ -96,7 +96,7 @@ operations:
       - operation: audited-group
         while:
           id: group-while
-          expression: "priority > 11"
+          spel: "priority > 11"
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         compensationRoutes:
           - exception: java.lang.RuntimeException
@@ -125,7 +125,7 @@ operations:
           - id: audited-branch
             condition:
               id: inline-expression-with-id
-              expression: "priority > 2"
+              spel: "priority > 2"
             actions:
               - run: ctx-step
 
@@ -171,14 +171,14 @@ conditions:
     context: org.transflux.yaml.LoaderFixtures$Ctx
     class: org.transflux.yaml.LoaderFixtures$CtxBi
   - id: ready
-    expression: "priority > 5"
+    spel: "priority > 5"
 
 triggers:
   - id: manual-go
     type: manual
     preConditions:
       - priority
-      - expression: "priority > 0"
+      - spel: "priority > 0"
   - id: confirmed
     type: event
     event: CONFIRMED
@@ -211,7 +211,7 @@ stateMachine:
   stateResolver:
     class: org.transflux.yaml.LoaderFixtures$OrderResolver
   stateApplier:
-    expression: state
+    spel: state
   listeners:
     onAnyStateEntry: [state-audit]
     onAnyStateExit: [state-audit]
@@ -256,7 +256,7 @@ stateMachine:
           class: org.transflux.yaml.LoaderFixtures$CtxStep
       preConditions:
         - ctx-bi
-        - expression: "priority >= 0"
+        - spel: "priority >= 0"
       postConditions:
         - id: post
           class: org.transflux.yaml.LoaderFixtures$CtxBi
@@ -272,11 +272,11 @@ stateMachine:
           type: event
           event: GO
           filter:
-            expression: "#event != null"
+            spel: "#event != null"
         - id: t-data
           type: data
           condition:
-            expression: "priority > 1"
+            spel: "priority > 1"
       listeners:
         onStart: [ctx-transition-audit]
         onComplete:

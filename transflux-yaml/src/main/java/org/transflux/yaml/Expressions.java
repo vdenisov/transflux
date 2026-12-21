@@ -54,6 +54,7 @@ import java.util.function.Function;
 final class Expressions {
 
     private static final ExpressionParser PARSER = new SpelExpressionParser();
+    private static final String KEY = "spel";
 
     private final StandardEvaluationContext prototype = new StandardEvaluationContext();
 
@@ -175,7 +176,7 @@ final class Expressions {
     /**
      * Reads a state resolver expression, evaluated against the entity.
      *
-     * @param map the mapping holding {@code expression}
+     * @param map the mapping holding {@code spel}
      *
      * @return a resolver returning the expression's value as a state id: an enum contributes its
      *         {@code name()}, anything else its {@code toString()}, and {@code null} stays null
@@ -183,8 +184,8 @@ final class Expressions {
      * @throws DefinitionLoadException when the expression does not parse
      */
     StateResolver<Object> resolver(NodeMap map) {
-        String text = map.requiredString("expression");
-        Expression expression = parse(map, map.requiredNode("expression"), text);
+        String text = map.requiredString(KEY);
+        Expression expression = parse(map, map.requiredNode(KEY), text);
         return entity -> {
             Object state = evaluate(expression, text, entityContext(entity));
             if (state instanceof Enum<?> constant) {
@@ -197,7 +198,7 @@ final class Expressions {
     /**
      * Reads a state applier expression, which is an assignment target on the entity.
      *
-     * @param map the mapping holding {@code expression}
+     * @param map the mapping holding {@code spel}
      *
      * @return an applier assigning the new state id through the expression; SpEL's standard
      *         conversion turns the id into an enum-typed property
@@ -205,8 +206,8 @@ final class Expressions {
      * @throws DefinitionLoadException when the expression does not parse
      */
     StateApplier<Object> applier(NodeMap map) {
-        String text = map.requiredString("expression");
-        Expression expression = parse(map, map.requiredNode("expression"), text);
+        String text = map.requiredString(KEY);
+        Expression expression = parse(map, map.requiredNode(KEY), text);
         return (entity, newStateId) -> {
             try {
                 expression.setValue(context(entity), newStateId);

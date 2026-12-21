@@ -10,4 +10,4 @@ operations:
     actions:
       - run: s
         while:
-          expression: "priority > 0"
+          spel: "priority > 0"

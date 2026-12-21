@@ -156,9 +156,9 @@ class YamlDefinitionLoaderSpec extends Specification {
             stateMachine:
               entityType: ${Order.name}
               stateResolver:
-                expression: "T(${rules}).stateOf(#entity)"
+                spel: "T(${rules}).stateOf(#entity)"
               stateApplier:
-                expression: state
+                spel: state
               states:
                 - id: a
                 - id: b
@@ -167,7 +167,7 @@ class YamlDefinitionLoaderSpec extends Specification {
                   from: a
                   to: b
                   preConditions:
-                    - expression: "T(${rules}).ok(#entity)"
+                    - spel: "T(${rules}).ok(#entity)"
             """.stripIndent()).load('root.yml', Order)
         def original = Thread.currentThread().contextClassLoader
 
@@ -291,9 +291,9 @@ class YamlDefinitionLoaderSpec extends Specification {
             stateMachine:
               entityType: ${Order.name}
               stateResolver:
-                expression: 'state'
+                spel: 'state'
               stateApplier:
-                expression: 'state'
+                spel: 'state'
               states:
                 - id: a
                 - id: b

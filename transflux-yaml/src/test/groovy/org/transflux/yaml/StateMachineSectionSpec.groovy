@@ -75,7 +75,7 @@ class StateMachineSectionSpec extends Specification {
             sections: """\
                 conditions:
                   - id: registered
-                    expression: 'priority > 5'
+                    spel: 'priority > 5'
                 """,
             transition: """\
                 preConditions:
@@ -84,10 +84,10 @@ class StateMachineSectionSpec extends Specification {
                     class: ${PriorityCondition.name}
                   - id: inline-predicate
                     class: ${PriorityBi.name}
-                  - expression: 'priority > 5'
+                  - spel: 'priority > 5'
                 postConditions:
                   - id: after
-                    expression: 'priority > 0'
+                    spel: 'priority > 0'
                 """)).build()
 
         expect:
@@ -137,11 +137,11 @@ class StateMachineSectionSpec extends Specification {
                     type: event
                     event: CONFIRMED
                     filter:
-                      expression: "#event == 'ready'"
+                      spel: "#event == 'ready'"
                   - id: inline-data
                     type: data
                     condition:
-                      expression: 'priority > 5'
+                      spel: 'priority > 5'
                 """)).build()
 
         expect:
@@ -363,22 +363,22 @@ class StateMachineSectionSpec extends Specification {
         e.problem().startsWith(problem)
 
         where:
-        what                                 | parts                                                                                                    || path                                               | problem
-        'a context on an inline trigger'     | [transition: "triggers:\n  - id: inline\n    type: manual\n    context: ${Ctx.name}"]                    || "state machine > transition 't' > trigger 'inline'" | "unknown key 'context'"
-        'a resolver written as both forms'   | [accessors: "stateResolver:\n  class: ${OrderResolver.name}\n  expression: 'state'"]                     || 'state machine > state resolver'                    | "exactly one of 'class', 'expression' is allowed"
-        'an applier written as both forms'   | [accessors: "stateApplier:\n  class: ${OrderApplier.name}\n  expression: 'state'"]                       || 'state machine > state applier'                     | "exactly one of 'class', 'expression' is allowed"
-        'a resolver for another entity'      | [accessors: "stateResolver:\n  class: ${StringResolver.name}"]                                           || 'state machine > state resolver'                    | "class ${StringResolver.name} declares"
-        'an async key with no value'         | [listeners: 'config:\n  async:']                                                                     || 'state machine'                                     | "'async' requires a value; write 'async: {}' for the default sizing"
-        'a logging key with no value'        | [listeners: 'config:\n  logging:']                                                                   || 'state machine'                                     | "'logging' requires a value; write 'logging: {}' for the default trace"
-        'a pool sized by one number'         | [listeners: 'config:\n  async:\n    threadPoolSize: 2']                                                  || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
-        'a pool sized by the other'          | [listeners: 'config:\n  async:\n    queueCapacity: 4']                                                   || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
-        'a pool of no threads'               | [listeners: 'config:\n  async:\n    threadPoolSize: 0\n    queueCapacity: 4']                             || 'state machine'                                     | 'Async pool thread count must be positive'
-        'a rejection policy'                 | [listeners: 'config:\n  async:\n    onRejection: DROP']                                                  || 'state machine'                                     | "unknown key 'onRejection'"
-        'an unknown async key'               | [listeners: 'config:\n  async:\n    threads: 2']                                                         || 'state machine'                                     | "unknown key 'threads'"
-        'an unknown trace level'             | [listeners: 'config:\n  logging:\n    level: LOUD']                                                        || 'state machine'                                     | "'level' must be one of ERROR, WARN, INFO, DEBUG, TRACE"
-        'an unknown logging key'             | [listeners: 'config:\n  logging:\n    format: json']                                                       || 'state machine'                                     | "unknown key 'format'"
-        'metrics, which nothing reads'       | [listeners: 'config:\n  metrics:\n    enabled: true']                                                      || 'state machine'                                     | "unknown key 'metrics'"
-        'a typed listener on a global hook'  | [listeners: "listeners:\n  onAnyTransitionComplete:\n    - id: typed\n      class: ${CtxTransitionAudit.name}"] || "state machine > listener 'typed'"             | "class ${CtxTransitionAudit.name} declares"
+        what                                | parts                                                                                                           || path                                                | problem
+        'a context on an inline trigger'    | [transition: "triggers:\n  - id: inline\n    type: manual\n    context: ${Ctx.name}"]                           || "state machine > transition 't' > trigger 'inline'" | "unknown key 'context'"
+        'a resolver written as both forms'  | [accessors: "stateResolver:\n  class: ${OrderResolver.name}\n  spel: 'state'"]                                  || 'state machine > state resolver'                    | "exactly one of 'class', 'spel' is allowed"
+        'an applier written as both forms'  | [accessors: "stateApplier:\n  class: ${OrderApplier.name}\n  spel: 'state'"]                                    || 'state machine > state applier'                     | "exactly one of 'class', 'spel' is allowed"
+        'a resolver for another entity'     | [accessors: "stateResolver:\n  class: ${StringResolver.name}"]                                                  || 'state machine > state resolver'                    | "class ${StringResolver.name} declares"
+        'an async key with no value'        | [listeners: 'config:\n  async:']                                                                                || 'state machine'                                     | "'async' requires a value; write 'async: {}' for the default sizing"
+        'a logging key with no value'       | [listeners: 'config:\n  logging:']                                                                              || 'state machine'                                     | "'logging' requires a value; write 'logging: {}' for the default trace"
+        'a pool sized by one number'        | [listeners: 'config:\n  async:\n    threadPoolSize: 2']                                                         || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
+        'a pool sized by the other'         | [listeners: 'config:\n  async:\n    queueCapacity: 4']                                                          || 'state machine'                                     | "'threadPoolSize' and 'queueCapacity' are given together or not at all"
+        'a pool of no threads'              | [listeners: 'config:\n  async:\n    threadPoolSize: 0\n    queueCapacity: 4']                                   || 'state machine'                                     | 'Async pool thread count must be positive'
+        'a rejection policy'                | [listeners: 'config:\n  async:\n    onRejection: DROP']                                                         || 'state machine'                                     | "unknown key 'onRejection'"
+        'an unknown async key'              | [listeners: 'config:\n  async:\n    threads: 2']                                                                || 'state machine'                                     | "unknown key 'threads'"
+        'an unknown trace level'            | [listeners: 'config:\n  logging:\n    level: LOUD']                                                             || 'state machine'                                     | "'level' must be one of ERROR, WARN, INFO, DEBUG, TRACE"
+        'an unknown logging key'            | [listeners: 'config:\n  logging:\n    format: json']                                                            || 'state machine'                                     | "unknown key 'format'"
+        'metrics, which nothing reads'      | [listeners: 'config:\n  metrics:\n    enabled: true']                                                           || 'state machine'                                     | "unknown key 'metrics'"
+        'a typed listener on a global hook' | [listeners: "listeners:\n  onAnyTransitionComplete:\n    - id: typed\n      class: ${CtxTransitionAudit.name}"] || "state machine > listener 'typed'"                  | "class ${CtxTransitionAudit.name} declares"
     }
 
     /**
@@ -391,7 +391,7 @@ class StateMachineSectionSpec extends Specification {
      * @return the document
      */
     private static String document(Map<String, String> parts) {
-        String accessors = parts.accessors ?: "stateResolver:\n  expression: 'state'\nstateApplier:\n  expression: 'state'"
+        String accessors = parts.accessors ?: "stateResolver:\n  spel: 'state'\nstateApplier:\n  spel: 'state'"
         String states = parts.states ?: 'states:\n  - id: a\n  - id: b'
         String transition = parts.transition == null ? '' : indent(parts.transition, 6) + '\n'
         return 'apiVersion: transflux/v1\n\n' +

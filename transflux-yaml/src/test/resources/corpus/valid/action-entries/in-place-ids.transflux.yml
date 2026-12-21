@@ -8,7 +8,7 @@ steps:
 
 conditions:
   - id: ready
-    expression: 'true'
+    spel: 'true'
 
 operations:
   - id: first
@@ -25,9 +25,9 @@ operations:
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
-    expression: state
+    spel: state
   stateApplier:
-    expression: state
+    spel: state
   states:
     - id: a
     - id: b
@@ -38,7 +38,7 @@ stateMachine:
       to: b
       preConditions:
         - id: ready
-          expression: 'true'
+          spel: 'true'
       actions:
         - run: first
         - run: second
@@ -49,7 +49,7 @@ stateMachine:
       to: c
       preConditions:
         - id: ready
-          expression: 'true'
+          spel: 'true'
       actions:
         - step: validate
           class: org.transflux.yaml.LoaderFixtures$RecordingStep

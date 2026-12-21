@@ -59,7 +59,7 @@ class ActionEntriesSpec extends Specification {
                     branches:
                       - id: always
                         condition:
-                          expression: 'true'
+                          spel: 'true'
                         actions:
                           - run: record
                 """,
@@ -125,7 +125,7 @@ class ActionEntriesSpec extends Specification {
                   branches:
                     - id: taken
                       condition:
-                        expression: 'true'
+                        spel: 'true'
                       actions:
                         - operation: deepest
                           actions:
@@ -152,7 +152,7 @@ class ActionEntriesSpec extends Specification {
               branches:
                 - id: high
                   condition:
-                    expression: 'priority > 5'
+                    spel: 'priority > 5'
                   actions:
                     - step: on-high
                       class: ${RecordingStep.name}
@@ -192,7 +192,7 @@ class ActionEntriesSpec extends Specification {
               branches:
                 - id: never
                   condition:
-                    expression: 'false'
+                    spel: 'false'
                   actions:
                     - step: unreached
                       class: ${RecordingStep.name}
@@ -488,7 +488,7 @@ class ActionEntriesSpec extends Specification {
         'run'       | '- run: record'
         'step'      | "- step: async\n  class: ${RecordingStep.name}"
         'operation' | '- operation: async\n  actions:\n    - run: record'
-        'choice'    | "- choice: async\n  branches:\n    - id: always\n      condition:\n        expression: 'true'\n      actions:\n        - run: record"
+        'choice'    | "- choice: async\n  branches:\n    - id: always\n      condition:\n        spel: 'true'\n      actions:\n        - run: record"
     }
 
     def 'an async action builds the context of the action it runs with #form'() {
@@ -675,8 +675,8 @@ class ActionEntriesSpec extends Specification {
             (parts.sections ? parts.sections.stripIndent().trim() + '\n\n' : '') +
             'stateMachine:\n' +
             "  entityType: ${Order.name}\n" +
-            "  stateResolver:\n    expression: 'state'\n" +
-            "  stateApplier:\n    expression: 'state'\n" +
+            "  stateResolver:\n    spel: 'state'\n" +
+            "  stateApplier:\n    spel: 'state'\n" +
             '  states:\n    - id: a\n    - id: b\n' +
             '  transitions:\n    - id: t\n      from: a\n      to: b\n' +
             (parts.context ? "      context: ${parts.context}\n" : '') +

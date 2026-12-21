@@ -29,7 +29,7 @@ class ConditionDescriptorsSpec extends Specification {
         def sm = machine(load("""\
             conditions:
               - id: urgent
-                expression: 'priority > 5'
+                spel: 'priority > 5'
             triggers:
               - id: go
                 type: manual
@@ -45,13 +45,13 @@ class ConditionDescriptorsSpec extends Specification {
         sm?.close()
 
         where:
-        form                  | descriptor
-        'a reference'         | 'urgent'
-        'a class'             | "{ id: c, class: ${PriorityCondition.name} }"
-        'a BiPredicate'       | "{ id: c, class: ${PriorityBi.name} }"
-        'a Predicate'         | "{ id: c, class: ${PriorityPredicate.name} }"
-        'a named expression'  | "{ id: c, expression: 'priority > 5' }"
-        'an id-less one'      | "{ expression: 'priority > 5' }"
+        form                 | descriptor
+        'a reference'        | 'urgent'
+        'a class'            | "{ id: c, class: ${PriorityCondition.name} }"
+        'a BiPredicate'      | "{ id: c, class: ${PriorityBi.name} }"
+        'a Predicate'        | "{ id: c, class: ${PriorityPredicate.name} }"
+        'a named expression' | "{ id: c, spel: 'priority > 5' }"
+        'an id-less one'     | "{ spel: 'priority > 5' }"
     }
 
     def 'a condition on a trigger declaring no context is checked against Object'() {
@@ -74,11 +74,11 @@ class ConditionDescriptorsSpec extends Specification {
         where:
         what                             | descriptor                                    || message
         'a list for a descriptor'        | '[a]'                                         || "root.yml:9:9: trigger 't': a condition must be a mapping"
-        'no form'                        | '{ id: c }'                                   || "root.yml:9:9: trigger 't' > condition 'c': exactly one of 'class', 'expression' is required"
-        'a class without an id'          | "{ class: ${PriorityCondition.name} }"        || "root.yml:9:9: trigger 't' > condition: 'id' is required; only a condition written as an expression may omit it"
-        'an id that is not a string'     | "{ id: [x], expression: 'true' }"             || "root.yml:9:15: trigger 't' > condition: 'id' must be a string"
+        'no form'                        | '{ id: c }'                                   || "root.yml:9:9: trigger 't' > condition 'c': exactly one of 'class', 'spel' is required"
+        'a class without an id'          | "{ class: ${PriorityCondition.name} }"        || "root.yml:9:9: trigger 't' > condition: 'id' is required; only a condition written as 'spel' may omit it"
+        'an id that is not a string'     | "{ id: [x], spel: 'true' }"                   || "root.yml:9:15: trigger 't' > condition: 'id' must be a string"
         'a null id on a class'           | "{ id: ~, class: ${PriorityCondition.name} }" || "root.yml:9:11: trigger 't' > condition: 'id' requires a value"
-        'a name'                         | "{ id: c, expression: 'true', name: C }"      || "root.yml:9:38: trigger 't' > condition 'c': unknown key 'name'; expected one of id, expression"
+        'a name'                         | "{ id: c, spel: 'true', name: C }"            || "root.yml:9:32: trigger 't' > condition 'c': unknown key 'name'; expected one of id, spel"
         'a class of no condition form'   | "{ id: c, class: ${RecordingStep.name} }"     || "root.yml:9:25: trigger 't' > condition 'c': class ${RecordingStep.name} is not a Condition, a BiPredicate or a Predicate"
         'a class of two condition forms' | "{ id: c, class: ${ConditionAndBi.name} }"    || "root.yml:9:25: trigger 't' > condition 'c': class ${ConditionAndBi.name} implements both Condition and BiPredicate; implement one"
         'a class of both predicates'     | "{ id: c, class: ${BothPredicates.name} }"    || "root.yml:9:25: trigger 't' > condition 'c': class ${BothPredicates.name} implements both BiPredicate and Predicate; implement one"

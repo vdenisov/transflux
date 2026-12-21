@@ -2,4 +2,4 @@
 # schema: /conditions/0/id
 apiVersion: transflux/v1
 conditions:
-  - expression: "priority > 0"
+  - spel: "priority > 0"

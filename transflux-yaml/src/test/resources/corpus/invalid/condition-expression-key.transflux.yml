@@ -1,0 +1,6 @@
+# error: root.transflux.yml -> condition-expression-key.transflux.yml:5:5: condition 'c': exactly one of 'class', 'spel' is required
+# schema: /conditions/0/expression
+apiVersion: transflux/v1
+conditions:
+  - id: c
+    expression: "priority > 3"

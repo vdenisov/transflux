@@ -5,13 +5,13 @@ choices:
     branches:
       - id: first
         condition:
-          expression: 'true'
+          spel: 'true'
         actions:
           - step: s
             class: org.transflux.yaml.LoaderFixtures$RecordingStep
       - id: second
         condition:
-          expression: 'true'
+          spel: 'true'
         actions:
           - step: s
             class: org.transflux.yaml.LoaderFixtures$RecordingStep

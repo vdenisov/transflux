@@ -100,12 +100,12 @@ class ComponentSectionsSpec extends Specification {
         sm?.close()
 
         where:
-        form                      | declaration
-        'class'                   | "class: ${PriorityCondition.name}"
-        'BiPredicate'             | "class: ${PriorityBi.name}"
-        'Predicate'               | "class: ${PriorityPredicate.name}"
-        'expression'              | "expression: 'priority > 5'"
-        'typed expression'        | "expression: 'priority > 5'\n                context: ${Object.name}"
+        form               | declaration
+        'class'            | "class: ${PriorityCondition.name}"
+        'BiPredicate'      | "class: ${PriorityBi.name}"
+        'Predicate'        | "class: ${PriorityPredicate.name}"
+        'expression'       | "spel: 'priority > 5'"
+        'typed expression' | "spel: 'priority > 5'\n                context: ${Object.name}"
     }
 
     def 'a manual trigger fires through its own pre-conditions'() {
@@ -115,7 +115,7 @@ class ComponentSectionsSpec extends Specification {
               - id: go
                 type: manual
                 preConditions:
-                  - expression: 'priority > 5'
+                  - spel: 'priority > 5'
                   - id: urgent-too
                     class: ${PriorityPredicate.name}
             """)) { it.trigger('go') }
@@ -147,10 +147,10 @@ class ComponentSectionsSpec extends Specification {
         sm?.close()
 
         where:
-        form                  | filter
-        'expression'          | "expression: \"#event == 'CONFIRMED'\""
-        'BiPredicate class'   | "class: ${ConfirmedEvent.name}"
-        'Predicate class'     | "class: ${ConfirmedEventOnly.name}"
+        form                | filter
+        'expression'        | "spel: \"#event == 'CONFIRMED'\""
+        'BiPredicate class' | "class: ${ConfirmedEvent.name}"
+        'Predicate class'   | "class: ${ConfirmedEventOnly.name}"
     }
 
     def 'a data trigger fires when its #form gate holds'() {
@@ -158,7 +158,7 @@ class ComponentSectionsSpec extends Specification {
         def sm = machine(load("""\
             conditions:
               - id: urgent
-                expression: 'priority > 5'
+                spel: 'priority > 5'
             triggers:
               - id: escalate
                 type: data
@@ -173,10 +173,10 @@ class ComponentSectionsSpec extends Specification {
         sm?.close()
 
         where:
-        form           | condition
-        'referenced'   | 'urgent'
-        'inline'       | "{ id: urgent-inline, class: ${PriorityCondition.name} }"
-        'expression'   | "{ expression: 'priority > 5' }"
+        form         | condition
+        'referenced' | 'urgent'
+        'inline'     | "{ id: urgent-inline, class: ${PriorityCondition.name} }"
+        'expression' | "{ spel: 'priority > 5' }"
     }
 
     def 'a trigger registered against a context accepts that context'() {
@@ -234,10 +234,10 @@ class ComponentSectionsSpec extends Specification {
         'a class that is not an action' | "steps:\n  - id: s\n    class: ${Undo.name}\n"                                        || "root.yml:6:12: step 's': class ${Undo.name} is not a subtype of org.transflux.core.action.Step"
         'another context argument'      | "steps:\n  - id: s\n    context: ${ChildCtx.name}\n    class: ${CtxStep.name}\n"    || "root.yml:7:12: step 's': class ${CtxStep.name} declares Step's C as ${Ctx.name}, where this position needs ${ChildCtx.name} or a supertype of it"
         'an id claimed twice'           | "steps:\n  - id: s\n    class: ${RecordingStep.name}\n  - id: s\n    class: ${RecordingStep.name}\n" || "root.yml:7:9: step 's': Step id 's' is already registered by another step. Registered actions and conditions share one id namespace across the state machine, so give one of them another id, or declare it once and reference it by id. 's' was first declared at root.yml:5:9"
-        'a condition with a name'       | "conditions:\n  - id: c\n    expression: 'true'\n    name: C\n"                     || "root.yml:7:5: condition 'c': unknown key 'name'; expected one of context, id, expression"
-        'a condition with two forms'    | "conditions:\n  - id: c\n    expression: 'true'\n    class: ${PriorityCondition.name}\n" || "root.yml:6:5: condition 'c': exactly one of 'class', 'expression' is allowed; found both 'class' and 'expression'"
-        'a registered condition sans id'| "conditions:\n  - expression: 'true'\n"                                               || "root.yml:5:5: condition: 'id' is required"
-        'a malformed expression'        | "conditions:\n  - id: c\n    expression: 'priority >'\n"                            || "root.yml:6:17: condition 'c': Invalid SpEL expression 'priority >': Expression [priority >] @9: EL1042E: Problem parsing right operand"
+        'a condition with a name'       | "conditions:\n  - id: c\n    spel: 'true'\n    name: C\n"                           || "root.yml:7:5: condition 'c': unknown key 'name'; expected one of context, id, spel"
+        'a condition with two forms'    | "conditions:\n  - id: c\n    spel: 'true'\n    class: ${PriorityCondition.name}\n" || "root.yml:6:5: condition 'c': exactly one of 'class', 'spel' is allowed; found both 'class' and 'spel'"
+        'a registered condition sans id'| "conditions:\n  - spel: 'true'\n"                                                     || "root.yml:5:5: condition: 'id' is required"
+        'a malformed expression'        | "conditions:\n  - id: c\n    spel: 'priority >'\n"                                  || "root.yml:6:11: condition 'c': Invalid SpEL expression 'priority >': Expression [priority >] @9: EL1042E: Problem parsing right operand"
         'an unknown trigger type'       | 'triggers:\n  - id: t\n    type: cron\n'                                             || "root.yml:6:11: trigger 't': 'type' must be one of manual, event, data, not 'cron'"
         'another kind\'s key'           | 'triggers:\n  - id: t\n    type: manual\n    event: E\n'                            || "root.yml:7:5: trigger 't': unknown key 'event'; expected one of id, type, context, preConditions"
         'an event trigger with no event'| 'triggers:\n  - id: t\n    type: event\n'                                            || "root.yml:5:5: trigger 't': 'event' is required"

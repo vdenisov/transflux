@@ -5,5 +5,5 @@ steps:
   - id: s
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
     while:
-      expression: "priority > 0"
+      spel: "priority > 0"
     maxIterations: 0

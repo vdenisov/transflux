@@ -121,7 +121,7 @@ final class StateMachineSection {
         if (block == null) {
             return;
         }
-        String form = block.exactlyOneOf("class", "expression");
+        String form = block.exactlyOneOf("class", "spel");
         Object accessor;
         if (form.equals("class")) {
             accessor = resolver

@@ -28,7 +28,7 @@ steps:
 
 conditions:
   - id: is-vip-customer
-    expression: "priority == 42"
+    spel: "priority == 42"
 
 listeners:
   - id: lock-failure-audit
@@ -75,7 +75,7 @@ operations:
 
           - id: medium-priority-branch
             condition:
-              expression: "priority >= 5 && priority < 8"
+              spel: "priority >= 5 && priority < 8"
             actions:
               - step: medium-priority-processing
                 class: org.transflux.yaml.LoaderFixtures$CtxStep
@@ -109,9 +109,9 @@ operations:
 stateMachine:
   entityType: org.transflux.yaml.LoaderFixtures$Order
   stateResolver:
-    expression: 'state'
+    spel: 'state'
   stateApplier:
-    expression: 'state'
+    spel: 'state'
   states:
     - id: a
     - id: b

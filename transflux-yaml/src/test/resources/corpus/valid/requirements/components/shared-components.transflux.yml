@@ -34,7 +34,7 @@ choices:
     branches:
       - id: premium
         condition:
-          expression: "customerTier == 'PREMIUM'"
+          spel: "customerTier == 'PREMIUM'"
         actions:
           - run: notification-flow
     onNoMatch: SILENT
@@ -47,7 +47,7 @@ conditions:
     class: com.example.predicates.HighPriorityPredicate
 
   - id: business-hours
-    expression: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
+    spel: "T(java.time.LocalTime).now().hour >= 9 && T(java.time.LocalTime).now().hour < 17"
 
 triggers:
   - id: manual-cancel
@@ -59,12 +59,12 @@ triggers:
     type: event
     event: PAYMENT_METHOD_VALIDATED
     filter:
-      expression: "#event.validation == 'CONFIRMED'"
+      spel: "#event.validation == 'CONFIRMED'"
 
   - id: data-priority-change
     type: data
     condition:
-      expression: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+      spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
 
 # One pool for all three listener categories. The category is read off the interface the class
 # implements; `type: state | transition | action` is required only when it implements several.
