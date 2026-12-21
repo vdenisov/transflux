@@ -65,7 +65,7 @@ class JavaDslSurfaceSpec extends Specification {
 
         then: 'every position handed the enclosing context to the wider step'
         result.success
-        order.trail.count { it == 'widened:o-1' } == 8
+        order.trail.count { it == 'widened:o-1' } == 7
         order.trail.contains('object')
 
         and: 'an implicitly-typed lambda is still typed against the enclosing context'
@@ -83,7 +83,7 @@ class JavaDslSurfaceSpec extends Specification {
         when:
         def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
 
-        then: 'all eight pre-conditions held, so the step ran'
+        then: 'all four pre-conditions held, so the step ran'
         result.success
         order.trail == ['recording']
     }
@@ -100,7 +100,7 @@ class JavaDslSurfaceSpec extends Specification {
         result.success
         order.trail == ['recording', 'fallback', 'untyped-op', 'untyped-choice']
         result.executedPath*.toString() == ['op', 'op/flat', 'op/flat/record',
-                                            'op/scoped', 'op/scoped/fallback',
+                                            'op/defaulted', 'op/defaulted/fallback',
                                             'op/untyped-op', 'op/untyped-op/untyped-op-member',
                                             'op/untyped-choice', 'op/untyped-choice/untyped-choice-member']
 
@@ -450,17 +450,17 @@ class JavaDslSurfaceSpec extends Specification {
 
     def 'one registered trigger sits on two transitions and fires from either state'() {
         expect:
-        JavaDslSurface.sharedTriggerShapes() == 'from-s1:from-s2:untyped-event:typed-data'
+        JavaDslSurface.sharedTriggerShapes() == 'from-s1:from-s2:untyped-event:typed-data:from-s1'
     }
 
-    def 'every listener registration form attaches by id, across categories and scopes'() {
+    def 'every listener registration form attaches by id, across categories'() {
         expect: 'each attachment that fires delivered - a dropped one changes the sequence, not just its length'
         // The error hooks never fire on this success path; the build resolving their by-id references is their proof.
         JavaDslSurface.listenerRegistrationShapes() ==
-            ('START,typed-transition-cfg,any,START,untyped-action,recording,COMPLETE,scoped-action-instance,'
+            ('START,typed-transition-cfg,any,START,untyped-action,recording,typed-action-lambda,'
                 + 'typed-action-cfg,untyped-action,untyped-action,recording,typed-action-cfg,'
                 + 'typed-action-cfg,untyped-action,untyped-action,recording,typed-action-cfg,'
-                + 'COMPLETE,scoped-transition-instance,any,EXIT,exit-audit,ENTRY')
+                + 'typed-transition-lambda,any,EXIT,exit-audit,ENTRY')
     }
 
     def 'a listener declared in place at several hooks under one id is a listener per hook'() {

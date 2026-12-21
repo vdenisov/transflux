@@ -78,7 +78,7 @@ public final class WithoutSpring {
             outcomes.add("event:" + sm.entity(paid).processEvent("PAID", "ok").fired() + ":" + paid.state);
         }
         declare(outcomes, "registered condition", def -> def.condition("c", spel("true")));
-        declare(outcomes, "scoped condition", def -> def.forContext(Object.class, s -> s.condition("c", spel("true"))));
+        declare(outcomes, "typed condition", def -> def.condition("c", Object.class, spel("true")));
         declare(outcomes, "pre-condition", def -> def.state("a").state("b")
             .transition("t", "a", "b", t -> t.preCondition("p", spel("true"))));
         declare(outcomes, "pre-condition, no id", def -> def.state("a").state("b")

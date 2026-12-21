@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.ContextScope
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.BranchDef
 import org.transflux.core.action.ChoiceDef
@@ -51,10 +50,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'composite referring to itself by id is rejected with a clear cycle message'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.step('placeholder', new NoopStep()).run('a')   // self-reference
-            })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('placeholder', new NoopStep()).run('a')   // self-reference
         })
 
         when:
@@ -69,12 +66,10 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'two composites referring to each other (A -> B -> A) are rejected, naming both'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.step('placeholder-a', new NoopStep()).run('b')
-            }).operation('b', { OperationDef<Entity, Ctx> c ->
-                c.step('placeholder-b', new NoopStep()).run('a')
-            })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('placeholder-a', new NoopStep()).run('b')
+        }).operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('placeholder-b', new NoopStep()).run('a')
         })
 
         when:
@@ -88,14 +83,12 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'three composites forming A -> B -> C -> A are rejected, naming the whole path'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.step('pa', new NoopStep()).run('b')
-            }).operation('b', { OperationDef<Entity, Ctx> c ->
-                c.step('pb', new NoopStep()).run('c')
-            }).operation('c', { OperationDef<Entity, Ctx> c ->
-                c.step('pc', new NoopStep()).run('a')
-            })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pa', new NoopStep()).run('b')
+        }).operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pb', new NoopStep()).run('c')
+        }).operation('c', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pc', new NoopStep()).run('a')
         })
 
         when:
@@ -109,12 +102,10 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'acyclic composite chain A -> B is accepted'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('b', { OperationDef<Entity, Ctx> c ->
-                c.step('pb', new NoopStep())
-            }).operation('a', { OperationDef<Entity, Ctx> c ->
-                c.step('pa', new NoopStep()).run('b')
-            })
+        smd.operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pb', new NoopStep())
+        }).operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pa', new NoopStep()).run('b')
         })
 
         when:
@@ -127,12 +118,10 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a composite whose choice branch references it back is rejected'() {
         given: 'a branch member dispatches through the same path a container member does'
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
-                    cs.branch('only', { BranchDef<Entity, Ctx> b ->
-                        b.condition('always', { Entity e -> true } as Predicate).run('a')
-                    })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
+                cs.branch('only', { BranchDef<Entity, Ctx> b ->
+                    b.condition('always', { Entity e -> true } as Predicate).run('a')
                 })
             })
         })
@@ -149,16 +138,14 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a cycle closed through two composites via a branch is rejected'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
-                    cs.branch('only', { BranchDef<Entity, Ctx> b ->
-                        b.condition('always', { Entity e -> true } as Predicate).run('b')
-                    })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
+                cs.branch('only', { BranchDef<Entity, Ctx> b ->
+                    b.condition('always', { Entity e -> true } as Predicate).run('b')
                 })
-            }).operation('b', { OperationDef<Entity, Ctx> c ->
-                c.step('pb', new NoopStep()).run('a')
             })
+        }).operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pb', new NoopStep()).run('a')
         })
 
         when:
@@ -172,14 +159,12 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a cycle closed through a default branch is rejected too'() {
         given: 'the default branch is a member list like any other, and is easy to miss in the walk'
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
-                    cs.branch('never', { BranchDef<Entity, Ctx> b ->
-                        b.condition('nope', { Entity e -> false } as Predicate)
-                         .step('unreached', new NoopStep())
-                    }).defaultBranch({ DefaultBranchDef<Entity, Ctx> d -> d.run('a') })
-                })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
+                cs.branch('never', { BranchDef<Entity, Ctx> b ->
+                    b.condition('nope', { Entity e -> false } as Predicate)
+                     .step('unreached', new NoopStep())
+                }).defaultBranch({ DefaultBranchDef<Entity, Ctx> d -> d.run('a') })
             })
         })
 
@@ -194,14 +179,12 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a branch referencing another composite acyclically still builds'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('b', { OperationDef<Entity, Ctx> c ->
-                c.step('pb', new NoopStep())
-            }).operation('a', { OperationDef<Entity, Ctx> c ->
-                c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
-                    cs.branch('only', { BranchDef<Entity, Ctx> b ->
-                        b.condition('always', { Entity e -> true } as Predicate).run('b')
-                    })
+        smd.operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.step('pb', new NoopStep())
+        }).operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
+                cs.branch('only', { BranchDef<Entity, Ctx> b ->
+                    b.condition('always', { Entity e -> true } as Predicate).run('b')
                 })
             })
         })
@@ -216,10 +199,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a container declared in place naming itself reaches nothing, so no cycle can form'() {
         given: 'an id declared in place is referenced by nothing, its own members included'
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('inner') })
-            })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('inner') })
         })
 
         when:
@@ -233,12 +214,10 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a choice declared in place named from its own branch reaches nothing'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
-                    cs.branch('base', { BranchDef<Entity, Ctx> b ->
-                        b.condition('always', { Entity e -> true } as Predicate).run('route')
-                    })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.choice('route', { ChoiceDef<Entity, Ctx> cs ->
+                cs.branch('base', { BranchDef<Entity, Ctx> b ->
+                    b.condition('always', { Entity e -> true } as Predicate).run('route')
                 })
             })
         })
@@ -254,10 +233,8 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'a cycle closed from inside an inline container back to its enclosing one is rejected'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('a') })
-            })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('a') })
         })
 
         when:
@@ -274,12 +251,10 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
     def 'an inline container referencing an SM-level container acyclically still builds'() {
         given:
         def smd = baseDef()
-        smd.forContext(Ctx, { ContextScope<Entity, Ctx> scope ->
-            scope.step('leaf', { Entity e, Ctx c, t -> } as Step)
-            scope.operation('b', { OperationDef<Entity, Ctx> c -> c.run('leaf') })
-            scope.operation('a', { OperationDef<Entity, Ctx> c ->
-                c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('b') })
-            })
+        smd.step('leaf', Ctx, { Entity e, Ctx c, t -> } as Step)
+        smd.operation('b', Ctx, { OperationDef<Entity, Ctx> c -> c.run('leaf') })
+        smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
+            c.operation('inner', { OperationDef<Entity, Ctx> nested -> nested.run('b') })
         })
 
         when:

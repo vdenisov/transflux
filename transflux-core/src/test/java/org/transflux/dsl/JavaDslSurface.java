@@ -333,10 +333,10 @@ public final class JavaDslSurface {
 
     /**
      * Every condition registration form under one {@code condition} name, at a context-typed
-     * registration and inside a {@code forContext} scope. The four bodies are separated by the
-     * arity of what they take - three parameters for a {@link org.transflux.core.condition.Condition},
-     * two for a {@code BiPredicate}, one for a {@code Predicate}, and none at all for an expression
-     * string - which is what lets an implicitly-typed lambda pick one of them.
+     * registration. The four bodies are separated by what they take - three parameters for a
+     * {@link org.transflux.core.condition.Condition}, two for a {@code BiPredicate}, one for a
+     * {@code Predicate}, and an {@code Expression} rather than a lambda - which is what lets an
+     * implicitly-typed lambda pick one of them.
      *
      * @return the built state machine
      */
@@ -348,30 +348,21 @@ public final class JavaDslSurface {
             .condition("as-bipredicate", OrderCtx.class, (order, ctx) -> true)
             .condition("as-predicate", OrderCtx.class, order -> true)
             .condition("as-expression", OrderCtx.class, spel("true"))
-            .forContext(OrderCtx.class, scope -> scope
-                .condition("scoped-condition", (order, ctx, view) -> true)
-                .condition("scoped-bipredicate", (order, ctx) -> true)
-                .condition("scoped-predicate", order -> true)
-                .condition("scoped-expression", spel("true")))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .preCondition("as-condition")
                 .preCondition("as-bipredicate")
                 .preCondition("as-predicate")
                 .preCondition("as-expression")
-                .preCondition("scoped-condition")
-                .preCondition("scoped-bipredicate")
-                .preCondition("scoped-predicate")
-                .preCondition("scoped-expression")
                 .step("record", new RecordingStep()))
             .state("s2")
             .build();
     }
 
     /**
-     * A choice registered at state-machine level, in both registration forms, and reached by
-     * id - which says nothing about the form it was authored in; beside it an untyped operation
-     * and choice, registered against {@code Object}.
+     * Choices registered at state-machine level against a context, one falling through to its
+     * default branch, and reached by id - which says nothing about the form they were authored in;
+     * beside them an untyped operation and choice, registered against {@code Object}.
      *
      * @return the built state machine
      */
@@ -387,13 +378,12 @@ public final class JavaDslSurface {
                 .branch("named-expression", b -> b
                     .condition("never", spel("false"))
                     .run("record")))
-            .forContext(OrderCtx.class, scope -> scope
-                .choice("scoped", choice -> choice
-                    .branch("never", b -> b
-                        .condition("no", (order, ctx) -> false)
-                        .step("unreached", (order, ctx, view) -> order.trail.add("unreached")))
-                    .defaultBranch(d -> d
-                        .step("fallback", (order, ctx, view) -> order.trail.add("fallback")))))
+            .choice("defaulted", OrderCtx.class, choice -> choice
+                .branch("never", b -> b
+                    .condition("no", (order, ctx) -> false)
+                    .step("unreached", (order, ctx, view) -> order.trail.add("unreached")))
+                .defaultBranch(d -> d
+                    .step("fallback", (order, ctx, view) -> order.trail.add("fallback"))))
             .operation("untyped-op", op -> op
                 .step("untyped-op-member", (order, ctx, view) -> order.trail.add("untyped-op")))
             .choice("untyped-choice", choice -> choice
@@ -404,7 +394,7 @@ public final class JavaDslSurface {
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
                     .run("flat")
-                    .run("scoped")
+                    .run("defaulted")
                     .run("untyped-op")
                     .run("untyped-choice")))
             .state("s2")
@@ -489,7 +479,6 @@ public final class JavaDslSurface {
             .withStateApplier((o, s) -> o.state = s)
             .step("registered", OrderCtx.class, new IgnoresContext())
             .step("registered-configured", OrderCtx.class, st -> st.using(new IgnoresContext()))
-            .forContext(OrderCtx.class, scope -> scope.step("scoped", new IgnoresContext()))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .step("body", new IgnoresContext())
@@ -501,7 +490,6 @@ public final class JavaDslSurface {
                 .step("body-inferred", (order, ctx, view) -> order.trail.add("inferred:" + ctx.customerId))
                 .run("registered")
                 .run("registered-configured")
-                .run("scoped")
                 .operation("op", op -> op
                     .withCompensation(new WideUndo())
                     .step("in-op", new IgnoresContext()))
@@ -1255,7 +1243,8 @@ public final class JavaDslSurface {
      * One manual trigger sits on two transitions leaving different states, so {@code fire(id)}
      * picks between them by the entity's current state.
      *
-     * @return the two transitions the shared trigger fired, then the event and data triggers that fired, joined
+     * @return the two transitions the shared trigger fired, the event and data triggers that fired, and the
+     *         transition the typed manual trigger fired, joined
      */
     public static String sharedTriggerShapes() {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
@@ -1270,18 +1259,15 @@ public final class JavaDslSurface {
             .dataTrigger("swept", t -> t.condition(spel("state == 's1'")))
             .eventTrigger("untyped-event", t -> t.onEvent("ANY"))
             .dataTrigger("typed-data", OrderCtx.class, t -> t.condition(spel("state == 's1'")))
-            // and the same three under a forContext block
-            .forContext(OrderCtx.class, scope -> scope
-                .manualTrigger("scoped-manual", t -> { })
-                .eventTrigger("scoped-event", t -> t.onEvent("SCOPED"))
-                .dataTrigger("scoped-data", t -> t.condition(spel("state != null"))))
+            .manualTrigger("typed-manual", OrderCtx.class, t -> { })
             .state("s1")
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
                 .trigger("cancel")
                 .trigger("settled")
                 .trigger("typed-data")
                 .trigger("swept")
-                .trigger("untyped-event"))
+                .trigger("untyped-event")
+                .trigger("typed-manual"))
             .state("s2")
             .transition("from-s2", "s2", "s3", t -> t.trigger("cancel"))
             .state("s3")
@@ -1292,8 +1278,9 @@ public final class JavaDslSurface {
             String second = sm.entity(order).fire("cancel").transitionId();
             String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId();
             String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId();
+            String typed = sm.entity(new Order()).fire("typed-manual", new OrderCtx()).transitionId();
 
-            return first + ":" + second + ":" + event + ":" + data;
+            return first + ":" + second + ":" + event + ":" + data + ":" + typed;
         }
     }
 
@@ -1323,12 +1310,11 @@ public final class JavaDslSurface {
             .actionListener("typed-action-cfg", OrderCtx.class,
                             l -> l.using((o, ctx, x) -> o.trail.add("typed-action-cfg")))
             .stateListener("exit-audit", (o, ctx, change) -> o.trail.add("exit-audit"))
-            // and the same two categories under a forContext block
-            .forContext(OrderCtx.class, scope -> scope
-                .transitionListener("scoped-transition", l -> l.using(new TransitionAudit()))
-                .transitionListener("scoped-transition-instance", (o, ctx, x) -> o.trail.add("scoped-transition-instance"))
-                .actionListener("scoped-action", l -> l.using(new ActionAudit()))
-                .actionListener("scoped-action-instance", (o, ctx, x) -> o.trail.add("scoped-action-instance")))
+            // a typed instance as an implicitly-typed lambda, typed against the context it names
+            .transitionListener("typed-transition-lambda", OrderCtx.class,
+                                (o, ctx, x) -> o.trail.add("typed-transition-lambda:" + ctx.orderId))
+            .actionListener("typed-action-lambda", OrderCtx.class,
+                            (o, ctx, x) -> o.trail.add("typed-action-lambda:" + ctx.orderId))
             // attached state-machine-wide by id
             .onAnyTransitionStart("any-transition")
             .onAnyTransitionComplete("any-transition")
@@ -1342,14 +1328,12 @@ public final class JavaDslSurface {
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .onStart("typed-transition")
                 .onStart("typed-transition-cfg")
-                .onComplete("scoped-transition")
-                .onComplete("scoped-transition-instance")
+                .onComplete("typed-transition-lambda")
                 .onError("configured-transition")
                 // the hooks ActionDef declares once keep each chain on its own def type
                 .step("tracked", step -> step
                     .onStart("typed-action")
-                    .onComplete("scoped-action")
-                    .onComplete("scoped-action-instance")
+                    .onComplete("typed-action-lambda")
                     .onError("configured-action")
                     .using(new RecordingStep()))
                 .operation("audited", op -> op

@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.ContextScope;
 import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionKind;
@@ -260,10 +259,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> step(String id, Consumer<StepDef<T, Object>> configurer) {
         requireNotBlank(id, "Step ID");
         requireNotNull(configurer, "Step configurer");
-        StepDefImpl<T, Object> def = new StepDefImpl<>(id);
-        ConfigurableDefImpl.runConfigurer(def, configurer);
-        registerStepDef(def);
-        tagContextType(id, null, "Step");
+        registerConfiguredStep(new StepDefImpl<>(id), configurer, null);
         return this;
     }
 
@@ -282,13 +278,24 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(id, "Step ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(configurer, "Step configurer");
-        registerScopedStep(id, configurer, contextType);
+        registerConfiguredStep(new StepDefImpl<>(id, contextType), configurer, contextType);
         return this;
     }
 
-    private void registerStepDef(StepDefImpl<T, ?> def) {
+    /**
+     * Runs a step registration's configurer, then claims its id and records its context.
+     *
+     * @param def the freshly-constructed def
+     * @param configurer the caller's configurer
+     * @param contextType the declared context; {@code null} for an untyped registration
+     * @param <C> the step's context type
+     */
+    private <C> void registerConfiguredStep(StepDefImpl<T, C> def, Consumer<StepDef<T, C>> configurer,
+                                            Class<C> contextType) {
+        ConfigurableDefImpl.runConfigurer(def, configurer);
         claimCanonical(componentIds, def.getId(), def, "Step");
         stepRegistrations.put(def.getId(), StepRegistration.ofDef(def));
+        tagContextType(def.getId(), contextType, "Step");
     }
 
     private void registerStepInstance(String id, Step<? super T, ?> step) {
@@ -430,7 +437,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public <C> StateMachineDef<T> operation(String id, Class<C> contextType, Consumer<OperationDef<T, C>> configurer) {
-        registerScopedCompositeOperation(id, configurer, contextType);
+        requireNotBlank(id, "Operation ID");
+        requireNotNull(contextType, "Context type");
+        requireNotNull(configurer, "Operation configurer");
+        OperationDefImpl<T, C> operation = new OperationDefImpl<>(id, contextType);
+        registerComposite(operation, configurer, contextType, "Operation");
         return this;
     }
 
@@ -441,8 +452,32 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public <C> StateMachineDef<T> choice(String id, Class<C> contextType, Consumer<ChoiceDef<T, C>> configurer) {
-        registerScopedChoice(id, configurer, contextType);
+        requireNotBlank(id, "Choice ID");
+        requireNotNull(contextType, "Context type");
+        requireNotNull(configurer, "Choice configurer");
+        ChoiceDefImpl<T, C> choice = new ChoiceDefImpl<>(id, contextType);
+        registerComposite(choice, configurer, contextType, "Choice");
         return this;
+    }
+
+    /**
+     * Runs an operation or choice registration's configurer, then claims its id and records it with
+     * its context. A choice shares the container's namespace and build passes: being registered is
+     * a property of the declaration site rather than of the form.
+     *
+     * @param def the freshly-constructed def
+     * @param configurer the caller's configurer
+     * @param contextType the context the action runs against
+     * @param kind the registration's kind, capitalised as it leads a message
+     * @param <D> the def type
+     */
+    private <D extends ActionDefImpl<T, ?, ?>> void registerComposite(D def, Consumer<? super D> configurer,
+                                                                    Class<?> contextType, String kind) {
+        ConfigurableDefImpl.runConfigurer(def, configurer);
+        // Claimed once the configurer returned, so one that throws leaves the id free for a retry.
+        claimCanonical(componentIds, def.getId(), def, kind);
+        smCompositeOperations.put(def.getId(), def);
+        tagContextType(def.getId(), contextType, kind);
     }
 
     @Override
@@ -559,15 +594,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
             afterBuild.accept(composite.buildBound());
         }
-    }
-
-    @Override
-    public <C> StateMachineDef<T> forContext(Class<C> contextType, Consumer<ContextScope<T, C>> configurer) {
-        requireNotNull(contextType, "Context type");
-        requireNotNull(configurer, "forContext configurer");
-        ContextScopeImpl<T, C> scope = new ContextScopeImpl<>(this, contextType);
-        ConfigurableDefImpl.runConfigurer(scope, configurer);
-        return this;
     }
 
     /**
@@ -696,47 +722,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     ActionDefImpl<T, ?, ?> getSmCompositeOperation(String id) {
         return smCompositeOperations.get(id);
-    }
-
-    <C> void registerScopedStep(String id, Step<? super T, ? super C> step, Class<C> contextType) {
-        registerStepInstance(id, step);
-        tagContextType(id, contextType, "Step");
-    }
-
-    <C> void registerScopedStep(String id, Consumer<StepDef<T, C>> configurer, Class<C> contextType) {
-        StepDefImpl<T, C> def = new StepDefImpl<>(id, contextType);
-        ConfigurableDefImpl.runConfigurer(def, configurer);
-        registerStepDef(def);
-        tagContextType(id, contextType, "Step");
-    }
-
-    <C> void registerScopedCondition(String id, Condition<? super T, C> condition, Class<C> contextType) {
-        registerConditionInstance(id, condition);
-        tagContextType(id, contextType, "Condition");
-    }
-
-    <C> void registerScopedCondition(String id, BiPredicate<? super T, C> predicate, Class<C> contextType) {
-        registerConditionPredicate(id, predicate);
-        tagContextType(id, contextType, "Condition");
-    }
-
-    <C> void registerScopedCondition(String id, String expression, Class<C> contextType) {
-        registerConditionExpression(id, expression);
-        tagContextType(id, contextType, "Condition");
-    }
-
-    <C> void registerScopedCompositeOperation(String id,
-                                              Consumer<OperationDef<T, C>> configurer,
-                                              Class<C> contextType) {
-        requireNotBlank(id, "Operation ID");
-        requireNotNull(contextType, "Context type");
-        requireNotNull(configurer, "Operation configurer");
-        OperationDefImpl<T, C> composite = new OperationDefImpl<>(id, contextType);
-        ConfigurableDefImpl.runConfigurer(composite, configurer);
-        // Claimed once the configurer returned, so one that throws leaves the id free for a retry.
-        claimCanonical(componentIds, id, composite, "Operation");
-        smCompositeOperations.put(id, composite);
-        tagContextType(id, contextType, "Operation");
     }
 
     @Override
@@ -879,9 +864,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param <C> the trigger's context type
      * @param <D> the def type this kind exposes
      */
-    <C, D> void registerTrigger(String id, Class<C> contextType, Consumer<D> configurer,
-                                BiFunction<String, Class<C>, TriggerDefImpl<T, C>> factory,
-                                String kind) {
+    private <C, D> void registerTrigger(String id, Class<C> contextType, Consumer<D> configurer,
+                                        BiFunction<String, Class<C>, TriggerDefImpl<T, C>> factory,
+                                        String kind) {
         requireNotBlank(id, "Trigger ID");
         requireNotNull(contextType, "Trigger context type");
         requireNotNull(configurer, "Trigger configurer");
@@ -911,31 +896,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     Map<String, TriggerDefImpl<T, ?>> getTriggerRegistrations() {
         return triggerRegistrations;
-    }
-
-    /**
-     * Registers a choice at state-machine level, so it can be referenced by id like any other
-     * declarative action. It shares the container's namespace and the container's build passes -
-     * a choice is an action, and being registered is a property of the declaration site
-     * rather than of the form.
-     *
-     * @param id the choice's id
-     * @param configurer callback declaring the branches
-     * @param contextType the context the choice runs against
-     * @param <C> the choice's context type
-     */
-    <C> void registerScopedChoice(String id,
-                                  Consumer<ChoiceDef<T, C>> configurer,
-                                  Class<C> contextType) {
-        requireNotBlank(id, "Choice ID");
-        requireNotNull(contextType, "Context type");
-        requireNotNull(configurer, "Choice configurer");
-        ChoiceDefImpl<T, C> choice = new ChoiceDefImpl<>(id, contextType);
-        ConfigurableDefImpl.runConfigurer(choice, configurer);
-        // Claimed once the configurer returned, so one that throws leaves the id free for a retry.
-        claimCanonical(componentIds, id, choice, "Choice");
-        smCompositeOperations.put(id, choice);
-        tagContextType(id, contextType, "Choice");
     }
 
     @Override

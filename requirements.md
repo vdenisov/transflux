@@ -246,7 +246,7 @@ Manages the various mechanisms for initiating state transitions.
 
 #### 2.2.9 Condition System
 
-Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef` and `ContextScope`, and the in-place declarations at every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, an action's loop, and a data trigger's gate.
+Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef`, and the in-place declarations at every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, an action's loop, and a data trigger's gate.
 
 **Types:**
 - **PreCondition** — validates transition eligibility before execution.
@@ -1596,7 +1596,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .actionListener("charge-audit", BillingContext.class, new ChargeAuditListener());
 ```
 
-Every kind has a typed form taking the context class the component was written against, and the same registrations are available grouped under `forContext(Class<C>, scope -> ...)` (§4.2). A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
+Every kind has a typed form taking the context class the component was written against. A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
 
 **Every position that accepts a host executable is contravariant in the entity type.** A `Step`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. A `Step` and a `Compensation` are also taken as `? super C` - a step in place, at `using(...)` and at the typed registrations, a compensation at `withCompensation(...)` and `forException(...)` - so one written against an interface the context implements is used as it is; the def it sits on still declares the context it runs against. Every other position keeps the context invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
 
@@ -1897,7 +1897,7 @@ t.asyncActions(tail -> tail
 
 Branches are evaluated in declaration order; the first branch whose condition matches is executed. If no branch matches and a `defaultBranch()` is defined, it runs; otherwise the choice's behavior is controlled by `.onNoMatch(NoMatchBehavior)` — `WARN` (default; log + complete without dispatching inner actions), `SILENT` (complete without logging, suiting the guard pattern), or `ERROR` (fail the transition). See §3.4.3 for full semantics — the Java API mirrors them exactly.
 
-**A choice is an action, so it occupies every position an action can.** It is a member of any sequence — a container's list, a transition's body, and a branch or default branch of another choice — and it registers at state-machine level under `choice(id, [Class<C>,] cfg)`, or inside a `forContext(...)` block, sharing one id namespace with steps, operations and conditions. A registered choice is reached by `run(...)` like any other action, since a reference says nothing about the form of what it names.
+**A choice is an action, so it occupies every position an action can.** It is a member of any sequence — a container's list, a transition's body, and a branch or default branch of another choice — and it registers at state-machine level under `choice(id, [Class<C>,] cfg)`, sharing one id namespace with steps, operations and conditions. A registered choice is reached by `run(...)` like any other action, since a reference says nothing about the form of what it names.
 
 **A branch adds no segment to a qualified path**, so the actions declared in place in all branches of one choice share one parent, and an id may not repeat across them (§4.5.2.5). A step several branches run is registered, and each of them references it.
 
@@ -2039,7 +2039,7 @@ For every by-id reference declared inside a container - including inside a choic
 
 ##### 4.5.2.5 Identity and Uniqueness
 
-A registered action - a step, an operation or a choice registered on the state machine, directly or in a `forContext(...)` block - has an id unique **across the state machine**, in the one namespace registered actions share with registered conditions. The same instance or the same class registered under the same id twice is one registration, provided both declare the same context type (none counting as `Object`): a second registration may not re-type the first. A registered action is what `run` reaches, and the only thing it reaches.
+A registered action - a step, an operation or a choice registered on the state machine - has an id unique **across the state machine**, in the one namespace registered actions share with registered conditions. The same instance registered under the same id twice is one registration, provided both declare the same context type (none counting as `Object`): a second registration may not re-type the first. A registered action is what `run` reaches, and the only thing it reaches.
 
 An action declared in place (`op.step("foo", new FooStep())` and friends) is **referenced by nothing**. Its id is a segment of its qualified path (§4.5.2.6), and the path is what names it - in `executedPath()`, in an action listener's payload, on a compensation and in a log line. So the id has to be unique only among the actions sharing its parent:
 

@@ -114,7 +114,6 @@ class SpelConditionEvaluatorSpec extends Specification {
         position                         | declare
         'a registration'                 | { StateMachineDef d -> d.condition('c', spel('value >')) }
         'a typed registration'           | { StateMachineDef d -> d.condition('c', Ctx, spel('value >')) }
-        'a forContext registration'      | { StateMachineDef d -> d.forContext(Ctx) { it.condition('c', spel('value >')) } }
         'a pre-condition'                | { StateMachineDef d -> transition(d) { it.preCondition(spel('value >')) } }
         'a named post-condition'         | { StateMachineDef d -> transition(d) { it.postCondition('c', spel('value >')) } }
         'a branch'                       | { StateMachineDef d -> transition(d) { t -> t.choice('ch') { it.branch('b') { b -> b.condition(spel('value >')) } } } }

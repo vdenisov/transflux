@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.ContextScope
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.OperationDef
@@ -40,130 +39,43 @@ import static org.transflux.core.condition.Expression.spel
 
 class StateMachineDefImplContextSpec extends Specification {
 
-    // ---- forContext block (grouping scope) ----
-
-    def 'forContext block registers a step tagged with the scope context'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.step('s-a', new StepA())
-        })
-
-        when:
-        def sm = smd.build()
-
-        then:
-        sm != null
-        smd.getComponentContextType('s-a') == CtxA
-    }
-
-    def 'forContext block registers a step via a configurer, tagged with the scope context'() {
-        given:
-        def smd = baseDef()
-        def captured = null
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.step('s-a', { d ->
-                captured = d
-                d.using(new StepA())
-            } as Consumer)
-        })
-
-        when:
-        smd.build()
-
-        then:
-        smd.getComponentContextType('s-a') == CtxA
-
-        and: 'the def carries the scope context'
-        captured.getContextType() == CtxA
-    }
-
-    def 'the ContextScope step configurer and the flat step(id, Class, Consumer) register identically'() {
-        given:
-        def instance = new StepA()
-        def viaScope = baseDef()
-        viaScope.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.step('a', { d -> d.using(instance) } as Consumer)
-        })
-        def viaFlat = baseDef()
-        viaFlat.step('a', CtxA, { d -> d.using(instance) } as Consumer)
-
-        expect:
-        viaScope.buildBoundActions()['a'].action.step.is(instance)
-        viaFlat.buildBoundActions()['a'].action.step.is(instance)
-        viaScope.getComponentContextType('a') == viaFlat.getComponentContextType('a')
-    }
-
-    def 'multiple forContext blocks with the same context class accumulate registrations'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope -> scope.step('s-a', new StepA()) })
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope -> scope.step('s-a2', new StepA()) })
-
-        when:
-        smd.build()
-
-        then:
-        smd.getComponentContextType('s-a') == CtxA
-        smd.getComponentContextType('s-a2') == CtxA
-    }
-
-    def 'two forContext blocks with different context classes coexist'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope -> scope.step('s-a', new StepA()) })
-        smd.forContext(CtxB, { ContextScope<Entity, CtxB> scope -> scope.step('s-b', new StepB()) })
-
-        when:
-        smd.build()
-
-        then:
-        smd.getComponentContextType('s-a') == CtxA
-        smd.getComponentContextType('s-b') == CtxB
-    }
-
-    def 'forContext registers an SM-level composite operation that can be referenced by id'() {
-        given:
-        def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.step('inner-step', new StepA())
-                .operation('outer', { OperationDef<Entity, CtxA> c ->
-                    c.run('inner-step')
-                })
-        })
-
-        when:
-        smd.build()
-
-        then:
-        smd.getComponentContextType('outer') == CtxA
-        smd.getSmCompositeOperation('outer') != null
-    }
-
     // ---- Explicit Class<C> overloads on the flat SMD surface ----
 
-    def 'step(id, Class<C>, Step) tags componentContextTypes identically to forContext scope'() {
+    def 'step(id, Class<C>, Step) tags componentContextTypes'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .step('viaExplicit', CtxA, new StepA())
-            .forContext(CtxA, { scope -> scope.step('viaScope', new StepA()) })
 
         expect:
         smd.getComponentContextType('viaExplicit') == CtxA
-        smd.getComponentContextType('viaScope') == CtxA
     }
 
-    def 'condition(id, Class<C>, Condition) tags componentContextTypes identically to forContext scope'() {
+    def 'step(id, Class<C>, configurer) hands the def the context it registered against'() {
+        given:
+        def smd = baseDef()
+        def captured = null
+        smd.step('s-a', CtxA, { d ->
+            captured = d
+            d.using(new StepA())
+        } as Consumer)
+
+        when:
+        smd.build()
+
+        then:
+        smd.getComponentContextType('s-a') == CtxA
+        captured.getContextType() == CtxA
+    }
+
+    def 'condition(id, Class<C>, Condition) tags componentContextTypes'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .condition('viaExplicit', CtxA, new CondA())
-            .forContext(CtxA, { scope -> scope.condition('viaScope', new CondA()) })
 
         expect:
         smd.getComponentContextType('viaExplicit') == CtxA
-        smd.getComponentContextType('viaScope') == CtxA
     }
 
     def 'operation(id, Class<C>, configurer) tags componentContextTypes'() {
@@ -223,28 +135,13 @@ class StateMachineDefImplContextSpec extends Specification {
         smd.getComponentContextType('plainCond') == null
     }
 
-    def 'mixing explicit Class<C> with mismatched forContext on same id is rejected'() {
-        given:
-        def smd = new StateMachineDefImpl<Entity>(Entity)
-        smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
-            .step('mixed', CtxA, new StepA())
-
-        when:
-        smd.forContext(CtxB, { scope -> scope.step('mixed', new StepA() as Step<Entity, CtxB>) })
-
-        then:
-        thrown(TransfluxValidationException)
-    }
-
     // ---- build-time context-compatibility check ----
 
     def 'SM-level composite referencing a step declared for the same context builds cleanly'() {
         given:
         def smd = baseDef()
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.step('s', new StepA())
-                .operation('outer', { OperationDef<Entity, CtxA> c -> c.run('s') })
-        })
+        smd.step('s', CtxA, new StepA())
+            .operation('outer', CtxA, { OperationDef<Entity, CtxA> c -> c.run('s') })
 
         when:
         def sm = smd.build()
@@ -256,12 +153,8 @@ class StateMachineDefImplContextSpec extends Specification {
     def 'SM-level composite referencing a step declared for a different context is rejected at build'() {
         given:
         def smd = baseDef()
-        smd.forContext(CtxB, { ContextScope<Entity, CtxB> scope -> scope.step('s', new StepB()) })
-        smd.forContext(CtxA, { ContextScope<Entity, CtxA> scope ->
-            scope.operation('outer', { OperationDef<Entity, CtxA> c ->
-                c.run('s')
-            })
-        })
+        smd.step('s', CtxB, new StepB())
+            .operation('outer', CtxA, { OperationDef<Entity, CtxA> c -> c.run('s') })
 
         when:
         smd.build()

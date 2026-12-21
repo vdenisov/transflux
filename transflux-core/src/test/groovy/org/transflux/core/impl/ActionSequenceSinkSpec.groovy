@@ -42,6 +42,10 @@ class ActionSequenceSinkSpec extends Specification {
     }
 
     static class Owner extends ConfigurableDefImpl {
+        Owner() {
+            super(null)
+        }
+
         @Override
         protected String defLabel() {
             return "owner 'o1'"

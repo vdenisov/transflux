@@ -47,7 +47,7 @@ Nothing is removed. The transition slot still takes no `fork`: the enclosing thi
 
 A branch is *not* an operation. It has a condition, belongs to its choice, is not independently referenceable, and is not an action, so it stays its own type. What a branch and a container share is the member grammar, not the contract - which is why the shared type is `ActionSequence` ("a sequence of action positions") rather than a widened `OperationDef`, and why `BranchDef` deliberately does not extend `OperationDef`. Doing that would hand a branch `usingContext`, `withCompensation`, `forException` and the listener family, and "what does a branch's compensation mean, relative to the choice's own?" is a question with no good answer.
 
-`ActionSequence` carries no `Def` suffix: it is a grammar mixin with no identity of its own, like `ContextScope`, not a def. Hosts see it only in a generic helper; in every configurer lambda they still hold an `OperationDef`, `BranchDef` or `DefaultBranchDef`.
+`ActionSequence` carries no `Def` suffix: it is a grammar mixin with no identity of its own, not a def. Hosts see it only in a generic helper; in every configurer lambda they still hold an `OperationDef`, `BranchDef` or `DefaultBranchDef`.
 
 ## The erasure wall, and what it rules out
 

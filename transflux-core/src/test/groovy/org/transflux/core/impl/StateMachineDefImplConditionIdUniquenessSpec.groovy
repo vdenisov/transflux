@@ -49,8 +49,6 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
 
     static final String RENAME = 'give one of them another id.'
 
-    static final Closure IN_TEST_CONTEXT_SCOPE = { d -> d.forContext(TestContext, { sc -> sc.condition('c', spel('true')) }) }
-
     static final Closure PRE_AND_POST = { t ->
         t.preCondition('shared', { en -> true } as Predicate).postCondition('shared', { en -> true } as Predicate)
     }
@@ -205,11 +203,11 @@ class StateMachineDefImplConditionIdUniquenessSpec extends Specification {
         e.message == message
 
         where:
-        scenario                 | first                                                 | second                                               || message
-        'untyped, then typed'    | { d -> d.condition('c', ALWAYS) }                     | { d -> d.condition('c', TestContext, ALWAYS) }       || "Condition 'c' is registered without a context; registering it again against ${TestContext.name} would re-type it"
-        'typed, then untyped'    | { d -> d.condition('c', TestContext, ALWAYS) }        | { d -> d.condition('c', ALWAYS) }                    || "Condition 'c' is registered against ${TestContext.name}; registering it again without one would re-type it"
-        'expression, then typed' | { d -> d.condition('c', spel('true')) }               | { d -> d.condition('c', TestContext, spel('true')) } || "Condition 'c' is registered without a context; registering it again against ${TestContext.name} would re-type it"
-        'typed, then forContext' | { d -> d.condition('c', OtherContext, spel('true')) } | IN_TEST_CONTEXT_SCOPE                                || "Condition 'c' is registered against ${OtherContext.name}; registering it again against ${TestContext.name} would re-type it"
+        scenario                       | first                                                 | second                                               || message
+        'untyped, then typed'          | { d -> d.condition('c', ALWAYS) }                     | { d -> d.condition('c', TestContext, ALWAYS) }       || "Condition 'c' is registered without a context; registering it again against ${TestContext.name} would re-type it"
+        'typed, then untyped'          | { d -> d.condition('c', TestContext, ALWAYS) }        | { d -> d.condition('c', ALWAYS) }                    || "Condition 'c' is registered against ${TestContext.name}; registering it again without one would re-type it"
+        'expression, then typed'       | { d -> d.condition('c', spel('true')) }               | { d -> d.condition('c', TestContext, spel('true')) } || "Condition 'c' is registered without a context; registering it again against ${TestContext.name} would re-type it"
+        'typed, then typed as another' | { d -> d.condition('c', OtherContext, spel('true')) } | { d -> d.condition('c', TestContext, spel('true')) } || "Condition 'c' is registered against ${OtherContext.name}; registering it again against ${TestContext.name} would re-type it"
     }
 
     def 'a condition registered again with the same context stays one registration, none being Object'() {

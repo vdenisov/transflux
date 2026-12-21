@@ -215,6 +215,10 @@ class ConditionDescriptorSinkSpec extends Specification {
 
 
     static class StubOwner extends ConfigurableDefImpl {
+        StubOwner() {
+            super(null)
+        }
+
         @Override
         protected String defLabel() {
             return "stub owner"

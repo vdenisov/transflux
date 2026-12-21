@@ -39,6 +39,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         String state
     }
 
+    static class OtherContext {}
+
     static final StepA SHARED = new StepA()
 
     // An action and a transition both called t, one declaring x in place and the other referencing it.
@@ -139,10 +141,10 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         e.message == message
 
         where:
-        scenario                 | first                                         | second                                                             || message
-        'untyped, then typed'    | { d, a -> d.step('s', a) }                    | { d, a -> d.step('s', TestContext, a) }                            || "Step 's' is registered without a context; registering it again against ${TestContext.name} would re-type it"
-        'untyped, then scoped'   | { d, a -> d.step('s', a) }                    | { d, a -> d.forContext(TestContext, { sc -> sc.step('s', a) }) }   || "Step 's' is registered without a context; registering it again against ${TestContext.name} would re-type it"
-        'typed, then untyped'    | { d, a -> d.step('s', TestContext, a) }       | { d, a -> d.step('s', a) }                                         || "Step 's' is registered against ${TestContext.name}; registering it again without one would re-type it"
+        scenario                       | first                                   | second                                   || message
+        'untyped, then typed'          | { d, a -> d.step('s', a) }              | { d, a -> d.step('s', TestContext, a) }  || "Step 's' is registered without a context; registering it again against ${TestContext.name} would re-type it"
+        'typed, then typed as another' | { d, a -> d.step('s', TestContext, a) } | { d, a -> d.step('s', OtherContext, a) } || "Step 's' is registered against ${TestContext.name}; registering it again against ${OtherContext.name} would re-type it"
+        'typed, then untyped'          | { d, a -> d.step('s', TestContext, a) } | { d, a -> d.step('s', a) }               || "Step 's' is registered against ${TestContext.name}; registering it again without one would re-type it"
     }
 
     def "a step declared in place is in no registry"() {

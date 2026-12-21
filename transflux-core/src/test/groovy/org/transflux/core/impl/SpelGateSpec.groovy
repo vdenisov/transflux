@@ -42,7 +42,7 @@ class SpelGateSpec extends Specification {
             'data:true:s3',
             'event:true:s2',
             "registered condition: $refusal",
-            "scoped condition: $refusal",
+            "typed condition: $refusal",
             "pre-condition: $refusal",
             "pre-condition, no id: $refusal",
             "branch condition: $refusal",

@@ -245,22 +245,17 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         seen == ['START', 'START']
     }
 
-    def 'a listener registered inside forContext carries that scope context: #form'() {
+    def "a typed instance registration is checked against the owner's context"() {
         when:
         build({ d -> d
-            .forContext(Ctx, register)
+            .transitionListener('typed', Ctx, { en, c, x -> } as TransitionListener)
             .state('s1')
-            .transition('t', 's1', 's2', OtherCtx, { t -> t.onStart('scoped') })
+            .transition('t', 's1', 's2', OtherCtx, { t -> t.onStart('typed') })
             .state('s2') })
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains('Context type mismatch')
-
-        where:
-        form         | register
-        'configurer' | { scope -> scope.transitionListener('scoped', { l -> l.using({ en, c, x -> } as TransitionListener) }) }
-        'instance'   | { scope -> scope.transitionListener('scoped', { en, c, x -> } as TransitionListener) }
     }
 
     def "an inline action's inherited context is what its listener attachment is checked against"() {

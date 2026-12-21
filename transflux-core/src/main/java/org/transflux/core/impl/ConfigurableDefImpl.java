@@ -28,13 +28,12 @@ import java.util.function.Consumer;
  * The base carries the {@code configurerActive} flag, the begin/end helpers that enclosing
  * parents flip around a configurer invocation, and the {@link #requireConfigurerActive(String)}
  * guard that every mutator calls before applying its effect. Subclasses implement
- * {@link #defLabel()} to embed an identifying phrase ("state 'draft'", "forContext scope for
- * SubmitCtx", "default branch") in the guard error message.
+ * {@link #defLabel()} to embed an identifying phrase ("state 'draft'", "branch 'vip'",
+ * "default branch") in the guard error message.
  *
  * <p>This is the id-less root; the id-bearing specialization lives on {@link IdentifiedDefImpl}.
- * Defs that have no user-facing id (forContext scopes, default branches, regular branches)
- * extend this class directly. This is framework-internal infrastructure; user code should not
- * invoke it directly.
+ * Branches and default branches extend this class directly. This is framework-internal
+ * infrastructure; user code should not invoke it directly.
  */
 abstract class ConfigurableDefImpl {
 
@@ -44,10 +43,6 @@ abstract class ConfigurableDefImpl {
      * The def this one is declared in, or {@code null} for a root.
      */
     private final ConfigurableDefImpl parent;
-
-    protected ConfigurableDefImpl() {
-        this(null);
-    }
 
     /**
      * @param parent the def this one is declared in, or {@code null} for a root
@@ -74,7 +69,7 @@ abstract class ConfigurableDefImpl {
     /**
      * Returns the human-readable identifying phrase for this def, used inside guard error
      * messages. Example values: {@code "state 'draft'"}, {@code "transition 'submit'"},
-     * {@code "forContext scope for SubmitCtx"}, {@code "default branch"}.
+     * {@code "branch 'vip'"}, {@code "default branch"}.
      *
      * @return the identifying phrase
      */

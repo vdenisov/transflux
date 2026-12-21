@@ -59,33 +59,11 @@ import java.util.function.Predicate;
  * <p>The state machine is not parameterized by a single context type. Each transition declares
  * its own context type, through {@code transition(id, source, target, Class<C>, configurer)}.
  * SM-level reusable components (steps, conditions, operations) are registered with an optional
- * explicit {@link Class} context tag via the typed overloads below, or grouped under a
- * {@link #forContext(Class, Consumer) forContext} scope.
+ * explicit {@link Class} context tag via the typed overloads below.
  *
  * @param <T> the type of entity managed by the state machine being defined
  */
 public interface StateMachineDef<T> {
-
-    /**
-     * Opens a context-typed registration scope. The configurer registers reusable components
-     * (steps, conditions, operations) tagged with {@code contextType}; the framework
-     * verifies context compatibility at build time when a by-id reference resolves against them.
-     *
-     * <p>Multiple invocations of {@code forContext} are permitted and accumulate, both for the
-     * same context class (further registrations land in the same logical bucket) and for
-     * different context classes (each scope's registrations are tagged with their own class).
-     *
-     * <p>{@link Void} is a valid context class for components that do not consume a context.
-     *
-     * @param contextType the scope's context class; never {@code null}
-     * @param configurer callback that performs the registrations; never {@code null}
-     * @param <C> the scope context class
-     *
-     * @return this state machine def for chaining
-     *
-     * @throws TransfluxValidationException if either argument is {@code null}
-     */
-    <C> StateMachineDef<T> forContext(Class<C> contextType, Consumer<ContextScope<T, C>> configurer);
 
     /**
      * Sets the optional state machine id. Used for diagnostics only; nothing resolves a state
@@ -268,8 +246,7 @@ public interface StateMachineDef<T> {
 
     /**
      * Registers a step instance against this state machine under the given id, tagged with
-     * the supplied context class. Equivalent to a {@code forContext(contextType, scope -> scope.step(...))}
-     * call but expressed inline.
+     * the supplied context class.
      *
      * @param id the step id
      * @param contextType the step's declared context class

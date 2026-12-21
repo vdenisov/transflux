@@ -442,17 +442,15 @@ class StateMachineImplActionListenerSpec extends Specification {
         failures*.path()*.toString() == ['wrap']
     }
 
-    def 'a step registered inside a forContext block carries its action listeners'() {
+    def 'a typed step registered via a configurer carries its action listeners'() {
         given:
         def log = []
         def entity = new Entity('s1')
         def sm = build({ d ->
-            d.forContext(ParentContext, { scope ->
-                scope.step('charge', { StepDef s ->
-                    s.using({ e, ctx, tr -> log << 'body' } as Step)
-                     .onStart('before', recorder(log, 'start'))
-                     .onComplete('after', recorder(log, 'complete'))
-                } as Consumer)
+            d.step('charge', ParentContext, { StepDef s ->
+                s.using({ e, ctx, tr -> log << 'body' } as Step)
+                 .onStart('before', recorder(log, 'start'))
+                 .onComplete('after', recorder(log, 'complete'))
             } as Consumer)
              .state('s1')
              .transition('t', 's1', 's2', ParentContext, { t -> t.run('charge') } as Consumer)

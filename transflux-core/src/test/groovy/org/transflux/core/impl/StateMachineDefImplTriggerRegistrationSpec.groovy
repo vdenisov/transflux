@@ -227,19 +227,6 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         sm.entity(new Entity('s1')).fire('anywhere', new Ctx()).transitionId == 't'
     }
 
-    def 'a trigger registered inside forContext carries that scope context'() {
-        when:
-        build({ d -> d
-            .forContext(Ctx, { scope -> scope.manualTrigger('scoped', { t -> }) })
-            .state('s1')
-            .transition('t', 's1', 's2', OtherCtx, { t -> t.trigger('scoped') })
-            .state('s2') })
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains('Context type mismatch')
-    }
-
     def 'a registration cannot reuse an id another trigger already claimed'() {
         when:
         build({ d -> d
