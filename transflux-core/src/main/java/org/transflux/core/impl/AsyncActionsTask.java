@@ -45,23 +45,23 @@ final class AsyncActionsTask<T> implements Runnable {
     record Unit<T>(LiveExecution<T, Object> execution, BoundAction<T, Object> action) {
     }
 
-    private final StateMachineSnapshot<T> stateMachine;
+    private final StateMachineImpl<T> handle;
     private final List<Unit<T>> units;
 
-    AsyncActionsTask(StateMachineSnapshot<T> stateMachine, List<Unit<T>> units) {
-        this.stateMachine = stateMachine;
+    AsyncActionsTask(StateMachineImpl<T> handle, List<Unit<T>> units) {
+        this.handle = handle;
         this.units = List.copyOf(units);
     }
 
     @Override
     public void run() {
-        stateMachine.enterAsyncWork();
+        handle.enterAsyncWork();
         try {
             for (Unit<T> unit : units) {
                 runUnit(unit);
             }
         } finally {
-            stateMachine.exitAsyncWork();
+            handle.exitAsyncWork();
         }
     }
 
