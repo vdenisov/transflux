@@ -566,6 +566,48 @@ public final class JavaDslSurface {
     }
 
     /**
+     * Every loop condition form, on each action form and on a registration, with the trail as the
+     * cursor each condition reads: each loop runs until the trail reaches its own length.
+     *
+     * @return the built state machine
+     */
+    public static StateMachine<Order> loopShapes() {
+        return Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, s) -> o.state = s)
+            .condition("below-seven", order -> order.trail.size() < 7)
+            .step("registered-loop", OrderCtx.class, st -> st
+                .using((order, ctx, view) -> order.trail.add("registered"))
+                .repeatWhile("registered-while", (order, ctx) -> order.trail.size() < 8))
+            .state("s1")
+            .transition("t", "s1", "s2", OrderCtx.class, t -> t
+                .step("mono", st -> st
+                    .using((order, ctx, view) -> order.trail.add("mono"))
+                    .repeatWhile("mono-while", order -> order.trail.size() < 2)
+                    .maxIterations(5))
+                .operation("bi", op -> op
+                    .repeatWhile("bi-while", (order, ctx) -> order.trail.size() < 3)
+                    .step("bi-step", (order, ctx, view) -> order.trail.add("bi")))
+                .choice("cond", choice -> choice
+                    .repeatWhile("cond-while", (order, ctx, view) -> order.trail.size() < 4)
+                    .branch("always", b -> b
+                        .condition("always", (order, ctx) -> true)
+                        .step("cond-step", (order, ctx, view) -> order.trail.add("cond"))))
+                .step("expr", st -> st
+                    .using((order, ctx, view) -> order.trail.add("expr"))
+                    .repeatWhile("expr-while", "trail.size() < 5"))
+                .step("derived", st -> st
+                    .using((order, ctx, view) -> order.trail.add("derived"))
+                    .repeatWhileExpression("trail.size() < 6"))
+                .step("ref", st -> st
+                    .using((order, ctx, view) -> order.trail.add("ref"))
+                    .repeatWhile("below-seven"))
+                .run("registered-loop"))
+            .state("s2")
+            .build();
+    }
+
+    /**
      * The execution logging registration, with the entity label written as a method reference, and
      * a per-owner listener with a typed-lambda label on a transition that declares its context.
      *

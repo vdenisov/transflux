@@ -37,14 +37,15 @@ record BoundCondition<T, C>(String id, Condition<? super T, C> condition) {
 
     /**
      * Where a condition sits in an execution. Carried into the log line so a host reading a mixed
-     * stream can tell a transition's pre- or post-condition from a branch selector or a trigger's
-     * gate. {@code TRIGGER_GATE} is a data trigger's today; event filters do not pass through here,
-     * since they run as an {@code EventFilter} rather than a bound condition.
+     * stream can tell a transition's pre- or post-condition from a branch selector, a loop's
+     * condition or a trigger's gate. {@code TRIGGER_GATE} is a data trigger's today; event filters do
+     * not pass through here, since they run as an {@code EventFilter} rather than a bound condition.
      */
     enum Role {
         PRE_CONDITION,
         POST_CONDITION,
         BRANCH,
+        LOOP,
         TRIGGER_GATE
     }
 
@@ -62,8 +63,8 @@ record BoundCondition<T, C>(String id, Condition<? super T, C> condition) {
      * decorator applied at construction, because {@link #fromExpression} builds the record directly
      * and would slip past anything wrapped around {@link #of}.
      *
-     * <p>A branch selector reports at TRACE and the rest at DEBUG, matching how many of each an
-     * execution produces. A data trigger's gate reports on the trigger logger rather than the
+     * <p>A branch selector and a loop condition report at TRACE and the rest at DEBUG, matching how
+     * many of each an execution produces. A data trigger's gate reports on the trigger logger rather than the
      * condition one, so a host raising the trigger tree to diagnose a dispatch that fired nothing
      * sees the gate's value next to the {@code gate-rejected} line that summarises it.
      *
@@ -94,7 +95,7 @@ record BoundCondition<T, C>(String id, Condition<? super T, C> condition) {
             throw e;
         }
 
-        if (role == Role.BRANCH) {
+        if (role == Role.BRANCH || role == Role.LOOP) {
             if (log.isTraceEnabled()) {
                 log.trace("Condition evaluated, conditionId={}, role={}, held={}", id, role, held);
             }

@@ -146,13 +146,14 @@ class StateMachineSnapshot<T> {
             registry.register(new Component.Condition(bc.id(), ctx, bc));
         }
 
+        // Before any action builds: a registered step's loop resolves its condition too.
+        def.seedConditionRegistry(conditionRegistry);
+
         Map<String, BoundAction<T, ?>> boundSteps = def.buildBoundActions();
         for (BoundAction<T, ?> bs : boundSteps.values()) {
             Class<?> ctx = effectiveContextType(def, bs.id());
             registry.register(new Component.Action(bs.id(), ctx, bs));
         }
-
-        def.seedChoiceConditions(conditionRegistry);
 
         def.buildBoundOperations(bo -> {
             Class<?> ctx = effectiveContextType(def, bo.id());

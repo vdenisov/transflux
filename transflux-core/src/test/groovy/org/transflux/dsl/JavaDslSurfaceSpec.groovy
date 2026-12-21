@@ -231,6 +231,22 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
+    def 'every loop condition form builds and runs, on each action form and on a registration'() {
+        given:
+        def sm = JavaDslSurface.loopShapes()
+        def order = new JavaDslSurface.Order()
+
+        when:
+        def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
+
+        then:
+        result.success
+        order.trail == ['mono', 'mono', 'bi', 'cond', 'expr', 'derived', 'ref', 'registered']
+
+        cleanup:
+        sm.close()
+    }
+
     def 'the executor configuration builds, runs async actions, and closes'() {
         given:
         def sm = JavaDslSurface.executorConfiguration()

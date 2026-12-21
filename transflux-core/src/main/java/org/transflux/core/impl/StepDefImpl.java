@@ -93,7 +93,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
      */
     BoundAction<T, C> buildBoundAction() {
         return BoundAction.of(getId(), source.resolve("Step"), ActionKind.STEP, buildBoundListeners(),
-                              buildCompensationRouter());
+                              buildCompensationRouter(), buildLoop());
     }
 
     @Override

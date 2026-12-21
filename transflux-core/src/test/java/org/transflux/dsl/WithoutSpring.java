@@ -83,6 +83,10 @@ public final class WithoutSpring {
             .transition("t", "a", "b", t -> t.preConditionExpression("true")));
         declare(outcomes, "branch condition", def -> def.state("a").state("b")
             .transition("t", "a", "b", t -> t.choice("c", c -> c.branch("b", b -> b.conditionExpression("true")))));
+        declare(outcomes, "loop condition", def -> def.state("a").state("b")
+            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhile("w", "true"))));
+        declare(outcomes, "loop condition, id derived", def -> def.state("a").state("b")
+            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhileExpression("true"))));
         declare(outcomes, "data trigger gate", def -> def.state("a").state("b")
             .transition("t", "a", "b", t -> t.dataTrigger("d", d -> d.conditionExpression("true"))));
         declare(outcomes, "event filter", def -> def.state("a").state("b")

@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.exception.TransfluxContextException;
+import org.transflux.core.exception.TransfluxIterationLimitException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.Compensation;
@@ -186,6 +187,10 @@ class ExecutingTransitionImpl<T, C> {
      * propagates, so every enclosing action reports the same throwable on its way out - the
      * exception is rethrown unchanged so the transition still reports what actually failed.
      *
+     * <p>A looping action runs that sequence once per iteration, between one context production and
+     * one write-back: the loop belongs to the call, so its condition, its limit and a condition that
+     * throws fail the caller rather than the action.
+     *
      * @param bound the bound action to run; never {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
      */
@@ -205,7 +210,6 @@ class ExecutingTransitionImpl<T, C> {
      * @param calleeContext the context the callee was registered against, or {@code null} to skip
      *                      the check
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object, Object> mapper,
                    Class<?> calleeContext) {
         Object active = getContext();
@@ -218,6 +222,59 @@ class ExecutingTransitionImpl<T, C> {
         Object effective = mapper == null ? active : child;
 
         ActionPath path = qualifyActionPath(bound.id());
+        if (bound.loop() == null) {
+            invoke(bound, path, effective, mapper != null);
+        } else {
+            runLoop(bound, bound.loop(), path, effective, mapper != null);
+        }
+        if (mapper != null) {
+            mapper.mapFrom(active, child);
+        }
+    }
+
+    /**
+     * Runs a looping action: the condition before each iteration, each iteration a full
+     * {@link #invoke}. A loop that never runs records its path once, so the executed path still says
+     * it was reached.
+     *
+     * @param bound the action
+     * @param loop its loop
+     * @param path its qualified path
+     * @param effective the context every check and every iteration sees
+     * @param mapped whether a call-site mapping produced {@code effective}
+     *
+     * @throws org.transflux.core.exception.TransfluxIterationLimitException if the condition still
+     *         holds once the limit has run
+     */
+    private void runLoop(BoundAction<T, Object> bound, BoundLoop<T, Object> loop, ActionPath path, Object effective,
+                         boolean mapped) {
+        int iterations = 0;
+        while (loop.condition().evaluate(BoundCondition.Role.LOOP, entity, effective, readOnly)) {
+            if (loop.maxIterations() > 0 && iterations == loop.maxIterations()) {
+                throw new TransfluxIterationLimitException(path, iterations);
+            }
+            invoke(bound, path, effective, mapped);
+            iterations++;
+        }
+        if (iterations == 0) {
+            recordExecutedPath(path);
+        }
+        if (Loggers.EXECUTION_ACTION.isTraceEnabled()) {
+            Loggers.EXECUTION_ACTION.trace("Loop ended, path={}, iterations={}", path, iterations);
+        }
+    }
+
+    /**
+     * One invocation of an action: capture, record, nest, notify, execute.
+     *
+     * @param bound the action
+     * @param path its qualified path
+     * @param effective the context it runs against
+     * @param mapped whether a call-site mapping produced {@code effective}, which then becomes the
+     *               context its members read
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void invoke(BoundAction<T, Object> bound, ActionPath path, Object effective, boolean mapped) {
         pushCompensation(path, (BoundCompensationRouter) resolveRouter(bound, effective),
                          (C) effective);
         recordExecutedPath(path);
@@ -228,23 +285,21 @@ class ExecutingTransitionImpl<T, C> {
             // carry anything. Its type is what a reader needs to see the boundary was crossed.
             if (Loggers.EXECUTION_ACTION.isTraceEnabled()) {
                 Loggers.EXECUTION_ACTION.trace("Action entered, path={}, context={}", path,
-                                               mapper == null
-                                                   ? "pass-through"
-                                                   : "mapped:" + describeType(child));
+                                               mapped ? "mapped:" + describeType(effective) : "pass-through");
             }
             stateMachine.notifyActionListeners(bound, ActionPhase.START, entity, effective, path,
                                                readOnly, null, null);
             // Restarted after START so the duration is the body's, not its listeners'.
             startedNanos = System.nanoTime();
-            if (mapper == null) {
-                ((Executable) bound.action()).execute(entity, active, this);
-            } else {
-                contextOverrideStack.push(child == null ? NULL_CONTEXT : child);
+            if (mapped) {
+                contextOverrideStack.push(effective == null ? NULL_CONTEXT : effective);
                 try {
-                    ((Executable) bound.action()).execute(entity, child, this);
+                    ((Executable) bound.action()).execute(entity, effective, this);
                 } finally {
                     contextOverrideStack.pop();
                 }
+            } else {
+                ((Executable) bound.action()).execute(entity, effective, this);
             }
             stateMachine.notifyActionListeners(bound, ActionPhase.COMPLETE, entity, effective, path,
                                                readOnly, null, elapsedSince(startedNanos));
@@ -264,9 +319,6 @@ class ExecutingTransitionImpl<T, C> {
             throw e;
         } finally {
             exitOperation();
-        }
-        if (mapper != null) {
-            mapper.mapFrom(active, child);
         }
     }
 

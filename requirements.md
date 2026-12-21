@@ -84,7 +84,7 @@ Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(.
 
 Business outcomes (failed conditions, failed actions, post-condition violations) are reported through `TransitionResult` rather than thrown. The one exception is a `java.lang.Error`, which is rolled back and rethrown rather than reported (§2.2.11). **Configuration and validation errors** — invalid definitions, missing transitions, unknown states, illegal builder usage — throw `TransfluxValidationException` synchronously.
 
-**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has three subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `onNoMatch(ERROR)`), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
+**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has four subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `onNoMatch(ERROR)`), `TransfluxIterationLimitException` (`getActionPath()` and `getLimit()`, for a loop whose condition still holds once its iteration limit has run, §2.2.5.2), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
 
 #### 2.1.5 Action Result Mapping
 
@@ -187,6 +187,7 @@ The unit of work executed during state transitions: a step, an operation or a ch
 - Synchronous execution; work nothing waits for is a transition's async actions (§4.5.3).
 - Error handling and compensation strategies.
 - Granular control through nesting: an operation or a choice contains other actions, recursively.
+- Repetition: any action may loop while a condition holds (§2.2.5.2).
 
 `Step.execute` returns `void`; results flow through the context (see §2.1.5).
 
@@ -194,13 +195,25 @@ The unit of work executed during state transitions: a step, an operation or a ch
 
 Five things hold an ordered list of actions: a declarative container, a choice's branch, its default branch, a transition's body and a transition's async actions (§4.5.3). Every one admits the same ways of filling a position — reference an action by id, optionally through a call-site mapper (§4.5.2), or declare one in place as a step, an operation or a choice. In Java that invariant is one self-typed interface, `ActionSequence<T, C, SELF>`, which the five def types extend, so each member form is declared exactly once and a chain keeps the concrete type it started on; it is also the type a generic caller walking a member list is written against. Whether anything waits for a member is a property of the list it sits in, never of the member: every list runs synchronously except a transition's async actions.
 
-What differs between the five is what the enclosing thing *is*, not what a member may be. A container is also an action, so it carries an id, a context type, compensation and listeners. A transition carries its states, conditions, triggers and the state commit, and is not an action at all; its async actions carry nothing beyond their members. **A branch is not an operation**: it has a condition, belongs to its choice, is not independently referenceable, and is not an action — so it shares the member grammar without sharing the contract, which is why a branch has no compensation of its own and no id in the action namespace.
+What differs between the five is what the enclosing thing *is*, not what a member may be. A container is also an action, so it carries an id, a context type, compensation, listeners and a loop. A transition carries its states, conditions, triggers and the state commit, and is not an action at all; its async actions carry nothing beyond their members. **A branch is not an operation**: it has a condition, belongs to its choice, is not independently referenceable, and is not an action — so it shares the member grammar without sharing the contract, which is why a branch has no compensation of its own and no id in the action namespace.
+
+##### 2.2.5.2 Loops
+
+An action of any form may repeat: its definition declares a loop condition, and the action runs again for as long as the condition holds. A loop is a property of the action rather than a form of its own, so it adds no member verb and no position, and only a definition carries one — a step declared in place from a bare instance has none.
+
+- **The condition is checked before each iteration**, so an action may run zero times. Such a loop still records its path on `executedPath`, once, so the reported tree shows it was reached; nothing ran, so no listener is notified and no compensation is captured.
+- **The condition takes any condition form** (§2.2.9) and reads what the action receives: the enclosing context for an action declared in place, its own context for a registered one.
+- **The context is produced once for the whole loop.** Pass-through hands it over as it is; a call-site mapping (§4.5.2) builds it before the first check and writes it back once, after the loop ends normally. The condition and every iteration therefore see one object, which is what lets a counter or a cursor in it advance: "run N times" is a condition over a counter in the context, and a `forEach` is a cursor there.
+- **Each iteration is a full invocation** (§2.4 step 5): its compensation is captured, its listeners notified and its path recorded every time. A path therefore repeats on `executedPath` and `compensatedPath` once per iteration — `ActionPath` carries no iteration index — and after a failure every iteration's entries drain in LIFO order.
+- **An iteration limit is an optional guard, not a count.** When the condition still holds after the last permitted iteration, the transition fails with `TransfluxIterationLimitException` (§2.1.4), carrying the action's path and the limit, so a runaway loop stops with its work reported as unfinished rather than silently. A limit on an action with no loop condition fails the build.
+- **The loop belongs to the call that reaches the action.** A failure of the loop itself — its limit, or a condition that throws — is a failure of the enclosing action: every iteration that ran completed, so the looping action's own error listeners are not notified, while its parent's are, and a compensation route on the parent tells the limit apart by type.
+- **A loop does not catch a failure**: an iteration that throws fails the transition at once. A retry is a step which handles its own exceptions and repeats while it has not succeeded, the limit doing the failing (§4.4.4).
 
 #### 2.2.6 Action Invocation
 
 An action is invoked in one way: as a member of an ordered list — a transition's body or its async actions, a declarative container, or a choice's branch — declared there or referenced by id. Every invocation flows through the same internal path, so id recording, timing, nesting, and compensation registration are uniform wherever the member sits.
 
-**A Java body does not dispatch.** Orchestration is declarative only — a sequence, a choice — so the build sees every action a transition can reach. Work that loops over actions or fans out, and cannot be written that way, is one step which calls Java services directly and has one compensation.
+**A Java body does not dispatch.** Orchestration is declarative only — a sequence, a choice, a loop (§2.2.5.2) — so the build sees every action a transition can reach. Work that loops over actions or fans out, and cannot be written that way, is one step which calls Java services directly and has one compensation.
 
 A reference names a callee and nothing more. Which form the callee was authored in is a property of *its* registration rather than of the call, which is why there is a single `run(...)` verb at every reference position instead of one per form. The `step(...)` and `operation(...)` verbs appear only where an action is being *declared*, because there the form is being chosen at that site.
 
@@ -297,7 +310,7 @@ Manages error recovery and rollback operations.
 
 There are three authoring channels. An imperative action can return its compensation dynamically from `getCompensation(entity, context)`, which sees the same entity and context references `execute` will run against. Any action's *definition* can declare one statically through `withCompensation(...)` — the only channel open to a declarative container, which has no Java object to hang the dynamic hook on. And any action's definition can declare **routes** through `forException(type, compensation)`, each answering for one kind of failure. Every compensation receives the failure being rolled back beside the entity and the context - the one that ended the transition, or the async action - so one that has to tell failures of a type apart branches on it.
 
-**Exactly one compensation runs for one action**, and it is the first of those three that answers for the failure at hand: a matching route, then the declared fallback, then the dynamic hook. Two consequences follow from that order. A declared fallback suppresses the dynamic hook entirely, because it answers every failure anyway and consulting both would put the same qualified path on `compensatedPath` twice; routes alone do *not* suppress it, because a route that misses has said nothing about this failure and does not get to veto on the action's behalf. And when nothing answers at all, the action is simply not rolled back and does not appear on `compensatedPath` — that list reports what actually ran, not what was eligible to.
+**Exactly one compensation runs for one invocation of an action** — a loop's iterations are an invocation each (§2.2.5.2) — and it is the first of those three that answers for the failure at hand: a matching route, then the declared fallback, then the dynamic hook. Two consequences follow from that order. A declared fallback suppresses the dynamic hook entirely, because it answers every failure anyway and consulting both would put one invocation on `compensatedPath` twice; routes alone do *not* suppress it, because a route that misses has said nothing about this failure and does not get to veto on the action's behalf. And when nothing answers at all, the action is simply not rolled back and does not appear on `compensatedPath` — that list reports what actually ran, not what was eligible to.
 
 **Routing rules.** A route answers when the failure is an instance of its declared exception type, subclasses included. Routes are tried in declaration order and the first match wins — the rule a Java `catch` chain follows. A route declared after one for the same type or a supertype could therefore never match, and declaring it is refused, as javac refuses the unreachable `catch`; so is a fallback beside a route for `Throwable`, which leaves it nothing to answer. Note that the failure a route is matched against is **the one that ended the transition**: the same throwable for every entry on the rollback stack, not necessarily one this action threw, since most of what unwinds never threw anything at all.
 
@@ -365,7 +378,7 @@ StateMachine
     3. push its id onto the nesting stack;
     4. execute;
     5. pop the nesting stack.
-   Capturing before execution means an action that throws partway through producing side effects still has its rollback invoked; an action needing completion-time state writes that state into the entity or context during `execute` and reads it back in the compensation, which sees the same references `execute` ran against. Recording before execution means an action that throws still appears on `executedPath` — it did run, and its compensation is on the other list. Pushing the nesting stack for every action means an operation's or a choice's members are qualified beneath it. The action's own listeners (§2.2.10) are notified from inside its nesting scope, so each notification's path is the action's own; where the call site maps the context, a mapper's `mapFrom` runs only once those notifications are closed, since a `mapFrom` failure is the parent's and must not turn the child's completion into an error as well. Step 5 is synchronous throughout: work nothing waits for is the transition's async actions, which start at step 9.
+   Capturing before execution means an action that throws partway through producing side effects still has its rollback invoked; an action needing completion-time state writes that state into the entity or context during `execute` and reads it back in the compensation, which sees the same references `execute` ran against. Recording before execution means an action that throws still appears on `executedPath` — it did run, and its compensation is on the other list. Pushing the nesting stack for every action means an operation's or a choice's members are qualified beneath it. The action's own listeners (§2.2.10) are notified from inside its nesting scope, so each notification's path is the action's own; where the call site maps the context, a mapper's `mapFrom` runs only once those notifications are closed, since a `mapFrom` failure is the parent's and must not turn the child's completion into an error as well. An action with a loop runs this sequence once per iteration, its condition checked before each (§2.2.5.2). Step 5 is synchronous throughout: work nothing waits for is the transition's async actions, which start at step 9.
 6. **Post-condition Evaluation** — validate successful completion. On failure, run registered compensations in LIFO order; the entity's state field is **not** updated.
 7. **State Application** — invoke the `StateApplier<T>` to write the new state to the entity. The transition is now considered committed.
 8. **Listener Notification (complete)** — notify registered `onComplete` listeners, then source-state `onExit` listeners, then target-state `onEntry` listeners; an async listener is submitted here rather than run.
@@ -1865,6 +1878,27 @@ Branches are evaluated in declaration order; the first branch whose condition ma
 
 **A branch adds no segment to a qualified path**, so the actions declared in place in all branches of one choice share one parent, and an id may not repeat across them (§4.5.2.5). A step several branches run is registered, and each of them references it.
 
+#### 4.4.4 Loops
+
+`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an expression — and `repeatWhileExpression(expression)` declares an expression whose id is derived from it and the action's position. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name.
+
+```java
+.operation("release-milestones", op -> op
+    .repeatWhile("has-unreleased-milestone")
+    .step("release-next", new ReleaseNextMilestone()))
+```
+
+**Retry is a loop.** The step handles its own exceptions: a retryable one is logged and swallowed, any other propagates and fails the transition. It repeats while it has not succeeded, and the limit does the failing. A compensation is captured per attempt and every one of them runs on a later failure, so it has to be idempotent: here, a refund keyed by the charge id the context holds, which does nothing when no charge was made or it was already refunded.
+
+```java
+// ChargeCard sets ctx.charged() once a charge goes through. A gateway timeout is logged and
+// swallowed, which leaves it false; any other failure propagates.
+.step("charge-card", s -> s
+    .using(new ChargeCard())
+    .repeatWhile("not-charged", (order, ctx) -> !ctx.charged())
+    .maxIterations(3))                     // still not charged after 3 attempts: the transition fails
+```
+
 ### 4.5 Context Usage in Transitions
 
 #### 4.5.1 Context Data
@@ -2002,7 +2036,7 @@ External addressability - an id used as a lookup key or any other handle from ou
 
 `TransitionResult.executedPath()` and `compensatedPath()` (see §2.1.4) report nested invocations as **qualified paths** of the form `parent-id/child-id`, recursively for deeper nesting. Top-level entries appear under their bare id.
 
-Every action records its own entry — its id, qualified by any enclosing action ids — **before** it runs, so the entry precedes any sub-entries it produces and an action that throws is still on the list. Every operation and choice qualifies its members underneath itself, so the reported tree matches the tree that actually ran at every level. A step appears as a single entry.
+Every action records its own entry — its id, qualified by any enclosing action ids — **before** it runs, so the entry precedes any sub-entries it produces and an action that throws is still on the list. Every operation and choice qualifies its members underneath itself, so the reported tree matches the tree that actually ran at every level. A step appears as a single entry per invocation; an action with a loop records one per iteration, and one when it runs zero times (§2.2.5.2).
 
 The qualified form preserves the structural distinction between an entry that ran at the top level and one that ran nested, even when the same id is reused across parents; for an action declared in place it is the only name there is (§4.5.2.5). The same encoding applies whether the action is a member of a container, of a branch, or of the transition's body itself. Because any action may declare a compensation, `compensatedPath()` carries the same kind of entries as `executedPath()`.
 

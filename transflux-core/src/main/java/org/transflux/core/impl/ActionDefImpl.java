@@ -23,10 +23,17 @@ import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.Compensation;
+import org.transflux.core.condition.Condition;
+import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 
 /**
  * Sealed base for concrete {@link ActionDef} implementations.
@@ -50,6 +57,18 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     private final ActionListenerSink<T, C, SELF> listeners = new ActionListenerSink<>(this, self());
 
     private final CompensationSink<T, C, SELF> compensation = new CompensationSink<>(this, self());
+
+    private final ConditionDescriptorSink<T, C, SELF> loopCondition =
+        new ConditionDescriptorSink<>(this, self(), "repeatWhile", Loggers.BUILD_VALIDATION);
+
+    private Integer maxIterations;
+
+    /**
+     * The build's registered conditions, seeded by {@link #setConditionRegistry} for the reason
+     * {@link #setListenerBinder} is a field: a loop and a choice's branches resolve against them from
+     * an argument-less {@code buildBound()}. {@code null} outside a build.
+     */
+    private Map<String, ? extends BoundCondition<T, ?>> conditionRegistry;
 
     /**
      * The context this action's registration declared, or {@code null} when it declared none or the
@@ -109,6 +128,107 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      */
     final BoundCompensationRouter<T, C> buildCompensationRouter() {
         return compensation.buildRouter();
+    }
+
+    @Override
+    public SELF repeatWhile(String registeredConditionId) {
+        return loopCondition.ref(registeredConditionId);
+    }
+
+    @Override
+    public SELF repeatWhileExpression(String expression) {
+        return loopCondition.expression(expression);
+    }
+
+    @Override
+    public SELF repeatWhile(String id, Condition<? super T, C> condition) {
+        return loopCondition.instanceBased(id, condition);
+    }
+
+    @Override
+    public SELF repeatWhile(String id, BiPredicate<? super T, C> predicate) {
+        return loopCondition.predicate(id, predicate);
+    }
+
+    @Override
+    public SELF repeatWhile(String id, Predicate<? super T> predicate) {
+        return loopCondition.predicate(id, predicate);
+    }
+
+    @Override
+    public SELF repeatWhile(String id, String expression) {
+        return loopCondition.expression(id, expression);
+    }
+
+    @Override
+    public SELF maxIterations(int limit) {
+        requireConfigurerActive("maxIterations");
+        if (limit < 1) {
+            throw new TransfluxValidationException(
+                "Iteration limit on " + positionLabel() + " must be at least 1; got " + limit);
+        }
+        warnIfSet(maxIterations, limit, "Iteration limit on " + positionLabel(), Loggers.BUILD_VALIDATION);
+        maxIterations = limit;
+        return self();
+    }
+
+    /**
+     * Build-time check of this action's loop: that a referenced condition is registered and accepts
+     * the context the action runs against, and that a limit has a loop to limit.
+     *
+     * @param runsAgainst the context this action runs against
+     * @param smDef the state-machine def whose registrations the check consults
+     *
+     * @throws TransfluxValidationException if either does not hold
+     */
+    final void checkLoop(Class<?> runsAgainst, StateMachineDefImpl<?> smDef) {
+        ConditionDescriptor descriptor = loopCondition.descriptor();
+        if (descriptor == null) {
+            if (maxIterations != null) {
+                throw new TransfluxValidationException(positionLabel() + " declares maxIterations but no"
+                    + " repeatWhile condition; a limit guards a loop, so declare one or drop the limit");
+            }
+            return;
+        }
+        smDef.checkConditionRef(descriptor, runsAgainst, positionLabel(), "loop condition");
+    }
+
+    /**
+     * Resolves this action's loop.
+     *
+     * @return the bound loop, or {@code null} when the action declares none
+     */
+    @SuppressWarnings("unchecked")
+    final BoundLoop<T, C> buildLoop() {
+        ConditionDescriptor descriptor = loopCondition.descriptor();
+        if (descriptor == null) {
+            return null;
+        }
+        BoundCondition<T, C> condition = ConditionResolver.resolve(descriptor,
+            (Map<String, BoundCondition<T, C>>) conditionRegistry(), structuralPath() + ":while", conditionEvaluator);
+        return new BoundLoop<>(condition, maxIterations == null ? 0 : maxIterations);
+    }
+
+    /**
+     * Seeds the build's registered conditions, before any action builds.
+     *
+     * @param registry the state machine's registered conditions
+     */
+    final void setConditionRegistry(Map<String, ? extends BoundCondition<T, ?>> registry) {
+        this.conditionRegistry = registry;
+    }
+
+    /**
+     * @return the build's registered conditions
+     *
+     * @throws TransfluxValidationException outside a build, when none was seeded
+     */
+    final Map<String, ? extends BoundCondition<T, ?>> conditionRegistry() {
+        if (conditionRegistry == null) {
+            throw new TransfluxValidationException(
+                positionLabel() + " has no condition registry; state-machine construction did not seed it");
+        }
+        return conditionRegistry;
     }
 
     @Override
@@ -181,10 +301,10 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     /**
      * Seeds the resolver this def's listener references bind through.
      * <p>
-     * A field rather than a {@code buildBound} parameter, for the reason the choice's condition
-     * registry is one: {@code buildBound()} takes no arguments and is reached through three
-     * def-specific wrappers, so threading it would widen five signatures. One walk over every
-     * action def sets it before any of them builds.
+     * A field rather than a {@code buildBound} parameter: {@code buildBound()} takes no arguments
+     * and is reached through three def-specific wrappers, so threading it would widen five
+     * signatures. One walk over every action def sets it before any of them builds, and clears it
+     * once the build ends.
      *
      * @param binder the build's listener resolver
      */
@@ -194,7 +314,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
 
     /**
      * Seeds the evaluator this def's expressions bind through, for the reason
-     * {@link #setListenerBinder} is a field: only a choice reads it, from its argument-less {@code buildBound()}.
+     * {@link #setListenerBinder} is a field: a loop and a choice read it, from an argument-less {@code buildBound()}.
      *
      * @param evaluator the build's evaluator
      */

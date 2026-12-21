@@ -43,9 +43,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <p>Holds the choice's branches and optional default branch in declaration order. The
  * branches are validated at build time, not at configurer return — the configurer surface is
- * permissive and validation is centralized in {@link #buildBoundAction(Map)}.
+ * permissive and validation is centralized in {@link #buildBound()}.
  *
- * <p><b>Building takes two passes.</b> {@link #buildBoundAction(Map)} validates the shape,
+ * <p><b>Building takes two passes.</b> {@link #buildBound()} validates the shape,
  * resolves the branch conditions and produces the {@link BoundAction}; {@link #bindMembers}
  * then binds the branch members and installs them. They are separate because a registered choice is
  * built with every other registration, and its members may name any of them. A branch member that
@@ -65,12 +65,6 @@ final class ChoiceDefImpl<T, C>
     private DefaultBranchDefImpl<T, C> defaultBranch;
     private NoMatchBehavior noMatchBehavior = NoMatchBehavior.WARN;
     private ChoiceBranchExecutor<T, C> executor;
-
-    /**
-     * Seeded by {@link #setBoundConditions} so {@link #buildBound()} can resolve the branch
-     * conditions; the hook takes no arguments.
-     */
-    private Map<String, BoundCondition<T, C>> boundConditions;
 
     private final SiblingIds siblings;
 
@@ -243,20 +237,20 @@ final class ChoiceDefImpl<T, C>
      * First build pass: validates this choice's shape, resolves each branch's condition, and
      * produces the {@link BoundAction} whose executable runs the matching branch
      * against the supplied transition view. The branch members are filled in later, by
-     * {@link #bindMembers}.
-     *
-     * @param conditionRegistry the resolved state-machine condition registry, used to bind
-     *                          each branch's condition descriptor
+     * {@link #bindMembers}. The branch conditions resolve against the seeded condition registry, as
+     * the loop does.
      *
      * @return the bound action wrapping this choice's executor, carrying
      *         {@link ActionKind#CHOICE}
      *
      * @throws TransfluxValidationException if validation rules on the choice, its
-     *         branches, or the default branch are violated, or if any condition descriptor
-     *         cannot be resolved
+     *         branches, or the default branch are violated, if any condition descriptor
+     *         cannot be resolved, or if no condition registry was seeded
      */
-    BoundAction<T, C> buildBoundAction(Map<String, BoundCondition<T, C>> conditionRegistry) {
-        requireNotNull(conditionRegistry, "Condition registry");
+    @Override
+    @SuppressWarnings("unchecked")
+    BoundAction<T, C> buildBound() {
+        Map<String, BoundCondition<T, C>> conditionRegistry = (Map<String, BoundCondition<T, C>>) conditionRegistry();
 
         if (branches.isEmpty()) {
             throw new TransfluxValidationException(positionLabel() + " must declare at least one branch");
@@ -294,27 +288,7 @@ final class ChoiceDefImpl<T, C>
         // being built, so an earlier machine's choice keeps the members it was built with.
         this.executor = new ChoiceBranchExecutor<>(noMatchBehavior, conditions);
         return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
-                                 buildCompensationRouter());
-    }
-
-    @Override
-    BoundAction<T, C> buildBound() {
-        if (boundConditions == null) {
-            throw new TransfluxValidationException(
-                positionLabel() + " has no condition registry; state-machine construction did not seed it");
-        }
-        return buildBoundAction(boundConditions);
-    }
-
-    /**
-     * Seeds the resolved condition registry the branch conditions bind against, before
-     * {@link #buildBound()} runs.
-     *
-     * @param conditionRegistry the state machine's registered conditions
-     */
-    @SuppressWarnings("unchecked")
-    void setBoundConditions(Map<String, ? extends BoundCondition<T, ?>> conditionRegistry) {
-        this.boundConditions = (Map<String, BoundCondition<T, C>>) conditionRegistry;
+                                 buildCompensationRouter(), buildLoop());
     }
 
     @Override

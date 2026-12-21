@@ -34,7 +34,7 @@ import java.util.function.Consumer
 import java.util.function.Predicate
 
 /**
- * The one seam every condition kind passes through. Each of the four roles is driven end-to-end
+ * The one seam every condition kind passes through. Each of the five roles is driven end-to-end
  * through a real state machine, so the spec also pins which role each call site reports.
  */
 class BoundConditionSpec extends Specification {
@@ -154,6 +154,25 @@ class BoundConditionSpec extends Specification {
         capture.messagesAtOrAbove(Level.DEBUG).every { !it.contains('role=BRANCH') }
         capture.messagesAtOrAbove(Level.DEBUG)
             .contains('Condition evaluated, conditionId=pre-gate, role=PRE_CONDITION, held=true')
+    }
+
+    def 'a loop condition reports at TRACE, once per check'() {
+        given: 'a loop that runs twice, so its condition is checked three times'
+        def sm = build({ t -> t
+            .step('again', { s -> s
+                .using({ Entity e, TestContext c, Transition tr -> e.value++ } as Step)
+                .repeatWhile('below-three', { Entity e -> e.value < 3 } as Predicate) } as Consumer) })
+
+        when:
+        def result = sm.entity(new Entity('s1', 1)).transitionTo('s2', new TestContext())
+
+        then:
+        result.success
+        capture.messages().count('Condition evaluated, conditionId=below-three, role=LOOP, held=true') == 2
+        capture.messages().count('Condition evaluated, conditionId=below-three, role=LOOP, held=false') == 1
+
+        and: 'a loop condition runs once per iteration, so it stays below DEBUG'
+        capture.messagesAtOrAbove(Level.DEBUG).every { !it.contains('role=LOOP') }
     }
 
     def 'a condition that throws reports the failure, by class name only'() {

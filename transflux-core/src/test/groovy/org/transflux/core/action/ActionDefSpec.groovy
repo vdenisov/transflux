@@ -48,7 +48,7 @@ class ActionDefSpec extends Specification {
         def setters = ActionDef.declaredMethods.findAll { !it.synthetic && !(it.name in ['getId', 'getContextType']) }
 
         then:
-        setters.size() == 11
+        setters.size() == 18
         setters.every { it.genericReturnType instanceof TypeVariable && it.genericReturnType.name == 'SELF' }
     }
 

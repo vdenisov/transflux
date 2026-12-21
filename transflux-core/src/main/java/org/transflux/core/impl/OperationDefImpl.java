@@ -208,7 +208,7 @@ final class OperationDefImpl<T, C>
         this.executor = new CompositeOperationExecutor<>();
 
         return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
-                                 buildCompensationRouter());
+                                 buildCompensationRouter(), buildLoop());
     }
 
     @Override

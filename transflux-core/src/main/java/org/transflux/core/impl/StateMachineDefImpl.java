@@ -295,17 +295,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Hands every choice the resolved condition registry its branch conditions bind against, before
-     * any choice is built.
+     * Hands every action def the resolved condition registry a loop and a choice's branches bind
+     * against, before any action is built.
      *
      * @param conditionRegistry the state machine's registered conditions
      */
-    void seedChoiceConditions(Map<String, BoundCondition<T, ?>> conditionRegistry) {
-        visitActionDefs(def -> {
-            if (def instanceof ChoiceDefImpl<?, ?> choice) {
-                ((ChoiceDefImpl<T, ?>) choice).setBoundConditions(conditionRegistry);
-            }
-        });
+    @SuppressWarnings("unchecked")
+    void seedConditionRegistry(Map<String, BoundCondition<T, ?>> conditionRegistry) {
+        visitActionDefs(def -> ((ActionDefImpl<T, ?, ?>) def).setConditionRegistry(conditionRegistry));
     }
 
     /**
@@ -1490,6 +1487,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             visitActionDefs(actionDef -> {
                 ((ActionDefImpl) actionDef).setListenerBinder(null);
                 ((ActionDefImpl) actionDef).setConditionEvaluator(null);
+                ((ActionDefImpl) actionDef).setConditionRegistry(null);
             });
         }
 
@@ -1578,6 +1576,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         checkTriggerAttachments();
         collectInlineMemberContexts();
         checkListenerAttachments();
+        visitActionDefs(ad -> ad.checkLoop(actionContext(ad), this));
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             Class<?> transitionContext = td.getContextType();
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {

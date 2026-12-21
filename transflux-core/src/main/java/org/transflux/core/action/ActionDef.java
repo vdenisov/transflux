@@ -18,11 +18,15 @@
 
 package org.transflux.core.action;
 
+import org.transflux.core.condition.Condition;
+
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Def-side anchor for an action in any authoring form, carrying what a {@link Step} instance does
- * not: the framework-owned identity, the listeners and a declared compensation.
+ * not: the framework-owned identity, the listeners, a declared compensation and a loop.
  * <p>
  * Two concrete sub-types exist, one per authoring form: {@link StepDef} declares an imperative
  * action (a Java body, supplied as an instance), and {@link OperationDef} declares a
@@ -148,6 +152,123 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      */
     SELF forException(Class<? extends Throwable> exceptionType,
                       Compensation<? super T, ? super C> compensation);
+
+    /**
+     * Makes this action a loop over a registered condition: the action runs again for as long as
+     * the condition holds.
+     * <p>
+     * The condition is checked before each iteration, so the action may run zero times; a loop that
+     * never runs still records its path on the executed path, once, with no listener notified and no
+     * compensation captured. It reads what the action receives - the enclosing context for an action
+     * declared in place, the action's own for a registered one - and that context is produced once
+     * for the whole loop: a call-site mapping builds it before the first check and writes it back
+     * after the loop ends, so a counter or a cursor in it advances from one iteration to the next.
+     *
+     * <p>Each iteration is a full invocation: its compensation is captured, its listeners notified
+     * and its path recorded every time, so a path repeats on the executed and the compensated path
+     * once per iteration. A failing iteration fails the transition at once; the loop does not retry.
+     * The condition is the loop's own, so a condition that throws, or a loop stopped by
+     * {@link #maxIterations(int)}, fails the action enclosing it rather than this one.
+     *
+     * <p>Calling any {@code repeatWhile} form a second time replaces the prior condition and logs a
+     * warning.
+     *
+     * @param registeredConditionId the registered condition id
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if the id is {@code null} or
+     *         blank, or if the configurer has already returned
+     */
+    SELF repeatWhile(String registeredConditionId);
+
+    /**
+     * Makes this action a loop over a SpEL expression, whose id is derived from the expression and
+     * the action's position. See {@link #repeatWhile(String)} for how the loop runs.
+     *
+     * @param expression the SpEL expression
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if the expression is
+     *         {@code null}, blank or cannot be parsed, or if the configurer has already returned
+     */
+    SELF repeatWhileExpression(String expression);
+
+    /**
+     * Makes this action a loop over a {@link Condition} declared in place. See
+     * {@link #repeatWhile(String)} for how the loop runs.
+     *
+     * @param id the condition id
+     * @param condition the condition
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
+     *         {@code null} or the id is blank, or if the configurer has already returned
+     */
+    SELF repeatWhile(String id, Condition<? super T, C> condition);
+
+    /**
+     * Makes this action a loop over a {@link BiPredicate} on {@code (entity, context)}. See
+     * {@link #repeatWhile(String)} for how the loop runs.
+     *
+     * @param id the condition id
+     * @param predicate the predicate
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
+     *         {@code null} or the id is blank, or if the configurer has already returned
+     */
+    SELF repeatWhile(String id, BiPredicate<? super T, C> predicate);
+
+    /**
+     * Makes this action a loop over a {@link Predicate} on the entity alone. See
+     * {@link #repeatWhile(String)} for how the loop runs.
+     *
+     * @param id the condition id
+     * @param predicate the entity predicate
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
+     *         {@code null} or the id is blank, or if the configurer has already returned
+     */
+    SELF repeatWhile(String id, Predicate<? super T> predicate);
+
+    /**
+     * Makes this action a loop over a SpEL expression under an explicit id. See
+     * {@link #repeatWhile(String)} for how the loop runs.
+     *
+     * @param id the condition id
+     * @param expression the SpEL expression
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
+     *         {@code null} or blank, the expression cannot be parsed, or if the configurer has
+     *         already returned
+     */
+    SELF repeatWhile(String id, String expression);
+
+    /**
+     * Caps this action's loop at {@code limit} iterations. This is a guard, not a count: when the
+     * loop condition still holds after the last permitted iteration, the transition fails with
+     * {@link org.transflux.core.exception.TransfluxIterationLimitException}, so a loop that never
+     * ends stops with its work reported as unfinished rather than silently.
+     * <p>
+     * It needs a loop: a limit on an action with no {@code repeatWhile} condition fails the build.
+     * Calling this a second time replaces the prior limit and logs a warning.
+     *
+     * @param limit the most iterations the loop may run; at least 1
+     *
+     * @return this def for chaining
+     *
+     * @throws org.transflux.core.exception.TransfluxValidationException if {@code limit} is below 1,
+     *         or if the configurer has already returned
+     */
+    SELF maxIterations(int limit);
 
     /**
      * Attaches a registered listener to this action's onStart hook.

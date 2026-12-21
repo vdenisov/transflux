@@ -95,7 +95,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own â€
 | WARN | An observer threw and was swallowed; a compensation threw during a drain; an async action failed or was never started; a definition-time setter overwrote a previous value; an async action may share its context; a `WARN`-mode choice matched nothing. | rare |
 | INFO | Build completion, executor lifecycle, and the start of a compensation drain. **Never per transition.** | per build / per rollback |
 | DEBUG | Per transition: outcome, pre- and post-condition results, the trigger scan and why each candidate was skipped, applier invocation, the submission of its async actions. Per build: phase boundaries, and each bound component and what it resolved to. | O(transitions) |
-| TRACE | Per action: entry and exit with the qualified path, and the call-site mapping decision. Per async action: its preparation, how it obtained its context, and its completion. Per branch condition: the evaluated value. | O(actions) |
+| TRACE | Per action: entry and exit with the qualified path, and the call-site mapping decision. Per async action: its preparation, how it obtained its context, and its completion. Per branch or loop condition: the evaluated value. Per loop: how many iterations it ran. | O(actions) |
 
 INFO staying off the per-transition path is the rule held hardest: a host running thousands of transitions a second did not ask for thousands of INFO lines, and the outcome is already on the returned `TransitionResult`.
 
@@ -103,7 +103,7 @@ INFO staying off the per-transition path is the rule held hardest: a host runnin
 
 **Framework logging does not duplicate the listener SPI.** `ActionListener`, `TransitionListener` and `StateListener` already expose the execution trace, and a host that registers one controls its format, level, and cost. Framework logging covers what a listener cannot observe: trigger dispatch scans, condition evaluations, registry resolution, call-site mapping, compensation drains, and the build pipeline.
 
-Both levels of `org.transflux.execution.condition` are worth knowing apart: DEBUG gives pre- and post-conditions, one line per transition, while a choice's branch selectors sit at TRACE because they run once per branch per action.
+Both levels of `org.transflux.execution.condition` are worth knowing apart: DEBUG gives pre- and post-conditions, one line per transition, while a choice's branch selectors and a loop's condition sit at TRACE because they run once per branch, or once per iteration, of an action.
 
 To see why a `processEvent(...)` fired nothing, raise `org.transflux.trigger` to DEBUG â€” the scan reports its candidate count and one line per candidate with the reason it was passed over.
 

@@ -183,7 +183,7 @@ class CompensationSinkSpec extends Specification {
             .forException(IllegalStateException, new NoopCompensation())
 
         when:
-        def router = cond.buildBoundAction([:]).compensationRouter()
+        def router = cond.tap { setConditionRegistry([:]) }.buildBound().compensationRouter()
 
         then:
         router.routes()*.exceptionType() == [IllegalStateException]
