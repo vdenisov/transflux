@@ -19,6 +19,7 @@
 package org.transflux.core;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
@@ -115,15 +116,15 @@ public interface ContextScope<T, C> {
     ContextScope<T, C> condition(String id, Predicate<? super T> predicate);
 
     /**
-     * Registers a SpEL expression as a condition under {@code id}, tagged with this scope's
-     * context class.
+     * Registers an expression as a condition under {@code id}, tagged with this scope's context
+     * class.
      *
      * @param id the condition id
-     * @param spelExpression the SpEL expression text; never {@code null} or blank, and must parse
+     * @param expression the expression; never {@code null}, and must parse
      *
      * @return this scope for chaining
      */
-    ContextScope<T, C> condition(String id, String spelExpression);
+    ContextScope<T, C> condition(String id, Expression expression);
 
     /**
      * Registers a declarative action - an operation - under {@code id}, tagged with this

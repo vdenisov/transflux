@@ -43,7 +43,7 @@ class ConditionResolverSpec extends Specification {
         Map<String, BoundCondition<Entity, TestContext>> registry = ['a': bound]
 
         when:
-        def resolved = ConditionResolver.resolve(new ConditionDescriptor.Reference('a'), registry, 'path', EVALUATOR)
+        def resolved = ConditionResolver.resolve(new ConditionDescriptor.Reference('a'), registry, EVALUATOR)
 
         then:
         resolved.is(bound)
@@ -51,7 +51,7 @@ class ConditionResolverSpec extends Specification {
 
     def "a reference to an unregistered id is a build that skipped its check, not a validation error"() {
         when:
-        ConditionResolver.resolve(new ConditionDescriptor.Reference('missing'), [:], 'path', EVALUATOR)
+        ConditionResolver.resolve(new ConditionDescriptor.Reference('missing'), [:], EVALUATOR)
 
         then:
         def e = thrown(IllegalStateException)
@@ -64,7 +64,7 @@ class ConditionResolverSpec extends Specification {
 
         when:
         def resolved = ConditionResolver.resolve(
-            new ConditionDescriptor.PredicateBased('a', p), [:], 'path', EVALUATOR)
+            new ConditionDescriptor.PredicateBased('a', p), [:], EVALUATOR)
 
         then:
         resolved.id == 'a'
@@ -73,21 +73,30 @@ class ConditionResolverSpec extends Specification {
         !resolved.condition.test(new Entity(value: 0), new TestContext(tag: 'enabled'), null)
     }
 
-    def "should auto-derive id for an ExpressionBased descriptor with no explicit id"() {
+    def "should bind an ExpressionBased descriptor with no explicit id under its text"() {
         when:
         def resolved = ConditionResolver.resolve(
-            new ConditionDescriptor.ExpressionBased(null, 'value > 0'), [:],
-            'transition[t1]/preCondition[0]', EVALUATOR)
+            new ConditionDescriptor.ExpressionBased(null, 'value > 0'), [:], EVALUATOR)
 
         then:
-        resolved.id.startsWith('expr-')
+        resolved.id == 'value > 0'
+        resolved.condition.test(new Entity(value: 1), null, null)
+    }
+
+    def "should name a multi-line ExpressionBased descriptor on one line"() {
+        when:
+        def resolved = ConditionResolver.resolve(
+            new ConditionDescriptor.ExpressionBased(null, '  value >\n\t 0 '), [:], EVALUATOR)
+
+        then:
+        resolved.id == 'value > 0'
         resolved.condition.test(new Entity(value: 1), null, null)
     }
 
     def "should use explicit id for an ExpressionBased descriptor"() {
         when:
         def resolved = ConditionResolver.resolve(
-            new ConditionDescriptor.ExpressionBased('cond-a', 'value > 0'), [:], 'path', EVALUATOR)
+            new ConditionDescriptor.ExpressionBased('cond-a', 'value > 0'), [:], EVALUATOR)
 
         then:
         resolved.id == 'cond-a'
@@ -96,7 +105,7 @@ class ConditionResolverSpec extends Specification {
 
     def "should reject a null descriptor"() {
         when:
-        ConditionResolver.resolve(null, [:], 'path', EVALUATOR)
+        ConditionResolver.resolve(null, [:], EVALUATOR)
 
         then:
         thrown(TransfluxValidationException)

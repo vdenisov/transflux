@@ -31,6 +31,8 @@ import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class StateMachineImplEventDispatchSpec extends Specification {
 
     static class Entity {
@@ -102,7 +104,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et -> et
                 .onEvent('PAYMENT')
-                .filterExpression("state == 's1' && #event.kind == 'paid' && #context.tag == 'ok'") }) })
+                .filter(spel("state == 's1' && #event.kind == 'paid' && #context.tag == 'ok'")) }) })
             .state('s2') })
 
         expect:

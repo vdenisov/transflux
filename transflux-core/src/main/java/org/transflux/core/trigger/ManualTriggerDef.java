@@ -19,6 +19,7 @@
 package org.transflux.core.trigger;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.function.BiPredicate;
@@ -39,9 +40,9 @@ import java.util.function.Predicate;
  *
  * <p>The pre-condition overloads mirror the transition's: the single-argument
  * {@code preCondition(String registeredConditionId)} form references a condition registered on
- * the enclosing state machine, while the remaining overloads inline a {@link Condition} instance,
- * class, {@link Predicate}, or SpEL expression under an explicit id.
- * {@code preConditionExpression(String)} accepts an inline expression with an auto-derived id.
+ * the enclosing state machine, while the remaining overloads declare a {@link Condition} instance,
+ * {@link Predicate} or {@link Expression} in place, under an id; an expression may omit its id and
+ * is then named by its text.
  *
  * @param <T> the entity type managed by the enclosing state machine
  * @param <C> the host-supplied context type carried through transition execution
@@ -75,17 +76,15 @@ public interface ManualTriggerDef<T, C> {
     ManualTriggerDef<T, C> preCondition(String registeredConditionId);
 
     /**
-     * Appends an inline SpEL pre-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the condition's position. Use
-     * {@link #preCondition(String, String)} when an explicit id is preferred.
+     * Appends a pre-condition built from an expression, named by its text.
      *
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this trigger def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    ManualTriggerDef<T, C> preConditionExpression(String expression);
+    ManualTriggerDef<T, C> preCondition(Expression expression);
 
     /**
      * Appends a pre-condition built from a {@link Condition} instance under the given id.
@@ -127,16 +126,16 @@ public interface ManualTriggerDef<T, C> {
     ManualTriggerDef<T, C> preCondition(String id, Predicate<? super T> predicate);
 
     /**
-     * Appends a pre-condition built from a SpEL expression under the given id.
+     * Appends a pre-condition built from an expression under the given id.
      *
      * @param id the condition id; never {@code null} or blank
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this trigger def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} or {@code expression} is {@code null} or blank,
-     *         or {@code expression} cannot be parsed
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or
+     *         {@code expression} is {@code null} or cannot be parsed
      */
-    ManualTriggerDef<T, C> preCondition(String id, String expression);
+    ManualTriggerDef<T, C> preCondition(String id, Expression expression);
 
 }

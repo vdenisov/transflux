@@ -26,6 +26,8 @@ import org.transflux.core.StateMachineDef;
 import org.transflux.core.Transflux;
 import org.transflux.core.exception.TransfluxValidationException;
 
+import static org.transflux.core.condition.Expression.spel;
+
 /**
  * A state machine built and run from a class loader which can't see {@code spring-expression}.
  * It declares every condition, trigger and choice form which needs no expression, and then an
@@ -75,22 +77,22 @@ public final class WithoutSpring {
             Item paid = new Item();
             outcomes.add("event:" + sm.entity(paid).processEvent("PAID", "ok").fired() + ":" + paid.state);
         }
-        declare(outcomes, "registered condition", def -> def.condition("c", "true"));
-        declare(outcomes, "scoped condition", def -> def.forContext(Object.class, s -> s.condition("c", "true")));
+        declare(outcomes, "registered condition", def -> def.condition("c", spel("true")));
+        declare(outcomes, "scoped condition", def -> def.forContext(Object.class, s -> s.condition("c", spel("true"))));
         declare(outcomes, "pre-condition", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.preCondition("p", "true")));
-        declare(outcomes, "pre-condition, id derived", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.preConditionExpression("true")));
+            .transition("t", "a", "b", t -> t.preCondition("p", spel("true"))));
+        declare(outcomes, "pre-condition, no id", def -> def.state("a").state("b")
+            .transition("t", "a", "b", t -> t.preCondition(spel("true"))));
         declare(outcomes, "branch condition", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.choice("c", c -> c.branch("b", b -> b.conditionExpression("true")))));
+            .transition("t", "a", "b", t -> t.choice("c", c -> c.branch("b", b -> b.condition(spel("true"))))));
         declare(outcomes, "loop condition", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhile("w", "true"))));
-        declare(outcomes, "loop condition, id derived", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhileExpression("true"))));
+            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhile("w", spel("true")))));
+        declare(outcomes, "loop condition, no id", def -> def.state("a").state("b")
+            .transition("t", "a", "b", t -> t.step("s", s -> s.repeatWhile(spel("true")))));
         declare(outcomes, "data trigger gate", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.dataTrigger("d", d -> d.conditionExpression("true"))));
+            .transition("t", "a", "b", t -> t.dataTrigger("d", d -> d.condition(spel("true")))));
         declare(outcomes, "event filter", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.eventTrigger("e", e -> e.onEvent("E").filterExpression("true"))));
+            .transition("t", "a", "b", t -> t.eventTrigger("e", e -> e.onEvent("E").filter(spel("true")))));
         return outcomes;
     }
 

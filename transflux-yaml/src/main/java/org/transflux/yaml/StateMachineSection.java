@@ -283,10 +283,10 @@ final class StateMachineSection {
             actions.list(within, transition, context);
             actions.asyncActions(within, transition, context);
             conditions.list(within, "preConditions", context, Target.of(
-                transition::preCondition, transition::preConditionExpression, transition::preCondition,
+                transition::preCondition, transition::preCondition, transition::preCondition,
                 transition::preCondition, transition::preCondition, transition::preCondition));
             conditions.list(within, "postConditions", context, Target.of(
-                transition::postCondition, transition::postConditionExpression, transition::postCondition,
+                transition::postCondition, transition::postCondition, transition::postCondition,
                 transition::postCondition, transition::postCondition, transition::postCondition));
             List<Node> attached = within.optionalList("triggers");
             if (attached != null) {

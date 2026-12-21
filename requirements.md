@@ -118,7 +118,7 @@ states:
   - id: active
 ```
 
-There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. If an expression condition declared in place omits its `id`, it is automatically assigned a unique identifier derived from the expression contents plus the path from the root of the state machine definition to the condition. Every other form — a reference, an instance, a predicate, and YAML's `class:` — must declare an `id` explicitly.
+There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. One that omits it is named by its text, which is what a log line and a failed condition report. It takes part in no id check, so the same expression may appear twice in one list: the two are one condition written twice. Every other form — a reference, an instance, a predicate, and YAML's `class:` — must declare an `id` explicitly.
 
 #### 2.2.2 StateMachine
 
@@ -706,7 +706,7 @@ A reference that reaches for a trigger declared inline from outside is an error 
 
 **Rules:**
 - Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and registered listeners have one each; registered actions and registered conditions share one. An action, a condition or a listener declared inline is unique only under its parent or within its list (§4.5.2.5).
-- A declaration's `id` is **required**, except on an inline expression-based condition (the single auto-id exception of §2.2.1).
+- A declaration's `id` is **required**, except on an inline expression-based condition, which is named by its text (§2.2.1).
 - An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `predicate` / `expression`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
 - Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
@@ -1353,7 +1353,7 @@ preConditions:
 
 **Resolution rules:**
 - A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
-- An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then given one derived from the expression and its position.
+- An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then named by its text (§2.2.1).
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger, `while:` on an action) the key's value is one.
 
 **Form comparison:**
@@ -1484,7 +1484,7 @@ stateMachine:
 
 ### 3.9 Expression Language Support
 
-Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:`, in an `input:` or `output:` value starting with `#` or `@`, and wherever the Java DSL takes an expression string. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
+Transflux uses SpEL (Spring Expression Language) wherever a document says `expression:`, in an `input:` or `output:` value starting with `#` or `@`, and wherever the Java DSL takes an `Expression` - written `spel("...")`, a static factory of `org.transflux.core.condition.Expression`. `org.springframework:spring-expression` is optional in `transflux-core`: without it on the classpath, a definition which declares no expression builds and runs, and one which declares an expression is refused at the declaring call. `transflux-yaml` depends on it.
 
 **In a condition, the entity is the evaluation root**, so its properties are written bare: `status == 'READY'`, not `entity.status`. Everything else is a named variable: `#context` (the firing context, possibly `null`), `#transition` (the read-only `Transition`), and `#entity` — the root again under a name, for the one thing a bare property cannot say, which is passing the whole entity to a method: `@validationService.validate(#entity)`. The other positions bind what their Java counterpart is handed, and nothing more:
 
@@ -1574,23 +1574,23 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
         .run("send-notifications"))
     .choice("tier-routing", Object.class, c -> c
         .branch("premium", b -> b
-            .conditionExpression("customerTier == 'PREMIUM'")
+            .condition(spel("customerTier == 'PREMIUM'"))
             .run("notification-flow"))
         .onNoMatch(NoMatchBehavior.SILENT))
 
     // Conditions
     .condition("payment-method-valid", new PaymentMethodValidCondition())
     .condition("high-priority", (subscription, context) -> subscription.getPriority() > 8)
-    .condition("business-hours", "T(java.time.LocalTime).now().hour >= 9")
+    .condition("business-hours", spel("T(java.time.LocalTime).now().hour >= 9"))
 
     // Triggers — one verb per kind, each a configurer over that kind's def
     .manualTrigger("manual-cancel", t -> t
         .preCondition("support-user-authorized"))
     .eventTrigger("payment-method-validated-event", t -> t
         .onEvent("PAYMENT_METHOD_VALIDATED")
-        .filterExpression("#event.validation == 'CONFIRMED'"))
+        .filter(spel("#event.validation == 'CONFIRMED'")))
     .dataTrigger("data-priority-change", t -> t
-        .conditionExpression("status == 'READY_FOR_ACTIVATION' && priority > 5"))
+        .condition(spel("status == 'READY_FOR_ACTIVATION' && priority > 5")))
 
     // Listeners — one verb per category; an instance, or a configurer for withAsync
     .stateListener("subscription-activated", l -> l
@@ -1772,7 +1772,7 @@ either order, by the time the state machine is built.
     .eventTrigger("payment-confirmed", "PAYMENT_CONFIRMED")
     .eventTrigger("payment-filtered", et -> et
         .onEvent("PAYMENT_CONFIRMED")
-        .filterExpression("#event.validation == 'CONFIRMED'"))
+        .filter(spel("#event.validation == 'CONFIRMED'")))
     .dataTrigger("ready-for-activation", dt -> dt
         .condition("subscription-activated", new SubscriptionActivatedCondition()))
 
@@ -1847,7 +1847,7 @@ t.operation("complex-subscription-activation", c -> c
         .step("open-tenant", new OpenTenantStep()))
 
     // Multi-branch choice. Every branch condition carries an id of its own, which is
-    // what names it in diagnostics; only the expression form may have one derived for it.
+    // what names it in diagnostics; only an expression may omit it, named by its text.
     .choice("subscription-tier-routing", cs -> cs
         .branch("premium-tier", b -> b
             .condition("is-premium", new PremiumTierPredicate())
@@ -1907,7 +1907,7 @@ Branches are evaluated in declaration order; the first branch whose condition ma
 
 #### 4.4.4 Loops
 
-`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an expression — and `repeatWhileExpression(expression)` declares an expression whose id is derived from it and the action's position. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name; YAML writes `while:` (§3.4.4).
+`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an `Expression` — and `repeatWhile(spel(...))` declares an expression named by its text. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name; YAML writes `while:` (§3.4.4).
 
 ```java
 .operation("release-milestones", op -> op
@@ -2053,7 +2053,7 @@ An action declared in place (`op.step("foo", new FooStep())` and friends) is **r
 
 Within those it may also not equal an id a `run` there names, as the two would report the same path. Everywhere else the id is free: two operations may each declare a `validate` step, and a declaration may share its id with a registered step or condition (which a `run` elsewhere still names, since a reference never reaches a declaration). Both rules are checked at the call that declares, so a YAML document reports them on the line which wrote them.
 
-A condition declared in place follows the same idea. Nothing references it either, so its id claims nothing beyond the list it sits in - one transition's pre-conditions, its post-conditions, one trigger's conditions - and is unique there; a rejection names it by that id, its role and its transition. An expression-based one may omit its id, which is then derived from its expression and its position (§2.2.1).
+A condition declared in place follows the same idea. Nothing references it either, so its id claims nothing beyond the list it sits in - one transition's pre-conditions, its post-conditions, one trigger's conditions - and is unique there; a rejection names it by that id, its role and its transition. An expression-based one may omit its id, and is then named by its text (§2.2.1).
 
 A group used in several places, or one which needs a context of its own, is registered and reached through `run`. Promoting a declaration to a registration (or the reverse) touches nothing else in the definition, since nothing referenced the declaration before; the path the action reports changes only in case its id does.
 
@@ -2245,14 +2245,14 @@ t.preCondition("checkout-fulfilled-inline",
     .preCondition("payment-method-valid", new PaymentMethodValidPredicate());
 
 // Expression — SpEL, with the entity as the evaluation root. Under an explicit id,
-// or with the id derived (§2.2.1)
-t.preCondition("has-payment-method", "paymentMethodId != null")
-    .preConditionExpression("paymentMethodId != null");
+// or named by its text (§2.2.1)
+t.preCondition("has-payment-method", spel("paymentMethodId != null"))
+    .preCondition(spel("paymentMethodId != null"));
 ```
 
 The authoring forms above (reference, full `Condition<T>` instance, `BiPredicate<T, C>` — or its convenience `Predicate<T>` overload — and SpEL expression) are the Java-reachable arms of the Condition Descriptor (§3.6.1). YAML reaches one the Java DSL does not: `class:`, which the factory resolves into the instance form before registration, so the two DSLs describe the same descriptor grammar with the class name serving as YAML's way of naming an object it cannot hold.
 
-**One `condition(...)` name everywhere.** Every registration form — instance, `BiPredicate`, `Predicate`, expression — is spelled `condition(...)` on both `StateMachineDef` and `ContextScope`, typed and untyped alike. The forms are told apart by how many parameters they take, which is what lets an implicitly-typed lambda select one: `Condition` takes three, `BiPredicate` two, `Predicate` one, and an expression is a `String`. The typed family briefly carried the distinguishing names `conditionPredicate` / `conditionExpression`, on the stated grounds that erasure made them indistinguishable from a class-taking `condition(...)`; that reasoning was wrong — the two differed in arity and could never both be applicable — and the class form has since gone in any case. The single-argument `conditionExpression(String)` / `preConditionExpression(String)` on `TransitionDef`, `BranchDef` and the triggers do keep their own names, because there `condition(String)` is genuinely taken by the reference-by-id form.
+**One name per condition position.** Every form at a position shares its verb - `condition(...)` for a registration, a branch and a data trigger, `preCondition(...)` / `postCondition(...)` on a transition, `repeatWhile(...)` on an action - typed and untyped alike. The forms are told apart by type, which is what lets an implicitly-typed lambda select one: `Condition` takes three parameters, `BiPredicate` two, `Predicate` one, and an expression is an `Expression`. That type is what frees the one-argument form for both a reference and an expression: `condition("registered-id")` names a registration, `condition(spel("..."))` declares an expression, and the same holds for an event trigger's `filter(...)`. `Expression` names no language in a signature; `spel(...)` is the factory that does, so another language would be one more factory rather than another overload at every position.
 
 ### 4.8 Listeners and Hooks
 

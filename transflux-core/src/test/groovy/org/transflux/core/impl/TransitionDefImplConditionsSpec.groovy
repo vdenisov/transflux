@@ -20,12 +20,15 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
+import org.transflux.core.condition.Expression
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.BiPredicate
 import java.util.function.Predicate
+
+import static org.transflux.core.condition.Expression.spel
 
 class TransitionDefImplConditionsSpec extends Specification {
 
@@ -49,13 +52,13 @@ class TransitionDefImplConditionsSpec extends Specification {
         descriptor.id() == 'global-id'
     }
 
-    def 'preConditionExpression appends an ExpressionBased descriptor with auto-derived id'() {
+    def 'preCondition(Expression) appends an ExpressionBased descriptor named by its text'() {
         given:
         def td = new TransitionDefImpl<Entity, TestContext>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
 
         when:
-        td.preConditionExpression('entity.value > 0')
+        td.preCondition(spel('entity.value > 0'))
 
         then:
         td.preConditionDescriptors.size() == 1
@@ -131,7 +134,7 @@ class TransitionDefImplConditionsSpec extends Specification {
         td.beginConfigurer()
 
         when:
-        td.preCondition('pre-expr', 'entity.value > 0')
+        td.preCondition('pre-expr', spel('entity.value > 0'))
 
         then:
         td.preConditionDescriptors.size() == 1
@@ -156,13 +159,13 @@ class TransitionDefImplConditionsSpec extends Specification {
         descriptor.id() == 'global-id'
     }
 
-    def 'postConditionExpression appends an ExpressionBased descriptor with auto-derived id'() {
+    def 'postCondition(Expression) appends an ExpressionBased descriptor named by its text'() {
         given:
         def td = new TransitionDefImpl<Entity, TestContext>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
 
         when:
-        td.postConditionExpression('entity.value > 0')
+        td.postCondition(spel('entity.value > 0'))
 
         then:
         td.postConditionDescriptors.size() == 1
@@ -238,7 +241,7 @@ class TransitionDefImplConditionsSpec extends Specification {
         td.beginConfigurer()
 
         when:
-        td.postCondition('post-expr', 'entity.value > 0')
+        td.postCondition('post-expr', spel('entity.value > 0'))
 
         then:
         td.postConditionDescriptors.size() == 1
@@ -267,23 +270,17 @@ class TransitionDefImplConditionsSpec extends Specification {
         '   '|| _
     }
 
-    def 'preConditionExpression rejects blank expression'() {
+    def 'preCondition rejects a null expression'() {
         given:
         def td = new TransitionDefImpl<Entity, TestContext>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
 
         when:
-        td.preConditionExpression(expr)
+        td.preCondition(null as Expression)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == 'Expression cannot be null or blank'
-
-        where:
-        expr || _
-        null || _
-        ''   || _
-        '  ' || _
+        e.message == 'Expression cannot be null'
     }
 
     def 'preCondition rejects blank id with Condition'() {
@@ -325,17 +322,17 @@ class TransitionDefImplConditionsSpec extends Specification {
         e.message == 'Predicate cannot be null'
     }
 
-    def 'preCondition rejects blank expression'() {
+    def 'preCondition rejects a null expression under an id'() {
         given:
         def td = new TransitionDefImpl<Entity, TestContext>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
 
         when:
-        td.preCondition('id', '   ')
+        td.preCondition('id', null as Expression)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == 'Expression cannot be null or blank'
+        e.message == 'Expression cannot be null'
     }
 
     def 'postCondition single-arg rejects blank registered id'() {
@@ -357,23 +354,17 @@ class TransitionDefImplConditionsSpec extends Specification {
         '   '|| _
     }
 
-    def 'postConditionExpression rejects blank expression'() {
+    def 'postCondition rejects a null expression'() {
         given:
         def td = new TransitionDefImpl<Entity, TestContext>(new StateMachineDefImpl(Object), 't1', ['s1'], 's2', Object)
         td.beginConfigurer()
 
         when:
-        td.postConditionExpression(expr)
+        td.postCondition(null as Expression)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == 'Expression cannot be null or blank'
-
-        where:
-        expr || _
-        null || _
-        ''   || _
-        '  ' || _
+        e.message == 'Expression cannot be null'
     }
 
     def 'postCondition rejects blank id with Condition'() {

@@ -19,6 +19,7 @@
 package org.transflux.core.action;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -183,17 +184,17 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
     SELF repeatWhile(String registeredConditionId);
 
     /**
-     * Makes this action a loop over a SpEL expression, whose id is derived from the expression and
-     * the action's position. See {@link #repeatWhile(String)} for how the loop runs.
+     * Makes this action a loop over an expression, named by its text. See
+     * {@link #repeatWhile(String)} for how the loop runs.
      *
-     * @param expression the SpEL expression
+     * @param expression the expression
      *
      * @return this def for chaining
      *
      * @throws org.transflux.core.exception.TransfluxValidationException if the expression is
-     *         {@code null}, blank or cannot be parsed, or if the configurer has already returned
+     *         {@code null} or cannot be parsed, or if the configurer has already returned
      */
-    SELF repeatWhileExpression(String expression);
+    SELF repeatWhile(Expression expression);
 
     /**
      * Makes this action a loop over a {@link Condition} declared in place. See
@@ -238,19 +239,19 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
     SELF repeatWhile(String id, Predicate<? super T> predicate);
 
     /**
-     * Makes this action a loop over a SpEL expression under an explicit id. See
+     * Makes this action a loop over an expression under an explicit id. See
      * {@link #repeatWhile(String)} for how the loop runs.
      *
      * @param id the condition id
-     * @param expression the SpEL expression
+     * @param expression the expression
      *
      * @return this def for chaining
      *
      * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
-     *         {@code null} or blank, the expression cannot be parsed, or if the configurer has
-     *         already returned
+     *         {@code null} or the id is blank, the expression cannot be parsed, or if the
+     *         configurer has already returned
      */
-    SELF repeatWhile(String id, String expression);
+    SELF repeatWhile(String id, Expression expression);
 
     /**
      * Caps this action's loop at {@code limit} iterations. This is a guard, not a count: when the

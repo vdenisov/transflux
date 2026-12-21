@@ -18,6 +18,7 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.EventTriggerDef;
 
@@ -81,11 +82,12 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public EventTriggerDef<T, C> filterExpression(String expression) {
-        requireConfigurerActive("filterExpression");
-        requireNotBlank(expression, "Expression");
-        SpelGate.validate(expression);
-        return setFilter(evaluator -> evaluator.eventFilter(expression));
+    public EventTriggerDef<T, C> filter(Expression expression) {
+        requireConfigurerActive("filter");
+        requireNotNull(expression, "Expression");
+        String text = expression.text();
+        SpelGate.validate(text);
+        return setFilter(evaluator -> evaluator.eventFilter(text));
     }
 
     /**

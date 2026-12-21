@@ -33,6 +33,8 @@ import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class DataTriggerDefImplSpec extends Specification {
 
     static class Entity {
@@ -81,11 +83,11 @@ class DataTriggerDefImplSpec extends Specification {
                                 .state('s2') }
         'expression'      | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('expr', 'priority > 5') }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('expr', spel('priority > 5')) }) })
                                 .state('s2') }
-        'auto-id expr'    | { StateMachineDef d -> d
+        'id-less expr'    | { StateMachineDef d -> d
                                 .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.conditionExpression('priority > 5') }) })
+                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition(spel('priority > 5')) }) })
                                 .state('s2') }
     }
 

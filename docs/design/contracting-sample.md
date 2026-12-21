@@ -55,7 +55,7 @@ The smallest machine, and the one a reader starts with.
 - Manual triggers `submit`, `accept`, `decline`, fired with `entity(p).fire(id)`; `ProposalService` asks `canFire(id)` first.
 - **A transition leaving several states**: `withdraw` is one transition from `draft` and `submitted`, so the host fires it without knowing the state.
 - `withdraw` declares `Void.class` context; `submit` takes a `SubmissionContext`.
-- Pre-conditions in the predicate form (`Predicate<T>`) and the inline expression form, the latter with an auto-derived id.
+- Pre-conditions in the predicate form (`Predicate<T>`) and the inline expression form, the latter named by its text.
 - A state entry listener on `submitted` publishing a domain event, declared `withAsync(...)`.
 - `withExecutionLogging(...)` with an entity label.
 
@@ -208,7 +208,7 @@ Status: **settled** — shape fixed by `requirements.md` and Phase 5b; **provisi
 | Condition: reference | `is-fully-funded` across `Offer`, `Contract`, `Milestone` | — | settled |
 | Condition: instance (Java) / `class:` (YAML) | `has-valid-terms` | — | settled |
 | Condition: predicate, both arities | `is-overdue`, `Proposal` pre-conditions | — | settled |
-| Condition: expression, auto-id | `Proposal.submit` | — | settled |
+| Condition: expression, named by its text | `Proposal.submit` | — | settled |
 | Pre- / post-conditions | `Offer.extend`, `Offer.fund` | `Milestone.release` | settled |
 | LIFO compensation, container's additive compensation | `fund-escrow` | `Milestone.release` | settled |
 | Compensation channels: def, routes, `getCompensation`; a compensation reading the failure | §5.1 | — | settled |

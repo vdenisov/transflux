@@ -30,6 +30,8 @@ import spock.lang.Unroll
 
 import java.util.function.Consumer
 
+import static org.transflux.core.condition.Expression.spel
+
 class ConfigurableDefImplSpec extends Specification {
 
     static final Step<Object, Object> OTHER_NOOP_STEP = { e, c, t -> } as Step
@@ -141,31 +143,31 @@ class ConfigurableDefImplSpec extends Specification {
         e.message.contains("after its configurer has returned")
 
         where:
-        desc                  | mutator                  | factory                                         | action                                                                | label
+        desc                  | mutator                  | factory                                               | action                                                                | label
         'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('s') }                                                       | "operation 'op1'"
         'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('o') }                                                       | "operation 'op1'"
         'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1', null) } | { it.choice('cc', {}) }                                               | "operation 'op1'"
         'composite operation' | 'withCompensation'       | { new OperationDefImpl<Object, Object>('op1', null) } | { it.withCompensation(NOOP_COMP) }                                    | "operation 'op1'"
         'composite operation' | 'forException'           | { new OperationDefImpl<Object, Object>('op1', null) } | { it.forException(RuntimeException, NOOP_COMP) }                      | "operation 'op1'"
-        'step'                | 'using'                  | { new StepDefImpl<Object, Object>('op1') }      | { it.using(OTHER_NOOP_STEP) }                                         | "step 'op1'"
-        'step'                | 'withCompensation'       | { new StepDefImpl<Object, Object>('op1') }      | { it.withCompensation(NOOP_COMP) }                                    | "step 'op1'"
-        'step'                | 'forException'           | { new StepDefImpl<Object, Object>('op1') }      | { it.forException(RuntimeException, NOOP_COMP) }                      | "step 'op1'"
+        'step'                | 'using'                  | { new StepDefImpl<Object, Object>('op1') }            | { it.using(OTHER_NOOP_STEP) }                                         | "step 'op1'"
+        'step'                | 'withCompensation'       | { new StepDefImpl<Object, Object>('op1') }            | { it.withCompensation(NOOP_COMP) }                                    | "step 'op1'"
+        'step'                | 'forException'           | { new StepDefImpl<Object, Object>('op1') }            | { it.forException(RuntimeException, NOOP_COMP) }                      | "step 'op1'"
         'choice'              | 'branch'                 | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.branch('b', {}) }                                                | "choice 'c1'"
         'choice'              | 'defaultBranch'          | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.defaultBranch({}) }                                              | "choice 'c1'"
         'choice'              | 'onNoMatch'              | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.onNoMatch(NoMatchBehavior.SILENT) }                              | "choice 'c1'"
         'choice'              | 'withCompensation'       | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.withCompensation(NOOP_COMP) }                                    | "choice 'c1'"
         'choice'              | 'forException'           | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.forException(RuntimeException, NOOP_COMP) }                      | "choice 'c1'"
-        'branch'              | 'condition'              | { newBranch() }                                 | { it.condition('cnd') }                                               | "branch 'b1'"
-        'branch'              | 'step'                   | { newBranch() }                                 | { it.run('s') }                                                       | "branch 'b1'"
-        'default branch'      | 'step'                   | { newDefaultBranch() }                          | { it.run('s') }                                                       | 'default branch'
-        'forContext scope'    | 'step'                   | { newScope() }                                  | { it.step('s', NOOP_STEP) }                                           | 'forContext scope for Object'
-        'forContext scope'    | 'condition'              | { newScope() }                                  | { it.condition('cnd', 'entity != null') }                             | 'forContext scope for Object'
-        'forContext scope'    | 'compositeOperation'     | { newScope() }                                  | { it.operation('co', {}) }                                            | 'forContext scope for Object'
-        'forContext scope'    | 'operation'              | { newScope() }                                  | { it.step('o', OTHER_NOOP_STEP) }                                     | 'forContext scope for Object'
-        'forContext scope'    | 'transitionListener'     | { newScope() }                                  | { it.transitionListener('l', { en, c, x -> } as TransitionListener) } | 'forContext scope for Object'
-        'forContext scope'    | 'transitionListener cfg' | { newScope() }                                  | { it.transitionListener('l', { l -> } as Consumer) }                  | 'forContext scope for Object'
-        'forContext scope'    | 'actionListener'         | { newScope() }                                  | { it.actionListener('l', { en, c, x -> } as ActionListener) }         | 'forContext scope for Object'
-        'forContext scope'    | 'actionListener cfg'     | { newScope() }                                  | { it.actionListener('l', { l -> } as Consumer) }                      | 'forContext scope for Object'
+        'branch'              | 'condition'              | { newBranch() }                                       | { it.condition('cnd') }                                               | "branch 'b1'"
+        'branch'              | 'step'                   | { newBranch() }                                       | { it.run('s') }                                                       | "branch 'b1'"
+        'default branch'      | 'step'                   | { newDefaultBranch() }                                | { it.run('s') }                                                       | 'default branch'
+        'forContext scope'    | 'step'                   | { newScope() }                                        | { it.step('s', NOOP_STEP) }                                           | 'forContext scope for Object'
+        'forContext scope'    | 'condition'              | { newScope() }                                        | { it.condition('cnd', spel('entity != null')) }                       | 'forContext scope for Object'
+        'forContext scope'    | 'compositeOperation'     | { newScope() }                                        | { it.operation('co', {}) }                                            | 'forContext scope for Object'
+        'forContext scope'    | 'operation'              | { newScope() }                                        | { it.step('o', OTHER_NOOP_STEP) }                                     | 'forContext scope for Object'
+        'forContext scope'    | 'transitionListener'     | { newScope() }                                        | { it.transitionListener('l', { en, c, x -> } as TransitionListener) } | 'forContext scope for Object'
+        'forContext scope'    | 'transitionListener cfg' | { newScope() }                                        | { it.transitionListener('l', { l -> } as Consumer) }                  | 'forContext scope for Object'
+        'forContext scope'    | 'actionListener'         | { newScope() }                                        | { it.actionListener('l', { en, c, x -> } as ActionListener) }         | 'forContext scope for Object'
+        'forContext scope'    | 'actionListener cfg'     | { newScope() }                                        | { it.actionListener('l', { l -> } as Consumer) }                      | 'forContext scope for Object'
     }
 
     private static BranchDefImpl<Object, Object> newBranch() {

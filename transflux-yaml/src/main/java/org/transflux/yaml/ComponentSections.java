@@ -29,6 +29,8 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import static org.transflux.core.condition.Expression.spel;
+
 /**
  * The component sections of one document, each entry registered on the definition the document
  * contributes to: {@code steps}, {@code operations}, {@code choices}, {@code conditions},
@@ -96,8 +98,8 @@ final class ComponentSections {
             @Override
             public void expression(String id, String expression) {
                 declare(id, () -> context == null
-                    ? machine.condition(id, expression)
-                    : machine.condition(id, context, expression));
+                    ? machine.condition(id, spel(expression))
+                    : machine.condition(id, context, spel(expression)));
             }
 
             @Override

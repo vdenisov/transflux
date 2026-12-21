@@ -19,6 +19,7 @@
 package org.transflux.core.transition;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionSequence;
 import org.transflux.core.trigger.DataTriggerDef;
@@ -77,9 +78,8 @@ import java.util.function.Predicate;
  * {@code preCondition(String registeredConditionId)} / {@code postCondition(...)} forms reference
  * a condition registered on the enclosing state machine through
  * {@link org.transflux.core.StateMachineDef#condition StateMachineDef.condition(...)}; the
- * remaining overloads inline a {@link Condition} instance, {@link Predicate}, or SpEL expression
- * under an explicit id. {@code preConditionExpression(String)} /
- * {@code postConditionExpression(String)} accept an inline expression with an auto-derived id.
+ * remaining overloads declare a {@link Condition} instance, {@link Predicate} or {@link Expression}
+ * in place, under an id; an expression may omit its id and is then named by its text.
  * Multiple calls accumulate; conditions are evaluated in declaration order, and the first
  * failure aborts the remainder of the corresponding list.
  *
@@ -160,18 +160,15 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> preCondition(String registeredConditionId);
 
     /**
-     * Appends an inline SpEL pre-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the condition's position within the
-     * enclosing state machine. Use {@link #preCondition(String, String)} when an explicit id is
-     * preferred.
+     * Appends a pre-condition built from an expression, named by its text.
      *
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this transition def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    TransitionDef<T, C> preConditionExpression(String expression);
+    TransitionDef<T, C> preCondition(Expression expression);
 
     /**
      * Appends a pre-condition built from a {@link Condition} instance under the given id.
@@ -213,17 +210,17 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> preCondition(String id, Predicate<? super T> predicate);
 
     /**
-     * Appends a pre-condition built from a SpEL expression under the given id.
+     * Appends a pre-condition built from an expression under the given id.
      *
      * @param id the condition id; never {@code null} or blank
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this transition def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} or {@code expression} is
-     *         {@code null} or blank, or {@code expression} cannot be parsed
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or
+     *         {@code expression} is {@code null} or cannot be parsed
      */
-    TransitionDef<T, C> preCondition(String id, String expression);
+    TransitionDef<T, C> preCondition(String id, Expression expression);
 
     /**
      * Appends a post-condition that references a condition already registered on the enclosing
@@ -239,18 +236,15 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> postCondition(String registeredConditionId);
 
     /**
-     * Appends an inline SpEL post-condition with an auto-derived id. The id is computed
-     * deterministically from the expression text and the condition's position within the
-     * enclosing state machine. Use {@link #postCondition(String, String)} when an explicit id is
-     * preferred.
+     * Appends a post-condition built from an expression, named by its text.
      *
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this transition def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    TransitionDef<T, C> postConditionExpression(String expression);
+    TransitionDef<T, C> postCondition(Expression expression);
 
     /**
      * Appends a post-condition built from a {@link Condition} instance under the given id.
@@ -292,17 +286,17 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> postCondition(String id, Predicate<? super T> predicate);
 
     /**
-     * Appends a post-condition built from a SpEL expression under the given id.
+     * Appends a post-condition built from an expression under the given id.
      *
      * @param id the condition id; never {@code null} or blank
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this transition def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} or {@code expression} is
-     *         {@code null} or blank, or {@code expression} cannot be parsed
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or
+     *         {@code expression} is {@code null} or cannot be parsed
      */
-    TransitionDef<T, C> postCondition(String id, String expression);
+    TransitionDef<T, C> postCondition(String id, Expression expression);
 
     /**
      * Attaches a trigger registered on the state machine to this transition.

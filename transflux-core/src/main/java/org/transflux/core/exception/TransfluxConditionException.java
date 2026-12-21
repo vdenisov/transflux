@@ -48,7 +48,8 @@ public class TransfluxConditionException extends TransfluxExecutionException {
     }
 
     /**
-     * @return the id of the condition that did not hold
+     * @return the id of the condition that did not hold; for an expression declared without an id,
+     *         its text
      */
     public String getConditionId() {
         return conditionId;

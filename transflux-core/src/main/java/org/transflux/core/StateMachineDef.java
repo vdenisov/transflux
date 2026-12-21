@@ -25,6 +25,7 @@ import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.logging.ExecutionLogging;
 import org.transflux.core.state.StateApplier;
@@ -327,14 +328,14 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> condition(String id, Predicate<? super T> predicate);
 
     /**
-     * Registers a SpEL expression as a condition under the given id.
+     * Registers an expression as a condition under the given id.
      *
      * @param id the condition id
-     * @param spelExpression the SpEL expression source; never {@code null}/blank, and must parse
+     * @param expression the expression; never {@code null}, and must parse
      *
      * @return this state machine def for chaining
      */
-    StateMachineDef<T> condition(String id, String spelExpression);
+    StateMachineDef<T> condition(String id, Expression expression);
 
     /**
      * Registers a condition instance against this state machine under the given id, tagged
@@ -376,17 +377,17 @@ public interface StateMachineDef<T> {
     <C> StateMachineDef<T> condition(String id, Class<C> contextType, Predicate<? super T> predicate);
 
     /**
-     * Registers a SpEL expression as a condition under the given id, tagged with the
-     * supplied context class.
+     * Registers an expression as a condition under the given id, tagged with the supplied context
+     * class.
      *
      * @param id the condition id
      * @param contextType the condition's declared context class; never {@code null}
-     * @param spelExpression the SpEL expression source; never {@code null}/blank, and must parse
+     * @param expression the expression; never {@code null}, and must parse
      * @param <C> the context class
      *
      * @return this state machine def for chaining
      */
-    <C> StateMachineDef<T> condition(String id, Class<C> contextType, String spelExpression);
+    <C> StateMachineDef<T> condition(String id, Class<C> contextType, Expression expression);
 
     /**
      * Registers a state listener under the given id, for any state to attach by id.

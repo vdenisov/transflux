@@ -85,7 +85,7 @@ final class ActionKeys {
         if (condition != null) {
             // Under its key, so a fault in the condition names the loop it belongs to.
             conditions.descriptor(map.within("while"), condition, context, Target.of(
-                def::repeatWhile, def::repeatWhileExpression, def::repeatWhile,
+                def::repeatWhile, def::repeatWhile, def::repeatWhile,
                 def::repeatWhile, def::repeatWhile, def::repeatWhile));
         } else if (limit != null) {
             // Refused here rather than at build, so the document's line is reported.

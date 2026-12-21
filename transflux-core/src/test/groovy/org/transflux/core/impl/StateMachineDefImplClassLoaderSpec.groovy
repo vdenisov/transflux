@@ -27,6 +27,8 @@ import spock.lang.Specification
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+import static org.transflux.core.condition.Expression.spel
+
 class StateMachineDefImplClassLoaderSpec extends Specification {
 
     private static final String RULE = "T(${StateMachineDefImplClassLoaderSpec.name}).ok(#entity)"
@@ -88,7 +90,7 @@ class StateMachineDefImplClassLoaderSpec extends Specification {
             .state('a')
             .transition('t', 'a', 'b') { t ->
                 t.asyncActions { tail ->
-                    tail.choice('c') { c -> c.branch('ok') { b -> b.conditionExpression(RULE).step('s') { e, ctx, tr -> ran.countDown() } } }
+                    tail.choice('c') { c -> c.branch('ok') { b -> b.condition(spel(RULE)).step('s') { e, ctx, tr -> ran.countDown() } } }
                 }
             }
             .state('b')
@@ -122,7 +124,7 @@ class StateMachineDefImplClassLoaderSpec extends Specification {
             .withStateResolver { Order o -> o.state }
             .withStateApplier { Order o, String s -> o.state = s }
             .state('a')
-            .transition('t', 'a', 'b') { it.preConditionExpression(RULE) }
+            .transition('t', 'a', 'b') { it.preCondition(spel(RULE)) }
             .state('b')
         configure(definition)
         return definition.build()

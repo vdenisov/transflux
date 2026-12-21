@@ -273,10 +273,7 @@ final class ChoiceDefImpl<T, C>
                     branch.positionLabel() + " must declare at least one action");
             }
 
-            // The path, not the id: two choices declared in place may share an id.
-            String path = structuralPath() + ":branch[" + i + "]";
-            conditions.add(ConditionResolver.resolve(branch.getDescriptor(), conditionRegistry, path,
-                conditionEvaluator()));
+            conditions.add(ConditionResolver.resolve(branch.getDescriptor(), conditionRegistry, conditionEvaluator()));
         }
 
         if (defaultBranch != null && defaultBranch.getMembers().isEmpty()) {

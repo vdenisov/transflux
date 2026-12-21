@@ -24,6 +24,7 @@ import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.action.Compensation;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.List;
@@ -136,7 +137,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF repeatWhileExpression(String expression) {
+    public SELF repeatWhile(Expression expression) {
         return loopCondition.expression(expression);
     }
 
@@ -156,7 +157,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF repeatWhile(String id, String expression) {
+    public SELF repeatWhile(String id, Expression expression) {
         return loopCondition.expression(id, expression);
     }
 
@@ -205,7 +206,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
             return null;
         }
         BoundCondition<T, C> condition = ConditionResolver.resolve(descriptor,
-            (Map<String, BoundCondition<T, C>>) conditionRegistry(), structuralPath() + ":while", conditionEvaluator);
+            (Map<String, BoundCondition<T, C>>) conditionRegistry(), conditionEvaluator);
         return new BoundLoop<>(condition, maxIterations == null ? 0 : maxIterations);
     }
 

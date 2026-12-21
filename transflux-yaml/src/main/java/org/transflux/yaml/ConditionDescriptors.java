@@ -19,6 +19,7 @@
 package org.transflux.yaml;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 import org.yaml.snakeyaml.nodes.ScalarNode;
@@ -28,6 +29,8 @@ import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+
+import static org.transflux.core.condition.Expression.spel;
 
 /**
  * The condition descriptor grammar, at every position that takes a condition: a string references
@@ -45,8 +48,8 @@ final class ConditionDescriptors {
         void reference(String id);
 
         /**
-         * @param id the condition id, or {@code null} for an inline expression left to derive one
-         * @param expression the expression
+         * @param id the condition id, or {@code null} for an inline expression named by its text
+         * @param expression the expression's text
          */
         void expression(String id, String expression);
 
@@ -61,7 +64,7 @@ final class ConditionDescriptors {
          * the overload its static type selects.
          *
          * @param reference attaches a registered condition by id
-         * @param anonymous declares an expression that derives its own id
+         * @param anonymous declares an expression named by its text
          * @param expression declares an expression under an id
          * @param condition declares a condition instance
          * @param bi declares a two-argument predicate
@@ -69,7 +72,8 @@ final class ConditionDescriptors {
          *
          * @return the target
          */
-        static Target of(Consumer<String> reference, Consumer<String> anonymous, BiConsumer<String, String> expression,
+        static Target of(Consumer<String> reference, Consumer<Expression> anonymous,
+                         BiConsumer<String, Expression> expression,
                          BiConsumer<String, Condition<Object, Object>> condition,
                          BiConsumer<String, BiPredicate<Object, Object>> bi, BiConsumer<String, Predicate<Object>> mono) {
             return new Target() {
@@ -81,9 +85,9 @@ final class ConditionDescriptors {
                 @Override
                 public void expression(String id, String text) {
                     if (id == null) {
-                        anonymous.accept(text);
+                        anonymous.accept(spel(text));
                     } else {
-                        expression.accept(id, text);
+                        expression.accept(id, spel(text));
                     }
                 }
 

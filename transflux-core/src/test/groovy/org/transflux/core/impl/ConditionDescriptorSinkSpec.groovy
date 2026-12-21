@@ -22,6 +22,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
+import org.transflux.core.condition.Expression
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
@@ -29,6 +30,8 @@ import spock.lang.Unroll
 
 import java.util.function.BiPredicate
 import java.util.function.Predicate
+
+import static org.transflux.core.condition.Expression.spel
 
 class ConditionDescriptorSinkSpec extends Specification {
 
@@ -42,7 +45,7 @@ class ConditionDescriptorSinkSpec extends Specification {
         when:
         sink.ref('first')
         sink.ref('second')
-        sink.expression('third', 'entity.value > 0')
+        sink.expression('third', spel('entity.value > 0'))
 
         then:
         sink.descriptors()*.id() == ['first', 'second', 'third']
@@ -73,18 +76,32 @@ class ConditionDescriptorSinkSpec extends Specification {
         sink.descriptors().size() == 1
     }
 
-    def 'the override warning names each descriptor by form and id, never by its contents'() {
+    def 'the override warning names a descriptor declared under an id by form and id, never by its contents'() {
         given:
         def log = Mock(Logger)
         def sink = new ConditionDescriptorSink<Entity, TestContext, String>(activeOwner(), 'self', 'condition', log)
 
         when: 'an expression carrying a literal is overridden'
-        sink.expression('first', 'entity.ssn == "123-45-6789"')
+        sink.expression('first', spel('entity.ssn == "123-45-6789"'))
         sink.ref('second')
 
         then: 'the descriptor toString - which would render the literal - never reaches the logger'
         1 * log.warn(_ as String, 'Condition on stub owner',
                      'ExpressionBased[id=first]', 'Reference[id=second]')
+    }
+
+    def 'the override warning names an id-less expression by its text, on one line'() {
+        given:
+        def log = Mock(Logger)
+        def sink = new ConditionDescriptorSink<Entity, TestContext, String>(activeOwner(), 'self', 'condition', log)
+
+        when:
+        sink.expression(spel('entity.value >\n    0'))
+        sink.expression(spel('entity.value > 1'))
+
+        then:
+        1 * log.warn(_ as String, 'Condition on stub owner',
+                     'ExpressionBased[id=entity.value > 0]', 'ExpressionBased[id=entity.value > 1]')
     }
 
     def 'a single-descriptor sink reports no descriptor before anything is declared'() {
@@ -120,8 +137,8 @@ class ConditionDescriptorSinkSpec extends Specification {
         'instance'     | { s -> s.instanceBased('i', new AlwaysTrue()) }             || ConditionDescriptor.InstanceBased
         'BiPredicate'  | { s -> s.predicate('bp', { e, c -> true } as BiPredicate) } || ConditionDescriptor.PredicateBased
         'Predicate'    | { s -> s.predicate('p', { e -> true } as Predicate) }       || ConditionDescriptor.PredicateBased
-        'expression'   | { s -> s.expression('x', 'entity.value > 0') }              || ConditionDescriptor.ExpressionBased
-        'auto-id expr' | { s -> s.expression('entity.value > 0') }                   || ConditionDescriptor.ExpressionBased
+        'expression'   | { s -> s.expression('x', spel('entity.value > 0')) }        || ConditionDescriptor.ExpressionBased
+        'id-less expr' | { s -> s.expression(spel('entity.value > 0')) }             || ConditionDescriptor.ExpressionBased
     }
 
     def 'the Predicate form adapts to a BiPredicate that ignores the context'() {
@@ -138,30 +155,31 @@ class ConditionDescriptorSinkSpec extends Specification {
         calls == ['entity-x']
     }
 
-    def 'the id-less expression form guards under the derived Expression method name'() {
-        given:
-        def owner = inertOwner()
-        def sink = new ConditionDescriptorSink<Entity, TestContext, String>(owner, 'self', 'preCondition')
-
-        when:
-        sink.expression('entity.value > 0')
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message.contains("'preConditionExpression'")
-    }
-
-    def 'the id-bearing forms guard under the plain method name'() {
+    def 'every form guards under the method name, the id-less expression too'() {
         given:
         def sink = new ConditionDescriptorSink<Entity, TestContext, String>(inertOwner(), 'self', 'preCondition')
 
         when:
-        sink.ref('registered')
+        declare(sink)
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains("'preCondition'")
-        !e.message.contains('preConditionExpression')
+
+        where:
+        declare << [{ it.expression(spel('entity.value > 0')) }, { it.ref('registered') }]
+    }
+
+    def 'one id-less expression may repeat in a list'() {
+        given:
+        def sink = new ConditionDescriptorSink<Entity, TestContext, String>(activeOwner(), 'self', 'preCondition')
+
+        when:
+        sink.expression(spel('entity.value > 0'))
+        sink.expression(spel('entity.value > 0'))
+
+        then:
+        sink.descriptors().size() == 2
     }
 
     @Unroll
@@ -183,8 +201,8 @@ class ConditionDescriptorSinkSpec extends Specification {
         'null condition'     | { s -> s.instanceBased('i', (Condition) null) }  || 'Condition'
         'null BiPredicate'   | { s -> s.predicate('bp', (BiPredicate) null) }   || 'Predicate'
         'null Predicate'     | { s -> s.predicate('p', (Predicate) null) }      || 'Predicate'
-        'blank expression'   | { s -> s.expression('x', '  ') }                 || 'Expression'
-        'blank auto-id expr' | { s -> s.expression('  ') }                      || 'Expression'
+        'null expression'    | { s -> s.expression('x', null as Expression) }   || 'Expression'
+        'null id-less expr'  | { s -> s.expression(null as Expression) }        || 'Expression'
     }
 
     private static ConfigurableDefImpl activeOwner() {

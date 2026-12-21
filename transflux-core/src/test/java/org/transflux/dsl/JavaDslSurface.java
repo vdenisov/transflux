@@ -53,6 +53,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import static org.transflux.core.condition.Expression.spel;
+
 /**
  * Every DSL call shape a host would write, written the way a host writes it: in Java, from outside
  * {@code org.transflux.core.impl}, with implicitly-typed lambdas.
@@ -345,12 +347,12 @@ public final class JavaDslSurface {
             .condition("as-condition", OrderCtx.class, (order, ctx, view) -> true)
             .condition("as-bipredicate", OrderCtx.class, (order, ctx) -> true)
             .condition("as-predicate", OrderCtx.class, order -> true)
-            .condition("as-expression", OrderCtx.class, "true")
+            .condition("as-expression", OrderCtx.class, spel("true"))
             .forContext(OrderCtx.class, scope -> scope
                 .condition("scoped-condition", (order, ctx, view) -> true)
                 .condition("scoped-bipredicate", (order, ctx) -> true)
                 .condition("scoped-predicate", order -> true)
-                .condition("scoped-expression", "true"))
+                .condition("scoped-expression", spel("true")))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .preCondition("as-condition")
@@ -381,6 +383,9 @@ public final class JavaDslSurface {
             .choice("flat", OrderCtx.class, choice -> choice
                 .branch("always", b -> b
                     .condition("yes", (order, ctx) -> true)
+                    .run("record"))
+                .branch("named-expression", b -> b
+                    .condition("never", spel("false"))
                     .run("record")))
             .forContext(OrderCtx.class, scope -> scope
                 .choice("scoped", choice -> choice
@@ -595,10 +600,10 @@ public final class JavaDslSurface {
                         .step("cond-step", (order, ctx, view) -> order.trail.add("cond"))))
                 .step("expr", st -> st
                     .using((order, ctx, view) -> order.trail.add("expr"))
-                    .repeatWhile("expr-while", "trail.size() < 5"))
+                    .repeatWhile("expr-while", spel("trail.size() < 5")))
                 .step("derived", st -> st
                     .using((order, ctx, view) -> order.trail.add("derived"))
-                    .repeatWhileExpression("trail.size() < 6"))
+                    .repeatWhile(spel("trail.size() < 6")))
                 .step("ref", st -> st
                     .using((order, ctx, view) -> order.trail.add("ref"))
                     .repeatWhile("below-seven"))
@@ -891,25 +896,26 @@ public final class JavaDslSurface {
                 .preCondition("pre-lambda", order -> order.label() != null)
                 .preCondition("pre-class", new OrderHasLabel())
                 .preCondition("pre-method-ref", JavaDslSurface::isOpen)
-                .preCondition("pre-expression", "state == 's1'")
-                .preConditionExpression("state == 's1'")
+                .preCondition("pre-expression", spel("state == 's1'"))
+                .preCondition(spel("state == 's1'"))
                 .postCondition("registered-open")
                 .postCondition("post-instance", new OrderIsOpen())
                 .postCondition("post-bi", (order, ctx) -> true)
                 .postCondition("post-lambda", order -> true)
-                .postCondition("post-expression", "state == 's1'")
-                .postConditionExpression("#transition.id == 't'")
+                .postCondition("post-expression", spel("state == 's1'"))
+                .postCondition(spel("#transition.id == 't'"))
 
                 .manualTrigger("pay-now")
                 .manualTrigger("pay-checked", mt -> mt
                     .preCondition("registered-open")
                     .preCondition("mt-lambda", order -> true)
-                    .preConditionExpression("state == 's1'"))
+                    .preCondition("mt-expression", spel("state == 's1'"))
+                    .preCondition(spel("state == 's1'")))
                 .eventTrigger("on-paid", "PAID")
                 .eventTrigger("on-settled", "SETTLED")
                 .eventTrigger("on-refund-expr", et -> et
                     .onEvent("REFUND")
-                    .filterExpression("#event == 'full'"))
+                    .filter(spel("#event == 'full'")))
                 .eventTrigger("on-refund-payload", et -> et
                     .onEvent("REFUND")
                     .filter(event -> "partial".equals(event)))
@@ -919,7 +925,8 @@ public final class JavaDslSurface {
                 .dataTrigger("when-flagged", dt -> dt
                     .condition("flagged", order -> order.trail.contains("flag")))
                 .dataTrigger("when-registered", dt -> dt.condition("registered-open"))
-                .dataTrigger("when-expression", dt -> dt.conditionExpression("state == 's1'"))
+                .dataTrigger("when-expression", dt -> dt.condition(spel("state == 's1'")))
+                .dataTrigger("when-named-expression", dt -> dt.condition("open", spel("state == 's1'")))
 
                 .step("pay", (order, ctx, view) -> order.trail.add("pay")))
             .state("s2")
@@ -1141,7 +1148,7 @@ public final class JavaDslSurface {
             .withClassLoader(JavaDslSurface.class.getClassLoader())
             .withStateResolver(o -> o.state)
             .withStateApplier((o, next) -> o.state = next)
-            .condition("labelled", "T(org.transflux.dsl.JavaDslSurface).hasLabel(#entity)")
+            .condition("labelled", spel("T(org.transflux.dsl.JavaDslSurface).hasLabel(#entity)"))
             .state("s1")
             .transition("t", "s1", "s2", t -> t.preCondition("labelled"))
             .state("s2")
@@ -1212,7 +1219,7 @@ public final class JavaDslSurface {
             .withStateApplier((o, next) -> o.state = next)
             .withBeanResolver(beans::get)
             .state("s1")
-            .transition("t", "s1", "s2", t -> t.preCondition("limit-ok", "@limit > 3"))
+            .transition("t", "s1", "s2", t -> t.preCondition("limit-ok", spel("@limit > 3")))
             .state("s2")
             .build()) {
 
@@ -1259,15 +1266,15 @@ public final class JavaDslSurface {
             // typed: the build checks this context against every transition attaching it
             .eventTrigger("settled", OrderCtx.class, t -> t
                 .onEvent("SETTLED")
-                .filterExpression("#event == 'ok'"))
-            .dataTrigger("swept", t -> t.conditionExpression("state == 's1'"))
+                .filter(spel("#event == 'ok'")))
+            .dataTrigger("swept", t -> t.condition(spel("state == 's1'")))
             .eventTrigger("untyped-event", t -> t.onEvent("ANY"))
-            .dataTrigger("typed-data", OrderCtx.class, t -> t.conditionExpression("state == 's1'"))
+            .dataTrigger("typed-data", OrderCtx.class, t -> t.condition(spel("state == 's1'")))
             // and the same three under a forContext block
             .forContext(OrderCtx.class, scope -> scope
                 .manualTrigger("scoped-manual", t -> { })
                 .eventTrigger("scoped-event", t -> t.onEvent("SCOPED"))
-                .dataTrigger("scoped-data", t -> t.conditionExpression("state != null")))
+                .dataTrigger("scoped-data", t -> t.condition(spel("state != null"))))
             .state("s1")
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
                 .trigger("cancel")
@@ -1354,7 +1361,7 @@ public final class JavaDslSurface {
                     .onStart("typed-action-cfg")
                     .onComplete("typed-action-cfg")
                     .onError("typed-action-cfg")
-                    .branch("always", b -> b.conditionExpression("true").run("record"))))
+                    .branch("always", b -> b.condition(spel("true")).run("record"))))
             .state("s2")
             .build()) {
 

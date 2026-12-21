@@ -28,8 +28,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * The four forms a condition is declared in at a condition position: a reference to a registered
  * condition, a {@link Condition} instance, a {@link BiPredicate} over {@code (entity, context)},
- * or a SpEL expression. Only the expression form may omit its id, which is then derived from the
- * expression text and the condition's position in the definition.
+ * or a SpEL expression. Only the expression form may omit its id, and is then named by its text.
  */
 sealed interface ConditionDescriptor
     permits ConditionDescriptor.Reference,
@@ -38,7 +37,7 @@ sealed interface ConditionDescriptor
             ConditionDescriptor.ExpressionBased {
 
     /**
-     * Returns the explicit id, or {@code null} for an expression whose id is derived at resolution.
+     * Returns the explicit id, or {@code null} for an expression named by its text.
      *
      * @return the explicit id, or {@code null}
      */
@@ -70,6 +69,16 @@ sealed interface ConditionDescriptor
                 requireNotBlank(id, "Condition ID");
             }
             requireNotBlank(expression, "Expression");
+        }
+
+        /**
+         * Returns what names this condition: its id, else its text on one line, so a multi-line
+         * expression still logs as one line.
+         *
+         * @return the name; never {@code null}
+         */
+        String name() {
+            return id != null ? id : expression.strip().replaceAll("\\s+", " ");
         }
     }
 }

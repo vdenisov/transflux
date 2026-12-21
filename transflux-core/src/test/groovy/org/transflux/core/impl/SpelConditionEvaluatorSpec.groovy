@@ -25,6 +25,8 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
+import static org.transflux.core.condition.Expression.spel
+
 class SpelConditionEvaluatorSpec extends Specification {
 
     private static final SpelConditionEvaluator EVALUATOR =
@@ -109,16 +111,16 @@ class SpelConditionEvaluatorSpec extends Specification {
         e.message.startsWith("Invalid SpEL expression 'value >'")
 
         where:
-        position                           | declare
-        'a registration'                   | { StateMachineDef d -> d.condition('c', 'value >') }
-        'a typed registration'             | { StateMachineDef d -> d.condition('c', Ctx, 'value >') }
-        'a forContext registration'        | { StateMachineDef d -> d.forContext(Ctx) { it.condition('c', 'value >') } }
-        'a pre-condition'                  | { StateMachineDef d -> transition(d) { it.preConditionExpression('value >') } }
-        'a named post-condition'           | { StateMachineDef d -> transition(d) { it.postCondition('c', 'value >') } }
-        'a branch'                         | { StateMachineDef d -> transition(d) { t -> t.choice('ch') { it.branch('b') { b -> b.conditionExpression('value >') } } } }
-        'a manual trigger pre-condition'   | { StateMachineDef d -> d.manualTrigger('m') { it.preConditionExpression('value >') } }
-        'a data trigger gate'              | { StateMachineDef d -> d.dataTrigger('g') { it.condition('c', 'value >') } }
-        'an event filter'                  | { StateMachineDef d -> d.eventTrigger('e') { it.onEvent('E').filterExpression('value >') } }
+        position                         | declare
+        'a registration'                 | { StateMachineDef d -> d.condition('c', spel('value >')) }
+        'a typed registration'           | { StateMachineDef d -> d.condition('c', Ctx, spel('value >')) }
+        'a forContext registration'      | { StateMachineDef d -> d.forContext(Ctx) { it.condition('c', spel('value >')) } }
+        'a pre-condition'                | { StateMachineDef d -> transition(d) { it.preCondition(spel('value >')) } }
+        'a named post-condition'         | { StateMachineDef d -> transition(d) { it.postCondition('c', spel('value >')) } }
+        'a branch'                       | { StateMachineDef d -> transition(d) { t -> t.choice('ch') { it.branch('b') { b -> b.condition(spel('value >')) } } } }
+        'a manual trigger pre-condition' | { StateMachineDef d -> d.manualTrigger('m') { it.preCondition(spel('value >')) } }
+        'a data trigger gate'            | { StateMachineDef d -> d.dataTrigger('g') { it.condition('c', spel('value >')) } }
+        'an event filter'                | { StateMachineDef d -> d.eventTrigger('e') { it.onEvent('E').filter(spel('value >')) } }
     }
 
     def "should throw TransfluxValidationException when evaluation fails"() {

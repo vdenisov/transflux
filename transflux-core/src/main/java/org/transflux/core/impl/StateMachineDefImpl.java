@@ -30,6 +30,7 @@ import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.logging.ExecutionLogging;
 import org.transflux.core.state.StateApplier;
@@ -64,6 +65,7 @@ import org.transflux.core.trigger.ManualTriggerDef;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -153,6 +155,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     /** Names the eight state-machine-wide hooks in a rejection. */
     private static final String GLOBAL_OWNER = "the state machine";
+    private static final Pattern EXPRESSION_LIKE = Pattern.compile("[\\s#@=<>!()'\"]");
 
     /**
      * Creates an empty definition for the given entity class.
@@ -374,10 +377,10 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> condition(String id, String spelExpression) {
+    public StateMachineDef<T> condition(String id, Expression expression) {
         requireNotBlank(id, "Condition ID");
-        requireNotBlank(spelExpression, "SpEL expression");
-        registerConditionExpression(id, spelExpression);
+        requireNotNull(expression, "Expression");
+        registerConditionExpression(id, expression.text());
         tagContextType(id, null, "Condition");
         return this;
     }
@@ -411,11 +414,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, String spelExpression) {
+    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, Expression expression) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
-        requireNotBlank(spelExpression, "SpEL expression");
-        registerConditionExpression(id, spelExpression);
+        requireNotNull(expression, "Expression");
+        registerConditionExpression(id, expression.text());
         tagContextType(id, contextType, "Condition");
         return this;
     }
@@ -1896,8 +1899,12 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             return;
         }
         if (!conditionRegistrations.containsKey(ref.id())) {
+            // An id shaped like an expression is most likely one written without spel(...).
+            String hint = EXPRESSION_LIKE.matcher(ref.id()).find()
+                ? "; a String names a registered condition, and an expression is written spel(\"" + ref.id() + "\")"
+                : "";
             throw new TransfluxValidationException(
-                scopeLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition");
+                scopeLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition" + hint);
         }
         Class<?> componentContext = componentContextTypes.get(ref.id());
         if (componentContext == null

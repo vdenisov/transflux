@@ -19,6 +19,7 @@
 package org.transflux.core.trigger;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.function.BiPredicate;
@@ -34,8 +35,8 @@ import java.util.function.Predicate;
  * call.
  *
  * <p>The condition is authored through the standard Condition Descriptor grammar: a reference to a
- * condition registered on the enclosing state machine, an inline {@link Condition} instance or
- * class, a {@link BiPredicate} / {@link Predicate}, or an SpEL expression. The gate is a
+ * condition registered on the enclosing state machine, an inline {@link Condition} instance, a
+ * {@link BiPredicate} / {@link Predicate}, or an {@link Expression}. The gate is a
  * <b>single</b> condition; re-declaring it replaces the previous declaration. A condition is
  * <b>required</b> — its absence is reported when the state machine is built.
  *
@@ -76,17 +77,15 @@ public interface DataTriggerDef<T, C> {
     DataTriggerDef<T, C> condition(String registeredConditionId);
 
     /**
-     * Sets the gate to an inline SpEL expression with an auto-derived id. The id is computed
-     * deterministically from the expression text and the condition's position. Use
-     * {@link #condition(String, String)} when an explicit id is preferred.
+     * Sets the gate to an expression, named by its text.
      *
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this trigger def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    DataTriggerDef<T, C> conditionExpression(String expression);
+    DataTriggerDef<T, C> condition(Expression expression);
 
     /**
      * Sets the gate to a {@link Condition} instance under the given id.
@@ -127,16 +126,16 @@ public interface DataTriggerDef<T, C> {
     DataTriggerDef<T, C> condition(String id, Predicate<? super T> predicate);
 
     /**
-     * Sets the gate to a SpEL expression under the given id.
+     * Sets the gate to an expression under the given id.
      *
      * @param id the condition id; never {@code null} or blank
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this trigger def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} or {@code expression} is {@code null} or blank,
-     *         or {@code expression} cannot be parsed
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or
+     *         {@code expression} is {@code null} or cannot be parsed
      */
-    DataTriggerDef<T, C> condition(String id, String expression);
+    DataTriggerDef<T, C> condition(String id, Expression expression);
 
 }

@@ -39,6 +39,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
+import static org.transflux.core.condition.Expression.spel;
+
 /**
  * One state machine written through the Java DSL, which {@code corpus/valid/parity/parity-machine.transflux.yml}
  * declares again in YAML over the same component classes. Every component records what it saw, so
@@ -84,7 +86,7 @@ public final class ParityMachine {
                         .condition("priority-high")
                         .step("premium-notice", new PremiumNotice()))
                     .branch("standard", branch -> branch
-                        .condition("standard-priority", "priority >= 3")
+                        .condition("standard-priority", spel("priority >= 3"))
                         .step("standard-notice", new StandardNotice()))
                     .defaultBranch(fallback -> fallback
                         .step("basic-notice", new BasicNotice()))))
@@ -121,16 +123,16 @@ public final class ParityMachine {
             .transition("suspend", "active", "suspended", transition -> transition
                 .eventTrigger("overdue", trigger -> trigger
                     .onEvent("OVERDUE")
-                    .filterExpression("#event == 'LATE'")))
+                    .filter(spel("#event == 'LATE'"))))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
                 .trigger("manual-activate")
                 .run("prepare")
                 .step("attempt", step -> step
                     .using(new Attempt())
-                    .repeatWhile("under-two", "#context.attempts < 2")
+                    .repeatWhile("under-two", spel("#context.attempts < 2"))
                     .maxIterations(3)))
             .transition("close", "suspended", "closed", transition -> transition
-                .dataTrigger("closing", trigger -> trigger.conditionExpression("priority < 0")))
+                .dataTrigger("closing", trigger -> trigger.condition(spel("priority < 0"))))
             .transition("terminate", "active", "closed", transition -> transition
                 .onStart("transition-audit")
                 .onError("transition-audit")

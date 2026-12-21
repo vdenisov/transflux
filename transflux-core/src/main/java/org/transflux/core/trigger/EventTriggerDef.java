@@ -18,6 +18,7 @@
 
 package org.transflux.core.trigger;
 
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.function.BiPredicate;
@@ -33,9 +34,9 @@ import java.util.function.Predicate;
  * fires the first eligible match.
  *
  * <p>The filter receives the published payload as its first argument and the entity as its second.
- * Four forms are offered: a {@link BiPredicate} over {@code (eventData, entity)}, an entity-blind
- * {@link Predicate} over {@code eventData}, a predicate class, and an SpEL expression. In the SpEL
- * form the entity is the expression root (and is bound as {@code #entity} for passing it whole),
+ * Three forms are offered: a {@link BiPredicate} over {@code (eventData, entity)}, an entity-blind
+ * {@link Predicate} over {@code eventData}, and an {@link Expression}. In a SpEL expression the
+ * entity is the expression root (and is bound as {@code #entity} for passing it whole),
  * the payload is bound as {@code #event}, and the host-supplied context (if any) is bound as
  * {@code #context}. A trigger declared with no filter
  * fires on every published event of its id.
@@ -101,16 +102,16 @@ public interface EventTriggerDef<T, C> {
     EventTriggerDef<T, C> filter(Predicate<Object> filter);
 
     /**
-     * Sets a filter expressed as SpEL. The entity is the expression root and is also bound as
-     * {@code #entity}, the event payload is bound as {@code #event}, and the host-supplied context
-     * (if any) is bound as {@code #context}.
-     * The expression must evaluate to a boolean.
+     * Sets a filter written as an expression. The entity is the expression root and is also bound
+     * as {@code #entity}, the event payload is bound as {@code #event}, and the host-supplied
+     * context (if any) is bound as {@code #context}. The expression must evaluate to a boolean.
+     * Replaces any filter previously set on this trigger.
      *
-     * @param expression the SpEL expression text; never {@code null} or blank
+     * @param expression the expression; never {@code null}
      *
      * @return this trigger def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    EventTriggerDef<T, C> filterExpression(String expression);
+    EventTriggerDef<T, C> filter(Expression expression);
 }

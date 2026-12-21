@@ -45,6 +45,8 @@ import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 /**
  * An action declared with {@code repeatWhile} runs again while its condition holds: each iteration
  * a full invocation, the context produced once for the whole loop, and the condition and the limit
@@ -159,8 +161,8 @@ class StateMachineImplLoopSpec extends Specification {
         where:
         form                 | condition
         'reference'          | { s -> s.repeatWhile('more') }
-        'derived expression' | { s -> s.repeatWhileExpression('remaining > 0') }
-        'expression'         | { s -> s.repeatWhile('more-expr', 'remaining > 0') }
+        'id-less expression' | { s -> s.repeatWhile(spel('remaining > 0')) }
+        'expression'         | { s -> s.repeatWhile('more-expr', spel('remaining > 0')) }
         'condition'          | { s -> s.repeatWhile('more-cond', { Entity e, c, tr -> e.remaining > 0 } as Condition) }
         'bi-predicate'       | { s -> s.repeatWhile('more-bi', { Entity e, c -> e.remaining > 0 } as BiPredicate) }
         'predicate'          | { s -> s.repeatWhile('more-mono', MORE) }

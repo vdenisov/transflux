@@ -33,6 +33,8 @@ import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class ManualTriggerDefImplSpec extends Specification {
 
     static class Entity {
@@ -141,11 +143,11 @@ class ManualTriggerDefImplSpec extends Specification {
             .transition('t', 's1', 's2', TestContext, { t ->
                 t.manualTrigger('go', { mt -> mt
                     .preCondition('registered')
-                    .preConditionExpression('true')
+                    .preCondition(spel('true'))
                     .preCondition('inst', alwaysTrue)
                     .preCondition('bip', biTrue)
                     .preCondition('pred', predTrue)
-                    .preCondition('expr', 'true') })
+                    .preCondition('expr', spel('true')) })
             })
             .state('s2')
         def sm = smd.build()

@@ -32,6 +32,8 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
+import static org.transflux.core.condition.Expression.spel;
+
 /**
  * Triggers as a document writes them: an entry in the {@code triggers:} pool, and an entry in a
  * transition's {@code triggers:} list, which references one or declares one in place.
@@ -126,7 +128,7 @@ final class TriggerEntries {
             case "manual" -> {
                 Consumer<ManualTriggerDef<Object, Object>> configurer = trigger -> {
                     conditions.list(within, "preConditions", context, ConditionDescriptors.Target.of(
-                        trigger::preCondition, trigger::preConditionExpression, trigger::preCondition,
+                        trigger::preCondition, trigger::preCondition, trigger::preCondition,
                         trigger::preCondition, trigger::preCondition, trigger::preCondition));
                 };
                 return new Kind((def, id) -> def.manualTrigger(id, typed, configurer),
@@ -144,7 +146,7 @@ final class TriggerEntries {
             case "data" -> {
                 Consumer<DataTriggerDef<Object, Object>> configurer = trigger -> {
                     conditions.descriptor(within, within.requiredNode("condition"), context,
-                        ConditionDescriptors.Target.of(trigger::condition, trigger::conditionExpression,
+                        ConditionDescriptors.Target.of(trigger::condition, trigger::condition,
                             trigger::condition, trigger::condition, trigger::condition, trigger::condition));
                 };
                 return new Kind((def, id) -> def.dataTrigger(id, typed, configurer),
@@ -170,7 +172,7 @@ final class TriggerEntries {
                 : def.filter(TypeArguments.<Predicate<Object>>overObjects(predicate)));
         } else {
             String expression = filter.requiredString("expression");
-            filter.at(filter.requiredNode("expression"), () -> def.filterExpression(expression));
+            filter.at(filter.requiredNode("expression"), () -> def.filter(spel(expression)));
         }
         filter.rejectUnknownKeys();
     }

@@ -32,7 +32,7 @@
 
 ### S2 `Proposal`
 - [ ] `machines/ProposalMachine` and `machines/proposal.yml` per design §4.1 — YAML uses the `expression:` resolver and applier.
-- [ ] `withdraw` as one transition leaving `draft` and `submitted`; `Void` context; predicate and auto-id expression pre-conditions; async state entry listener; `withExecutionLogging` with an entity label.
+- [ ] `withdraw` as one transition leaving `draft` and `submitted`; `Void` context; predicate and id-less expression pre-conditions; async state entry listener; `withExecutionLogging` with an entity label.
 - [ ] `ProposalService`: ask `canFire` / `availableTransitions`, fire, read `TransitionResult`.
 - [ ] Specs: happy path; pre-condition rejection notifies nothing; wrong-state fire; non-null context against `Void`; parity.
 - [ ] `PATTERNS.md`: resolver and applier; condition forms; manual triggers, a transition leaving several states, asking before firing.

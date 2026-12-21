@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.DataTriggerDef;
 
@@ -62,7 +63,7 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public DataTriggerDef<T, C> conditionExpression(String expression) {
+    public DataTriggerDef<T, C> condition(Expression expression) {
         return gate.expression(expression);
     }
 
@@ -82,7 +83,7 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public DataTriggerDef<T, C> condition(String id, String expression) {
+    public DataTriggerDef<T, C> condition(String id, Expression expression) {
         return gate.expression(id, expression);
     }
 
@@ -125,8 +126,7 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
             throw new TransfluxValidationException(
                 "Data trigger '" + getId() + "' declares no condition; call condition(...) in its configurer");
         }
-        String path = "trigger:" + getId() + ":gate";
-        BoundCondition<T, C> bound = ConditionResolver.resolve(descriptor, registry, path, evaluator);
+        BoundCondition<T, C> bound = ConditionResolver.resolve(descriptor, registry, evaluator);
         return new DataTriggerImpl<>(getId(), bound);
     }
 }

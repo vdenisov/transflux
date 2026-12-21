@@ -407,7 +407,7 @@ It stays one transition: one id, one body, one set of conditions and listeners. 
 | S1 | Trivial consistency fixes. | `ActionKind` gains `CHOICE`; "composite" disappears from public JavaDoc and messages; `operation` / `choice` registrations get the untyped form `step` already has. |
 | S2 | API renames: bare trigger verbs on a transition, `execute(transitionId)`, `TransitionResult` as a record, `compensationRoutes:` in YAML. | 4.4. |
 | C10 | `forContext` is removed. | `forContext(Class<C>, scope -> ...)` and `ContextScope` go; a registration declares its context through the typed flat form. All the block saved was repeating the class literal across a group, YAML has no counterpart (a document writes `context:` per registration), and a group of related registrations is a library method attached with `include(...)` (4.2). |
-| S3 | Every condition carries an id; the id-less expression forms are removed. | `preConditionExpression` (transition, manual trigger), `postConditionExpression`, `conditionExpression` (branch, data trigger) and `repeatWhileExpression` go, and YAML requires `id:` on an inline `expression:` as it does on every other form. A derived id is `expr-<hash>`, which names nothing in a log line or on `TransfluxConditionException`, and the loader reaches one only through those methods. `ExpressionIdDerivation` goes, and with it `structuralPath()`, which exists only to feed it. Two forms are renamed or folded on the same grounds, one name per position: an event filter has no id and no reference form, so `filterExpression(String)` becomes `filter(String)`; and YAML's `predicate:` key folds into `class:`, the loader choosing the form by the interface the class implements, as it already chooses between a `BiPredicate` and a `Predicate`. The typed `Predicate` condition registrations stay: the context a registration declares is its contract, and the predicate only its current body. |
+| S3 | An expression is an `Expression`, written `spel("...")`; one declared without an id is named by its text. YAML's key is `spel:`, and `predicate:` folds into `class:`. | 4.6. |
 | A4 | The build pipeline is split by responsibility, as the last item of the phase. | 4.5. |
 | P1 | No `MetricsCollector` SPI, no `TransfluxConfiguration`, no flow labels. | Micrometer listeners replace it: an optional module built on the transition and action listeners, as the first 1.x addition. 1.0 ships without a metrics module, and the sample's `PATTERNS.md` carries a short hand-written Micrometer listener as the proof that the listeners are enough. |
 | P3 | No `ComponentRegistry` and no registration annotations; a Java library is a method, attached with `include(...)`. | 4.2. |
@@ -551,6 +551,41 @@ The split: a `DefinitionValidator` takes the `check*` block out of the def; the 
 | A per-build context now: a `BuildContext` owns what is stored on defs, the build hooks take it as a parameter, and the one-build-at-a-time rule goes | Revisited after the split | It touches every build hook on `ActionDefImpl`, and M2 removes the scope registry, one of the products it would own |
 | A compiler over immutable defs: the build hooks leave the defs and become one pass over the sealed def types | Rejected | Large and risky, and little a host would notice |
 
+### 4.6 Expressions (S3)
+
+- In Java an expression is an `Expression`, a final class in `core.condition` built by a static factory named after its language: `spel("...")`. Every position taking one takes it in place of a `String`, in the id-less and the id'd form alike.
+- The `*Expression` method names go: `preConditionExpression`, `postConditionExpression`, `conditionExpression`, `repeatWhileExpression` and `filterExpression` become `preCondition(Expression)`, `postCondition(Expression)`, `condition(Expression)`, `repeatWhile(Expression)` and `filter(Expression)`. The `(String id, String expression)` forms and the `condition(id, [Class,] String)` registrations take an `Expression` too.
+- An expression declared in place without an id is named by its text, in a log line and on `TransfluxConditionException`. It takes part in no id check: the same expression twice in one list is one condition written twice, and refusing it would only make authors respell it (`a > 0`, `a >= 1`).
+- `ExpressionIdDerivation` and `structuralPath()` go. The derived id `expr-<hash>` named nothing, and since item 26 an in-place condition id is unique only within its list, so the path it hashed bought nothing.
+- In YAML the form key `expression:` becomes `spel:` wherever it sits - a condition, a filter, a state resolver or applier - and `id:` stays optional on an inline one. `predicate:` folds into `class:`, the loader choosing the form by the interface the class implements, as it already chooses between a `BiPredicate` and a `Predicate`.
+
+```java
+t.preCondition(spel("#context.amount > 0"))                 // named by its text
+t.preCondition("has-funds", spel("#context.amount > 0"))
+e.filter(spel("#event.amount > 100"))
+def.condition("vip", Ctx.class, spel("tier == 'VIP'"))
+```
+
+```yaml
+preConditions:
+  - spel: "#context.amount > 0"
+  - id: has-funds
+    class: com.example.HasFunds        # a Condition, a BiPredicate or a Predicate
+```
+
+`Expression` names no Spring type, so it is usable with `spring-expression` absent (A3); the text is still parsed at the def call. Another language would be one more factory and one more YAML key beside `class:` and `spel:`, with no signature changed. Nothing of that is built: no language field, no evaluator SPI.
+
+| Alternative | Verdict | Reason |
+| --- | --- | --- |
+| Every condition carries an id; the id-less forms go (S3 as first written) | Rejected | It costs an id at every one-off condition to fix a fault of the derivation, which one line fixes |
+| Shorter names, `*Expr` | Rejected | Still a second name at every position |
+| A string starting with `#` or `@` is an expression | Rejected | `!#context.flag`, `(#a or #b)`, `T(Foo).bar()` and a root-relative `amount > 0` start with neither; the string's content would pick the overload, invisible to javac |
+| A bare string is an expression, `ref("id")` for a reference | Rejected | References are the reuse path and the YAML scalar form |
+| A `Spel` type in the signatures | Rejected | Another language would add an overload at every position |
+| `Expression` only for the id-less forms, `(String, String)` kept | Rejected | Expressions spelled two ways, and the two strings of `preCondition(id, expression)` swap silently, as `transitionTo(String, String)` did (S2) |
+| A language field or an evaluator SPI now | Not built | No second language exists; both are additive |
+| Keep `expression:` in YAML | Rejected | Java says `spel`, and a second language's key sits beside `class:` and `spel:` |
+
 ## 5. Edits owed to other documents
 
 | Document | Edit | When |
@@ -589,7 +624,7 @@ Size: S - under a day, M - one to three days, L - more. The sizes of 23-27 are e
 
 ### 6.2 The action model - one series, in this order
 
-Each item removes surface the next one would otherwise have to edit; 27 is the only addition and comes after 12, so its condition forms are declared once on a self-typed `ActionDef` rather than redeclared on `StepDef`, `OperationDef` and `ChoiceDef` to narrow their return type. 31 follows it, so the id-less loop form is removed together with the other five.
+Each item removes surface the next one would otherwise have to edit; 27 is the only addition and comes after 12, so its condition forms are declared once on a self-typed `ActionDef` rather than redeclared on `StepDef`, `OperationDef` and `ChoiceDef` to narrow their return type. 31 follows it, so the loop's expression forms are respelled with the others.
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -603,7 +638,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 | 29 | In-place listener ids: an in-place listener is referenced by nothing - a one-argument hook reaches registrations only, an in-place id is unique within its hook's list and claims nothing state-machine-wide, and a hook holding one id twice is refused at the call; a listener serving several hooks is registered, or declared at each. Owner-scoped ids which keep the references are rejected, as an owner's in-place id would shadow a registration | S-M | 26 | done |
 | 30 | Messages name an action declared in place by its position: every build or declaration message naming an action def, a branch or a member list as its owner - listener attachment (one id twice at a hook included), `SiblingIds`, compensation routes, a choice's shape, an empty operation, a step without `using`, a listener declared in place without one (now refused at the declaring call, as its JavaDoc promised) - names it by its position (`transition 't' > step 'a'`) rather than its label, which repeats once in-place ids do; an id-less branch expression derives its id from the choice's structural path (`transition:t/choice:c:branch[i]`), so two in-place choices of one id no longer derive one condition id. A def holds its parent from construction, since the declaring-call rejections precede any bind pass, and `checkRefs` / `bindMembers` read the position from it rather than threading a label | S | 26 | done |
 | 27 | M5 (2.6): `repeatWhile` / `while:` on any declared action, with `maxIterations` | M | 12 | done |
-| 31 | S3: every condition carries an id - the six id-less expression forms go from the Java DSL, YAML requires `id:` on an inline `expression:`, and `ExpressionIdDerivation` and `structuralPath()` go; `filterExpression` becomes `filter(String)`; YAML `predicate:` folds into `class:`; schema, corpus and `requirements.md` §2.2.1, §3.6.1 follow | M | 27 | ready |
+| 31 | S3 (4.6): an expression is an `Expression` built by `spel(...)` at every position, the `*Expression` names and the `(String, String)` forms going; an id-less one is named by its text, and `ExpressionIdDerivation` and `structuralPath()` go. Then YAML: `predicate:` folds into `class:`, and `expression:` becomes `spel:`; schema, corpus and `requirements.md` follow. Three commits | M | 27 | ready |
 | 32 | C10: `forContext` and `ContextScope` removed, with `ContextScopeImpl` and its guarded def kind; the specs registering through a scope move to the typed flat forms | M | 31 | ready |
 
 ### 6.3 Last

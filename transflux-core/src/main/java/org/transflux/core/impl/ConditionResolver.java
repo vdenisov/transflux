@@ -34,8 +34,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * instance-based descriptors return the wrapped {@code Condition} as-is;
  * predicate-based descriptors are adapted into {@code Condition} instances that pass the
  * entity and context through to the underlying predicate (ignoring the transition view);
- * expression-based descriptors are parsed and bound holding what was parsed, with id
- * auto-derived from the supplied path when the descriptor omits an explicit id.
+ * expression-based descriptors are parsed and bound holding what was parsed, under their text when
+ * the descriptor omits an explicit id.
  */
 final class ConditionResolver {
 
@@ -48,9 +48,7 @@ final class ConditionResolver {
      *
      * @param descriptor the descriptor to resolve; never {@code null}
      * @param registry the state machine's condition registry, keyed by id
-     * @param path the descriptor's location within the enclosing state machine, in the form
-     *             {@link ExpressionIdDerivation#deriveId} takes, used for auto-id derivation on
-     *             expression-based descriptors with no explicit id
+     * @param evaluator the build's expression evaluator; {@code null} when no expression is declared
      * @param <T> the entity type
      * @param <C> the context type
      *
@@ -62,10 +60,9 @@ final class ConditionResolver {
      */
     static <T, C> BoundCondition<T, C> resolve(ConditionDescriptor descriptor,
                                                       Map<String, BoundCondition<T, C>> registry,
-                                                      String path, SpelConditionEvaluator evaluator) {
+                                                      SpelConditionEvaluator evaluator) {
         requireNotNull(descriptor, "Condition descriptor");
         requireNotNull(registry, "Condition registry");
-        requireNotNull(path, "Path");
 
         if (descriptor instanceof ConditionDescriptor.Reference ref) {
             return resolveReference(ref, registry);
@@ -80,7 +77,7 @@ final class ConditionResolver {
         }
 
         if (descriptor instanceof ConditionDescriptor.ExpressionBased eb) {
-            return resolveExpressionBased(eb, path, evaluator);
+            return resolveExpressionBased(eb, evaluator);
         }
 
         throw new TransfluxValidationException(
@@ -114,13 +111,7 @@ final class ConditionResolver {
     }
 
     private static <T, C> BoundCondition<T, C> resolveExpressionBased(ConditionDescriptor.ExpressionBased descriptor,
-                                                                      String path, SpelConditionEvaluator evaluator) {
-        String id = descriptor.id();
-
-        if (id == null) {
-            id = ExpressionIdDerivation.deriveId(descriptor.expression(), path);
-        }
-
-        return BoundCondition.fromExpression(id, descriptor.expression(), evaluator);
+                                                                      SpelConditionEvaluator evaluator) {
+        return BoundCondition.fromExpression(descriptor.name(), descriptor.expression(), evaluator);
     }
 }

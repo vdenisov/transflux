@@ -27,6 +27,8 @@ import spock.lang.Specification
 
 import java.util.function.Function
 
+import static org.transflux.core.condition.Expression.spel
+
 class StateMachineDefImplBeanResolverSpec extends Specification {
 
     static class Entity {
@@ -110,7 +112,7 @@ class StateMachineDefImplBeanResolverSpec extends Specification {
             smd.withBeanResolver(resolver)
         }
         smd.state('s1')
-            .transition('t', 's1', 's2', { t -> t.preCondition('limit-ok', expression) })
+            .transition('t', 's1', 's2', { t -> t.preCondition('limit-ok', spel(expression)) })
             .state('s2')
             .build()
     }

@@ -32,6 +32,8 @@ import spock.lang.Specification
 
 import java.util.function.Consumer
 
+import static org.transflux.core.condition.Expression.spel
+
 class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
 
     static class Entity {
@@ -85,15 +87,15 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
             .step('twin', new NoOpStep())
             .choice('route', { ChoiceDef<Entity, TestContext> cs ->
                 cs.branch('only', { BranchDef<Entity, TestContext> b -> b
-                    .conditionExpression('true')
+                    .condition(spel('true'))
                     .choice('inner', { ics -> ics.branch('deep', { ib ->
-                        ib.conditionExpression('true').step('twin', new NoOpStep()) }) }) }) }) })
+                        ib.condition(spel('true')).step('twin', new NoOpStep()) }) }) }) }) })
     }
 
     static final Closure IN_ONE_SEQUENCE = { t ->
         t.operation('outer', { OperationDef<Entity, TestContext> c -> c
             .step('twin', new NoOpStep())
-            .choice('twin', { cs -> cs.branch('only', { b -> b.conditionExpression('true').step('s', new NoOpStep()) }) }) })
+            .choice('twin', { cs -> cs.branch('only', { b -> b.condition(spel('true')).step('s', new NoOpStep()) }) }) })
     }
 
     static final Closure IN_BODY_AND_ASYNC = { t ->
@@ -152,7 +154,7 @@ class StateMachineDefImplNestedIdUniquenessSpec extends Specification {
         where:
         registered    | register
         'a step'      | { d -> d.step('shared', new TrailStep('registered')) }
-        'a condition' | { d -> d.condition('shared', 'true') }
+        'a condition' | { d -> d.condition('shared', spel('true')) }
     }
 
     def 'an id declared in place is refused where it shares a parent path: #scenario'() {

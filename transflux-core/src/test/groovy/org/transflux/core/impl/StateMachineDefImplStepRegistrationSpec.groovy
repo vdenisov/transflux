@@ -31,6 +31,7 @@ import java.util.function.Consumer
 
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.TRIAL
+import static org.transflux.core.condition.Expression.spel
 
 class StateMachineDefImplStepRegistrationSpec extends Specification {
 
@@ -47,7 +48,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
     }
     static final Closure CHOICE_REFERS = { d -> d
         .transition('t', TRIAL.id, ACTIVE.id, TestContext, { t -> t.step('x', new StepA()) })
-        .choice('t', Object, { cs -> cs.branch('b', { b -> b.conditionExpression('true').run('x') }) })
+        .choice('t', Object, { cs -> cs.branch('b', { b -> b.condition(spel('true')).run('x') }) })
     }
     static final Closure TRANSITION_REFERS = { d -> d
         .operation('t', TestContext, { c -> c.step('x', new StepA()) })

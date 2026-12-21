@@ -49,11 +49,6 @@ final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
         return "default branch";
     }
 
-    @Override
-    String pathSegment() {
-        return "default";
-    }
-
     List<ActionRef<T, C>> getMembers() {
         return members.members();
     }

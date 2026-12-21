@@ -44,10 +44,10 @@ class SpelGateSpec extends Specification {
             "registered condition: $refusal",
             "scoped condition: $refusal",
             "pre-condition: $refusal",
-            "pre-condition, id derived: $refusal",
+            "pre-condition, no id: $refusal",
             "branch condition: $refusal",
             "loop condition: $refusal",
-            "loop condition, id derived: $refusal",
+            "loop condition, no id: $refusal",
             "data trigger gate: $refusal",
             "event filter: $refusal"]*.toString()
     }

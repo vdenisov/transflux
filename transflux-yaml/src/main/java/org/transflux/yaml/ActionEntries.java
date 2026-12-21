@@ -301,7 +301,7 @@ final class ActionEntries {
             NodeMap branch = entry.within("branch '" + id + "'");
             Consumer<BranchDef<Object, Object>> configurer = def -> {
                 conditions.descriptor(branch, branch.requiredNode("condition"), context, Target.of(
-                    def::condition, def::conditionExpression, def::condition,
+                    def::condition, def::condition, def::condition,
                     def::condition, def::condition, def::condition));
                 members(branch, def, context);
             };

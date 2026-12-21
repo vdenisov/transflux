@@ -19,6 +19,7 @@
 package org.transflux.core.action;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.function.BiPredicate;
@@ -30,9 +31,9 @@ import java.util.function.Predicate;
  * A branch carries exactly one condition selector and one or more steps to run when the
  * selector evaluates to {@code true}. The condition overload set mirrors the
  * pre/post-condition grammar offered on transitions: a reference to a registered condition,
- * an inline {@link Condition} instance, a {@link Condition} class, a {@link BiPredicate} over
- * {@code (entity, context)} (or a {@link Predicate} over the entity alone), or a SpEL
- * expression — either with an auto-derived id or an explicit one.
+ * an inline {@link Condition} instance, a {@link BiPredicate} over {@code (entity, context)} (or a
+ * {@link Predicate} over the entity alone), or an {@link Expression} - under an id, or named by its
+ * text.
  *
  * <p>If a configurer calls more than one of the {@code condition(...)} overloads, the last
  * call wins and a warning is logged.
@@ -59,16 +60,15 @@ public interface BranchDef<T, C> extends ActionSequence<T, C, BranchDef<T, C>> {
     BranchDef<T, C> condition(String registeredConditionId);
 
     /**
-     * Sets this branch's condition to a SpEL expression whose id is auto-derived from the
-     * expression text and the branch's path within the enclosing state machine.
+     * Sets this branch's condition to an expression, named by its text.
      *
-     * @param expression the SpEL expression text
+     * @param expression the expression
      *
      * @return this branch def for chaining
      *
-     * @throws TransfluxValidationException if {@code expression} is {@code null} or blank, or cannot be parsed
+     * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
-    BranchDef<T, C> conditionExpression(String expression);
+    BranchDef<T, C> condition(Expression expression);
 
     /**
      * Sets this branch's condition to an inline {@link Condition} instance under the supplied
@@ -113,16 +113,16 @@ public interface BranchDef<T, C> extends ActionSequence<T, C, BranchDef<T, C>> {
     BranchDef<T, C> condition(String id, Predicate<? super T> predicate);
 
     /**
-     * Sets this branch's condition to a SpEL expression under an explicit id.
+     * Sets this branch's condition to an expression under an explicit id.
      *
      * @param id the condition id
-     * @param expression the SpEL expression text
+     * @param expression the expression
      *
      * @return this branch def for chaining
      *
-     * @throws TransfluxValidationException if {@code id} or {@code expression} is
-     *         {@code null} or blank, or {@code expression} cannot be parsed
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or
+     *         {@code expression} is {@code null} or cannot be parsed
      */
-    BranchDef<T, C> condition(String id, String expression);
+    BranchDef<T, C> condition(String id, Expression expression);
 
 }

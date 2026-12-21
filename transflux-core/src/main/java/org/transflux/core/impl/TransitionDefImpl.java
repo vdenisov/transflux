@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.AsyncActionsDef;
 import org.transflux.core.transition.Transition;
@@ -260,7 +261,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     List<BoundCondition<T, C>> buildBoundPreConditions(Map<String, BoundCondition<T, C>> registry,
                                                        SpelConditionEvaluator evaluator) {
-        return buildBoundConditionList(preConditions.descriptors(), registry, "pre", evaluator);
+        return buildBoundConditionList(preConditions.descriptors(), registry, evaluator);
     }
 
     /**
@@ -276,7 +277,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     List<BoundCondition<T, C>> buildBoundPostConditions(Map<String, BoundCondition<T, C>> registry,
                                                         SpelConditionEvaluator evaluator) {
-        return buildBoundConditionList(postConditions.descriptors(), registry, "post", evaluator);
+        return buildBoundConditionList(postConditions.descriptors(), registry, evaluator);
     }
 
     /**
@@ -341,7 +342,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> preConditionExpression(String expression) {
+    public TransitionDef<T, C> preCondition(Expression expression) {
         return preConditions.expression(expression);
     }
 
@@ -361,7 +362,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> preCondition(String id, String expression) {
+    public TransitionDef<T, C> preCondition(String id, Expression expression) {
         return preConditions.expression(id, expression);
     }
 
@@ -371,7 +372,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> postConditionExpression(String expression) {
+    public TransitionDef<T, C> postCondition(Expression expression) {
         return postConditions.expression(expression);
     }
 
@@ -391,7 +392,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> postCondition(String id, String expression) {
+    public TransitionDef<T, C> postCondition(String id, Expression expression) {
         return postConditions.expression(id, expression);
     }
 
@@ -579,15 +580,14 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
 
     private List<BoundCondition<T, C>> buildBoundConditionList(List<ConditionDescriptor> descriptors,
                                                                Map<String, BoundCondition<T, C>> registry,
-                                                               String slot, SpelConditionEvaluator evaluator) {
+                                                               SpelConditionEvaluator evaluator) {
         requireNotNull(registry, "Condition registry");
         if (descriptors.isEmpty()) {
             return Collections.emptyList();
         }
         List<BoundCondition<T, C>> bound = new ArrayList<>(descriptors.size());
-        for (int i = 0; i < descriptors.size(); i++) {
-            String path = structuralPath() + ":" + slot + "[" + i + "]";
-            bound.add(ConditionResolver.resolve(descriptors.get(i), registry, path, evaluator));
+        for (ConditionDescriptor descriptor : descriptors) {
+            bound.add(ConditionResolver.resolve(descriptor, registry, evaluator));
         }
         return Collections.unmodifiableList(bound);
     }

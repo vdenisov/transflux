@@ -68,9 +68,4 @@ abstract class IdentifiedDefImpl extends ConfigurableDefImpl {
     protected final String defLabel() {
         return kind + " '" + id + "'";
     }
-
-    @Override
-    final String pathSegment() {
-        return kind + ":" + id;
-    }
 }

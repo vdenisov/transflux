@@ -36,6 +36,8 @@ import java.util.function.Consumer
 import java.util.function.BiPredicate
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class StateMachineDefImplContextSpec extends Specification {
 
     // ---- forContext block (grouping scope) ----
@@ -202,7 +204,7 @@ class StateMachineDefImplContextSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .condition('predCond', CtxA, { e -> true })
-            .condition('exprCond', CtxA, 'true')
+            .condition('exprCond', CtxA, spel('true'))
 
         expect:
         smd.getComponentContextType('predCond') == CtxA

@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.slf4j.Logger;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.ArrayList;
@@ -92,19 +93,18 @@ final class ConditionDescriptorSink<T, C, D> {
     }
 
     /**
-     * Records an id-less expression descriptor, whose id is derived from the expression and its
-     * descriptor path. Guards under {@code dslMethod + "Expression"}, matching the naming rule the
-     * DSL follows at every family.
+     * Records an id-less expression descriptor, bound under its text. It takes part in no id check,
+     * so one expression may repeat in a list: the two are one condition written twice.
      *
-     * @param expression the SpEL expression
+     * @param expression the expression
      *
      * @return the owning def, for chaining
      */
-    D expression(String expression) {
-        owner.requireConfigurerActive(dslMethod + "Expression");
-        requireNotBlank(expression, "Expression");
-        SpelGate.validate(expression);
-        return store(new ConditionDescriptor.ExpressionBased(null, expression));
+    D expression(Expression expression) {
+        owner.requireConfigurerActive(dslMethod);
+        requireNotNull(expression, "Expression");
+        SpelGate.validate(expression.text());
+        return store(new ConditionDescriptor.ExpressionBased(null, expression.text()));
     }
 
     D instanceBased(String id, Condition<? super T, C> condition) {
@@ -129,12 +129,12 @@ final class ConditionDescriptorSink<T, C, D> {
         return store(new ConditionDescriptor.PredicateBased(id, adapted));
     }
 
-    D expression(String id, String expression) {
+    D expression(String id, Expression expression) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
-        requireNotBlank(expression, "Expression");
-        SpelGate.validate(expression);
-        return store(new ConditionDescriptor.ExpressionBased(id, expression));
+        requireNotNull(expression, "Expression");
+        SpelGate.validate(expression.text());
+        return store(new ConditionDescriptor.ExpressionBased(id, expression.text()));
     }
 
     /**
@@ -189,11 +189,13 @@ final class ConditionDescriptorSink<T, C, D> {
     }
 
     /**
-     * Summarises a descriptor as its form and id. A descriptor's own {@code toString()} renders the
-     * whole record - a held condition instance, a predicate lambda's identity, or an expression's
-     * full text - and the override warning would carry all of it into the host's log.
+     * Summarises a descriptor as its form and name. A descriptor's own {@code toString()} renders
+     * the whole record - a held condition instance or a predicate lambda's identity - which the
+     * override warning would carry into the host's log.
      */
     private static String describe(ConditionDescriptor descriptor) {
-        return descriptor.getClass().getSimpleName() + "[id=" + descriptor.id() + "]";
+        String name = descriptor instanceof ConditionDescriptor.ExpressionBased expression
+            ? expression.name() : descriptor.id();
+        return descriptor.getClass().getSimpleName() + "[id=" + name + "]";
     }
 }

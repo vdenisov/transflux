@@ -31,6 +31,8 @@ import spock.lang.Specification
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 /**
  * What a loop's declaration is refused for, at the declaring call or at build, and how its
  * condition's id is claimed.
@@ -131,28 +133,6 @@ class ActionDefImplLoopSpec extends Specification {
 
         then: 'the in-place condition ran, not the registered one'
         entity.remaining == 0
-    }
-
-    def 'two in-place loops of one id derive different condition ids from their positions'() {
-        given:
-        def capture = LogCapture.start('org.transflux.execution.condition')
-        def sm = build({ t -> t
-            .operation('a', { OperationDef op ->
-                op.step('drain', { StepDef s -> s.using(NOOP).repeatWhileExpression('remaining > 0') } as Consumer) } as Consumer)
-            .operation('b', { OperationDef op ->
-                op.step('drain', { StepDef s -> s.using(NOOP).repeatWhileExpression('remaining > 0') } as Consumer) } as Consumer) })
-
-        when:
-        sm.entity(new Entity(remaining: 0)).transitionTo('s2', new TestContext())
-
-        then:
-        def ids = capture.messages().findAll { it.contains('role=LOOP') }
-            .collect { (it =~ /conditionId=([^,]+)/)[0][1] }
-        ids.size() == 2
-        ids.toSet().size() == 2
-
-        cleanup:
-        capture.stop()
     }
 
     private static def build(Closure transition, Closure registrations = { }) {

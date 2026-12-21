@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.ManualTriggerDef;
 
@@ -60,7 +61,7 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public ManualTriggerDef<T, C> preConditionExpression(String expression) {
+    public ManualTriggerDef<T, C> preCondition(Expression expression) {
         return preConditions.expression(expression);
     }
 
@@ -80,7 +81,7 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public ManualTriggerDef<T, C> preCondition(String id, String expression) {
+    public ManualTriggerDef<T, C> preCondition(String id, Expression expression) {
         return preConditions.expression(id, expression);
     }
 
@@ -118,9 +119,8 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
         requireNotNull(registry, "Condition registry");
         List<ConditionDescriptor> descriptors = preConditions.descriptors();
         List<BoundCondition<T, C>> bound = new ArrayList<>(descriptors.size());
-        for (int i = 0; i < descriptors.size(); i++) {
-            String path = "trigger:" + getId() + ":pre[" + i + "]";
-            bound.add(ConditionResolver.resolve(descriptors.get(i), registry, path, evaluator));
+        for (ConditionDescriptor descriptor : descriptors) {
+            bound.add(ConditionResolver.resolve(descriptor, registry, evaluator));
         }
         return new ManualTriggerImpl<>(getId(), bound);
     }

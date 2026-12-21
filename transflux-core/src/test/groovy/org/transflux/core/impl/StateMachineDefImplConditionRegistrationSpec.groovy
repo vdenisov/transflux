@@ -22,12 +22,15 @@ import org.transflux.core.TestContext
 import org.transflux.core.Transflux
 import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
+import org.transflux.core.condition.Expression
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Predicate
+
+import static org.transflux.core.condition.Expression.spel
 
 class StateMachineDefImplConditionRegistrationSpec extends Specification {
 
@@ -85,20 +88,16 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
         e.message == 'Predicate cannot be null'
     }
 
-    @Unroll
-    def "condition(...) should reject null or blank SpEL expression (expr='#expr')"() {
+    def "condition(...) should reject a null expression"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)
 
         when:
-        smd.condition('a', (String) expr)
+        smd.condition('a', null as Expression)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == 'SpEL expression cannot be null or blank'
-
-        where:
-        expr << [null, '', '  ']
+        e.message == 'Expression cannot be null'
     }
 
     def "registering two different instances under the same id should fail"() {
@@ -137,7 +136,7 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
         def smd = Transflux.defineStateMachine(TestEntity)
             .condition('inst', instance)
             .condition('pred', pred)
-            .condition('expr', 'value > 0')
+            .condition('expr', spel('value > 0'))
 
         when:
         def map = ((StateMachineDefImpl) smd).buildBoundConditions(new SpelConditionEvaluator(getClass().classLoader, null))
@@ -181,5 +180,25 @@ class StateMachineDefImplConditionRegistrationSpec extends Specification {
         'a registered trigger' | { d -> d.manualTrigger('m', { m -> m.preCondition('nothing') }) }                                                                       || "manual trigger 'm' references pre-condition 'nothing', which is not a registered condition"
         'a branch'             | { d -> d.transition('t', 's1', 's2', { t -> t.choice('c', { c -> c.branch('b', { b -> b.condition('nothing').step('x', STEP) }) }) }) } || "transition 't' > choice 'c' > branch 'b' references branch condition 'nothing', which is not a registered condition"
         'a registered choice'  | { d -> d.choice('c', Object, { c -> c.branch('b', { b -> b.condition('nothing').step('x', STEP) }) }) }                                 || "choice 'c' > branch 'b' references branch condition 'nothing', which is not a registered condition"
+    }
+
+    def "a reference shaped like an expression points at spel: #id"() {
+        given:
+        def smd = Transflux.defineStateMachine(TestEntity)
+            .withStateResolver({ e -> 's1' })
+            .state('s1')
+            .state('s2')
+            .transition('t', 's1', 's2', { t -> t.preCondition(id) })
+
+        when:
+        smd.build()
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "transition 't' references pre-condition '$id', which is not a registered condition; " +
+            "a String names a registered condition, and an expression is written spel(\"$id\")"
+
+        where:
+        id << ['value > 0', '#context.ok', '@limits.ok(#entity)', '!approved']
     }
 }

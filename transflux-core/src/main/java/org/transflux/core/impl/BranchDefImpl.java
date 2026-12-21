@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.BranchDef;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -58,11 +59,6 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
         return "branch '" + branchId + "'";
     }
 
-    @Override
-    String pathSegment() {
-        return "branch:" + branchId;
-    }
-
     String getBranchId() {
         return branchId;
     }
@@ -96,7 +92,7 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
     }
 
     @Override
-    public BranchDef<T, C> conditionExpression(String expression) {
+    public BranchDef<T, C> condition(Expression expression) {
         return branchCondition.expression(expression);
     }
 
@@ -116,7 +112,7 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
     }
 
     @Override
-    public BranchDef<T, C> condition(String id, String expression) {
+    public BranchDef<T, C> condition(String id, Expression expression) {
         return branchCondition.expression(id, expression);
     }
 

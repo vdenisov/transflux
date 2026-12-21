@@ -92,26 +92,6 @@ abstract class ConfigurableDefImpl {
     }
 
     /**
-     * Returns the same position as {@link #positionLabel()} in a form for hashing rather than
-     * reading, {@code kind:id} segments joined by {@code /}, so rewording a message leaves an id
-     * derived from it as it was.
-     *
-     * @return the structural path
-     */
-    final String structuralPath() {
-        return parent == null ? pathSegment() : parent.structuralPath() + "/" + pathSegment();
-    }
-
-    /**
-     * Returns this def's own segment of {@link #structuralPath()}.
-     *
-     * @return the segment
-     */
-    String pathSegment() {
-        return defLabel();
-    }
-
-    /**
      * Throws {@link TransfluxValidationException} when called outside the configurer-active
      * window. Every mutating method on a subclass calls this first.
      *

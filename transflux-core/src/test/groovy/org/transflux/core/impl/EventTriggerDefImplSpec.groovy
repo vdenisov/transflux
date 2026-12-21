@@ -32,6 +32,8 @@ import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class EventTriggerDefImplSpec extends Specification {
 
     static class Entity {
@@ -109,7 +111,7 @@ class EventTriggerDefImplSpec extends Specification {
         firstForm     | declareFirst
         'BiPredicate' | { et -> et.filter({ payload, entity -> payload == 'reject' } as BiPredicate) }
         'Predicate'   | { et -> et.filter({ payload -> payload == 'reject' } as Predicate) }
-        'expression'  | { et -> et.filterExpression("#event == 'reject'") }
+        'expression'  | { et -> et.filter(spel("#event == 'reject'")) }
     }
 
     def 'a trigger declaring no filter fires on every published event of its id'() {

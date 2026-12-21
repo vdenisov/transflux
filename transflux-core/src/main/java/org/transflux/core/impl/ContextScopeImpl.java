@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.ContextScope;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.condition.Expression;
 import org.transflux.core.action.ChoiceDef;
 import org.transflux.core.action.OperationDef;
 import org.transflux.core.action.Step;
@@ -109,11 +110,11 @@ final class ContextScopeImpl<T, C> extends ConfigurableDefImpl implements Contex
     }
 
     @Override
-    public ContextScope<T, C> condition(String id, String spelExpression) {
+    public ContextScope<T, C> condition(String id, Expression expression) {
         requireConfigurerActive("condition");
         requireNotBlank(id, "Condition ID");
-        requireNotBlank(spelExpression, "SpEL expression");
-        smd.registerScopedCondition(id, spelExpression, contextType);
+        requireNotNull(expression, "Expression");
+        smd.registerScopedCondition(id, expression.text(), contextType);
         return this;
     }
 

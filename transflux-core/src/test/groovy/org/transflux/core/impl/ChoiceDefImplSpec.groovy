@@ -34,6 +34,8 @@ import spock.lang.Unroll
 import java.util.function.BiPredicate
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class ChoiceDefImplSpec extends Specification {
 
     static class Entity {
@@ -165,19 +167,15 @@ class ChoiceDefImplSpec extends Specification {
         e.message == "transition 't' > operation 'op' > choice 'c1' > branch 'b1' must declare a condition"
     }
 
-    def 'two choices of one id declared in place derive different ids for one id-less branch expression'() {
+    def 'an id-less branch expression is named by its text'() {
         given:
-        def first = inPlaceChoiceWithExpression('a')
-        def second = inPlaceChoiceWithExpression('b')
+        def choice = inPlaceChoiceWithExpression('a')
 
         when:
-        def firstId = first.tap { setConditionRegistry([:]) }.buildBound().action().conditions[0].id()
-        def secondId = second.tap { setConditionRegistry([:]) }.buildBound().action().conditions[0].id()
+        def id = choice.tap { setConditionRegistry([:]) }.buildBound().action().conditions[0].id()
 
-        then: 'the id hashes the structural path, not the message wording'
-        firstId == ExpressionIdDerivation.deriveId('value > 0', 'transition:a/choice:route:branch[0]')
-        secondId == ExpressionIdDerivation.deriveId('value > 0', 'transition:b/choice:route:branch[0]')
-        firstId != secondId
+        then:
+        id == 'value > 0'
     }
 
     def 'bound choice carries the CHOICE kind'() {
@@ -256,7 +254,7 @@ class ChoiceDefImplSpec extends Specification {
         when:
         cond.branch('b1', { BranchDef<Entity, TestContext> b ->
             b.condition('first', { e -> true } as Predicate)
-             .conditionExpression('entity.value > 0')
+             .condition(spel('entity.value > 0'))
              .step('s1', new NoopStep())
         })
 
@@ -282,13 +280,13 @@ class ChoiceDefImplSpec extends Specification {
         descriptor.id() == 'global-id'
     }
 
-    def 'BranchDef.conditionExpression builds an ExpressionBased descriptor with auto-derived id'() {
+    def 'BranchDef.condition(Expression) builds an ExpressionBased descriptor named by its text'() {
         given:
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
 
         when:
         cond.branch('b1', { BranchDef<Entity, TestContext> b ->
-            b.conditionExpression('entity.value > 0').step('s1', new NoopStep())
+            b.condition(spel('entity.value > 0')).step('s1', new NoopStep())
         })
 
         then:
@@ -298,7 +296,7 @@ class ChoiceDefImplSpec extends Specification {
         (descriptor as ConditionDescriptor.ExpressionBased).expression() == 'entity.value > 0'
     }
 
-    def 'BranchDef.conditionExpression names itself, not condition, when the configurer has returned'() {
+    def 'BranchDef.condition(Expression) guards under condition when the configurer has returned'() {
         given:
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
         BranchDef<Entity, TestContext> escaped = null
@@ -306,13 +304,13 @@ class ChoiceDefImplSpec extends Specification {
         when:
         cond.branch('b1', { BranchDef<Entity, TestContext> b ->
             escaped = b
-            b.conditionExpression('entity.value > 0').step('s1', new NoopStep())
+            b.condition(spel('entity.value > 0')).step('s1', new NoopStep())
         })
-        escaped.conditionExpression('entity.value > 1')
+        escaped.condition(spel('entity.value > 1'))
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message.contains("'conditionExpression'")
+        e.message.contains("'condition'")
         e.message.contains("branch 'b1'")
     }
 
@@ -382,7 +380,7 @@ class ChoiceDefImplSpec extends Specification {
 
         when:
         cond.branch('b1', { BranchDef<Entity, TestContext> b ->
-            b.condition('expr', 'entity.value > 0').step('s1', new NoopStep())
+            b.condition('expr', spel('entity.value > 0')).step('s1', new NoopStep())
         })
 
         then:
@@ -400,7 +398,7 @@ class ChoiceDefImplSpec extends Specification {
         def choice = ChoiceDefImpl.<Entity, TestContext>inPlace('route', transitionBody(transitionId))
             .tap { beginConfigurer() }
         choice.branch('b1', { BranchDef<Entity, TestContext> b ->
-            b.conditionExpression('value > 0').step('s1', new NoopStep())
+            b.condition(spel('value > 0')).step('s1', new NoopStep())
         })
         choice.setConditionEvaluator(new SpelConditionEvaluator(ChoiceDefImplSpec.classLoader, null))
         choice

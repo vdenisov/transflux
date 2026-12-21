@@ -31,6 +31,8 @@ import spock.lang.Specification
 
 import java.util.function.Consumer
 
+import static org.transflux.core.condition.Expression.spel
+
 class TransitionImplSpec extends Specification {
 
     def 'the topology accessors answer from the bound transition'() {
@@ -86,7 +88,7 @@ class TransitionImplSpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .preConditionExpression("#transition.id == 't' and #transition.sourceStateId == 's1'") })
+                .preCondition(spel("#transition.id == 't' and #transition.sourceStateId == 's1'")) })
             .state('s2') })
 
         when:
@@ -105,7 +107,7 @@ class TransitionImplSpec extends Specification {
             .step('audit', { e, c, tr -> stepRuns << 'ran' } as Step)
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .preConditionExpression("#transition.run('audit') == null") })
+                .preCondition(spel("#transition.run('audit') == null")) })
             .state('s2') })
 
         when:
@@ -125,7 +127,7 @@ class TransitionImplSpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .preConditionExpression('#transition.boundAction == null') })
+                .preCondition(spel('#transition.boundAction == null')) })
             .state('s2') })
 
         when:

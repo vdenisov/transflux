@@ -40,6 +40,8 @@ import spock.lang.Specification
 import java.util.function.Consumer
 import java.util.function.Predicate
 
+import static org.transflux.core.condition.Expression.spel
+
 class ChoiceDefImplIntegrationSpec extends Specification {
 
     static class ChildCtx {
@@ -117,7 +119,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                         b.condition('critical-cond').step('esc', new TrailStep('escalate'))
                     })
                       .branch('high', { BranchDef<Entity, TestContext> b ->
-                        b.conditionExpression('priority >= 8').step('hi', new TrailStep('hi-priority'))
+                        b.condition(spel('priority >= 8')).step('hi', new TrailStep('hi-priority'))
                     })
                       .branch('vip', { BranchDef<Entity, TestContext> b ->
                         b.condition('vip-pred', { Entity e -> e.tier == 'VIP' } as Predicate)
@@ -151,7 +153,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                         b.condition('critical-cond').step('esc', new TrailStep('escalate'))
                     })
                       .branch('high', { BranchDef<Entity, TestContext> b ->
-                        b.conditionExpression('priority >= 8').step('hi', new TrailStep('hi-priority'))
+                        b.condition(spel('priority >= 8')).step('hi', new TrailStep('hi-priority'))
                     })
                       .branch('vip', { BranchDef<Entity, TestContext> b ->
                         b.condition('vip-pred', { Entity e -> e.tier == 'VIP' } as Predicate)
@@ -184,7 +186,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                         b.condition('critical-cond').step('esc', new TrailStep('escalate'))
                     })
                       .branch('high', { BranchDef<Entity, TestContext> b ->
-                        b.conditionExpression('priority >= 8').step('hi', new TrailStep('hi-priority'))
+                        b.condition(spel('priority >= 8')).step('hi', new TrailStep('hi-priority'))
                     })
                       .branch('vip', { BranchDef<Entity, TestContext> b ->
                         b.condition('vip-cond').step('vip-step', new TrailStep('vip'))
@@ -548,7 +550,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
             { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
                 c.choice('outer', { ChoiceDef<Entity, TestContext> cs ->
                     cs.branch('high', { BranchDef<Entity, TestContext> b ->
-                        b.conditionExpression('priority >= 5')
+                        b.condition(spel('priority >= 5'))
                          .choice('inner', { ChoiceDef<Entity, TestContext> ics ->
                              ics.branch('vip', { BranchDef<Entity, TestContext> ib ->
                                  ib.condition('is-vip', { Entity e -> e.tier == 'VIP' } as Predicate)
@@ -582,7 +584,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
             { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
                 c.choice('outer', { ChoiceDef<Entity, TestContext> cs ->
                     cs.branch('high', { BranchDef<Entity, TestContext> b ->
-                        b.conditionExpression('priority >= 5')
+                        b.condition(spel('priority >= 5'))
                          .choice('inner', { ChoiceDef<Entity, TestContext> ics ->
                              ics.branch('vip', { BranchDef<Entity, TestContext> ib ->
                                  ib.condition('is-vip', { Entity e -> e.tier == 'VIP' } as Predicate)

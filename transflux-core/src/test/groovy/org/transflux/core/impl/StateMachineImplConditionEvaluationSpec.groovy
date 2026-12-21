@@ -22,6 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
 import org.transflux.core.action.Step
+import org.transflux.core.exception.TransfluxConditionException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.Transition
@@ -30,6 +31,8 @@ import spock.lang.Specification
 
 import java.util.function.Consumer
 import java.util.function.Predicate
+
+import static org.transflux.core.condition.Expression.spel
 
 class StateMachineImplConditionEvaluationSpec extends Specification {
 
@@ -108,6 +111,17 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
         result.error.message.contains("'t'")
     }
 
+    def 'a failing expression declared without an id reports its text as the condition id'() {
+        given:
+        def sm = build(new FlaggingOperation(), [], { t -> t.preCondition(spel('value > 10')) })
+
+        when:
+        def result = sm.entity(new Entity('s1', 5)).transitionTo('s2', new TestContext())
+
+        then:
+        (result.error() as TransfluxConditionException).conditionId == 'value > 10'
+    }
+
     def 'successful post-condition lets the full pipeline succeed'() {
         given:
         def operation = new FlaggingOperation()
@@ -178,7 +192,7 @@ class StateMachineImplConditionEvaluationSpec extends Specification {
                 t.step('op', operation)
                     .preCondition('pred', { Entity e -> e.value > 0 } as Predicate)
                     .preCondition('inst', new RegistryProbeCondition())
-                    .preCondition('expr', 'value > 0')
+                    .preCondition('expr', spel('value > 0'))
                     .preCondition('registered')
             })
             .state('s2')

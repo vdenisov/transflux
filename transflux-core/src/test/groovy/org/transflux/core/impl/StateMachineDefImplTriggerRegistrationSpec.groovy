@@ -28,6 +28,8 @@ import spock.lang.Specification
 
 import java.util.function.Consumer
 
+import static org.transflux.core.condition.Expression.spel
+
 /**
  * A trigger registered once and attached to several transitions: what the registration claims, what
  * an attachment checks, and how firing picks between attachments.
@@ -195,7 +197,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         kind     | register
         'manual' | { d -> d.manualTrigger('go', { t -> }) }
         'event'  | { d -> d.eventTrigger('go', { t -> t.onEvent('E') }) }
-        'data'   | { d -> d.dataTrigger('go', { t -> t.conditionExpression('state != null') }) }
+        'data'   | { d -> d.dataTrigger('go', { t -> t.condition(spel('state != null')) }) }
     }
 
     def 'a registration typed to a context is checked against every transition attaching it'() {
