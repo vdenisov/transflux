@@ -66,6 +66,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
                                                   'notification-flow/tier/standard-notice',
                                                   'notification-flow/tier/basic-notice']
         java.outcomes[3..7]*.transition == [null, 'suspend', 'reactivate', 'suspend', 'close']
+        java.outcomes[5].executed == ['prepare', 'attempt', 'attempt']
         java.outcomes[8..10]*.compensated == [['reserve'], ['reserve'], ['reserve']]
         java.inline.findAll { it in ['route-undo', 'release', 'argument-undo'] } ==
             ['route-undo', 'release', 'argument-undo']

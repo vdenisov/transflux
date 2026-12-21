@@ -20,6 +20,7 @@ package org.transflux.yaml;
 
 import org.transflux.core.action.ActionDef;
 import org.transflux.core.action.Compensation;
+import org.transflux.yaml.ConditionDescriptors.Target;
 import org.transflux.yaml.ListenerEntries.Category;
 import org.transflux.yaml.ListenerEntries.Hook;
 import org.transflux.yaml.TypeArguments.Expected;
@@ -28,19 +29,21 @@ import org.yaml.snakeyaml.nodes.Node;
 import java.util.List;
 
 /**
- * The keys every action declaration accepts around its own content, whatever its form: metadata,
- * compensation and its routes, and listeners.
+ * The keys every action declaration accepts around its own content, whatever its form:
+ * compensation and its routes, a loop, and listeners.
  */
 final class ActionKeys {
 
     private final Classes classes;
     private final Class<?> entityType;
     private final ListenerEntries listeners;
+    private final ConditionDescriptors conditions;
 
-    ActionKeys(Classes classes, Class<?> entityType, ListenerEntries listeners) {
+    ActionKeys(Classes classes, Class<?> entityType, ListenerEntries listeners, ConditionDescriptors conditions) {
         this.classes = classes;
         this.entityType = entityType;
         this.listeners = listeners;
+        this.conditions = conditions;
     }
 
     /**
@@ -68,10 +71,29 @@ final class ActionKeys {
             }
         }
 
+        loop(map, def, context);
+
         listeners.hooks(map, context, List.of(
             new Hook("onStart", Category.ACTION, def::onStart, (id, cfg) -> def.onStart(id, cfg::accept)),
             new Hook("onComplete", Category.ACTION, def::onComplete, (id, cfg) -> def.onComplete(id, cfg::accept)),
             new Hook("onError", Category.ACTION, def::onError, (id, cfg) -> def.onError(id, cfg::accept))));
+    }
+
+    private void loop(NodeMap map, ActionDef<Object, Object, ?> def, Class<?> context) {
+        Node condition = map.optionalNode("while");
+        Integer limit = map.optionalInt("maxIterations");
+        if (condition != null) {
+            // Under its key, so a fault in the condition names the loop it belongs to.
+            conditions.descriptor(map.within("while"), condition, context, Target.of(
+                def::repeatWhile, def::repeatWhileExpression, def::repeatWhile,
+                def::repeatWhile, def::repeatWhile, def::repeatWhile));
+        } else if (limit != null) {
+            // Refused here rather than at build, so the document's line is reported.
+            throw map.error(map.requiredNode("maxIterations"), "'maxIterations' guards a loop; it needs 'while' beside it");
+        }
+        if (limit != null) {
+            map.at(map.requiredNode("maxIterations"), () -> def.maxIterations(limit));
+        }
     }
 
     private void route(NodeMap owner, Node node, int position, ActionDef<Object, Object, ?> def, Class<?> context) {

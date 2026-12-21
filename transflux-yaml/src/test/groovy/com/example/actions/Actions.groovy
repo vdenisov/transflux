@@ -53,6 +53,12 @@ class CancelSubscriptionStep<T, C> implements Step<T, C> {
     }
 }
 
+class ChargeCardStep<T, C> implements Step<T, C> {
+    @Override
+    void execute(T entity, C context, Transition transition) {
+    }
+}
+
 class EscalateStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
@@ -108,6 +114,12 @@ class PremiumNotificationStep<T, C> implements Step<T, C> {
 }
 
 class PriorityProcessingStep<T, C> implements Step<T, C> {
+    @Override
+    void execute(T entity, C context, Transition transition) {
+    }
+}
+
+class ReleaseNextEntryStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {
     }

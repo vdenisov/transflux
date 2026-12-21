@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> declaration-context.transflux.yml:13:9: operation 'o' > step 't': unknown key 'context'; expected one of step, class, compensation, compensationRoutes, listeners
+# error: root.transflux.yml -> declaration-context.transflux.yml:13:9: operation 'o' > step 't': unknown key 'context'; expected one of step, class, compensation, compensationRoutes, while, maxIterations, listeners
 # schema: /operations/0/actions/0/context
 # rule: stepEntry /operations/0/actions/0
 apiVersion: transflux/v1

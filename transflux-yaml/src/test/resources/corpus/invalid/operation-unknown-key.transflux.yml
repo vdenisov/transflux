@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> operation-unknown-key.transflux.yml:6:5: operation 'o': unknown key 'class'; expected one of id, context, compensation, compensationRoutes, listeners, actions
+# error: root.transflux.yml -> operation-unknown-key.transflux.yml:6:5: operation 'o': unknown key 'class'; expected one of id, context, compensation, compensationRoutes, while, maxIterations, listeners, actions
 # schema: /operations/0/class
 apiVersion: transflux/v1
 operations:

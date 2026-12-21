@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> choice-registration-fork.transflux.yml:6:5: choice 'c': unknown key 'fork'; expected one of id, context, compensation, compensationRoutes, listeners, branches, default, onNoMatch
+# error: root.transflux.yml -> choice-registration-fork.transflux.yml:6:5: choice 'c': unknown key 'fork'; expected one of id, context, compensation, compensationRoutes, while, maxIterations, listeners, branches, default, onNoMatch
 # schema: /choices/0/fork
 apiVersion: transflux/v1
 choices:

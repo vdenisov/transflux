@@ -1,0 +1,13 @@
+# error: root.transflux.yml -> run-with-while.transflux.yml:12:9: operation 'o' > run 's': unknown key 'while'; expected one of run, mapper, input, output
+# schema: /operations/0/actions/0/while
+# rule: runEntry /operations/0/actions/0
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+operations:
+  - id: o
+    actions:
+      - run: s
+        while:
+          expression: "priority > 0"

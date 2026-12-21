@@ -1,0 +1,19 @@
+# error: transition 't' > step 'drain' references loop condition 'nothing', which is not a registered condition
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    expression: state
+  stateApplier:
+    expression: state
+  states:
+    - id: a
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b
+      actions:
+        - step: drain
+          class: org.transflux.yaml.LoaderFixtures$RecordingStep
+          while: nothing

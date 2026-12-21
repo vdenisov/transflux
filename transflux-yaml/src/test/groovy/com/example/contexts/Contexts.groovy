@@ -41,3 +41,7 @@ class PaymentContext {
     String currency
     String chargeId
 }
+
+class SettlementContext {
+    String periodId
+}

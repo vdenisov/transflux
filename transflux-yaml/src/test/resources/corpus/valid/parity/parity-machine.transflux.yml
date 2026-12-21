@@ -130,6 +130,12 @@ stateMachine:
       triggers: [manual-activate]
       actions:
         - run: prepare
+        - step: attempt
+          class: org.transflux.yaml.ParityMachine$Attempt
+          while:
+            id: under-two
+            expression: "#context.attempts < 2"
+          maxIterations: 3
 
     - id: close
       from: suspended

@@ -1,0 +1,7 @@
+# error: root.transflux.yml -> loop-limit-without-while.transflux.yml:7:20: step 's': 'maxIterations' guards a loop; it needs 'while' beside it
+# schema: /steps/0
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    maxIterations: 3

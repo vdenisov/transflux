@@ -1,0 +1,9 @@
+# error: root.transflux.yml -> loop-limit-zero.transflux.yml:9:20: step 's': Iteration limit on step 's' must be at least 1; got 0
+# schema: /steps/0/maxIterations
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    while:
+      expression: "priority > 0"
+    maxIterations: 0

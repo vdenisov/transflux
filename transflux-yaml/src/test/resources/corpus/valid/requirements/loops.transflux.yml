@@ -1,0 +1,21 @@
+# requirements.md's loops example, as a library.
+apiVersion: transflux/v1
+
+operations:
+  - id: settle-period
+    context: com.example.contexts.SettlementContext
+    while: has-unreleased-entry               # a registered condition
+    maxIterations: 1000                       # far above any real period: a guard, not a count
+    actions:
+      - step: release-next-entry
+        class: com.example.actions.ReleaseNextEntryStep
+
+steps:
+  # Retry: the step swallows a retryable failure, which leaves chargeId unset
+  - id: charge-card
+    class: com.example.actions.ChargeCardStep
+    context: com.example.contexts.PaymentContext
+    while:
+      id: not-charged
+      expression: "#context.chargeId == null"
+    maxIterations: 3

@@ -124,7 +124,11 @@ public final class ParityMachine {
                     .filterExpression("#event == 'LATE'")))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
                 .trigger("manual-activate")
-                .run("prepare"))
+                .run("prepare")
+                .step("attempt", step -> step
+                    .using(new Attempt())
+                    .repeatWhile("under-two", "#context.attempts < 2")
+                    .maxIterations(3)))
             .transition("close", "suspended", "closed", transition -> transition
                 .dataTrigger("closing", trigger -> trigger.conditionExpression("priority < 0")))
             .transition("terminate", "active", "closed", transition -> transition
@@ -181,6 +185,7 @@ public final class ParityMachine {
     public static final class Activation implements ForkableContext<Activation> {
         public String note;
         public String chargeId;
+        public int attempts;
 
         public Activation() {
         }
@@ -240,6 +245,15 @@ public final class ParityMachine {
         @Override
         public void execute(Account entity, Object context, Transition transition) {
             record("prepare");
+        }
+    }
+
+    /** Counts its iterations in the context, which the loop condition reads. */
+    public static final class Attempt implements Step<Account, Activation> {
+        @Override
+        public void execute(Account entity, Activation context, Transition transition) {
+            context.attempts++;
+            record("attempt:" + context.attempts);
         }
     }
 

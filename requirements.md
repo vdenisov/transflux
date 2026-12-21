@@ -246,11 +246,12 @@ Manages the various mechanisms for initiating state transitions.
 
 #### 2.2.9 Condition System
 
-Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef` and `ContextScope`, and the in-place declarations at every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, and a data trigger's gate.
+Provides validation and gating mechanisms for transitions. `Condition<T, C>` is a **pure functional contract** with a single `test(entity, context, transition)` method, whose third parameter is the read-only `Transition` of §2.2.4: deciding whether work runs is not doing work, and the parameter is there so that one condition registered under a single id can tell apart the transitions it is attached to. Condition ids live on the def-side authoring vocabulary — the `condition(id, ...)` registrations on `StateMachineDef` and `ContextScope`, and the in-place declarations at every attachment site: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a branch, an action's loop, and a data trigger's gate.
 
 **Types:**
 - **PreCondition** — validates transition eligibility before execution.
 - **PostCondition** — validates successful transition completion. If a post-condition is not met, the transition is rolled back and registered compensation actions are executed.
+- **Loop condition** — decides, before each iteration, whether a looping action runs again (§2.2.5.2).
 
 A condition's authoring shape — reference, instance, predicate, or expression — is defined uniformly by the **Condition Descriptor** grammar (see §3.6.1 and §4.7). YAML adds a fifth, `class:`, which the factory resolves into the instance form; the Java DSL takes the instance directly and so has no class shape of its own.
 
@@ -1050,7 +1051,7 @@ There is one runtime concept — an action — declared in one of three forms (�
 
 Every form attaches anywhere an action is accepted — as a member of a transition's body or its async actions, of an operation, or of a choice's branch. None needs a wrapper to reach a position another can occupy.
 
-Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `compensation` and `compensationRoutes` (§3.4.2), and `listeners` (§3.7). A registration also accepts `context` (§3.5.1); a declaration in place runs against the enclosing list's context and takes none.
+Whatever its form, an action's declaration — registered or in place — accepts the same keys around its own content: `compensation` and `compensationRoutes` (§3.4.2), `while` and `maxIterations` (§3.4.4), and `listeners` (§3.7). A registration also accepts `context` (§3.5.1); a declaration in place runs against the enclosing list's context and takes none.
 
 #### 3.4.1 Steps
 
@@ -1224,6 +1225,32 @@ A branch carries an `id`, a `condition:` in the descriptor grammar (§3.6.1) and
    - **`SILENT`** — same as `WARN` but without logging. Suits the guard pattern (`if (cond) { ... }` with no `else`), where a no-match is the deliberate, expected outcome.
    - **`ERROR`** — raise a transition failure. The choice fails, the enclosing action fails, and any registered compensations run.
 
+#### 3.4.4 Loops
+
+Any action declaration — a registration or an entry declared in place, in any form — may carry `while:`, a condition in the descriptor grammar (§3.6.1), and `maxIterations:`, a positive whole number; the action then repeats while the condition holds (§2.2.5.2). `maxIterations:` needs `while:` beside it. A `run:` entry carries neither: the loop belongs to the action's declaration, so every call site reaching a registered action loops it.
+
+<!-- corpus: loops -->
+```yaml
+operations:
+  - id: settle-period
+    context: com.example.contexts.SettlementContext
+    while: has-unreleased-entry               # a registered condition
+    maxIterations: 1000                       # far above any real period: a guard, not a count
+    actions:
+      - step: release-next-entry
+        class: com.example.actions.ReleaseNextEntryStep
+
+steps:
+  # Retry: the step swallows a retryable failure, which leaves chargeId unset
+  - id: charge-card
+    class: com.example.actions.ChargeCardStep
+    context: com.example.contexts.PaymentContext
+    while:
+      id: not-charged
+      expression: "#context.chargeId == null"
+    maxIterations: 3
+```
+
 ### 3.5 Context and Data Mapping
 
 #### 3.5.1 Context Types
@@ -1299,7 +1326,7 @@ log.info("Activated subscription {} at {} with result {}",
 
 #### 3.6.1 Condition Descriptor
 
-A condition appears at five positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, and a data trigger's gate. They share a single grammar — the **Condition Descriptor** — with five authoring forms, three of which both DSLs express. The other two are each one DSL's way of naming a condition object: `InstanceBased` attaches a pre-built `Condition<T, C>` and is Java-only, since a live object has no YAML serialization; `ClassBased` names a class and is YAML-only, since the Java DSL holds the object already and the factory (§6.2) is what turns a class name into one.
+A condition appears at six positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, an action's loop, and a data trigger's gate. They share a single grammar — the **Condition Descriptor** — with five authoring forms, three of which both DSLs express. The other two are each one DSL's way of naming a condition object: `InstanceBased` attaches a pre-built `Condition<T, C>` and is Java-only, since a live object has no YAML serialization; `ClassBased` names a class and is YAML-only, since the Java DSL holds the object already and the factory (§6.2) is what turns a class name into one.
 
 <!-- corpus: condition-descriptor -->
 ```yaml
@@ -1327,7 +1354,7 @@ preConditions:
 **Resolution rules:**
 - A **string** is form 1, a reference. A **block** is an inline declaration and carries exactly one of `class`, `predicate` or `expression`.
 - An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then given one derived from the expression and its position.
-- In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger) the key's value is one.
+- In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger, `while:` on an action) the key's value is one.
 
 **Form comparison:**
 - A **`Condition<T, C>` instance** (form 5, Java DSL only) is the right choice when the host already has a configured `Condition` (DI-wired, holds runtime state) and wants to attach it to a single site without re-routing through the `StateMachineDef.condition(id, ...)` registry.
@@ -1463,7 +1490,7 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `expre
 
 | Position | Root | Variables | Result |
 | --- | --- | --- | --- |
-| a condition, at any of its five positions (§3.6.1) | the entity | `#context`, `#transition`, `#entity` | boolean |
+| a condition, at any of its six positions (§3.6.1) | the entity | `#context`, `#transition`, `#entity` | boolean |
 | an event trigger's `filter:` (§3.3.3) | the entity | `#event`, `#context`, `#entity` | boolean |
 | `stateResolver:` (§3.2.1) | the entity | `#entity` | the state id |
 | `stateApplier:` (§3.2.1) | the entity | — | none: the expression is assigned to |
@@ -1880,7 +1907,7 @@ Branches are evaluated in declaration order; the first branch whose condition ma
 
 #### 4.4.4 Loops
 
-`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an expression — and `repeatWhileExpression(expression)` declares an expression whose id is derived from it and the action's position. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name.
+`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an expression — and `repeatWhileExpression(expression)` declares an expression whose id is derived from it and the action's position. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name; YAML writes `while:` (§3.4.4).
 
 ```java
 .operation("release-milestones", op -> op

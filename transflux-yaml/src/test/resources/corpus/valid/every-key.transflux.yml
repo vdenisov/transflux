@@ -7,6 +7,10 @@ imports:
 steps:
   - id: record
     class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    while:
+      id: record-while
+      class: org.transflux.yaml.LoaderFixtures$PriorityCondition
+    maxIterations: 3
     compensation: org.transflux.yaml.LoaderFixtures$Undo
     compensationRoutes:
       - exception: java.lang.IllegalStateException
@@ -56,14 +60,23 @@ operations:
           note: null
       - step: inline-step
         class: org.transflux.yaml.LoaderFixtures$RecordingStep
+        while:
+          id: inline-while
+          predicate: org.transflux.yaml.LoaderFixtures$CtxBi
         compensation: org.transflux.yaml.LoaderFixtures$Undo
         compensationRoutes:
           - exception: java.lang.IllegalStateException
             compensation: org.transflux.yaml.LoaderFixtures$RouteUndo
       - operation: nested
+        while:
+          id: nested-while
+          predicate: org.transflux.yaml.LoaderFixtures$PriorityPredicate
         actions:
           - run: ctx-step
       - choice: nested-choice
+        while:
+          expression: "priority > 10"
+        maxIterations: 2
         branches:
           - id: when-ready
             condition: ready
@@ -81,6 +94,9 @@ operations:
           onComplete: [action-audit]
           onError: [action-audit]
       - operation: audited-group
+        while:
+          id: group-while
+          expression: "priority > 11"
         compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
         compensationRoutes:
           - exception: java.lang.RuntimeException
@@ -135,6 +151,7 @@ choices:
 
   - id: ctx-route
     context: org.transflux.yaml.LoaderFixtures$Ctx
+    while: ctx-bi
     compensation: org.transflux.yaml.LoaderFixtures$CtxUndo
     compensationRoutes:
       - exception: java.lang.RuntimeException

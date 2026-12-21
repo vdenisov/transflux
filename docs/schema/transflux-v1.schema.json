@@ -82,8 +82,18 @@
           "type": ["array", "null"],
           "items": {"$ref": "#/$defs/route"}
         },
-        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]}
-      }
+        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]},
+        "while": {
+          "description": "Makes the action a loop: it runs again while this condition holds, checked before each iteration.",
+          "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]
+        },
+        "maxIterations": {
+          "description": "The most iterations the loop may run; the transition fails when its condition still holds after the last.",
+          "$ref": "#/$defs/positiveInt"
+        }
+      },
+      "if": {"required": ["maxIterations"], "properties": {"maxIterations": {"not": {"type": "null"}}}},
+      "then": {"required": ["while"], "properties": {"while": {"not": {"type": "null"}}}}
     },
     "route": {
       "description": "One compensation route.",

@@ -1,0 +1,11 @@
+# error: root.transflux.yml -> loop-condition-wrong-context.transflux.yml:11:18: operation 'o' > step 'drain' > while > condition 'wrong-context': class org.transflux.yaml.LoaderFixtures$PriorityCondition declares Condition's C as java.lang.Object, where this position needs org.transflux.yaml.LoaderFixtures$Ctx
+apiVersion: transflux/v1
+operations:
+  - id: o
+    context: org.transflux.yaml.LoaderFixtures$Ctx
+    actions:
+      - step: drain
+        class: org.transflux.yaml.LoaderFixtures$CtxStep
+        while:
+          id: wrong-context
+          class: org.transflux.yaml.LoaderFixtures$PriorityCondition
