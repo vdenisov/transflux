@@ -115,7 +115,6 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public ProcessResult<T> processEvent(String eventId, Object eventData, Object context) {
         requireNotBlank(eventId, "Event ID");
 
@@ -350,7 +349,7 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
         if (expected == Void.class) {
             return firingContext == null;
         }
-        if (expected == null || expected == Object.class) {
+        if (expected == Object.class) {
             return true;
         }
         return expected.isInstance(firingContext);

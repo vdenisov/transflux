@@ -201,7 +201,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | done |
 | 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | done |
 | 6 | X4: a condition registration stores a `ConditionDescriptor` | S | - | done |
-| 7 | X5: appendix A | M | 3-6 | |
+| 7 | X5: appendix A | M | 3-6 | done |
 | 8 | R2 (5.2): the executors top-level, `Executable` sealed, the reference flag on a bound member | M | 4, 5 | |
 
 ### 8.2 The DSL - in this order
@@ -241,43 +241,7 @@ None.
 
 ## Appendix A. Small leftovers (item 7)
 
-One commit or a few. A row is struck by deleting it.
-
-| Where | What | Action |
-| --- | --- | --- |
-| `TransitionDefImpl` | `manualTriggers` / `eventTriggers` / `dataTriggers`, only ever merged | One list; check that no spec pins the by-kind order of build errors |
-| `StepDefImpl` | `buildBound` only delegates to `buildBoundAction` | One method |
-| `StateMachineDefImpl` | Eight `getGlobal*Listeners` beside `getGlobalHooks()` | Delete the eight |
-| `ResolvedBranch` | `branchId` is never read | Drop the component |
-| `BranchDefImpl` | Its own id field and `defLabel()` repeat `IdentifiedDefImpl` | Re-parent; the init-order caveat in CLAUDE.md goes |
-| `StateMachineDefImpl` | `untypedComponentIds`, kept to word one message | One map storing `Object.class` |
-| `ChoiceDefImpl` | `getNoMatchBehavior()`, no caller | Delete |
-| `TransfluxReentrancyException` | The `(String, Throwable)` constructor, no caller | Delete |
-| `ThrowingUtils` | `sneakyRun`, `ThrowingRunnable`, used by their spec only | Delete |
-| `BuildContext`, `ListenerRegistrations` | `standalone()`, called by specs only | Move to a test helper in the same package |
-| `BoundTransitionListeners` | `none()`, one spec | Move to the test side |
-| `StateMachineSnapshot`, `TransitionEngine` | `getStateApplier()`, no main caller | Delete; the two features assert through behaviour |
-| `LiveExecution` | The two-argument `runAction`; `pushCompensation`, `recordExecutedPath`, `enterOperation`, `exitOperation` package-private with one caller each | Inline the overload, make the four private |
-| `ManualTriggerImpl` | `kindPhrase()`, `dispatchEntryPoint()` never run | Move both to the two kinds which use them |
-| `ManualTriggerDefImpl`, `DataTriggerDefImpl` | Single-use `getPreConditionDescriptors`, `getGateDescriptor` | Inline |
-| `StateDefImpl` | `stateMachineDef`, read by `toString()` only | Delete the field, the parameter and `toString()` |
-| `TransitionDefImpl` | Constructor parameter `smd`, only null-checked | Delete |
-| `StateMachineDefImpl` | `claimCanonical` is static and takes a map every caller passes as `componentIds` | An instance method |
-| `BoundAction.of`, `ActionRef.inline`, `ActionRef.InlineInstance` | `kind` is always `STEP` | Drop the parameter and the component |
-| `ActionPath` | `append`, no main caller | Delete; `depth` and `isTopLevel` stay as a host's conveniences |
-| `StateMachineDefImpl` | Public `getEntityType`, `getId`, `getVersion`, `getStateResolver`, `getStateApplier`, not on the interface | Package-private |
-| `ActionSequenceSink`, `ChoiceDefImpl` | `scopeContext != null ? ... : Object.class`, and the JavaDoc "null is read as Object" | Delete; the argument is never null |
-| `ChoiceDefImpl.buildBound` | The duplicate-branch check, already refused at `branch(...)` | Delete |
-| `EntityBindingImpl.contextFits` | `expected == null` | Delete |
-| `StateMachineImpl.requireSameEntityType` | The `"none"` branch | Delete |
-| `BoundCompensationRouter.withFallback` | The `fallback != null` branch | Delete |
-| `StateImpl`, `LiveExecution` | `validateStateDef`; the blank and empty-stack checks on values a validated def supplied | Delete |
-| `InstanceSource.resolveOptional` | A parameter feeding a throw which can't happen | A plain getter |
-| `CompensationDrain` | The `entity` parameter, always the execution's | Drop |
-| `StateMachineDefImpl` | `requireTransitionIdFree` and `requireStateIdFree` called twice on one path | Find out whether the second guards a re-entrant configurer; keep one call, or one comment |
-| Lint | Two unused imports, a JavaDoc `@throws` which does not resolve, three redundant `@SuppressWarnings`, three redundant casts, `StateMachineSnapshot.notifier` used in the constructor only | Fix |
-| `transflux-yaml/pom.xml` | `jackson-databind` reaches the schema spec transitively | Declare it, test scope |
-| Test sources | `RedactedCaptureListener`, `CapturePaymentStep`: no spec, document or example names them | Delete |
+One commit or a few. A row is struck by deleting it; every row is struck.
 
 Kept, and why: `ActionListenerSink` and `CompensationSink` have one owner each but keep `ActionDefImpl` readable. `StateMachineDefImpl.getTransition`, `TransitionDefImpl.getActionDef` and `OperationDefImpl.getMembers` are test seams several specs read. The "has no executor" and "unsupported condition descriptor" throws stay: a pattern `switch` over the sealed type is not available on Java 17.
 

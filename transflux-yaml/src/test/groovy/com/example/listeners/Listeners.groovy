@@ -39,12 +39,6 @@ class ChargeAuditListener<T, C> implements ActionListener<T, C> {
     }
 }
 
-class RedactedCaptureListener<T, C> implements ActionListener<T, C> {
-    @Override
-    void onAction(T entity, C context, ActionExecution execution) {
-    }
-}
-
 class StateAuditListener<T> implements StateListener<T> {
     @Override
     void onState(T entity, Object context, StateChange change) {

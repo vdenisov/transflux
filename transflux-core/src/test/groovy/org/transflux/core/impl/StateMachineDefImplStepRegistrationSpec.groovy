@@ -119,7 +119,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
             .step('shared', instance)
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildFixtures.standaloneBuild())
 
         then:
         map.keySet() == ['shared'] as Set
@@ -258,7 +258,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         smd.step('a', TestContext, { d -> captured = d; d.using(step) })
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildFixtures.standaloneBuild())
 
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.step.is(step)
@@ -277,8 +277,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         viaFlat.step('a', TestContext, instance)
 
         expect:
-        ((StateMachineDefImpl) viaLambda).buildBoundActions(BuildContext.standalone())['a'].action.step.is(instance)
-        ((StateMachineDefImpl) viaFlat).buildBoundActions(BuildContext.standalone())['a'].action.step.is(instance)
+        ((StateMachineDefImpl) viaLambda).buildBoundActions(BuildFixtures.standaloneBuild())['a'].action.step.is(instance)
+        ((StateMachineDefImpl) viaFlat).buildBoundActions(BuildFixtures.standaloneBuild())['a'].action.step.is(instance)
     }
 
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {
@@ -309,7 +309,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         e.message.contains("'a'")
     }
 
-    def "step(id, Consumer) registers a def typed against Object and leaves the context tag unset"() {
+    def "step(id, Consumer) registers a def typed against Object and records it against Object"() {
         given:
         def step = new StepA()
         def captured = null
@@ -317,7 +317,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         smd.step('a', { d -> captured = d; d.using(step) } as Consumer)
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildFixtures.standaloneBuild())
 
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.step.is(step)
@@ -325,8 +325,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         and: 'the def carries the permissive default context type'
         captured.getContextType() == Object
 
-        and: 'the untyped form tags no context, exactly like step(id, Step)'
-        ((StateMachineDefImpl) smd).getComponentContextType('a') == null
+        and: 'the untyped form is recorded against Object, exactly like step(id, Step)'
+        ((StateMachineDefImpl) smd).getComponentContextType('a') == Object
     }
 
     @Unroll

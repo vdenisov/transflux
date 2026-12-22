@@ -28,10 +28,8 @@ import org.transflux.core.action.NoMatchBehavior;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -89,23 +87,16 @@ final class ChoiceDefImpl<T, C>
         return new ChoiceDefImpl<>(id, null, parent);
     }
 
-    NoMatchBehavior getNoMatchBehavior() {
-        return noMatchBehavior;
-    }
-
     @Override
     public ChoiceDef<T, C> branch(String branchId, Consumer<BranchDef<T, C>> configurer) {
         requireConfigurerActive("branch");
         requireNotBlank(branchId, "Branch ID");
         requireNotNull(configurer, "Branch configurer");
-        for (BranchDefImpl<T, C> existing : branches) {
-            if (existing.getBranchId().equals(branchId)) {
-                throw new TransfluxValidationException(
-                    "Branch ID '" + branchId + "' is already declared on " + positionLabel());
-            }
-        }
+        requireBranchIdFree(branchId);
         BranchDefImpl<T, C> branch = new BranchDefImpl<>(branchId, siblings, this);
         ConfigurableDefImpl.runConfigurer(branch, configurer);
+        // Checked again: the branch's configurer may have declared the same id on the choice it captured.
+        requireBranchIdFree(branchId);
         branches.add(branch);
         return this;
     }
@@ -190,13 +181,11 @@ final class ChoiceDefImpl<T, C>
      */
     @Override
     void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
-        Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
-
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.checkRefs(effectiveScope, validator);
+            branch.checkRefs(scopeContext, validator);
         }
         if (defaultBranch != null) {
-            defaultBranch.checkRefs(effectiveScope, validator);
+            defaultBranch.checkRefs(scopeContext, validator);
         }
     }
 
@@ -221,7 +210,6 @@ final class ChoiceDefImpl<T, C>
         for (int i = 0; i < branches.size(); i++) {
             BranchDefImpl<T, C> branch = branches.get(i);
             resolved.add(new ResolvedBranch<>(
-                branch.getBranchId(),
                 executor.conditions.get(i),
                 branch.sequenceSink().bindMembers(build)));
         }
@@ -256,14 +244,8 @@ final class ChoiceDefImpl<T, C>
             throw new TransfluxValidationException(positionLabel() + " must declare at least one branch");
         }
 
-        Set<String> seen = new HashSet<>();
         List<BoundCondition<T, C>> conditions = new ArrayList<>(branches.size());
-        for (int i = 0; i < branches.size(); i++) {
-            BranchDefImpl<T, C> branch = branches.get(i);
-            if (!seen.add(branch.getBranchId())) {
-                throw new TransfluxValidationException(
-                    "Branch ID '" + branch.getBranchId() + "' is duplicated on " + positionLabel());
-            }
+        for (BranchDefImpl<T, C> branch : branches) {
             if (branch.getDescriptor() == null) {
                 throw new TransfluxValidationException(
                     branch.positionLabel() + " must declare a condition");
@@ -291,12 +273,11 @@ final class ChoiceDefImpl<T, C>
 
     @Override
     void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
-        Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.sequenceSink().collectMemberContexts(effectiveScope, sink);
+            branch.sequenceSink().collectMemberContexts(scopeContext, sink);
         }
         if (defaultBranch != null) {
-            defaultBranch.sequenceSink().collectMemberContexts(effectiveScope, sink);
+            defaultBranch.sequenceSink().collectMemberContexts(scopeContext, sink);
         }
     }
 
@@ -360,6 +341,15 @@ final class ChoiceDefImpl<T, C>
         private void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution, C context) {
             for (CompositeMember<T, C> member : members) {
                 member.dispatch(execution, context);
+            }
+        }
+    }
+
+    private void requireBranchIdFree(String branchId) {
+        for (BranchDefImpl<T, C> existing : branches) {
+            if (existing.getId().equals(branchId)) {
+                throw new TransfluxValidationException(
+                    "Branch ID '" + branchId + "' is already declared on " + positionLabel());
             }
         }
     }

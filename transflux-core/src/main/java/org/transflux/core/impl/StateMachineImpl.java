@@ -22,7 +22,6 @@ import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
-import org.transflux.core.transition.TransitionResult;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -383,7 +382,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
             throw new TransfluxValidationException(
                 "Definition replacement rejected: this state machine manages "
                     + entityType.getName() + ", but the new definition declares "
-                    + (def.getEntityType() == null ? "none" : def.getEntityType().getName())
+                    + def.getEntityType().getName()
                     + "; the entity type is the handle's identity contract");
         }
     }
@@ -425,8 +424,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
             Loggers.EXECUTION_ASYNC.warn(
                 "Async pool declared by the new definition is ignored, declaredThreads={},"
                     + " declaredQueueCapacity={}, threads={}, queueCapacity={}",
-                new Object[] {declared.threads(), declared.queueCapacity(),
-                              poolSpec.threads(), poolSpec.queueCapacity()});
+                declared.threads(), declared.queueCapacity(), poolSpec.threads(), poolSpec.queueCapacity());
         }
     }
 

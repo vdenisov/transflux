@@ -95,7 +95,7 @@ class ActionSequenceDelegateSpec extends Specification {
         'an operation'     | { new OperationDefImpl<Object, Object>('op', null).tap { beginConfigurer() } }
         'a branch'         | { new BranchDefImpl<Object, Object>('b', new SiblingIds("choice 'c'"), new ChoiceDefImpl<Object, Object>('c', null)).tap { beginConfigurer() } }
         'a default branch' | { new DefaultBranchDefImpl<Object, Object>(new SiblingIds("choice 'c'"), new ChoiceDefImpl<Object, Object>('c', null)).tap { beginConfigurer() } }
-        'a transition'     | { new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Object), 't', ['a'], 'b', Object).tap { beginConfigurer() } }
+        'a transition'     | { new TransitionDefImpl<Object, Object>('t', ['a'], 'b', Object).tap { beginConfigurer() } }
         'async actions'    | { asyncActions() }
     }
 

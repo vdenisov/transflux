@@ -56,16 +56,16 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         listeners.call(smd).first().declared().buildBoundListener().listener() != null
 
         and: 'the other two hooks stay empty'
-        [smd.getGlobalStartListeners(), smd.getGlobalCompleteListeners(), smd.getGlobalErrorListeners()]*.size().sum() == 1
+        [smd.globalHooks.transitionStart, smd.globalHooks.transitionComplete, smd.globalHooks.transitionError]*.size().sum() == 1
 
         where:
         hook                      | form         | declare                                                  | listeners
-        'onAnyTransitionStart'    | 'instance'   | { it.onAnyTransitionStart('l1', new NoopListener()) }    | { it.getGlobalStartListeners() }
-        'onAnyTransitionStart'    | 'configurer' | { it.onAnyTransitionStart('l1', usingNoop()) }           | { it.getGlobalStartListeners() }
-        'onAnyTransitionComplete' | 'instance'   | { it.onAnyTransitionComplete('l1', new NoopListener()) } | { it.getGlobalCompleteListeners() }
-        'onAnyTransitionComplete' | 'configurer' | { it.onAnyTransitionComplete('l1', usingNoop()) }        | { it.getGlobalCompleteListeners() }
-        'onAnyTransitionError'    | 'instance'   | { it.onAnyTransitionError('l1', new NoopListener()) }    | { it.getGlobalErrorListeners() }
-        'onAnyTransitionError'    | 'configurer' | { it.onAnyTransitionError('l1', usingNoop()) }           | { it.getGlobalErrorListeners() }
+        'onAnyTransitionStart'    | 'instance'   | { it.onAnyTransitionStart('l1', new NoopListener()) }    | { it.globalHooks.transitionStart }
+        'onAnyTransitionStart'    | 'configurer' | { it.onAnyTransitionStart('l1', usingNoop()) }           | { it.globalHooks.transitionStart }
+        'onAnyTransitionComplete' | 'instance'   | { it.onAnyTransitionComplete('l1', new NoopListener()) } | { it.globalHooks.transitionComplete }
+        'onAnyTransitionComplete' | 'configurer' | { it.onAnyTransitionComplete('l1', usingNoop()) }        | { it.globalHooks.transitionComplete }
+        'onAnyTransitionError'    | 'instance'   | { it.onAnyTransitionError('l1', new NoopListener()) }    | { it.globalHooks.transitionError }
+        'onAnyTransitionError'    | 'configurer' | { it.onAnyTransitionError('l1', usingNoop()) }           | { it.globalHooks.transitionError }
     }
 
     def 'global listeners are kept in declaration order'() {
@@ -78,8 +78,8 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
            .onAnyTransitionError('third', new NoopListener())
 
         then:
-        smd.getGlobalStartListeners()*.id() == ['first', 'second']
-        smd.getGlobalErrorListeners()*.id() == ['third']
+        smd.globalHooks.transitionStart*.id() == ['first', 'second']
+        smd.globalHooks.transitionError*.id() == ['third']
     }
 
     def 'a global transition-listener id reused on one hook is rejected'() {
@@ -110,7 +110,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.getGlobalStartListeners()*.id() == ['audit']
+        smd.globalHooks.transitionStart*.id() == ['audit']
     }
 
     def 'an id declared at a global hook claims nothing beyond it'() {

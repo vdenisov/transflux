@@ -193,8 +193,7 @@ class StateDefImplListenerSpec extends Specification {
     }
 
     private static StateDefImpl<Object> activeState() {
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def s = new StateDefImpl<Object>(smd, 'active')
+        def s = new StateDefImpl<Object>('active')
         s.beginConfigurer()
         return s
     }

@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
-import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 
@@ -87,18 +86,9 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
         return gate.expression(id, expression);
     }
 
-    /**
-     * Returns the declared gate descriptor.
-     *
-     * @return the gate descriptor, or {@code null} when none was declared
-     */
-    ConditionDescriptor getGateDescriptor() {
-        return gate.descriptor();
-    }
-
     @Override
     List<ConditionDescriptor> conditionDescriptors() {
-        ConditionDescriptor descriptor = getGateDescriptor();
+        ConditionDescriptor descriptor = gate.descriptor();
         return descriptor == null ? List.of() : List.of(descriptor);
     }
 

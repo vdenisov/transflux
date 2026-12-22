@@ -112,18 +112,18 @@ class InstanceSourceSpec extends Specification {
         source.isSet()
     }
 
-    def 'resolveOptional answers null for a slot nothing declared'() {
+    def 'getInstance answers null for a slot nothing declared'() {
         expect: 'an optional slot - a compensation, say - stays empty rather than throwing'
-        newSource().resolveOptional('Compensation') == null
+        newSource().getInstance() == null
     }
 
-    def 'resolveOptional answers the held value once one is declared'() {
+    def 'getInstance answers the held value once one is declared'() {
         given:
         def source = newSource()
         def held = new WidgetImpl()
         source.setInstance(held)
 
         expect:
-        source.resolveOptional('Widget').is(held)
+        source.getInstance().is(held)
     }
 }

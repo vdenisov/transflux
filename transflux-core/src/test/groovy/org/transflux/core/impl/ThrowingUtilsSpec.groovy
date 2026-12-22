@@ -22,7 +22,6 @@ import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 
 import static org.transflux.core.impl.ThrowingUtils.sneakyGet
-import static org.transflux.core.impl.ThrowingUtils.sneakyRun
 
 class ThrowingUtilsSpec extends Specification {
 
@@ -49,26 +48,5 @@ class ThrowingUtilsSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message == 'Doing the thing: java.lang.IllegalStateException'
         e.cause instanceof IllegalStateException
-    }
-
-    def 'sneakyRun should propagate void result on success'() {
-        given:
-        def called = false
-
-        when:
-        sneakyRun({ -> called = true }, 'irrelevant')
-
-        then:
-        called
-    }
-
-    def 'sneakyRun should wrap a checked exception in TransfluxValidationException'() {
-        when:
-        sneakyRun({ -> throw new IOException('disk gone') }, 'Writing config')
-
-        then:
-        def e = thrown(TransfluxValidationException)
-        e.message == 'Writing config: java.io.IOException'
-        e.cause instanceof IOException
     }
 }

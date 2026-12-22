@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.slf4j.Logger;
 import org.transflux.core.condition.Condition;
+import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.Transition;
 
 import static org.transflux.core.Preconditions.requireNotBlank;

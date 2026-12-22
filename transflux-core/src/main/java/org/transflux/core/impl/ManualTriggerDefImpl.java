@@ -85,18 +85,9 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
         return preConditions.expression(id, expression);
     }
 
-    /**
-     * Returns the declared pre-condition descriptors in declaration order.
-     *
-     * @return an unmodifiable view of the pre-condition descriptors
-     */
-    List<ConditionDescriptor> getPreConditionDescriptors() {
-        return preConditions.descriptors();
-    }
-
     @Override
     List<ConditionDescriptor> conditionDescriptors() {
-        return getPreConditionDescriptors();
+        return preConditions.descriptors();
     }
 
     @Override

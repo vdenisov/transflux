@@ -21,18 +21,17 @@ package org.transflux.core.impl;
 import java.util.List;
 
 /**
- * Resolved view of a choice branch held by the choice executor — the branch id
- * paired with its resolved {@link BoundCondition} and the bound members the branch dispatches
+ * Resolved view of a choice branch held by the choice executor — its resolved
+ * {@link BoundCondition} and the bound members the branch dispatches
  * when its condition matches. The members are the same {@link CompositeMember} records a
  * declarative container holds, so a branch member reaches the runtime the way every other
  * member does.
  *
- * @param branchId the branch id; carried for diagnostics, not consulted during dispatch
  * @param condition the resolved branch condition
  * @param members the ordered members the branch dispatches when its condition matches
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-record ResolvedBranch<T, C>(String branchId, BoundCondition<T, C> condition,
+record ResolvedBranch<T, C>(BoundCondition<T, C> condition,
                             List<CompositeMember<T, C>> members) {
 }

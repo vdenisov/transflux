@@ -52,12 +52,7 @@ final class DataTriggerImpl<T, C> extends TriggerImpl implements DataTrigger {
     }
 
     @Override
-    String kindPhrase() {
-        return "a data trigger";
-    }
-
-    @Override
-    String dispatchEntryPoint() {
-        return "processDataChange([context])";
+    void checkDirectlyFireable() {
+        throw notDirectlyFireable("a data trigger", "processDataChange([context])");
     }
 }

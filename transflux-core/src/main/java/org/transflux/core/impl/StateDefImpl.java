@@ -36,16 +36,11 @@ import static org.transflux.core.Preconditions.requireNotNull;
  */
 class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
 
-    private final StateMachineDefImpl<T> stateMachineDef;
-
     private final List<ListenerEntry<StateListenerDefImpl<T>>> entryListeners = new ArrayList<>();
     private final List<ListenerEntry<StateListenerDefImpl<T>>> exitListeners = new ArrayList<>();
 
-    StateDefImpl(StateMachineDefImpl<T> smd, String id) {
+    StateDefImpl(String id) {
         super(id, "state", "State ID");
-        requireNotNull(smd, "State machine definition");
-
-        this.stateMachineDef = smd;
     }
 
     @Override
@@ -123,13 +118,5 @@ class StateDefImpl<T> extends IdentifiedDefImpl implements StateDef<T> {
         StateListenerDefImpl<T> listenerDef = StateListenerDefImpl.inPlace(listenerId, this);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
         ListenerEntry.attach(listeners, ListenerEntry.declared(listenerId, listenerDef), defLabel(), hook);
-    }
-
-    @Override
-    public String toString() {
-        return "StateDef{" +
-            "id='" + getId() + '\'' +
-            ", stateMachineDef=" + stateMachineDef +
-            '}';
     }
 }

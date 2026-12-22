@@ -60,7 +60,7 @@ class OperationDefImplSpec extends Specification {
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null)
 
         when:
-        composite.buildBound(BuildContext.standalone())
+        composite.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -120,7 +120,7 @@ class OperationDefImplSpec extends Specification {
             .run('a-id')
 
         expect:
-        composite.buildBound(BuildContext.standalone()).compensationRouter()?.fallback().is(compensation)
+        composite.buildBound(BuildFixtures.standaloneBuild()).compensationRouter()?.fallback().is(compensation)
     }
 
     def "build should reject reference to unknown step id"() {

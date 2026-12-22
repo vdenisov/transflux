@@ -60,14 +60,13 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @param id the action id
      * @param step the host's step
-     * @param kind the authoring form
      * @param <T> the entity type
      * @param <C> the context type
      *
      * @return a fresh bound action with no listeners and no declared compensation
      */
-    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step, ActionKind kind) {
-        return new BoundAction<>(id, new StepExecutable<>(step), kind, BoundActionListeners.none(), null, null);
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step) {
+        return of(id, step, BoundActionListeners.none(), null, null);
     }
 
     /**
@@ -75,7 +74,6 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @param id the action id
      * @param step the host's step
-     * @param kind the authoring form
      * @param listeners the action's own listeners
      * @param compensationRouter the compensation table declared on the def, or {@code null}
      * @param loop the loop declared on the def, or {@code null}
@@ -84,9 +82,9 @@ record BoundAction<T, C>(String id, Executable<T, C> action, ActionKind kind,
      *
      * @return a fresh bound action
      */
-    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step, ActionKind kind,
+    static <T, C> BoundAction<T, C> of(String id, Step<? super T, ? super C> step,
                                        BoundActionListeners<T, C> listeners,
                                        BoundCompensationRouter<T, C> compensationRouter, BoundLoop<T, C> loop) {
-        return new BoundAction<>(id, new StepExecutable<>(step), kind, listeners, compensationRouter, loop);
+        return new BoundAction<>(id, new StepExecutable<>(step), ActionKind.STEP, listeners, compensationRouter, loop);
     }
 }

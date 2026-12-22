@@ -36,7 +36,6 @@ import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 
-import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
@@ -96,46 +95,8 @@ class LiveExecution<T, C> {
         return context;
     }
 
-    /**
-     * Records an already-qualified path on the executed path. {@link #runAction} qualifies once and
-     * reuses the result for the listener payload, so the qualification happens at the call site
-     * rather than here.
-     *
-     * @param path the qualified path to record
-     */
-    void recordExecutedPath(ActionPath path) {
-        executedPath.add(path);
-    }
-
     List<ActionPath> getExecutedPath() {
         return Collections.unmodifiableList(executedPath);
-    }
-
-    /**
-     * Pushes the supplied nested-operation id onto this execution's operation-nesting stack.
-     * While the stack is non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
-     * {@code parent-op-id/.../child-step-id}. Each push must be paired with a matching
-     * {@link #exitOperation()} call.
-     *
-     * @param operationId the nested-operation id to push; must be non-blank
-     */
-    void enterOperation(String operationId) {
-        requireNotBlank(operationId, "Operation ID");
-        operationStack.push(operationId);
-    }
-
-    /**
-     * Pops the most recently pushed nested-operation id from this execution's operation-nesting
-     * stack.
-     *
-     * @throws TransfluxValidationException if the nesting stack is empty
-     */
-    void exitOperation() {
-        if (operationStack.isEmpty()) {
-            throw new TransfluxValidationException(
-                "exitOperation() called with no matching enterOperation()");
-        }
-        operationStack.pop();
     }
 
     /**
@@ -179,20 +140,10 @@ class LiveExecution<T, C> {
      * one write-back: the loop belongs to the call, so its condition, its limit and a condition that
      * throws fail the caller rather than the action.
      *
-     * @param bound the bound action to run; never {@code null}
-     * @param active the caller's context; may be {@code null}
-     * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
-     */
-    void runAction(BoundAction<T, Object> bound, Object active, ContextMapper<Object, Object, Object> mapper) {
-        runAction(bound, active, mapper, null);
-    }
-
-    /**
-     * Runs an action, checking that a supplied mapper produced a context the callee can accept.
-     * <p>
-     * The type is a parameter rather than something {@link BoundAction} carries because it belongs
-     * to the registration, not to the action: a declared member resolves it at bind time. An async
-     * action passes {@code null}, having been checked when it was prepared.
+     * <p>A supplied mapper's result is checked against the context the callee was registered
+     * against. The type is a parameter rather than something {@link BoundAction} carries because it
+     * belongs to the registration, not to the action: a declared member resolves it at bind time. An
+     * async action passes {@code null}, having been checked when it was prepared.
      *
      * @param bound the bound action to run; never {@code null}
      * @param active the caller's context; may be {@code null}
@@ -353,7 +304,7 @@ class LiveExecution<T, C> {
      * @throws TransfluxContextException if host code produced no context where one is needed, or
      *         one the callee cannot accept
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("unchecked")
     AsyncActionsTask.Unit<T> asyncActionUnit(CompositeMember<T, ?> member) {
         String id = member.action().id();
         Object active = getContext();
@@ -368,7 +319,7 @@ class LiveExecution<T, C> {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
                                           id, describeAcquisition(active, memberContext, member.mapper()));
         }
-        return new AsyncActionsTask.Unit<>(execution, (BoundAction<T, Object>) (BoundAction) member.action());
+        return new AsyncActionsTask.Unit<>(execution, (BoundAction<T, Object>) member.action());
     }
 
     /**
@@ -480,8 +431,6 @@ class LiveExecution<T, C> {
     }
 
     private ActionPath qualifyActionPath(String localStepId) {
-        requireNotBlank(localStepId, "Step ID");
-
         if (operationStack.isEmpty()) {
             return ActionPath.of(localStepId);
         }
@@ -503,29 +452,6 @@ class LiveExecution<T, C> {
         }
         return segments;
     }
-
-    /**
-     * Pushes an action's compensation table onto this execution's LIFO rollback stack at the
-     * supplied qualified path. A {@code null} router is a no-op; this lets callers forward the
-     * result of resolving an action's compensation channels unconditionally without first checking
-     * it for {@code null}.
-     *
-     * <p>The context is captured alongside the table and handed back at rollback time, so a
-     * compensation registered behind a call-site mapper is compensated against the child context
-     * its action ran on rather than the enclosing one.
-     *
-     * @param path the qualified path of the action the compensation rolls back; never {@code null}
-     * @param router the action's compensation table; ignored when {@code null}
-     * @param context the context the compensated action runs against; may be {@code null}
-     */
-    void pushCompensation(ActionPath path, BoundCompensationRouter<T, C> router, C context) {
-        requireNotNull(path, "Action path");
-        if (router == null) {
-            return;
-        }
-        compensationStack.push(new BoundCompensation<>(path, router, context));
-    }
-
     /**
      * Drains the rollback stack and returns its contents in pop order, i.e. reverse order of
      * registration (LIFO). The stack is empty when this method returns.
@@ -543,5 +469,57 @@ class LiveExecution<T, C> {
         }
 
         return Collections.unmodifiableList(drained);
+    }
+
+    /**
+     * Records an already-qualified path on the executed path. {@link #runAction} qualifies once and
+     * reuses the result for the listener payload, so the qualification happens at the call site
+     * rather than here.
+     *
+     * @param path the qualified path to record
+     */
+    private void recordExecutedPath(ActionPath path) {
+        executedPath.add(path);
+    }
+
+    /**
+     * Pushes the supplied nested-operation id onto this execution's operation-nesting stack.
+     * While the stack is non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
+     * {@code parent-op-id/.../child-step-id}. Each push must be paired with a matching
+     * {@link #exitOperation()} call.
+     *
+     * @param operationId the nested-operation id to push
+     */
+    private void enterOperation(String operationId) {
+        operationStack.push(operationId);
+    }
+
+    /**
+     * Pops the most recently pushed nested-operation id from this execution's operation-nesting
+     * stack.
+     */
+    private void exitOperation() {
+        operationStack.pop();
+    }
+
+    /**
+     * Pushes an action's compensation table onto this execution's LIFO rollback stack at the
+     * supplied qualified path. A {@code null} router is a no-op; this lets callers forward the
+     * result of resolving an action's compensation channels unconditionally without first checking
+     * it for {@code null}.
+     *
+     * <p>The context is captured alongside the table and handed back at rollback time, so a
+     * compensation registered behind a call-site mapper is compensated against the child context
+     * its action ran on rather than the enclosing one.
+     *
+     * @param path the qualified path of the action the compensation rolls back; never {@code null}
+     * @param router the action's compensation table; ignored when {@code null}
+     * @param context the context the compensated action runs against; may be {@code null}
+     */
+    private void pushCompensation(ActionPath path, BoundCompensationRouter<T, C> router, C context) {
+        if (router == null) {
+            return;
+        }
+        compensationStack.push(new BoundCompensation<>(path, router, context));
     }
 }

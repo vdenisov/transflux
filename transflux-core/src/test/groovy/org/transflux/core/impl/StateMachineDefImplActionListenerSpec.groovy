@@ -44,10 +44,10 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.getGlobalActionStartListeners()*.id() == ['l1']
-        smd.getGlobalActionCompleteListeners().isEmpty()
-        smd.getGlobalActionErrorListeners().isEmpty()
-        smd.getGlobalActionStartListeners().first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.actionStart*.id() == ['l1']
+        smd.globalHooks.actionComplete.isEmpty()
+        smd.globalHooks.actionError.isEmpty()
+        smd.globalHooks.actionStart.first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -64,9 +64,9 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.getGlobalActionCompleteListeners()*.id() == ['l1']
-        smd.getGlobalActionStartListeners().isEmpty()
-        smd.getGlobalActionErrorListeners().isEmpty()
+        smd.globalHooks.actionComplete*.id() == ['l1']
+        smd.globalHooks.actionStart.isEmpty()
+        smd.globalHooks.actionError.isEmpty()
 
         where:
         form         | declare
@@ -83,9 +83,9 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.getGlobalActionErrorListeners()*.id() == ['l1']
-        smd.getGlobalActionStartListeners().isEmpty()
-        smd.getGlobalActionCompleteListeners().isEmpty()
+        smd.globalHooks.actionError*.id() == ['l1']
+        smd.globalHooks.actionStart.isEmpty()
+        smd.globalHooks.actionComplete.isEmpty()
 
         where:
         form         | declare
@@ -103,8 +103,8 @@ class StateMachineDefImplActionListenerSpec extends Specification {
            .onAnyActionError('third', new NoopListener())
 
         then:
-        smd.getGlobalActionStartListeners()*.id() == ['first', 'second']
-        smd.getGlobalActionErrorListeners()*.id() == ['third']
+        smd.globalHooks.actionStart*.id() == ['first', 'second']
+        smd.globalHooks.actionError*.id() == ['third']
     }
 
     def 'an action listener id reused on one hook is rejected'() {
@@ -132,8 +132,8 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.getGlobalActionStartListeners()*.id() == ['dup']
-        smd.getGlobalActionErrorListeners()*.id() == ['dup']
+        smd.globalHooks.actionStart*.id() == ['dup']
+        smd.globalHooks.actionError*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
@@ -151,7 +151,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.getGlobalActionStartListeners()*.id() == ['audit']
+        smd.globalHooks.actionStart*.id() == ['audit']
     }
 
     @Unroll

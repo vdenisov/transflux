@@ -20,7 +20,6 @@ package org.transflux.core.impl;
 
 import org.transflux.core.StateMachine;
 import org.transflux.core.StateMachineDef;
-import org.transflux.core.action.ActionKind;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionPhase;
@@ -42,13 +41,11 @@ import org.transflux.core.transition.TransitionListener;
 import org.transflux.core.transition.TransitionListenerDef;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.function.BiFunction;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.BiPredicate;
@@ -107,10 +104,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     private final Map<String, CanonicalClaim> componentIds = new LinkedHashMap<>();
 
+    /** Every registration's context; one which declared none is recorded as {@code Object}. */
     private final Map<String, Class<?>> componentContextTypes = new LinkedHashMap<>();
-
-    /** The step and condition ids registered without a context, which a typed re-registration may not re-type. */
-    private final Set<String> untypedComponentIds = new HashSet<>();
 
     private final Map<String, TransitionDefImpl<T, ?>> transitionsById = new LinkedHashMap<>();
 
@@ -264,53 +259,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private <C> void registerConfiguredStep(StepDefImpl<T, C> def, Consumer<StepDef<T, C>> configurer,
                                             Class<C> contextType) {
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        claimCanonical(componentIds, def.getId(), def, "Step");
+        claimCanonical(def.getId(), def, "Step");
         stepRegistrations.put(def.getId(), StepRegistration.ofDef(def));
         tagContextType(def.getId(), contextType, "Step");
     }
 
     private void registerStepInstance(String id, Step<? super T, ?> step) {
         // The same instance registered again is one registration; the claim says so.
-        claimCanonical(componentIds, id, step, "Step");
+        claimCanonical(id, step, "Step");
         stepRegistrations.putIfAbsent(id, StepRegistration.ofInstance(step));
     }
-
-    /**
-     * Claims a registration's {@code id}. The same payload claimed again - the same instance - is one
-     * registration seen twice.
-     *
-     * @param canonical the table
-     * @param id the id
-     * @param payload what is declared under it
-     * @param kind the declaring kind, capitalised as it leads the message
-     *
-     * @throws TransfluxValidationException if the id is taken by anything else
-     */
-    static void claimCanonical(Map<String, CanonicalClaim> canonical, String id, Object payload, String kind) {
-        CanonicalClaim existing = canonical.get(id);
-
-        if (existing == null) {
-            canonical.put(id, new CanonicalClaim(payload, kind));
-            return;
-        }
-
-        if (existing.payload() == payload) {
-            return;
-        }
-
-        String clash = existing.kind().equals(kind)
-            ? "is already registered by another " + kind.toLowerCase(Locale.ROOT)
-            : "is already registered as " + article(existing.kind()) + " " + existing.kind().toLowerCase(Locale.ROOT);
-        // One declaration referenced from both places helps within a kind or between actions, not across kinds.
-        String reference = existing.kind().equals(kind) || isAction(existing.kind()) && isAction(kind)
-            ? ", or declare it once and reference it by id"
-            : "";
-
-        throw new TransfluxValidationException(kind + " id '" + id + "' " + clash + ". Registered actions and"
-            + " conditions share one id namespace across the state machine, so give one of them another id"
-            + reference + ".");
-    }
-
     private static boolean isAction(String kind) {
         return kind.equals("Step") || kind.equals("Operation") || kind.equals("Choice");
     }
@@ -435,7 +393,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                                                                     Class<?> contextType, String kind) {
         ConfigurableDefImpl.runConfigurer(def, configurer);
         // Claimed once the configurer returned, so one that throws leaves the id free for a retry.
-        claimCanonical(componentIds, def.getId(), def, kind);
+        claimCanonical(def.getId(), def, kind);
         smCompositeOperations.put(def.getId(), def);
         tagContextType(def.getId(), contextType, kind);
     }
@@ -496,7 +454,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         if (sameRegistration(existing, descriptor)) {
             return;
         }
-        claimCanonical(componentIds, descriptor.id(), descriptor, "Condition");
+        claimCanonical(descriptor.id(), descriptor, "Condition");
         conditionRegistrations.put(descriptor.id(), descriptor);
     }
 
@@ -575,19 +533,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     private void tagContextType(String id, Class<?> contextType, String kind) {
         Class<?> existing = componentContextTypes.get(id);
-        boolean untyped = untypedComponentIds.contains(id);
         Class<?> effective = contextType == null ? Object.class : contextType;
-        if ((existing != null || untyped) && (untyped ? Object.class : existing) != effective) {
+        if (existing != null && existing != effective) {
             throw new TransfluxValidationException(kind + " '" + id + "' is registered "
-                + (untyped ? "without a context" : "against " + existing.getName())
+                + (existing == Object.class ? "without a context" : "against " + existing.getName())
                 + "; registering it again " + (contextType == null ? "without one" : "against " + contextType.getName())
                 + " would re-type it");
         }
-        if (contextType == null) {
-            untypedComponentIds.add(id);
-        } else {
-            componentContextTypes.put(id, contextType);
-        }
+        componentContextTypes.put(id, effective);
     }
 
     Class<?> getComponentContextType(String id) {
@@ -823,7 +776,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireTriggerIdFree(id);
         triggerRegistrations.put(id, def);
         Loggers.BUILD_VALIDATION.debug("Trigger registered, triggerId={}, kind={}, contextType={}",
-                                       new Object[] {id, kind, contextType.getName()});
+                                       id, kind, contextType.getName());
     }
 
     private void requireTriggerIdFree(String id) {
@@ -864,7 +817,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(stateId, "State ID");
         requireNotNull(configurer, "State configurer");
         requireStateIdFree(stateId);
-        StateDefImpl<T> stateDef = new StateDefImpl<>(this, stateId);
+        StateDefImpl<T> stateDef = new StateDefImpl<>(stateId);
         // Registered only once the configurer has returned, so one that throws leaves the id free for a retry.
         ConfigurableDefImpl.runConfigurer(stateDef, configurer);
         registerState(stateDef);
@@ -874,7 +827,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> state(String stateId) {
         requireNotBlank(stateId, "State ID");
-        registerState(new StateDefImpl<>(this, stateId));
+        registerState(new StateDefImpl<>(stateId));
         return this;
     }
 
@@ -916,20 +869,20 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachineDef<T> withExecutionLogging(ExecutionLogging<? super T> logging) {
         requireNotNull(logging, "Execution logging");
-        return onAnyStateEntry(ExecutionLogging.STATE_ENTRY_LISTENER_ID, logging.<T>stateListener())
-            .onAnyStateExit(ExecutionLogging.STATE_EXIT_LISTENER_ID, logging.<T>stateListener())
+        return onAnyStateEntry(ExecutionLogging.STATE_ENTRY_LISTENER_ID, logging.stateListener())
+            .onAnyStateExit(ExecutionLogging.STATE_EXIT_LISTENER_ID, logging.stateListener())
             .onAnyTransitionStart(ExecutionLogging.TRANSITION_START_LISTENER_ID,
-                                  logging.<T, Object>transitionListener())
+                                  logging.transitionListener())
             .onAnyTransitionComplete(ExecutionLogging.TRANSITION_COMPLETE_LISTENER_ID,
-                                     logging.<T, Object>transitionListener())
+                                     logging.transitionListener())
             .onAnyTransitionError(ExecutionLogging.TRANSITION_ERROR_LISTENER_ID,
-                                  logging.<T, Object>transitionListener())
+                                  logging.transitionListener())
             .onAnyActionStart(ExecutionLogging.ACTION_START_LISTENER_ID,
-                              logging.<T, Object>actionListener())
+                              logging.actionListener())
             .onAnyActionComplete(ExecutionLogging.ACTION_COMPLETE_LISTENER_ID,
-                                 logging.<T, Object>actionListener())
+                                 logging.actionListener())
             .onAnyActionError(ExecutionLogging.ACTION_ERROR_LISTENER_ID,
-                              logging.<T, Object>actionListener());
+                              logging.actionListener());
     }
 
     @Override
@@ -970,24 +923,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> onAnyStateExit(String listenerId, Consumer<StateListenerDef<T>> configurer) {
         attachGlobal(globalHooks.stateExit, declareStateListener(listenerId, configurer), "onAnyStateExit");
         return this;
-    }
-
-    /**
-     * Returns the state listeners notified on entry to every state, in declaration order.
-     *
-     * @return the live global entry-listener list
-     */
-    List<ListenerEntry<StateListenerDefImpl<T>>> getGlobalEntryListeners() {
-        return globalHooks.stateEntry;
-    }
-
-    /**
-     * Returns the state listeners notified on exit from every state, in declaration order.
-     *
-     * @return the live global exit-listener list
-     */
-    List<ListenerEntry<StateListenerDefImpl<T>>> getGlobalExitListeners() {
-        return globalHooks.stateExit;
     }
 
     @Override
@@ -1117,60 +1052,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                                                Consumer<ActionListenerDef<T, Object>> configurer) {
         attachGlobal(globalHooks.actionError, declareActionListener(listenerId, configurer), "onAnyActionError");
         return this;
-    }
-
-    /**
-     * Returns the listeners notified when any action starts, in declaration order.
-     *
-     * @return the live global action-start listener list
-     */
-    List<ListenerEntry<ActionListenerDefImpl<T, Object>>> getGlobalActionStartListeners() {
-        return globalHooks.actionStart;
-    }
-
-    /**
-     * Returns the listeners notified when any action completes, in declaration order.
-     *
-     * @return the live global action-complete listener list
-     */
-    List<ListenerEntry<ActionListenerDefImpl<T, Object>>> getGlobalActionCompleteListeners() {
-        return globalHooks.actionComplete;
-    }
-
-    /**
-     * Returns the listeners notified when any action fails, in declaration order.
-     *
-     * @return the live global action-error listener list
-     */
-    List<ListenerEntry<ActionListenerDefImpl<T, Object>>> getGlobalActionErrorListeners() {
-        return globalHooks.actionError;
-    }
-
-    /**
-     * Returns the listeners notified when any transition starts, in declaration order.
-     *
-     * @return the live global start-listener list
-     */
-    List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> getGlobalStartListeners() {
-        return globalHooks.transitionStart;
-    }
-
-    /**
-     * Returns the listeners notified when any transition completes, in declaration order.
-     *
-     * @return the live global completion-listener list
-     */
-    List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> getGlobalCompleteListeners() {
-        return globalHooks.transitionComplete;
-    }
-
-    /**
-     * Returns the listeners notified when any transition fails, in declaration order.
-     *
-     * @return the live global error-listener list
-     */
-    List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> getGlobalErrorListeners() {
-        return globalHooks.transitionError;
     }
 
     /**
@@ -1316,10 +1197,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(transitionId, "Transition ID");
         requireNotNull(contextType, "Context type");
         requireTransitionIdFree(transitionId);
-        return new TransitionDefImpl<>(this, transitionId, sourceStateIds, targetStateId, contextType);
+        return new TransitionDefImpl<>(transitionId, sourceStateIds, targetStateId, contextType);
     }
 
     private void registerTransition(TransitionDefImpl<T, ?> td) {
+        // Checked again: the configurer may have declared the same id on the state machine it captured.
         requireTransitionIdFree(td.getId());
         transitionsById.put(td.getId(), td);
     }
@@ -1395,8 +1277,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         Loggers.BUILD_LIFECYCLE.info(
             "State machine built, id={}, version={}, generation={}, states={}, transitions={},"
                 + " triggers={}, rootComponents={}",
-            new Object[] {id, version, generation, snapshot.stateCount(), snapshot.transitionCount(),
-                          snapshot.triggerCount(), snapshot.componentCount()});
+            id, version, generation, snapshot.stateCount(), snapshot.transitionCount(),
+            snapshot.triggerCount(), snapshot.componentCount());
 
         return snapshot;
     }
@@ -1426,27 +1308,27 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /** @return the bound entity class */
-    public Class<T> getEntityType() {
+    Class<T> getEntityType() {
         return entityType;
     }
 
     /** @return the state machine id, or {@code null} if unset */
-    public String getId() {
+    String getId() {
         return id;
     }
 
     /** @return the state machine version, or {@code null} if unset */
-    public String getVersion() {
+    String getVersion() {
         return version;
     }
 
     /** @return the state resolver, or {@code null} if unset */
-    public StateResolver<? super T> getStateResolver() {
+    StateResolver<? super T> getStateResolver() {
         return stateResolver;
     }
 
     /** @return the state applier, or {@code null} if unset */
-    public StateApplier<? super T> getStateApplier() {
+    StateApplier<? super T> getStateApplier() {
         return stateApplier;
     }
 
@@ -1471,9 +1353,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         @SuppressWarnings({"unchecked", "rawtypes"})
         BoundAction<T, ?> toBoundAction(String id, BuildContext<T> build) {
             if (def != null) {
-                return def.buildBoundAction(build);
+                return def.buildBound(build);
             }
-            return BoundAction.of(id, (Step) instance, ActionKind.STEP);
+            return BoundAction.of(id, (Step) instance);
         }
     }
 
@@ -1494,5 +1376,40 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             throw new TransfluxValidationException("Transition '" + transitionId + "' not found");
         }
         return td;
+    }
+
+    /**
+     * Claims a registration's {@code id} in the shared namespace. The same payload claimed again -
+     * the same instance - is one registration seen twice.
+     *
+     * @param id the id
+     * @param payload what is declared under it
+     * @param kind the declaring kind, capitalised as it leads the message
+     *
+     * @throws TransfluxValidationException if the id is taken by anything else
+     */
+    private void claimCanonical(String id, Object payload, String kind) {
+        CanonicalClaim existing = componentIds.get(id);
+
+        if (existing == null) {
+            componentIds.put(id, new CanonicalClaim(payload, kind));
+            return;
+        }
+
+        if (existing.payload() == payload) {
+            return;
+        }
+
+        String clash = existing.kind().equals(kind)
+            ? "is already registered by another " + kind.toLowerCase(Locale.ROOT)
+            : "is already registered as " + article(existing.kind()) + " " + existing.kind().toLowerCase(Locale.ROOT);
+        // One declaration referenced from both places helps within a kind or between actions, not across kinds.
+        String reference = existing.kind().equals(kind) || isAction(existing.kind()) && isAction(kind)
+            ? ", or declare it once and reference it by id"
+            : "";
+
+        throw new TransfluxValidationException(kind + " id '" + id + "' " + clash + ". Registered actions and"
+            + " conditions share one id namespace across the state machine, so give one of them another id"
+            + reference + ".");
     }
 }

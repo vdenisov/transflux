@@ -73,7 +73,7 @@ class ChoiceDefImplListenerSpec extends Specification {
         } as Consumer)
 
         when:
-        def bound = def_.buildBound(BuildContext.standalone())
+        def bound = def_.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         bound.listeners().onStart()*.id() == ['before']

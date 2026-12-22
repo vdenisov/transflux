@@ -86,14 +86,6 @@ final class ThrowingUtils {
     }
 
     /**
-     * A {@link Runnable}-shaped lambda type that may throw any exception.
-     */
-    @FunctionalInterface
-    interface ThrowingRunnable {
-        void run() throws Exception;
-    }
-
-    /**
      * Invokes {@code supplier} and returns its result; any thrown {@link Exception} is wrapped
      * in a {@link TransfluxValidationException} whose message is {@code errorMessage} plus the
      * failure's type, and whose cause is the original exception. The original's message is left on
@@ -110,24 +102,6 @@ final class ThrowingUtils {
     static <T> T sneakyGet(ThrowingSupplier<T> supplier, String errorMessage) {
         try {
             return supplier.get();
-        } catch (Exception e) {
-            throw new TransfluxValidationException(errorMessage + ": " + e.getClass().getName(), e);
-        }
-    }
-
-    /**
-     * Invokes {@code runnable}; any thrown {@link Exception} is wrapped in a
-     * {@link TransfluxValidationException} whose message is {@code errorMessage} plus the
-     * failure's type, and whose cause is the original exception.
-     *
-     * @param runnable the lambda to invoke
-     * @param errorMessage the prefix of the wrapping exception's message
-     *
-     * @throws TransfluxValidationException if {@code runnable} throws any exception
-     */
-    static void sneakyRun(ThrowingRunnable runnable, String errorMessage) {
-        try {
-            runnable.run();
         } catch (Exception e) {
             throw new TransfluxValidationException(errorMessage + ": " + e.getClass().getName(), e);
         }

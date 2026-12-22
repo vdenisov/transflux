@@ -80,17 +80,14 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     private final ConditionDescriptorSink<T, C, TransitionDef<T, C>> postConditions =
         new ConditionDescriptorSink<>(this, this, "postCondition");
     private final List<String> triggerRefs = new ArrayList<>();
-    private final List<ManualTriggerDefImpl<T, C>> manualTriggers = new ArrayList<>();
-    private final List<EventTriggerDefImpl<T, C>> eventTriggers = new ArrayList<>();
-    private final List<DataTriggerDefImpl<T, C>> dataTriggers = new ArrayList<>();
+    private final List<TriggerDefImpl<T, C>> declaredTriggers = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> startListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> completeListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> errorListeners = new ArrayList<>();
 
     /**
-     * Constructs a transition belonging to a definition.
+     * Constructs a transition.
      *
-     * @param smd the definition it belongs to
      * @param id the unique identifier for this transition
      * @param sourceStateIds the states the transition may leave
      * @param targetStateId the ID of the target state
@@ -99,10 +96,8 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      * @throws TransfluxValidationException if any parameter is null or blank, or the source list is
      *         empty or names a state twice
      */
-    TransitionDefImpl(StateMachineDefImpl<T> smd, String id, List<String> sourceStateIds, String targetStateId,
-                      Class<C> contextType) {
+    TransitionDefImpl(String id, List<String> sourceStateIds, String targetStateId, Class<C> contextType) {
         super(id, "transition", "Transition ID");
-        requireNotNull(smd, "State machine definition");
         requireNotNull(sourceStateIds, "Source state IDs");
         if (sourceStateIds.isEmpty()) {
             throw new TransfluxValidationException("Transition '" + id + "' leaves no state");
@@ -285,16 +280,13 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     /**
-     * Returns every trigger declared on this transition, in the order dispatch scans them: manual,
-     * then event, then data, each in declaration order.
+     * Returns every trigger declared on this transition, in declaration order - the order dispatch
+     * scans those of one kind in.
      *
      * @return the trigger defs
      */
     List<TriggerDefImpl<T, C>> getDeclaredTriggers() {
-        List<TriggerDefImpl<T, C>> declared = new ArrayList<>(manualTriggers);
-        declared.addAll(eventTriggers);
-        declared.addAll(dataTriggers);
-        return declared;
+        return Collections.unmodifiableList(declaredTriggers);
     }
 
     /**
@@ -412,7 +404,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     public TransitionDef<T, C> manualTrigger(String id) {
         requireConfigurerActive("manualTrigger");
         requireNotBlank(id, "Trigger ID");
-        manualTriggers.add(new ManualTriggerDefImpl<>(id, this));
+        declaredTriggers.add(new ManualTriggerDefImpl<>(id, this));
         return this;
     }
 
@@ -423,7 +415,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireNotNull(configurer, "Manual trigger configurer");
         ManualTriggerDefImpl<T, C> trigger = new ManualTriggerDefImpl<>(id, this);
         ConfigurableDefImpl.runConfigurer(trigger, configurer);
-        manualTriggers.add(trigger);
+        declaredTriggers.add(trigger);
         return this;
     }
 
@@ -434,7 +426,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireNotBlank(eventId, "Event ID");
         EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
         ConfigurableDefImpl.runConfigurer(trigger, t -> t.onEvent(eventId));
-        eventTriggers.add(trigger);
+        declaredTriggers.add(trigger);
         return this;
     }
 
@@ -445,7 +437,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireNotNull(configurer, "Event trigger configurer");
         EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
         ConfigurableDefImpl.runConfigurer(trigger, configurer);
-        eventTriggers.add(trigger);
+        declaredTriggers.add(trigger);
         return this;
     }
 
@@ -456,7 +448,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireNotNull(configurer, "Data trigger configurer");
         DataTriggerDefImpl<T, C> trigger = new DataTriggerDefImpl<>(id, this);
         ConfigurableDefImpl.runConfigurer(trigger, configurer);
-        dataTriggers.add(trigger);
+        declaredTriggers.add(trigger);
         return this;
     }
 

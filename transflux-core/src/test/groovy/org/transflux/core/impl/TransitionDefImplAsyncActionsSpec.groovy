@@ -106,7 +106,7 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
         expect:
         td.asyncActionsDef == null
-        td.buildBoundAsyncActions(BuildContext.standalone()) == null
+        td.buildBoundAsyncActions(BuildFixtures.standaloneBuild()) == null
         td.sequenceDefs.isEmpty()
     }
 
@@ -265,7 +265,7 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
     }
 
     private static TransitionDefImpl<Object, Object> transition() {
-        return new TransitionDefImpl<Object, Object>(new StateMachineDefImpl(Entity), 't', ['s1'], 's2', Object)
+        return new TransitionDefImpl<Object, Object>('t', ['s1'], 's2', Object)
     }
 
     private static StateMachineDefImpl<Entity> machine() {

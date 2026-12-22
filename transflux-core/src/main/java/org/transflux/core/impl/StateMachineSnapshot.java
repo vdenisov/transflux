@@ -21,7 +21,6 @@ package org.transflux.core.impl;
 import org.transflux.core.StateMachine;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.State;
-import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateResolver;
 import org.transflux.core.trigger.Trigger;
 
@@ -75,7 +74,6 @@ class StateMachineSnapshot<T> {
     private final Map<String, Map<String, BoundTransition<T, ?>>> manualTriggerTargets =
         new LinkedHashMap<>();
 
-    private final ListenerNotifier<T> notifier;
     private final TransitionEngine<T> engine;
 
     /** Registrations only; an action declared in place is registered nowhere. */
@@ -99,12 +97,13 @@ class StateMachineSnapshot<T> {
         Map<String, List<BoundStateListener<T>>> entryListenersByState = new LinkedHashMap<>();
         Map<String, List<BoundStateListener<T>>> exitListenersByState = new LinkedHashMap<>();
         buildStateListenerIndexes(def, build, entryListenersByState, exitListenersByState);
-        this.notifier = new ListenerNotifier<>(handle, states, entryListenersByState, exitListenersByState,
-                                               bindGlobalActionListeners(def, build));
+        ListenerNotifier<T> notifier = new ListenerNotifier<>(handle, states, entryListenersByState,
+                                                              exitListenersByState,
+                                                              bindGlobalActionListeners(def, build));
         this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier);
 
-        for (BoundCondition<T, ?> bc : build.<Object>conditions().values()) {
-            logBound(bc.id(), "condition", effectiveContextType(def, bc.id()));
+        for (BoundCondition<T, ?> bc : build.conditions().values()) {
+            logBound(bc.id(), "condition", def.getComponentContextType(bc.id()));
         }
 
         // Every registration is on the build before any member binds, so a member may name a
@@ -146,10 +145,6 @@ class StateMachineSnapshot<T> {
 
     int componentCount() {
         return componentCount;
-    }
-
-    StateApplier<? super T> getStateApplier() {
-        return engine.getStateApplier();
     }
 
     /** @return the id the definition declared, or {@code null} */
@@ -342,9 +337,8 @@ class StateMachineSnapshot<T> {
             "Trigger id '" + id + "' is " + where + "; ids are unique across this state machine's triggers" + advice);
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef, BuildContext<T> build) {
-        return triggerDef.buildBound((Map) build.conditions(), build.evaluator());
+        return triggerDef.buildBound(build.conditions(), build.evaluator());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -418,8 +412,8 @@ class StateMachineSnapshot<T> {
                                            Map<String, List<BoundStateListener<T>>> entryListenersByState,
                                            Map<String, List<BoundStateListener<T>>> exitListenersByState) {
         ListenerRegistrations<T> binder = build.listeners();
-        List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalEntryListeners());
-        List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalExitListeners());
+        List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalHooks().stateEntry);
+        List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalHooks().stateExit);
 
         for (StateDefImpl<T> sd : def.getStates().values()) {
             entryListenersByState.put(sd.getId(),
@@ -437,9 +431,9 @@ class StateMachineSnapshot<T> {
                                                                       BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
         return new BoundActionListeners<>(
-            binder.bindActions(def.getGlobalActionStartListeners()),
-            binder.bindActions(def.getGlobalActionCompleteListeners()),
-            binder.bindActions(def.getGlobalActionErrorListeners()));
+            binder.bindActions(def.getGlobalHooks().actionStart),
+            binder.bindActions(def.getGlobalHooks().actionComplete),
+            binder.bindActions(def.getGlobalHooks().actionError));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -463,9 +457,9 @@ class StateMachineSnapshot<T> {
                                                                               BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
         return new BoundTransitionListeners<>(
-            binder.bindTransitions(def.getGlobalStartListeners()),
-            binder.bindTransitions(def.getGlobalCompleteListeners()),
-            binder.bindTransitions(def.getGlobalErrorListeners()));
+            binder.bindTransitions(def.getGlobalHooks().transitionStart),
+            binder.bindTransitions(def.getGlobalHooks().transitionComplete),
+            binder.bindTransitions(def.getGlobalHooks().transitionError));
     }
 
     private <X> List<X> concatListeners(List<X> own, List<X> global) {
@@ -484,7 +478,7 @@ class StateMachineSnapshot<T> {
     }
 
     private void registerAction(StateMachineDefImpl<T> def, BuildContext<T> build, BoundAction<T, ?> bound) {
-        Class<?> contextType = effectiveContextType(def, bound.id());
+        Class<?> contextType = def.getComponentContextType(bound.id());
         build.registerAction(bound, contextType);
         logBound(bound.id(), bound.kind().name().toLowerCase(Locale.ROOT), contextType);
     }
@@ -499,11 +493,6 @@ class StateMachineSnapshot<T> {
             Loggers.BUILD_BINDING.debug("Component bound, id={}, kind={}, contextType={}",
                                         id, kind, contextType.getName());
         }
-    }
-
-    private Class<?> effectiveContextType(StateMachineDefImpl<T> def, String id) {
-        Class<?> declared = def.getComponentContextType(id);
-        return declared != null ? declared : Object.class;
     }
 
     BoundTransition<T, ?> findTransition(String sourceStateId, String targetStateId) {

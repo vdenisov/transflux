@@ -18,33 +18,24 @@
 
 package org.transflux.core.impl
 
-import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateListener
 import spock.lang.Specification
-import spock.lang.Unroll
 
 class StateDefImplSpec extends Specification {
 
-    @Unroll
-    def 'constructor with String id should validate: #scenario'() {
+    def 'constructor should reject a blank state ID'() {
         when:
-        new StateDefImpl<Object>(smd, stateId)
+        new StateDefImpl<Object>('  ')
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == expectedMessage
-
-        where:
-        scenario               | smd                                                   | stateId | expectedMessage
-        'null StateMachineDef' | null                                                  | 'X'     | 'State machine definition cannot be null'
-        'blank state ID'       | Transflux.defineStateMachine(Object) as StateMachineDefImpl | '  '    | 'State ID cannot be null or blank'
+        e.message == 'State ID cannot be null or blank'
     }
 
     def 'mutator should throw after configurer returns'() {
         given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def s = new StateDefImpl<Object>(smd, 'S')
+        def s = new StateDefImpl<Object>('S')
         s.beginConfigurer()
         s.endConfigurer()
 

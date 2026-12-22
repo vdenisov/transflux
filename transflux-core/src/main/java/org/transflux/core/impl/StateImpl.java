@@ -18,12 +18,8 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.State;
 import org.transflux.core.state.StateDef;
-
-import static org.transflux.core.Preconditions.requireNotBlank;
-import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
  * Default implementation of the {@link State} interface.
@@ -43,28 +39,13 @@ class StateImpl implements State {
      * Constructs a new {@code StateImpl} from the provided state definition.
      * <p>
      * This package-private constructor is used internally by the framework to create
-     * state instances during state machine construction. It validates the state
-     * definition and extracts the necessary properties.
-     * 
-     * @param stateDef the state definition to construct this state from
+     * state instances during state machine construction, from a def whose id was validated when it
+     * was declared.
      *
-     * @throws TransfluxValidationException if the state definition is null or has invalid properties
+     * @param stateDef the state definition to construct this state from
      */
     StateImpl(StateDefImpl<?> stateDef) {
-        validateStateDef(stateDef);
         this.id = stateDef.getId();
-    }
-
-    /**
-     * Validates the provided state definition to ensure it contains valid properties.
-     * 
-     * @param stateDef the state definition to validate
-     *
-     * @throws TransfluxValidationException if the state definition is null or has invalid properties
-     */
-    private void validateStateDef(StateDefImpl<?> stateDef) {
-        requireNotNull(stateDef, "State definition");
-        requireNotBlank(stateDef.getId(), "State ID");
     }
 
     /**

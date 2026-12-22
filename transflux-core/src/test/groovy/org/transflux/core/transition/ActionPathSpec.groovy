@@ -125,33 +125,6 @@ class ActionPathSpec extends Specification {
         ['a', 'b', 'c']        || false
     }
 
-    def 'append(segment) returns a new path with the segment added at the end'() {
-        given:
-        def original = ActionPath.of('outer', 'inner')
-
-        when:
-        def extended = original.append('leaf')
-
-        then:
-        extended.segments() == ['outer', 'inner', 'leaf']
-        // Original is unchanged.
-        original.segments() == ['outer', 'inner']
-    }
-
-    def 'append(null) and append(blank) are rejected'() {
-        given:
-        def path = ActionPath.of('a')
-
-        when:
-        path.append(segment)
-
-        then:
-        thrown(TransfluxValidationException)
-
-        where:
-        segment << [null, '', '  ']
-    }
-
     @Unroll
     def 'toString() joins segments with "/" for #segments'() {
         expect:

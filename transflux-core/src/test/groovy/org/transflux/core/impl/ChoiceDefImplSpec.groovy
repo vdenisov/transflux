@@ -104,7 +104,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.step('s1', new NoopStep()) })
 
         when:
-        cond.buildBound(BuildContext.standalone())
+        cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -117,7 +117,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.condition('b1-cond', { e -> true } as Predicate) })
 
         when:
-        cond.buildBound(BuildContext.standalone())
+        cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -133,7 +133,7 @@ class ChoiceDefImplSpec extends Specification {
             .defaultBranch({ DefaultBranchDef<Entity, TestContext> d -> })
 
         when:
-        cond.buildBound(BuildContext.standalone())
+        cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -146,7 +146,7 @@ class ChoiceDefImplSpec extends Specification {
             .defaultBranch({ DefaultBranchDef<Entity, TestContext> d -> d.step('s1', new NoopStep()) })
 
         when:
-        cond.buildBound(BuildContext.standalone())
+        cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -160,7 +160,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.step('s1', new NoopStep()) })
 
         when:
-        cond.buildBound(BuildContext.standalone())
+        cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -172,7 +172,7 @@ class ChoiceDefImplSpec extends Specification {
         def choice = inPlaceChoiceWithExpression('a')
 
         when:
-        def build = new BuildContext<Entity>(ListenerRegistrations.standalone(),
+        def build = new BuildContext<Entity>(BuildFixtures.standaloneListeners(),
                                              new SpelConditionEvaluator(ChoiceDefImplSpec.classLoader, null), [:])
         def id = choice.buildBound(build).action().conditions[0].id()
 
@@ -188,7 +188,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         when:
-        def bound = cond.buildBound(BuildContext.standalone())
+        def bound = cond.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         bound.kind() == ActionKind.CHOICE
@@ -205,7 +205,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         expect:
-        cond.buildBound(BuildContext.standalone()).compensationRouter()?.fallback().is(compensation)
+        cond.buildBound(BuildFixtures.standaloneBuild()).compensationRouter()?.fallback().is(compensation)
     }
 
     def 'a choice that declares no compensation binds none'() {
@@ -216,7 +216,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         expect:
-        cond.buildBound(BuildContext.standalone()).compensationRouter() == null
+        cond.buildBound(BuildFixtures.standaloneBuild()).compensationRouter() == null
     }
 
     def 'duplicate branch id is rejected at configurer time'() {
@@ -234,6 +234,23 @@ class ChoiceDefImplSpec extends Specification {
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains("Branch ID 'b1'")
+    }
+
+    def 'a branch configurer declaring its own id on the choice it captured is rejected'() {
+        given:
+        def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
+
+        when:
+        cond.branch('b1', { BranchDef<Entity, TestContext> b ->
+            cond.branch('b1', { BranchDef<Entity, TestContext> inner ->
+                inner.condition('cond2', { e -> true } as Predicate).step('s2', new NoopStep())
+            })
+            b.condition('cond1', { e -> true } as Predicate).step('s1', new NoopStep())
+        })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Branch ID 'b1' is already declared on choice 'c1'"
     }
 
     def 'declaring default branch twice is rejected'() {

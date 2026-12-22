@@ -67,7 +67,7 @@ final class AsyncActionsTask<T> implements Runnable {
 
     private static <T> void runUnit(Unit<T> unit) {
         try {
-            unit.execution().runAction(unit.action(), unit.execution().getContext(), null);
+            unit.execution().runAction(unit.action(), unit.execution().getContext(), null, null);
             Loggers.EXECUTION_ASYNC.trace("Async action completed, path={}", unit.action().id());
         } catch (Exception | Error e) {
             // A non-fatal Error is contained as an exception is: the transition has committed and
@@ -76,7 +76,7 @@ final class AsyncActionsTask<T> implements Runnable {
             // A top-level member's path is its own id. The one place its failure is reported: nothing joins it.
             ActionPath path = ActionPath.of(unit.action().id());
             Loggers.EXECUTION_ASYNC.warn("Async action failed, path={}, errorType={}", path, e.getClass().getName());
-            CompensationDrain.forAsyncAction(unit.execution(), unit.execution().getEntity(), e, path);
+            CompensationDrain.forAsyncAction(unit.execution(), e, path);
         }
     }
 }

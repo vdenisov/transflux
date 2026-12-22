@@ -123,7 +123,7 @@ class StateMachineDefImplContextSpec extends Specification {
         smd.getComponentContextType('exprCond') == CtxA
     }
 
-    def 'untyped step/condition registrations leave componentContextTypes unset'() {
+    def 'untyped step/condition registrations are recorded against Object'() {
         given:
         def smd = new StateMachineDefImpl<Entity>(Entity)
         smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
@@ -131,8 +131,8 @@ class StateMachineDefImplContextSpec extends Specification {
             .condition('plainCond', new CondA())
 
         expect:
-        smd.getComponentContextType('plain') == null
-        smd.getComponentContextType('plainCond') == null
+        smd.getComponentContextType('plain') == Object
+        smd.getComponentContextType('plainCond') == Object
     }
 
     // ---- build-time context-compatibility check ----

@@ -198,27 +198,37 @@ class StateMachineDefImplSpec extends Specification {
 
     def "state applier should propagate to built state machine"() {
         given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        def applier = { e, s -> } as StateApplier<Object>
-        smd.withStateApplier(applier).state('s')
+        def entity = [state: 'a']
+        def machine = Transflux.defineStateMachine(Map)
+            .withStateResolver({ e -> e.state } as StateResolver<Map>)
+            .withStateApplier({ e, s -> e.state = s } as StateApplier<Map>)
+            .state('a').state('b')
+            .transition('t', 'a', 'b', {})
+            .build()
 
         when:
-        def machine = (smd.build() as StateMachineImpl).snapshot()
+        def result = machine.entity(entity).transitionTo('b')
 
         then:
-        machine.getStateApplier().is(applier)
+        result.success()
+        entity.state == 'b'
     }
 
-    def "build should leave state applier null when not configured"() {
+    def "a machine built without a state applier commits without writing the state"() {
         given:
-        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
-        smd.state('s')
+        def entity = [state: 'a']
+        def machine = Transflux.defineStateMachine(Map)
+            .withStateResolver({ e -> e.state } as StateResolver<Map>)
+            .state('a').state('b')
+            .transition('t', 'a', 'b', {})
+            .build()
 
         when:
-        def machine = (smd.build() as StateMachineImpl).snapshot()
+        def result = machine.entity(entity).transitionTo('b')
 
         then:
-        machine.getStateApplier() == null
+        result.success()
+        entity.state == 'a'
     }
 
     def "state should reject duplicate state ID"() {

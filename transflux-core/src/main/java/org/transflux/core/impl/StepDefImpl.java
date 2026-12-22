@@ -18,7 +18,6 @@
 
 package org.transflux.core.impl;
 
-import org.transflux.core.action.ActionKind;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.Step;
 import org.transflux.core.action.StepDef;
@@ -93,14 +92,10 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
      *
      * @throws TransfluxValidationException if no source has been set
      */
-    BoundAction<T, C> buildBoundAction(BuildContext<T> build) {
-        return BoundAction.of(getId(), source.resolve("Step"), ActionKind.STEP, buildBoundListeners(build),
-                              buildCompensationRouter(), buildLoop(build));
-    }
-
     @Override
     BoundAction<T, C> buildBound(BuildContext<T> build) {
-        return buildBoundAction(build);
+        return BoundAction.of(getId(), source.resolve("Step"), buildBoundListeners(build),
+                              buildCompensationRouter(), buildLoop(build));
     }
 
     @Override

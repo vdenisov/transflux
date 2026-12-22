@@ -71,20 +71,17 @@ record BoundCompensationRouter<T, C>(List<BoundCompensationRoute<T, C>> routes,
 
     /**
      * Returns this table with {@code dynamic} installed as its fallback, for folding in what
-     * {@link Step#getCompensation(Object, Object)} returned.
-     * <p>
-     * A table that already declared a fallback keeps it - the def-side declaration is the more
-     * specific statement, and it answers every failure anyway - and a {@code null} argument changes
-     * nothing. Only the "routes but no fallback" table actually gains one, which is the case where
-     * a route that misses would otherwise leave the action unrolled-back despite its own class
-     * offering a rollback.
+     * {@link Step#getCompensation(Object, Object)} returned. Called on a table that declared routes
+     * and no fallback - one that declared a fallback never consults the hook - which is the case
+     * where a route that misses would otherwise leave the action unrolled-back despite its own class
+     * offering a rollback. A {@code null} argument changes nothing.
      *
      * @param dynamic the compensation the action's own hook returned; may be {@code null}
      *
      * @return this table, or a copy carrying the supplied fallback
      */
     BoundCompensationRouter<T, C> withFallback(Compensation<? super T, ? super C> dynamic) {
-        if (dynamic == null || fallback != null) {
+        if (dynamic == null) {
             return this;
         }
         return new BoundCompensationRouter<>(routes, dynamic);

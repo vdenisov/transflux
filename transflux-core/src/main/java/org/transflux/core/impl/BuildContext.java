@@ -51,18 +51,6 @@ final class BuildContext<T> {
         this.conditions = conditions;
     }
 
-    /**
-     * A build outside a state machine, which is what a unit test runs: no registrations to resolve
-     * a reference against and no expression evaluator.
-     *
-     * @param <T> the entity type
-     *
-     * @return an empty context
-     */
-    static <T> BuildContext<T> standalone() {
-        return new BuildContext<>(ListenerRegistrations.standalone(), null, Map.of());
-    }
-
     /** @return the resolver every listener reference binds through */
     ListenerRegistrations<T> listeners() {
         return listeners;

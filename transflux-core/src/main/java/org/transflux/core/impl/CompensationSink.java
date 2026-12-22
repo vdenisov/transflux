@@ -105,7 +105,7 @@ final class CompensationSink<T, C, D> {
      * @return the table, or {@code null} when the def declared nothing at all
      */
     BoundCompensationRouter<T, C> buildRouter() {
-        Compensation<? super T, ? super C> declaredFallback = fallback.resolveOptional("Compensation");
+        Compensation<? super T, ? super C> declaredFallback = fallback.getInstance();
 
         if (routes.isEmpty()) {
             return declaredFallback == null ? null : BoundCompensationRouter.always(declaredFallback);

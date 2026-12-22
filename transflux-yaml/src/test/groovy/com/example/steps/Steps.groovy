@@ -23,12 +23,6 @@ import org.transflux.core.transition.Transition
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
-class CapturePaymentStep<T, C> implements Step<T, C> {
-    @Override
-    void execute(T entity, C context, Transition transition) {
-    }
-}
-
 class ChargeCardStep<T, C> implements Step<T, C> {
     @Override
     void execute(T entity, C context, Transition transition) {

@@ -27,14 +27,14 @@ class BoundTransitionSpec extends Specification {
 
     private static final SpelConditionEvaluator EVALUATOR = new SpelConditionEvaluator(BoundTransitionSpec.classLoader, null)
     private static final BuildContext<Object> BUILD =
-        new BuildContext<>(ListenerRegistrations.standalone(), EVALUATOR, [:])
+        new BuildContext<>(BuildFixtures.standaloneListeners(), EVALUATOR, [:])
 
     def 'from() builds a record populated from the def'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
+        def transitionDef = new TransitionDefImpl('t1', ['state1'], 'state2', Object)
 
         when:
-        def transition = BoundTransition.from(transitionDef, BoundTransitionListeners.none(), BUILD)
+        def transition = BoundTransition.from(transitionDef, BuildFixtures.noTransitionListeners(), BUILD)
 
         then:
         transition.id() == 't1'
@@ -51,7 +51,7 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects null listeners'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
+        def transitionDef = new TransitionDefImpl('t1', ['state1'], 'state2', Object)
 
         when:
         BoundTransition.from(transitionDef, null, BUILD)
@@ -63,7 +63,7 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects a null def'() {
         when:
-        BoundTransition.from(null, BoundTransitionListeners.none(), BUILD)
+        BoundTransition.from(null, BuildFixtures.noTransitionListeners(), BUILD)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -72,10 +72,10 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects a null build context'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
+        def transitionDef = new TransitionDefImpl('t1', ['state1'], 'state2', Object)
 
         when:
-        BoundTransition.from(transitionDef, BoundTransitionListeners.none(), null)
+        BoundTransition.from(transitionDef, BuildFixtures.noTransitionListeners(), null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -85,8 +85,8 @@ class BoundTransitionSpec extends Specification {
     @Unroll
     def 'accessor #accessor returns #expected'() {
         given:
-        def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), id, [sourceId], targetId, Object)
-        def transition = BoundTransition.from(transitionDef, BoundTransitionListeners.none(), BUILD)
+        def transitionDef = new TransitionDefImpl(id, [sourceId], targetId, Object)
+        def transition = BoundTransition.from(transitionDef, BuildFixtures.noTransitionListeners(), BUILD)
 
         expect:
         transition."$accessor"() == expected
@@ -100,10 +100,10 @@ class BoundTransitionSpec extends Specification {
 
     def 'records built from equivalent defs are equal'() {
         given:
-        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
-        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
-        def a = BoundTransition.from(defA, BoundTransitionListeners.none(), BUILD)
-        def b = BoundTransition.from(defB, BoundTransitionListeners.none(), BUILD)
+        def defA = new TransitionDefImpl('t1', ['source'], 'target', Object)
+        def defB = new TransitionDefImpl('t1', ['source'], 'target', Object)
+        def a = BoundTransition.from(defA, BuildFixtures.noTransitionListeners(), BUILD)
+        def b = BoundTransition.from(defB, BuildFixtures.noTransitionListeners(), BUILD)
 
         expect:
         a == b
@@ -112,10 +112,10 @@ class BoundTransitionSpec extends Specification {
 
     def 'records with different source/target are not equal even when ids match'() {
         given:
-        def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source1'], 'target1', Object)
-        def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source2'], 'target2', Object)
-        def a = BoundTransition.from(defA, BoundTransitionListeners.none(), BUILD)
-        def b = BoundTransition.from(defB, BoundTransitionListeners.none(), BUILD)
+        def defA = new TransitionDefImpl('same-id', ['source1'], 'target1', Object)
+        def defB = new TransitionDefImpl('same-id', ['source2'], 'target2', Object)
+        def a = BoundTransition.from(defA, BuildFixtures.noTransitionListeners(), BUILD)
+        def b = BoundTransition.from(defB, BuildFixtures.noTransitionListeners(), BUILD)
 
         expect:
         a != b

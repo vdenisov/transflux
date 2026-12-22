@@ -135,9 +135,8 @@ sealed interface ActionRef<T, C>
         return new ById<>(id, requireNotNull(mapper, "Context mapping"));
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, ActionKind kind,
-                                         String position) {
-        return new InlineInstance<>(id, step, kind, position);
+    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, String position) {
+        return new InlineInstance<>(id, step, position);
     }
 
     static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def) {
@@ -184,23 +183,26 @@ sealed interface ActionRef<T, C>
      *
      * @param id the step's id
      * @param step the step
-     * @param kind the declaring form
      * @param position where the step is declared, composed by the sequence declaring it
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, ActionKind kind, String position)
+    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, String position)
         implements ActionRef<T, C> {
 
         public InlineInstance {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(step, "Step");
-            requireNotNull(kind, "Inline action kind");
             requireNotNull(position, "Position");
         }
 
         @Override
+        public ActionKind kind() {
+            return ActionKind.STEP;
+        }
+
+        @Override
         public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
-            return declared(BoundAction.of(id, step, kind), () -> position);
+            return declared(BoundAction.of(id, step), () -> position);
         }
     }
 
@@ -224,7 +226,7 @@ sealed interface ActionRef<T, C>
 
         @Override
         public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
-            return declared(def.buildBoundAction(build), def::positionLabel);
+            return declared(def.buildBound(build), def::positionLabel);
         }
 
         @Override

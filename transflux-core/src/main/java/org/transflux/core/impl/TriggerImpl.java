@@ -67,23 +67,19 @@ sealed abstract class TriggerImpl implements Trigger
      *
      * @throws TransfluxValidationException if this trigger is not directly fireable
      */
-    void checkDirectlyFireable() {
-        throw new TransfluxValidationException(
-            "Trigger '" + getId() + "' is " + kindPhrase() + " and cannot be fired directly; use "
-                + dispatchEntryPoint() + " instead");
+    abstract void checkDirectlyFireable();
+
+    /**
+     * Builds the refusal a kind which is not directly fireable throws.
+     *
+     * @param kindPhrase the kind, with its article, e.g. {@code "an event trigger"}
+     * @param entryPoint the entry point that fires this kind
+     *
+     * @return the exception to throw
+     */
+    TransfluxValidationException notDirectlyFireable(String kindPhrase, String entryPoint) {
+        return new TransfluxValidationException(
+            "Trigger '" + getId() + "' is " + kindPhrase + " and cannot be fired directly; use " + entryPoint
+                + " instead");
     }
-
-    /**
-     * Returns the article-carrying kind phrase used in diagnostics, e.g. {@code "an event trigger"}.
-     *
-     * @return the kind phrase
-     */
-    abstract String kindPhrase();
-
-    /**
-     * Returns the entry point that fires this kind, e.g. {@code "processEvent(...)"}.
-     *
-     * @return the entry-point phrase
-     */
-    abstract String dispatchEntryPoint();
 }

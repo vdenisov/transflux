@@ -59,14 +59,4 @@ final class ManualTriggerImpl<T, C> extends TriggerImpl implements ManualTrigger
     void checkDirectlyFireable() {
         // Manual triggers exist to be fired directly; their gate is the pre-condition list above.
     }
-
-    @Override
-    String kindPhrase() {
-        return "a manual trigger";
-    }
-
-    @Override
-    String dispatchEntryPoint() {
-        return "fire(triggerId[, context])";
-    }
 }

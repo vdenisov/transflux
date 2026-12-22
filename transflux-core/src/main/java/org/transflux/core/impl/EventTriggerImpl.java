@@ -51,13 +51,8 @@ final class EventTriggerImpl<T> extends TriggerImpl implements EventTrigger {
     }
 
     @Override
-    String kindPhrase() {
-        return "an event trigger";
-    }
-
-    @Override
-    String dispatchEntryPoint() {
-        return "processEvent(eventId, eventData[, context])";
+    void checkDirectlyFireable() {
+        throw notDirectlyFireable("an event trigger", "processEvent(eventId, eventData[, context])");
     }
 
     /**

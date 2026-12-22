@@ -44,9 +44,9 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.getGlobalEntryListeners()*.id() == ['l1']
-        smd.getGlobalExitListeners().isEmpty()
-        smd.getGlobalEntryListeners().first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.stateEntry*.id() == ['l1']
+        smd.globalHooks.stateExit.isEmpty()
+        smd.globalHooks.stateEntry.first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -63,9 +63,9 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.getGlobalExitListeners()*.id() == ['l1']
-        smd.getGlobalEntryListeners().isEmpty()
-        smd.getGlobalExitListeners().first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.stateExit*.id() == ['l1']
+        smd.globalHooks.stateEntry.isEmpty()
+        smd.globalHooks.stateExit.first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -83,8 +83,8 @@ class StateMachineDefImplStateListenerSpec extends Specification {
            .onAnyStateExit('third', new NoopListener())
 
         then:
-        smd.getGlobalEntryListeners()*.id() == ['first', 'second']
-        smd.getGlobalExitListeners()*.id() == ['third']
+        smd.globalHooks.stateEntry*.id() == ['first', 'second']
+        smd.globalHooks.stateExit*.id() == ['third']
     }
 
     def 'a global listener id reused on one hook is rejected'() {
@@ -109,8 +109,8 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         smd.onAnyStateExit('dup', new NoopListener())
 
         then:
-        smd.getGlobalEntryListeners()*.id() == ['dup']
-        smd.getGlobalExitListeners()*.id() == ['dup']
+        smd.globalHooks.stateEntry*.id() == ['dup']
+        smd.globalHooks.stateExit*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
@@ -128,7 +128,7 @@ class StateMachineDefImplStateListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.getGlobalEntryListeners()*.id() == ['audit']
+        smd.globalHooks.stateEntry*.id() == ['audit']
     }
 
     @Unroll

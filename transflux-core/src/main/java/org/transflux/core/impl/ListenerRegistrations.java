@@ -39,32 +39,23 @@ final class ListenerRegistrations<T> {
     private final Map<String, BoundTransitionListener<T, ?>> boundTransitions = new HashMap<>();
     private final Map<String, BoundActionListener<T, ?>> boundActions = new HashMap<>();
 
+    /**
+     * @param def the definition whose registrations a reference reaches
+     */
     ListenerRegistrations(StateMachineDefImpl<T> def) {
         this.def = def;
     }
 
-    /**
-     * A resolver for a def built outside a state machine, which is what a unit test does: there are
-     * no registrations to reach, so a reference fails.
-     *
-     * @param <T> the entity type
-     *
-     * @return a resolver with no registrations
-     */
-    static <T> ListenerRegistrations<T> standalone() {
-        return new ListenerRegistrations<>(null);
-    }
-
     private Map<String, StateListenerDefImpl<T>> stateRegistrations() {
-        return def == null ? Map.of() : def.getStateListenerRegistrations();
+        return def.getStateListenerRegistrations();
     }
 
     private Map<String, TransitionListenerDefImpl<T, ?>> transitionRegistrations() {
-        return def == null ? Map.of() : def.getTransitionListenerRegistrations();
+        return def.getTransitionListenerRegistrations();
     }
 
     private Map<String, ActionListenerDefImpl<T, ?>> actionRegistrations() {
-        return def == null ? Map.of() : def.getActionListenerRegistrations();
+        return def.getActionListenerRegistrations();
     }
 
     List<BoundStateListener<T>> bindStates(List<ListenerEntry<StateListenerDefImpl<T>>> entries) {

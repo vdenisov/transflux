@@ -64,17 +64,12 @@ final class InstanceSource<X> {
     }
 
     /**
-     * Resolves an optional slot: the held value when one was declared, {@code null} when none
-     * was. Owners of a slot that may legitimately stay empty - a def's compensation, say - go
-     * through here rather than pairing {@link #isSet()} with {@link #resolve(String)} themselves,
-     * so the "declared or not" rule has one definition.
+     * Returns the held value of a slot that may legitimately stay empty - a def's compensation, say.
      *
-     * @param kindLabel the label naming what is being resolved, used in diagnostics
-     *
-     * @return the resolved value, or {@code null} when nothing was declared
+     * @return the held value, or {@code null} when nothing was declared
      */
-    X resolveOptional(String kindLabel) {
-        return isSet() ? resolve(kindLabel) : null;
+    X getInstance() {
+        return instance;
     }
 
     private void warnIfSet() {

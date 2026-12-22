@@ -27,17 +27,14 @@ import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-import static org.transflux.core.Preconditions.requireNotBlank;
-
 /**
  * Implementation of {@link BranchDef} used by {@link ChoiceDefImpl}.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-final class BranchDefImpl<T, C> extends ConfigurableDefImpl
+final class BranchDefImpl<T, C> extends IdentifiedDefImpl
     implements BranchDef<T, C>, ActionSequenceDelegate<T, C, BranchDef<T, C>> {
-    private final String branchId;
     private final ConditionDescriptorSink<T, C, BranchDef<T, C>> branchCondition =
         new ConditionDescriptorSink<>(this, this, "condition", Loggers.BUILD_VALIDATION);
     private final ActionSequenceSink<T, C> members;
@@ -48,19 +45,8 @@ final class BranchDefImpl<T, C> extends ConfigurableDefImpl
      * @param choice the enclosing choice
      */
     BranchDefImpl(String branchId, SiblingIds siblings, ConfigurableDefImpl choice) {
-        super(choice);
-        requireNotBlank(branchId, "Branch ID");
-        this.branchId = branchId;
+        super(branchId, "branch", "Branch ID", choice);
         this.members = new ActionSequenceSink<>(this, siblings);
-    }
-
-    @Override
-    protected String defLabel() {
-        return "branch '" + branchId + "'";
-    }
-
-    String getBranchId() {
-        return branchId;
     }
 
     ConditionDescriptor getDescriptor() {

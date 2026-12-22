@@ -20,7 +20,6 @@ package org.transflux.core.transition;
 
 import org.transflux.core.exception.TransfluxValidationException;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
@@ -106,25 +105,6 @@ public record ActionPath(List<String> segments) {
      */
     public boolean isTopLevel() {
         return segments.size() == 1;
-    }
-
-    /**
-     * Returns a new {@code ActionPath} extended with the supplied segment. The current path is
-     * not modified.
-     *
-     * @param segment the segment to append; must be non-blank
-     *
-     * @return a new {@code ActionPath} whose segments are this path's segments followed by
-     *         {@code segment}
-     *
-     * @throws TransfluxValidationException if {@code segment} is {@code null} or blank
-     */
-    public ActionPath append(String segment) {
-        requireNotBlank(segment, "Action path segment");
-        List<String> next = new ArrayList<>(segments.size() + 1);
-        next.addAll(segments);
-        next.add(segment);
-        return new ActionPath(next);
     }
 
     @Override

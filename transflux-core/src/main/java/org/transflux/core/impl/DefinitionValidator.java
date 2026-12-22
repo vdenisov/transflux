@@ -424,9 +424,7 @@ final class DefinitionValidator<T> {
                 scopeLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition" + hint);
         }
         Class<?> componentContext = def.getComponentContextType(ref.id());
-        if (componentContext == null
-            || componentContext == Object.class
-            || componentContext.isAssignableFrom(scopeContext)) {
+        if (componentContext == Object.class || componentContext.isAssignableFrom(scopeContext)) {
             return;
         }
         throw new TransfluxValidationException(

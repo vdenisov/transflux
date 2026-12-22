@@ -113,7 +113,7 @@ final class ActionSequenceSink<T, C> {
         owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
-        add(ActionRef.inline(id, step, ActionKind.STEP, owner.positionLabel() + " > step '" + id + "'"));
+        add(ActionRef.inline(id, step, owner.positionLabel() + " > step '" + id + "'"));
     }
 
     void step(String id, Consumer<StepDef<T, C>> configurer) {
@@ -206,22 +206,19 @@ final class ActionSequenceSink<T, C> {
      * Records the context each def declared in this sequence runs against - the enclosing
      * sequence's - descending into the two forms that hold members of their own.
      *
-     * @param scopeContext the context type this sequence's members run against; {@code null} is
-     *                     read as {@code Object}
+     * @param scopeContext the context type this sequence's members run against
      * @param sink receives each declared def with its context
      */
     void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
-        Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
-
         for (ActionRef<T, C> ref : members) {
             if (ref.def() != null) {
-                sink.accept(ref.def(), effectiveScope);
+                sink.accept(ref.def(), scopeContext);
             }
 
             if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().collectMemberContexts(effectiveScope, sink);
+                choice.def().collectMemberContexts(scopeContext, sink);
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().collectMemberContexts(effectiveScope, sink);
+                nested.def().collectMemberContexts(scopeContext, sink);
             }
         }
     }
@@ -230,27 +227,25 @@ final class ActionSequenceSink<T, C> {
      * Build-time check over every member: that a by-id reference's context crossing is legal, and
      * that a nested declaration's members are checked too.
      *
-     * @param scopeContext the enclosing context type; {@code null} is read as {@code Object}
+     * @param scopeContext the enclosing context type
      * @param validator the build's validator, which reads the registrations the check consults
      */
     void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
-        Class<?> effectiveScope = scopeContext != null ? scopeContext : Object.class;
-
         for (ActionRef<T, C> ref : members) {
             if (ref instanceof ActionRef.ById<T, ?> byId) {
                 Class<?> componentCtx = validator.componentContextTypeOrDefault(byId.id());
                 // A mapping's types are erased; what it produces is checked against the callee at each dispatch.
                 if (byId.mapper() == null && componentCtx != Object.class
-                        && !componentCtx.isAssignableFrom(effectiveScope)) {
+                        && !componentCtx.isAssignableFrom(scopeContext)) {
                     throw new TransfluxValidationException(
-                        "Context type mismatch: " + owner.positionLabel() + " (context " + effectiveScope.getName()
+                        "Context type mismatch: " + owner.positionLabel() + " (context " + scopeContext.getName()
                             + ") references action '" + byId.id() + "' declared for context "
                             + componentCtx.getName() + " without a mapper; supply a mapper to bridge the boundary");
                 }
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().checkRefs(effectiveScope, validator);
+                choice.def().checkRefs(scopeContext, validator);
             } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().checkRefs(effectiveScope, validator);
+                nested.def().checkRefs(scopeContext, validator);
             }
         }
     }

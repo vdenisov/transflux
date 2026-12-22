@@ -46,7 +46,8 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
      * @return the bound member
      */
     @SuppressWarnings("unchecked")
-    static <T, C> CompositeMember<T, C> of(BuildContext.RegisteredAction<T> callee, ContextMapper<Object, Object, Object> mapper) {
+    static <T, C> CompositeMember<T, C> of(BuildContext.RegisteredAction<T> callee,
+                                           ContextMapper<Object, Object, Object> mapper) {
         return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType());
     }
 

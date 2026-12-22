@@ -49,14 +49,6 @@ final class TransitionEngine<T> {
     }
 
     /**
-     * @return the state applier a committed transition writes through, or {@code null} when none is
-     *         configured
-     */
-    StateApplier<? super T> getStateApplier() {
-        return stateApplier;
-    }
-
-    /**
      * Runs one transition the host invoked directly, with no trigger.
      *
      * @param entity the entity under transition
@@ -86,7 +78,7 @@ final class TransitionEngine<T> {
      * @throws TransfluxReentrancyException if the calling thread is running this machine's async
      *         work, or already has a transition in flight for the entity
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("unchecked")
     <C> TransitionResult<T> execute(T entity, Object firingContext,
                                     BoundTransition<T, C> transition,
                                     TriggerImpl firingTrigger) {
@@ -243,7 +235,7 @@ final class TransitionEngine<T> {
                                              TriggerImpl firingTrigger, Throwable failure,
                                              boolean started, Instant startedAt) {
         List<ActionPath> compensatedPath =
-            CompensationDrain.forTransition(execution, entity, failure, transition.id());
+            CompensationDrain.forTransition(execution, failure, transition.id());
 
         TransitionResult<T> failed = new TransitionResult<>(
             false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(), failure,
@@ -333,15 +325,11 @@ final class TransitionEngine<T> {
      * body is not an action: it has no id in the action namespace, so there is nothing to qualify
      * a path with, nothing to capture a compensation for, and no listener to notify. The executor
      * dispatches each member, and every member takes the one execution path from there.
-     * <p>
-     * The entity and context come off the execution rather than from the caller: the cast is raw,
-     * so javac cannot check them.
      *
      * @param execution the transition's execution
      * @param body the transition's body
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static <T, C> void runBody(LiveExecution<T, C> execution, BoundAction<T, C> body) {
-        ((Executable) body.action()).execute(execution.getEntity(), execution.getContext(), execution);
+        body.action().execute(execution.getEntity(), execution.getContext(), execution);
     }
 }

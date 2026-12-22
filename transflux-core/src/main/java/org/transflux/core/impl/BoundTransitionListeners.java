@@ -46,18 +46,6 @@ record BoundTransitionListeners<T, C>(List<BoundTransitionListener<T, C>> onStar
     }
 
     /**
-     * Returns an instance with no listeners on any hook.
-     *
-     * @param <T> the entity type
-     * @param <C> the context type
-     *
-     * @return the empty set of hook lists
-     */
-    static <T, C> BoundTransitionListeners<T, C> none() {
-        return new BoundTransitionListeners<>(List.of(), List.of(), List.of());
-    }
-
-    /**
      * Returns the list for the supplied phase.
      *
      * @param phase the phase being notified
