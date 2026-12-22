@@ -1,4 +1,4 @@
-> Part of the [Transflux roadmap](../../todo.md). Forward-looking; not yet started. Combined design and work list: sections 2-4 are the design, section 6 is the work.
+> Part of the [Transflux roadmap](../../todo.md). Shipped as v0.5.x; kept verbatim as the record of what landed. Combined design and work list: sections 2-4 are the design, section 6 is the work.
 
 ## Phase 5b: Pre-Release Simplification (v0.5.x, before Phase 6)
 
@@ -645,7 +645,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed `LiveExecution`; a per-build context then carries what the build stored on the defs | M | everything above | ready |
+| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed `LiveExecution`; a per-build context then carries what the build stored on the defs | M | everything above | done |
 
 There is no item 21: deleting `flatten()` is part of 26.
 
