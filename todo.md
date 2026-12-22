@@ -59,13 +59,18 @@ The first stable release. Semantic versioning applies from this point on.
 
 **1.0 contract summary:**
 - Programmatic and YAML DSLs at parity.
-- Core abstractions: `StateMachine`, `State`, `Transition`, actions (a `Step` - a leaf Java body - an operation and a choice, declared in place or registered, with type-safe call-site mapping via `ContextMapper<T, P, N>`), `Context`, `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
+- Core abstractions: `StateMachine`, `State`, `Transition`, actions (a `Step` - a leaf Java body - an operation and a choice, declared in place or registered, with type-safe call-site mapping via `ContextMapper<T, P, N>`), `Condition`, `Trigger` (Manual / Event / host-driven Data), `Listener` (state entry/exit + transition start/complete/error + action start/complete/error), `Compensation`.
 - Paired `StateResolver<T>` + `StateApplier<T>` (class / lambda / SpEL forms).
-- Condition Descriptor grammar (reference, class, predicate, expression).
-- Multi-branch conditional operations.
+- Condition Descriptor grammar: a reference, a `Condition` instance, a `BiPredicate` or `Predicate`, or a `spel("...")` expression; YAML names the object by its `class:`.
+- Choices: the first branch whose condition holds runs.
+- A transition leaving several source states.
 - LIFO compensation engine with exception-specific routing.
 - Loops (`repeatWhile`) on any declared action.
 - A transition's async tail, fire-and-forget once the transition succeeded, on a per-state-machine executor.
+- Queries which ask whether a transition would start: `canFire`, `canTransitionTo`, `availableTransitions`.
+- Hot-swap: `replaceDefinition(...)` installs a new definition on a running state machine.
+- Definition sources: YAML documents and their imports read through a `DefinitionSource` the host chooses.
+- Execution logging: the shipped logging listeners, attached through `withExecutionLogging(...)` or YAML `config.logging`.
 - Java component libraries through `include(...)`; an optional Spring starter.
 
 ---
@@ -174,11 +179,8 @@ These themes alter the core operation/context contract enough that they cannot r
 - [ ] Failure handling and recovery in distributed environments.
 
 ### Jackson 3 Migration
-- [ ] Migrate from Jackson 2.22.x to Jackson 3.x.
-- [ ] Package rename: `com.fasterxml.jackson.*` → `tools.jackson.*` across all parsing code.
-- [ ] Verify SnakeYAML / Jackson YAML 3.x interoperability.
-- [ ] Audit all `ObjectMapper` and `YAMLMapper` usages for API changes.
-- [ ] Document Jackson 3 as a breaking change for users who pin Jackson on their classpath. Bundle with the other 2.x breaking themes to avoid double migration disruption.
+No main source imports Jackson: it reaches the build only through the test-scope JSON Schema validator in `transflux-yaml`, so the migration changes nothing a host sees.
+- [ ] Move the schema validator to a release on Jackson 3.x, and the `jackson-bom` pin with it.
 
 ---
 

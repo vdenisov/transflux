@@ -8,7 +8,7 @@ imports:
   - conditions/subscription-conditions.transflux.yml
 
 stateMachine:
-  # All four are optional, and are what the built StateMachine reports
+  # Both are optional, and are what the built StateMachine reports
   id: subscription-state-machine
   version: 1.0.0
 

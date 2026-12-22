@@ -44,7 +44,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <pre>{@code
  * YamlDefinitionLoader loader = YamlDefinitionLoader.builder(new ClasspathDefinitionSource()).build();
- * StateMachine<Subscription> sm = loader.load("subscription.yml", Subscription.class).build();
+ * StateMachine<Subscription> sm = loader.load("subscription.transflux.yml", Subscription.class).build();
  * }</pre>
  */
 public final class YamlDefinitionLoader {

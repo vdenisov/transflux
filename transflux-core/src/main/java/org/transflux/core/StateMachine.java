@@ -140,8 +140,8 @@ public interface StateMachine<T> extends AutoCloseable {
     /**
      * Returns the id this state machine's definition declared, if any.
      * <p>
-     * The four metadata accessors are diagnostics: nothing resolves a state machine by them, and
-     * they report whatever the definition in force declared - so a definition replacement carries
+     * The id and the version are diagnostics: nothing resolves a state machine by them, and they
+     * report whatever the definition in force declared - so a definition replacement carries
      * its own, and does not have to agree with what it replaced.
      *
      * @return the id, or {@code null} if the definition declared none

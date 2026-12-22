@@ -53,7 +53,7 @@ The schema is for autocomplete and early feedback only; the loader is the valida
 - `org.transflux.core.state` — `State`, `StateDef`, the host-supplied `StateResolver` / `StateApplier` bridges, and the entry/exit listener surface (`StateListener`, its `StateListenerDef` builder, and the `StateChange` / `StatePhase` payload).
 - `org.transflux.core.transition` — `Transition` (the read-only runtime view, which a step's body, conditions and listeners all receive), `TransitionDef` and `AsyncActionsDef` (the members a transition runs once it has committed), `TransitionResult`, `ProcessResult` (the outcome of `processEvent` / `processDataChange`), `ActionPath` (the qualified-id value carrier in `TransitionResult.executedPath` / `compensatedPath`), and the start/complete/error listener surface (`TransitionListener`, its `TransitionListenerDef` builder, and the `TransitionExecution` / `TransitionPhase` payload).
 - `org.transflux.core.action` — `Step` (the Java body of a step, the one action form a host implements) and `ActionKind`, `ActionSequence` (the member grammar every ordered action list shares — a container, a choice's branch, its default branch, a transition's body and its async actions), `Compensation`, `ContextMapper`, the def-side types (`ActionDef` and its `StepDef` / `OperationDef` forms, `ChoiceDef`, `BranchDef`, `DefaultBranchDef`, `NoMatchBehavior`, `ForkableContext`), and the start/complete/error listener surface (`ActionListener`, its `ActionListenerDef` builder, and the `ActionExecution` / `ActionPhase` payload).
-- `org.transflux.core.condition` — `Condition`.
+- `org.transflux.core.condition` — `Condition`, and `Expression`, the text of an expression a condition or an event filter takes, written `spel("...")`.
 - `org.transflux.core.exception` — `TransfluxException` and its subclasses.
 - `org.transflux.core.trigger` — `Trigger` (the runtime view a transition listener's payload names as the origin) and its kinds `ManualTrigger` / `EventTrigger` / `DataTrigger`, with the def-side builders `ManualTriggerDef` / `EventTriggerDef` / `DataTriggerDef`. A trigger is declared on a transition, or registered once on the state machine and attached by id wherever it is wanted. Manual triggers fire via `entity(e).fire(...)`; event and data triggers fire via the host-driven `entity(e).processEvent(...)` / `processDataChange(...)`. `entity(e).canFire(...)`, `canTransitionTo(...)` and `availableTransitions(...)` ask whether a transition would start, executing nothing.
 - `org.transflux.core.logging` — the shipped logging listeners: `ExecutionLogging` configures and creates them, and `StateMachineDef.withExecutionLogging(...)` attaches all three.
@@ -73,7 +73,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own �
 | `org.transflux.build.validation` | ref / context / cycle checks, id claims, definition-time overwrites |
 | `org.transflux.build.binding` | defs to bound records — what each id resolved to, and where each action declared in place was bound |
 | `org.transflux.execution.transition` | transition lifecycle: start, applier, outcome |
-| `org.transflux.execution.action` | per-action dispatch, nesting, call-site context mapping, id resolution |
+| `org.transflux.execution.action` | per-action dispatch, nesting, call-site context mapping |
 | `org.transflux.execution.condition` | pre-, post- and branch-condition evaluation |
 | `org.transflux.execution.compensation` | compensation capture and drain |
 | `org.transflux.execution.async` | executor lifecycle; a transition's async actions, their submission and outcome; async listeners never started |
@@ -81,7 +81,7 @@ Transflux logs through SLF4J and ships no binding or configuration of its own �
 | `org.transflux.trigger` | dispatch scans, filters, gates |
 | `org.transflux.yaml.source` | which definition source answered an identifier, and where a miss looked |
 | `org.transflux.yaml.parse` | which documents were read, from where |
-| `org.transflux.yaml.binding` | which definition each document became; type arguments left to the runtime check |
+| `org.transflux.yaml.binding` | which definition call each document entry became; type arguments left to the runtime check |
 
 **The execution trace is a separate subtree.** `org.transflux.trace.state`, `.transition` and `.action` carry only what the shipped logging listeners write, and only when a host attached them — `withExecutionLogging(...)` for all three globally, or `ExecutionLogging.atLevel(...).stateListener()` (and its siblings) on a single owner. Silencing `org.transflux.execution` leaves a trace you asked for untouched. Every line goes out at the level you chose, and carries ids and paths only: the entity appears as the label you supply with `withEntityLabel(...)`, the context only with `withContext()`, durations only with `withTimings()`, and a failure as its type, never its message. The attached listeners use eight ids - `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID`) - each declared in place at its own hook, where no other listener may take it.
 

@@ -1,6 +1,6 @@
 # One grammar for declaring a sequence of actions
 
-> Design note for [Phase 4b](../history/phase-4b-action-sequence-grammar.md). Written before the refactor; reconciled into `requirements.md` when it landed. Two things the phase settled differently from the text below: a transition's body became a sequence rather than staying a single action position, which reversed the "no `fork` at a transition's attachment slot" scope-out; and the `Identifiable` overload family was removed, so the surface is smaller than the counts here suggest.
+> Design note for [Phase 4b](../history/phase-4b-action-sequence-grammar.md). Written before the refactor; reconciled into `requirements.md` when it landed. Two things the phase settled differently from the text below: a transition's body became a sequence rather than staying a single action position, which reversed the "no `fork` at a transition's attachment slot" scope-out; and the `Identifiable` overload family was removed, so the surface is smaller than the counts here suggest. [Phase 5b](../history/phase-5b-pre-release-simplification.md) superseded more of it: `fork` and every forked form went (§2.5), a transition's async actions taking their place as a second list; an action declared in place no longer names a context of its own (§2.3); and the grammar now holds at five positions rather than the three named below - a container, a branch, a default branch, a transition's body and its async actions.
 
 ## Decision
 

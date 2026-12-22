@@ -94,7 +94,7 @@ Business outcomes (failed conditions, failed actions, post-condition violations)
 
 Actions are entity-aware. Every action receives `(entity, context, transition)`. An action may mutate the entity, derive data from it, read from the context, and write results back to the context. Actions are reusable: the same class or instance can be registered under multiple ids and referenced from multiple call sites, and they are not entity-agnostic context manipulators. `Step<T, C>` carries no identity of its own — ids are declared at the registration or declaration site, not on the class.
 
-This shapes the compensation contract too (see §2.2.11): a unified `Compensation<T, C>` interface receives `(entity, context)`, and any action may declare one.
+This shapes the compensation contract too (see §2.2.11): a unified `Compensation<T, C>` interface receives `(entity, context, failure)`, and any action may declare one.
 
 ### 2.2 Core Components
 
@@ -180,7 +180,7 @@ The unit of work executed during state transitions: a step, an operation or a ch
 
 **Vocabulary:** a *step* is an imperative action, an *operation* is a declarative one, and a *choice* is a declarative one that runs the first of its branches whose condition holds. The distinction is what the author wrote, not what the runtime does — every form executes through one path (§2.4) and is dispatched identically. The authored form travels with the action as an `ActionKind` and surfaces in diagnostics so a message can name the thing the way its author wrote it.
 
-**A transition's body is an ordered list of actions**, in either form and in any mix — the same member grammar a declarative container and a choice's branch carry (§2.2.5.1). There is no elevation mechanism and no need for a single-member wrapper, and no wrapper either when a transition does several things: the members sit directly on it, in the order written. What the transition carries beyond that list — states, conditions, triggers, the commit — is around the list rather than in it, so the transition is not itself an action: it holds no id in the action namespace, no compensation of its own and no action listeners. Rolling the body back as a unit is a matter of declaring it as one.
+**A transition's body is an ordered list of actions**, in any of the three forms and in any mix — the same member grammar a declarative container and a choice's branch carry (§2.2.5.1). There is no elevation mechanism and no need for a single-member wrapper, and no wrapper either when a transition does several things: the members sit directly on it, in the order written. What the transition carries beyond that list — states, conditions, triggers, the commit — is around the list rather than in it, so the transition is not itself an action: it holds no id in the action namespace, no compensation of its own and no action listeners. Rolling the body back as a unit is a matter of declaring it as one.
 
 **Features:**
 - Type safety (entity, context) with generics.
@@ -305,7 +305,7 @@ Manages error recovery and rollback operations.
 
 **Features:**
 - Stack-based compensation execution (LIFO).
-- **A single `Compensation<T, C>` interface**, receiving `(entity, context)`. **Any action may declare one**, in either authoring form.
+- **A single `Compensation<T, C>` interface**, receiving `(entity, context, failure)`. **Any action may declare one**, in any of the three authoring forms.
 - **Exception-specific routing** — an action may declare a different rollback for each kind of failure it expects, and the framework selects among them once the failure is known.
 - The compensation is captured **before** the action runs and pushed onto the rollback stack at that point, so an action that throws partway through producing side effects still has its rollback registered (§2.4 step 5). What is pushed is the action's whole routing table, since which entry of it applies depends on a failure that has not happened yet.
 
@@ -352,17 +352,17 @@ StateMachine
 ├── StateResolver + StateApplier (instance or lambda; class or SpEL in YAML)
 ├── Global Listeners (state, transition, action)
 ├── States
-│   ├── Entry/Exit Listeners
-│   ├── Transitions
-│   │   ├── Body: ordered Actions (step, operation, choice; run or declared in place)
-│   │   │   ├── Nested Actions
-│   │   │   ├── Context
-│   │   │   ├── Compensations
-│   │   │   └── Listeners (onStart, onComplete, onError)
-│   │   ├── Async Actions: ordered Actions, run once the transition has committed
-│   │   ├── Conditions (Pre/Post)
-│   │   ├── Triggers (Manual, Event, Data)
+│   └── Entry/Exit Listeners
+├── Transitions (one or more source states, one target)
+│   ├── Body: ordered Actions (step, operation, choice; run or declared in place)
+│   │   ├── Nested Actions
+│   │   ├── Context
+│   │   ├── Compensations
 │   │   └── Listeners (onStart, onComplete, onError)
+│   ├── Async Actions: ordered Actions, run once the transition has committed
+│   ├── Conditions (Pre/Post)
+│   ├── Triggers (Manual, Event, Data)
+│   └── Listeners (onStart, onComplete, onError)
 ├── Trigger System
 └── Compensation Engine
 ```
@@ -438,7 +438,7 @@ Hosts can therefore choose URI-like schemes (`db://workflows/subscription`, `git
 
 #### 2.6.3 Ships-With Implementations
 
-- **`ClasspathDefinitionSource`** — the identifier is a classpath resource name, looked up through the thread context class loader current at construction, or a class loader the host passes. The default when a host wires no other source. Location is the resource URL.
+- **`ClasspathDefinitionSource`** — the identifier is a classpath resource name, looked up through the thread context class loader current at construction, or a class loader the host passes. Location is the resource URL.
 - **`FileSystemDefinitionSource(Path root)`** — the identifier is a path relative to `root`. One that is absolute, drive-rooted, or carries a `..` segment anywhere is refused with a `TransfluxValidationException` rather than reported missing; one the platform cannot spell as a path at all - `db://x` on Windows - names no file and is a miss, so a composite goes on to its next source. A symbolic link beneath the root, a Windows junction included, is followed only when its target stays under the root; one leading out of it is refused. The root itself may be a link. Location is the file's path.
 - **`CompositeDefinitionSource.of(sources...)`** — an ordered list of sources, each asked for the identifier as given; the first to find the document wins.
 
@@ -482,13 +482,12 @@ public interface StateMachine<T> {
 }
 ```
 
-`replaceDefinition(newDef)`:
+`replaceDefinition(newDef)` holds a lock for its whole run, so concurrent swaps are serialised, and:
 
-1. **Validates the new def in full.** All build-time checks (state graph coherence, condition resolution, member references, context compatibility, cycle detection, id uniqueness) run before any snapshot is constructed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
-2. **Enforces entity-type compatibility.** The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition declares its entity type**: `Transflux.defineStateMachine(Class)` takes it as a required argument.
-3. **Builds a new `StateMachineSnapshot<T>`** from the validated def.
-4. **CAS-swaps** the snapshot reference. The previous snapshot's in-flight executions retain their reference and continue uninterrupted.
-5. **Increments `generation()`** and returns the new generation number for the caller's diagnostics, audit logs, and metrics.
+1. **Enforces entity-type compatibility**, once it has refused a closed state machine (§2.7.6). The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition declares its entity type**: `Transflux.defineStateMachine(Class)` takes it as a required argument.
+2. **Validates and builds the new def in full.** All build-time checks (state graph coherence, condition resolution, member references, context compatibility, cycle detection, id uniqueness) run, and the new `StateMachineSnapshot<T>` is constructed, before anything is installed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
+3. **Installs** the new snapshot with a volatile write. The previous snapshot's in-flight executions retain their reference and continue uninterrupted.
+4. **Increments `generation()`** and returns the new generation number for the caller's diagnostics, audit logs, and metrics.
 
 `generation()` starts at `1` after `build()` and increments by exactly `1` per successful swap; failed swaps do not increment it. Generation numbers are monotonic per-handle and are not comparable across handles.
 
@@ -649,7 +648,7 @@ listeners:
 
 `steps:`, `operations:` and `choices:` are the three **declaration** forms of one concept: a step is an imperative action, an operation is a declarative one, a choice is the declarative variant that runs its first matching branch (§2.2.5). All three register into one id namespace and are referenced the same way, so nothing downstream needs to know which section an id came from. There is no section for "a step used as an operation": any action attaches wherever an action is accepted, so an alias whose only content is a reference has nothing to add.
 
-Any registered component may carry `context:`, the context type it was written against — the typed registration of §4.2. Without one it is registered against `Object` and must tolerate any context, `null` included (§2.2.7).
+Any registered component may carry `context:`, the context type it was written against — the typed registration of §4.1.1. Without one it is registered against `Object` and must tolerate any context, `null` included (§2.2.7).
 
 #### 3.1.2 Component Reference Grammar
 
@@ -812,7 +811,7 @@ imports:
   - conditions/subscription-conditions.transflux.yml
 
 stateMachine:
-  # All four are optional, and are what the built StateMachine reports
+  # Both are optional, and are what the built StateMachine reports
   id: subscription-state-machine
   version: 1.0.0
 
@@ -978,7 +977,7 @@ transitions:
 
 #### 3.3.2 Manual Triggers
 
-A `type: manual` trigger names an explicit invocation point. Even when a transition could be invoked through the bare `stateMachine.transitionTo(...)` API, defining a manual trigger carries value: trigger-specific pre-conditions can be attached to it, and a transition listener can single the trigger out by reading it off its payload (§2.2.10). The trigger's id does **not** imply the library schedules anything — for example, `end-of-trial-cron` indicates that an external cron job invokes this trigger; the library does no scheduling itself (see §1.3 Non-Goals).
+A `type: manual` trigger names an explicit invocation point. Even when a transition could be invoked through the bare `entity(e).transitionTo(...)` API, defining a manual trigger carries value: trigger-specific pre-conditions can be attached to it, and a transition listener can single the trigger out by reading it off its payload (§2.2.10). The trigger's id does **not** imply the library schedules anything — for example, `end-of-trial-cron` indicates that an external cron job invokes this trigger; the library does no scheduling itself (see §1.3 Non-Goals).
 
 <!-- corpus: manual-trigger -->
 ```yaml
@@ -1476,7 +1475,7 @@ stateMachine:
 
 > **The `async` block sizes this state machine's pool**, mapping to `withAsyncPool(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — keeps the default sizing. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because async work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that declares neither async actions nor an async listener builds no pool, whatever this block says: the block sizes the pool, and the definition's async work is what asks for one.
 
-> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§4.7); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java), each declared in place at its own hook, where no other listener may take it.
+> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§5.2); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java), each declared in place at its own hook, where no other listener may take it.
 
 ### 3.9 Expression Language Support
 
@@ -1549,7 +1548,7 @@ The Java-based builder DSL provides a programmatic, type-safe approach to defini
 
 ### 4.1 Reusable Components
 
-A component is declared once on the state-machine definition and referenced by id wherever it is needed. This is the Java counterpart of a YAML library's sections (§3.1.1): the same seven kinds, the same namespaces (§2.2.1), and the same rule that what is shared is registered while what is used once may be declared in place.
+A component is declared once on the state-machine definition and referenced by id wherever it is needed. This is the Java counterpart of a YAML library's sections (§3.1.1): the same six kinds, the same namespaces (§2.2.1), and the same rule that what is shared is registered while what is used once may be declared in place.
 
 #### 4.1.1 Registrations
 
@@ -1780,8 +1779,9 @@ either order, by the time the state machine is built.
         .using(new TransitionErrorListener())))
 ```
 
-Note that every inline condition form takes an id as well as the body — the id is the
-condition's identity in diagnostics and for later reference.
+Every condition declared in place takes an id beside its body, which names it in diagnostics.
+Nothing references it, so the id is unique only within its list; an expression may omit it and is
+then named by its text (§2.2.1).
 
 ### 4.4 Action Definitions
 
@@ -1821,7 +1821,7 @@ public class ActivateSubscriptionStep
     .step("activate-subscription", new ActivateSubscriptionStep()))
 ```
 
-> A step is a leaf: it does its work and returns, and running other actions is the definition's job, not the body's (§2.2.6). Any action may be declared directly on a transition, in either form, so there is no wrapper to author when the unit of work is a single Java body — nor when it is several, since a transition's body is an ordered list. Work nothing waits for is declared beside the body, as the transition's async actions (§4.5.3): they start once the transition has committed.
+> A step is a leaf: it does its work and returns, and running other actions is the definition's job, not the body's (§2.2.6). Any action may be declared directly on a transition, in any form, so there is no wrapper to author when the unit of work is a single Java body — nor when it is several, since a transition's body is an ordered list. Work nothing waits for is declared beside the body, as the transition's async actions (§4.5.3): they start once the transition has committed.
 
 #### 4.4.2 Declarative Actions (Operations)
 
@@ -1956,7 +1956,7 @@ public void activateSubscription(Subscription entity) {
 
 #### 4.5.2 Nested Actions and Call-Site Context Mapping
 
-A container's member is an action, in either authoring form; nesting is recursive and every position obeys the same call-site grammar.
+A container's member is an action, in any of the three authoring forms; nesting is recursive and every position obeys the same call-site grammar.
 
 Context mapping is a **call-site** property, not a callee property. A reusable child action declares only the context type it needs (e.g., `Step<T, PaymentCtx>`); each caller is responsible for projecting its own context onto that type. One child + N callers + N small mappings — not one child preconfigured with N caller-specific mappers. This keeps reusable components callee-agnostic; a mapping several call sites share is a `ContextMapper` class instantiated at each.
 
@@ -2189,7 +2189,7 @@ operation("complex-operation", c -> c
 
 Which reads: normally refund, on a gateway timeout reconcile later instead, and on a decline blacklist the card - `BlacklistCardCompensation` receives the failure and refunds instead when the decline is not permanent. Routes are tried in declaration order and only one of them runs, per §2.2.11.
 
-The declaration is available on any action's def, in either authoring form, and is what a declarative container uses — it has no Java body to override `getCompensation` on:
+The declaration is available on any action's def, in any authoring form, and is what an operation and a choice use — neither has a Java body to override `getCompensation` on:
 
 ```java
 operation("charge-and-ship", c -> c

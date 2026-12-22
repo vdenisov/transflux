@@ -34,9 +34,8 @@ import java.util.function.Predicate;
 /**
  * Definition interface for transitions between states in a state machine.
  * <p>
- * TransitionDef represents the configuration and metadata for a transition, including the
- * unique identifier, source state, target state, and the operation that runs while the
- * transition is in flight.
+ * TransitionDef configures one transition: its id, its source and target states, and the actions
+ * it runs.
  *
  * <p>TransitionDef instances are created internally by the framework when transitions are
  * registered through the fluent API and should not be instantiated directly by client code.
@@ -49,10 +48,10 @@ import java.util.function.Predicate;
  * <pre>{@code
  * .transition("activate", "pending", "active", ActivationCtx.class, t -> t
  *     .run("validate-payment-method")
- *     .step("activate", new ActivateAction())
+ *     .step("activate", new ActivateSubscription())
  *     .operation("bill", op -> op
  *         .run("compute-total")
- *         .step("charge", new ChargeAction()))
+ *         .step("charge", new ChargeCustomer()))
  *     .asyncActions(tail -> tail
  *         .run("send-receipt")))
  * }</pre>
@@ -85,7 +84,7 @@ import java.util.function.Predicate;
  *
  * <p><b>Attaching listeners.</b> {@code onStart(...)} / {@code onComplete(...)} /
  * {@code onError(...)} attach observers of this transition's execution, each accepting a
- * {@link TransitionListener} instance or a configurer that also sets metadata.
+ * {@link TransitionListener} instance or a configurer, which may also declare it async.
  * Complete and error partition the outcomes: exactly one of them follows every start
  * notification, and neither occurs without one. Listeners observe only — an exception thrown by
  * one is logged and swallowed, and never affects the {@link TransitionResult}.
@@ -93,7 +92,6 @@ import java.util.function.Predicate;
  * @param <T> the entity type managed by the enclosing state machine
  * @param <C> the host-supplied context type carried through transition execution
  */
-@SuppressWarnings("GrazieInspection")
 public interface TransitionDef<T, C>
     extends ActionSequence<T, C, TransitionDef<T, C>> {
 
@@ -318,8 +316,8 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> trigger(String triggerId);
 
     /**
-     * Attaches a manual trigger to this transition under the given id, with no extra metadata or
-     * pre-conditions. The trigger is invokable through {@code entity(e).fire(id)}.
+     * Attaches a manual trigger to this transition under the given id, with no pre-conditions.
+     * The trigger is invokable through {@code entity(e).fire(id)}.
      *
      * @param id the trigger id; never {@code null} or blank
      *

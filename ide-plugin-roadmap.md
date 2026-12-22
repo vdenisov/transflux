@@ -40,10 +40,10 @@ To enhance developer productivity and provide a seamless development experience 
 
 **YAML to Java Navigation:**
 - **Step class references**: Navigate from YAML step definitions to corresponding Java classes
-- **Operation implementations**: Jump from YAML operation declarations to Java operation classes
+- **Condition, listener and compensation classes**: Navigate from a YAML `class:` key to the Java class it names
 - **Context class references**: Navigate to Java context classes from YAML configurations
 - **Entity class references**: Jump to Java entity classes from state machine definitions
-- **Trigger implementations**: Navigate to Java trigger classes from YAML trigger configurations
+- **Trigger references**: Navigate from a transition's trigger reference to the trigger's registration
 
 **Java to YAML Navigation:**
 - **Find usages in YAML**: Show all YAML files that reference a Java class
@@ -85,7 +85,7 @@ To enhance developer productivity and provide a seamless development experience 
 
 **Code Generation:**
 - **YAML template generation**: Generate YAML templates for common workflow patterns
-- **Java class scaffolding**: Generate Java step/operation classes from YAML definitions
+- **Java class scaffolding**: Generate Java step classes from YAML definitions
 - **Context class generation**: Create context classes based on YAML input/output mappings
 - **Test class generation**: Generate test classes for workflow components
 

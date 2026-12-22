@@ -382,7 +382,7 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> stateListener(String id, StateListener<? super T> listener);
 
     /**
-     * Registers a state listener declared through a configurer, for metadata or {@code withAsync}.
+     * Registers a state listener declared through a configurer, for {@code withAsync}.
      *
      * @param id the listener id, unique among this state machine's registered listeners
      * @param configurer callback that declares the listener; never {@code null}

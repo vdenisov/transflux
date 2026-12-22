@@ -19,7 +19,7 @@
 package org.transflux.core.state;
 
 /**
- * Represents a state in the state machine with associated metadata and behavior.
+ * Represents a state in the state machine.
  * <p>
  * States are characterized by their transition patterns rather than explicit types:
  * <ul>

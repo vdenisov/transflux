@@ -16,7 +16,7 @@
 ### Core Dependencies (1.0 Target Baseline)
 - **SLF4J 2.0.x** (latest) — logging.
 - **Jackson 2.22.x** — not a runtime dependency: no module uses it, and it reaches the build only through the test-scope schema validator below (staying on the 2.x line for 1.0; Jackson 3 migration is a 2.x post-1.0 item).
-- **SnakeYAML 2.4** — YAML parsing (Phase 5).
+- **SnakeYAML 2.7** — YAML parsing (Phase 5).
 - **Spring Expression Language 6.2.x** — SpEL for expression-based conditions and event filters, and in YAML for the state accessors and mappings. Optional in `transflux-core`: a definition which declares an expression without it on the classpath is refused at the declaring call. A normal dependency of `transflux-yaml`. Pin the exact SpEL JAR patch version during the Phase 6.4 dependency refresh.
 - **No `commons-lang3`.**
 
@@ -41,7 +41,7 @@
 - Spring JMS 6.2.x (event-transport extensions).
 - Google Guice 7.x, Weld SE 6.x, Dagger 2.51+ (DI expansion theme).
 - Testcontainers 1.21.x (testing framework or persistence theme).
-- Jackson 3.x (breaking — bundled with the 2.x release; see below).
+- Jackson 3.x, for the test-scope schema validator alone (the roadmap index's Jackson 3 theme).
 
 ---
 

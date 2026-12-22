@@ -26,7 +26,7 @@ package org.transflux.core.action;
  * more steps have already run, giving each unit of work a chance to clean up before the
  * failure is reported to the caller.
  *
- * <p>The same contract is used for both authoring forms, and there are three ways to supply one. An
+ * <p>The same contract is used for every authoring form, and there are three ways to supply one. A
  * {@link Step} can return its compensation from {@link Step#getCompensation(Object, Object)},
  * per invocation; any action's def can declare one statically through
  * {@link ActionDef#withCompensation(Compensation)}, which is the only channel open to a declarative
