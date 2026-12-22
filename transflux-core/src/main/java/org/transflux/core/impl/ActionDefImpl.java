@@ -28,7 +28,6 @@ import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -52,9 +51,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     extends IdentifiedDefImpl implements ActionDef<T, C, SELF>
     permits StepDefImpl, OperationDefImpl, ChoiceDefImpl {
 
-    private ListenerRegistrations<T> listenerBinder;
-
-    private SpelConditionEvaluator conditionEvaluator;
     private final ActionListenerSink<T, C, SELF> listeners = new ActionListenerSink<>(this, self());
 
     private final CompensationSink<T, C, SELF> compensation = new CompensationSink<>(this, self());
@@ -63,13 +59,6 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
         new ConditionDescriptorSink<>(this, self(), "repeatWhile", Loggers.BUILD_VALIDATION);
 
     private Integer maxIterations;
-
-    /**
-     * The build's registered conditions, seeded by {@link #setConditionRegistry} for the reason
-     * {@link #setListenerBinder} is a field: a loop and a choice's branches resolve against them from
-     * an argument-less {@code buildBound()}. {@code null} outside a build.
-     */
-    private Map<String, ? extends BoundCondition<T, ?>> conditionRegistry;
 
     /**
      * The context this action's registration declared, or {@code null} when it declared none or the
@@ -197,39 +186,18 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     /**
      * Resolves this action's loop.
      *
+     * @param build the build in progress, whose registered conditions and evaluator the loop's
+     *              condition resolves through
+     *
      * @return the bound loop, or {@code null} when the action declares none
      */
-    @SuppressWarnings("unchecked")
-    final BoundLoop<T, C> buildLoop() {
+    final BoundLoop<T, C> buildLoop(BuildContext<T> build) {
         ConditionDescriptor descriptor = loopCondition.descriptor();
         if (descriptor == null) {
             return null;
         }
-        BoundCondition<T, C> condition = ConditionResolver.resolve(descriptor,
-            (Map<String, BoundCondition<T, C>>) conditionRegistry(), conditionEvaluator);
+        BoundCondition<T, C> condition = ConditionResolver.resolve(descriptor, build.conditions(), build.evaluator());
         return new BoundLoop<>(condition, maxIterations == null ? 0 : maxIterations);
-    }
-
-    /**
-     * Seeds the build's registered conditions, before any action builds.
-     *
-     * @param registry the state machine's registered conditions
-     */
-    final void setConditionRegistry(Map<String, ? extends BoundCondition<T, ?>> registry) {
-        this.conditionRegistry = registry;
-    }
-
-    /**
-     * @return the build's registered conditions
-     *
-     * @throws TransfluxValidationException outside a build, when none was seeded
-     */
-    final Map<String, ? extends BoundCondition<T, ?>> conditionRegistry() {
-        if (conditionRegistry == null) {
-            throw new TransfluxValidationException(
-                positionLabel() + " has no condition registry; state-machine construction did not seed it");
-        }
-        return conditionRegistry;
     }
 
     @Override
@@ -292,42 +260,12 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     /**
      * Resolves this def's own listeners into their bound form.
      *
+     * @param build the build in progress, whose resolver the listener references bind through
+     *
      * @return the three hook lists, in declaration order
      */
-    final BoundActionListeners<T, C> buildBoundListeners() {
-        return listeners.buildBound(
-            listenerBinder == null ? ListenerRegistrations.standalone() : listenerBinder);
-    }
-
-    /**
-     * Seeds the resolver this def's listener references bind through.
-     * <p>
-     * A field rather than a {@code buildBound} parameter: {@code buildBound()} takes no arguments
-     * and is reached through three def-specific wrappers, so threading it would widen five
-     * signatures. One walk over every action def sets it before any of them builds, and clears it
-     * once the build ends.
-     *
-     * @param binder the build's listener resolver
-     */
-    final void setListenerBinder(ListenerRegistrations<T> binder) {
-        this.listenerBinder = binder;
-    }
-
-    /**
-     * Seeds the evaluator this def's expressions bind through, for the reason
-     * {@link #setListenerBinder} is a field: a loop and a choice read it, from an argument-less {@code buildBound()}.
-     *
-     * @param evaluator the build's evaluator
-     */
-    final void setConditionEvaluator(SpelConditionEvaluator evaluator) {
-        this.conditionEvaluator = evaluator;
-    }
-
-    /**
-     * @return the build's evaluator; {@code null} outside a build
-     */
-    final SpelConditionEvaluator conditionEvaluator() {
-        return conditionEvaluator;
+    final BoundActionListeners<T, C> buildBoundListeners(BuildContext<T> build) {
+        return listeners.buildBound(build.listeners());
     }
 
     /**
@@ -350,9 +288,11 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * resolved here - {@link #bindMembers} installs them afterwards, once every registration is
      * built - so what comes back may still be waiting for them.
      *
+     * @param build the build in progress; an executor waiting for members is recorded there
+     *
      * @return the bound action
      */
-    abstract BoundAction<T, C> buildBound();
+    abstract BoundAction<T, C> buildBound(BuildContext<T> build);
 
     /**
      * Build-time hook: validates this action's member references (if any) against the supplied
@@ -371,8 +311,9 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * after it. A step no-ops.
      *
      * @param registered the state machine's registrations, which a by-id member binds against
+     * @param build the build in progress, holding the executors {@link #buildBound} created
      */
-    abstract void bindMembers(Registry<T> registered);
+    abstract void bindMembers(Registry<T> registered, BuildContext<T> build);
 
     /**
      * Records the context every action declared in place beneath this one runs against. A

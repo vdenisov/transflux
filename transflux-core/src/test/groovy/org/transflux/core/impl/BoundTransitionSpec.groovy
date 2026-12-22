@@ -26,13 +26,15 @@ import spock.lang.Unroll
 class BoundTransitionSpec extends Specification {
 
     private static final SpelConditionEvaluator EVALUATOR = new SpelConditionEvaluator(BoundTransitionSpec.classLoader, null)
+    private static final BuildContext<Object> BUILD =
+        new BuildContext<>(ListenerRegistrations.standalone(), EVALUATOR, [:])
 
     def 'from() builds a record populated from the def'() {
         given:
         def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
-        def transition = BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
+        def transition = BoundTransition.from(transitionDef, BoundTransitionListeners.none(), BUILD)
 
         then:
         transition.id() == 't1'
@@ -52,7 +54,7 @@ class BoundTransitionSpec extends Specification {
         def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
-        BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, null, EVALUATOR)
+        BoundTransition.from(transitionDef, null, BUILD)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -61,30 +63,30 @@ class BoundTransitionSpec extends Specification {
 
     def 'from() rejects a null def'() {
         when:
-        BoundTransition.from(null, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
+        BoundTransition.from(null, BoundTransitionListeners.none(), BUILD)
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message == 'Transition definition cannot be null'
     }
 
-    def 'from() rejects a null condition registry'() {
+    def 'from() rejects a null build context'() {
         given:
         def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['state1'], 'state2', Object)
 
         when:
-        BoundTransition.from(transitionDef, null, BoundTransitionListeners.none(), EVALUATOR)
+        BoundTransition.from(transitionDef, BoundTransitionListeners.none(), null)
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == 'Condition registry cannot be null'
+        e.message == 'Build context cannot be null'
     }
 
     @Unroll
     def 'accessor #accessor returns #expected'() {
         given:
         def transitionDef = new TransitionDefImpl(new StateMachineDefImpl(Object), id, [sourceId], targetId, Object)
-        def transition = BoundTransition.from(transitionDef, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
+        def transition = BoundTransition.from(transitionDef, BoundTransitionListeners.none(), BUILD)
 
         expect:
         transition."$accessor"() == expected
@@ -100,8 +102,8 @@ class BoundTransitionSpec extends Specification {
         given:
         def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
         def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 't1', ['source'], 'target', Object)
-        def a = BoundTransition.from(defA, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
-        def b = BoundTransition.from(defB, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
+        def a = BoundTransition.from(defA, BoundTransitionListeners.none(), BUILD)
+        def b = BoundTransition.from(defB, BoundTransitionListeners.none(), BUILD)
 
         expect:
         a == b
@@ -112,8 +114,8 @@ class BoundTransitionSpec extends Specification {
         given:
         def defA = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source1'], 'target1', Object)
         def defB = new TransitionDefImpl(new StateMachineDefImpl(Object), 'same-id', ['source2'], 'target2', Object)
-        def a = BoundTransition.from(defA, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
-        def b = BoundTransition.from(defB, [:] as Map<String, BoundCondition>, BoundTransitionListeners.none(), EVALUATOR)
+        def a = BoundTransition.from(defA, BoundTransitionListeners.none(), BUILD)
+        def b = BoundTransition.from(defB, BoundTransitionListeners.none(), BUILD)
 
         expect:
         a != b

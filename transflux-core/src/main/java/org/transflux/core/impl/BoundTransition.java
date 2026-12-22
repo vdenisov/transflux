@@ -95,35 +95,33 @@ record BoundTransition<T, C>(String id,
 
     /**
      * Builds a {@code BoundTransition} by resolving the supplied definition against the
-     * enclosing state machine and condition registry. Equivalent to invoking the canonical
-     * constructor with the def's resolved bindings.
+     * build in progress. Equivalent to invoking the canonical constructor with the def's resolved
+     * bindings.
      *
      * @param def the transition definition to resolve
-     * @param conditionRegistry the resolved state-machine condition registry
      * @param listeners the transition's listeners merged with the state machine's global ones,
      *                  already in notification order
-     * @param evaluator the evaluator the transition's expression conditions bind through
+     * @param build the build in progress, whose registered conditions and evaluator the
+     *              transition's conditions resolve through
      * @param <T> the entity type
      * @param <C> the context type
      *
      * @return the resolved bound transition
      */
-    static <T, C> BoundTransition<T, C> from(TransitionDefImpl<T, C> def,
-                                             java.util.Map<String, BoundCondition<T, C>> conditionRegistry,
-                                             BoundTransitionListeners<T, C> listeners,
-                                             SpelConditionEvaluator evaluator) {
+    static <T, C> BoundTransition<T, C> from(TransitionDefImpl<T, C> def, BoundTransitionListeners<T, C> listeners,
+                                             BuildContext<T> build) {
         requireNotNull(def, "Transition definition");
-        requireNotNull(conditionRegistry, "Condition registry");
+        requireNotNull(build, "Build context");
         return new BoundTransition<>(
             def.getId(),
             def.getSourceStateIds().get(0),
             def.getSourceStateIds(),
             def.getTargetStateId(),
             def.getContextType(),
-            def.buildBoundAction(),
-            def.buildBoundAsyncActions(),
-            def.buildBoundPreConditions(conditionRegistry, evaluator),
-            def.buildBoundPostConditions(conditionRegistry, evaluator),
+            def.buildBoundAction(build),
+            def.buildBoundAsyncActions(build),
+            def.buildBoundPreConditions(build.conditions(), build.evaluator()),
+            def.buildBoundPostConditions(build.conditions(), build.evaluator()),
             listeners);
     }
 }

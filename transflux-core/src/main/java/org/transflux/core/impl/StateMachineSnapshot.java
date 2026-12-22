@@ -87,7 +87,7 @@ class StateMachineSnapshot<T> {
     private final String version;
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    StateMachineSnapshot(StateMachineDefImpl<T> def, StateMachineImpl<T> handle) {
+    StateMachineSnapshot(StateMachineDefImpl<T> def, StateMachineImpl<T> handle, BuildContext<T> build) {
         this.id = def.getId();
         this.version = def.getVersion();
         this.stateResolver = def.getStateResolver();
@@ -97,9 +97,9 @@ class StateMachineSnapshot<T> {
 
         Map<String, List<BoundStateListener<T>>> entryListenersByState = new LinkedHashMap<>();
         Map<String, List<BoundStateListener<T>>> exitListenersByState = new LinkedHashMap<>();
-        buildStateListenerIndexes(def, entryListenersByState, exitListenersByState);
+        buildStateListenerIndexes(def, build, entryListenersByState, exitListenersByState);
         this.notifier = new ListenerNotifier<>(handle, states, entryListenersByState, exitListenersByState,
-                                               bindGlobalActionListeners(def));
+                                               bindGlobalActionListeners(def, build));
         this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier);
 
         RegistryImpl<T> registry = new RegistryImpl<>();
@@ -107,31 +107,25 @@ class StateMachineSnapshot<T> {
 
         // Every registration is in the registry before any member binds, so a member may name a
         // registration declared after the position holding it.
-        SpelConditionEvaluator evaluator = def.conditionEvaluator();
-        Map<String, BoundCondition<T, ?>> conditionRegistry = def.buildBoundConditions(evaluator);
-        for (BoundCondition<T, ?> bc : conditionRegistry.values()) {
+        for (BoundCondition<T, ?> bc : build.<Object>conditions().values()) {
             Class<?> ctx = effectiveContextType(def, bc.id());
             registry.register(new Component.Condition(bc.id(), ctx, bc));
         }
 
-        // Before any action builds: a registered step's loop resolves its condition too.
-        def.seedConditionRegistry(conditionRegistry);
-
-        Map<String, BoundAction<T, ?>> boundSteps = def.buildBoundActions();
+        Map<String, BoundAction<T, ?>> boundSteps = def.buildBoundActions(build);
         for (BoundAction<T, ?> bs : boundSteps.values()) {
             Class<?> ctx = effectiveContextType(def, bs.id());
             registry.register(new Component.Action(bs.id(), ctx, bs));
         }
 
-        def.buildBoundOperations(bo -> {
+        def.buildBoundOperations(build, bo -> {
             Class<?> ctx = effectiveContextType(def, bo.id());
             registry.register(new Component.Action(bo.id(), ctx, bo));
         });
 
-        BoundTransitionListeners<T, Object> globalTransitionListeners = bindGlobalTransitionListeners(def);
+        BoundTransitionListeners<T, Object> globalTransitionListeners = bindGlobalTransitionListeners(def, build);
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
-            BoundTransition<T, ?> transition = buildTransition(td, conditionRegistry, globalTransitionListeners,
-                                                               def.listenerBinder(), evaluator);
+            BoundTransition<T, ?> transition = buildTransition(td, globalTransitionListeners, build);
             this.transitions.put(td.getId(), transition);
             for (String source : transition.sourceStateIds()) {
                 this.transitionsBySource.computeIfAbsent(source, s -> new ArrayList<>())
@@ -141,9 +135,9 @@ class StateMachineSnapshot<T> {
             }
         }
 
-        registerTriggers(def, conditionRegistry, evaluator);
+        registerTriggers(def, build);
 
-        def.bindDeferredMembers(registry);
+        def.bindDeferredMembers(registry, build);
     }
 
     Registry<T> getComponentRegistry() {
@@ -289,14 +283,11 @@ class StateMachineSnapshot<T> {
      * which is what first-match dispatch reads.
      *
      * @param def the definition being built
-     * @param conditionRegistry the resolved conditions a manual trigger's pre-conditions and a data
-     *                          trigger's gate reference by id
-     * @param evaluator the evaluator the triggers' expressions bind through
+     * @param build the build in progress, whose registered conditions a manual trigger's
+     *              pre-conditions and a data trigger's gate reference by id, and whose evaluator the
+     *              triggers' expressions bind through
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void registerTriggers(StateMachineDefImpl<T> def,
-                                  Map<String, BoundCondition<T, ?>> conditionRegistry,
-                                  SpelConditionEvaluator evaluator) {
+    private void registerTriggers(StateMachineDefImpl<T> def, BuildContext<T> build) {
         Map<String, TriggerDefImpl<T, ?>> defsById = new LinkedHashMap<>();
 
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
@@ -315,7 +306,7 @@ class StateMachineSnapshot<T> {
         }
 
         for (TriggerDefImpl<T, ?> triggerDef : defsById.values()) {
-            putTrigger(buildTrigger(triggerDef, conditionRegistry, evaluator));
+            putTrigger(buildTrigger(triggerDef, build));
         }
 
         // Indexing walks the transitions again rather than the triggers, because a source state's
@@ -373,10 +364,8 @@ class StateMachineSnapshot<T> {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef,
-                                     Map<String, BoundCondition<T, ?>> conditionRegistry,
-                                     SpelConditionEvaluator evaluator) {
-        return triggerDef.buildBound((Map) conditionRegistry, evaluator);
+    private TriggerImpl buildTrigger(TriggerDefImpl<T, ?> triggerDef, BuildContext<T> build) {
+        return triggerDef.buildBound((Map) build.conditions(), build.evaluator());
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -446,10 +435,10 @@ class StateMachineSnapshot<T> {
      * Resolves every declared state's entry and exit listeners into notification order. The
      * globals are bound once and shared across states rather than rebound per state.
      */
-    private void buildStateListenerIndexes(StateMachineDefImpl<T> def,
+    private void buildStateListenerIndexes(StateMachineDefImpl<T> def, BuildContext<T> build,
                                            Map<String, List<BoundStateListener<T>>> entryListenersByState,
                                            Map<String, List<BoundStateListener<T>>> exitListenersByState) {
-        ListenerRegistrations<T> binder = def.listenerBinder();
+        ListenerRegistrations<T> binder = build.listeners();
         List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalEntryListeners());
         List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalExitListeners());
 
@@ -465,8 +454,9 @@ class StateMachineSnapshot<T> {
      * Resolves the state machine's global action listeners once, so every action shares one bound
      * record rather than rebinding them per action.
      */
-    private BoundActionListeners<T, Object> bindGlobalActionListeners(StateMachineDefImpl<T> def) {
-        ListenerRegistrations<T> binder = def.listenerBinder();
+    private BoundActionListeners<T, Object> bindGlobalActionListeners(StateMachineDefImpl<T> def,
+                                                                      BuildContext<T> build) {
+        ListenerRegistrations<T> binder = build.listeners();
         return new BoundActionListeners<>(
             binder.bindActions(def.getGlobalActionStartListeners()),
             binder.bindActions(def.getGlobalActionCompleteListeners()),
@@ -475,24 +465,24 @@ class StateMachineSnapshot<T> {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private <C> BoundTransition<T, C> buildTransition(TransitionDefImpl<T, C> td,
-                                                      Map<String, BoundCondition<T, ?>> conditionRegistry,
                                                       BoundTransitionListeners<T, Object> globals,
-                                                      ListenerRegistrations<T> binder,
-                                                      SpelConditionEvaluator evaluator) {
+                                                      BuildContext<T> build) {
+        ListenerRegistrations<T> binder = build.listeners();
         BoundTransitionListeners<T, C> listeners = new BoundTransitionListeners<>(
             concatListeners(binder.bindTransitions(td.getStartListeners()), (List) globals.onStart()),
             concatListeners(binder.bindTransitions(td.getCompleteListeners()), (List) globals.onComplete()),
             concatListeners(binder.bindTransitions(td.getErrorListeners()), (List) globals.onError()));
 
-        return BoundTransition.from(td, (Map) conditionRegistry, listeners, evaluator);
+        return BoundTransition.from(td, listeners, build);
     }
 
     /**
      * Resolves the state machine's global transition listeners once, so every transition shares
      * one bound record rather than rebinding them per transition.
      */
-    private BoundTransitionListeners<T, Object> bindGlobalTransitionListeners(StateMachineDefImpl<T> def) {
-        ListenerRegistrations<T> binder = def.listenerBinder();
+    private BoundTransitionListeners<T, Object> bindGlobalTransitionListeners(StateMachineDefImpl<T> def,
+                                                                              BuildContext<T> build) {
+        ListenerRegistrations<T> binder = build.listeners();
         return new BoundTransitionListeners<>(
             binder.bindTransitions(def.getGlobalStartListeners()),
             binder.bindTransitions(def.getGlobalCompleteListeners()),

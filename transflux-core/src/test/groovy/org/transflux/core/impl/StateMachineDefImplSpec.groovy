@@ -20,15 +20,24 @@ package org.transflux.core.impl
 
 import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
+import org.transflux.core.action.BranchDef
+import org.transflux.core.action.ChoiceDef
+import org.transflux.core.action.OperationDef
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
 import spock.lang.Unroll
 
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.EXPIRED
 import static org.transflux.core.TestStateEnum.TRIAL
+import static org.transflux.core.condition.Expression.spel
 
 class StateMachineDefImplSpec extends Specification {
 
@@ -235,6 +244,40 @@ class StateMachineDefImplSpec extends Specification {
 
         then:
         machine != null
+    }
+
+    def "one definition builds on several threads at once, each machine with its own members"() {
+        given: 'an operation and a choice, whose members each build installs on an executor of its own'
+        def smd = Transflux.defineStateMachine(List)
+            .withStateResolver({ e -> TRIAL.id } as StateResolver<List>)
+            .step('a', { e, c, t -> e << 'a' } as Step)
+            .operation('wrap', { OperationDef<List, Object> op ->
+                op.run('a').choice('route', { ChoiceDef<List, Object> ch ->
+                    ch.branch('only', { BranchDef<List, Object> b ->
+                        b.condition(spel('true')).step('b', { e, c, t -> e << 'b' } as Step)
+                    })
+                })
+            })
+            .state(TRIAL.id)
+            .state(ACTIVE.id)
+            .transition('t1', TRIAL.id, ACTIVE.id, { t -> t.run('wrap') })
+        def threads = 8
+        def start = new CountDownLatch(1)
+        def pool = Executors.newFixedThreadPool(threads)
+
+        when:
+        def futures = (1..threads).collect { pool.submit({ start.await(); smd.build() } as Callable) }
+        start.countDown()
+        def machines = futures*.get(10, TimeUnit.SECONDS)
+
+        then: 'every machine runs the whole body'
+        machines.every { sm ->
+            def trail = []
+            sm.entity(trail).transitionTo(ACTIVE.id).success && trail == ['a', 'b']
+        }
+
+        cleanup:
+        pool?.shutdownNow()
     }
 
     def "getters should return correct values"() {

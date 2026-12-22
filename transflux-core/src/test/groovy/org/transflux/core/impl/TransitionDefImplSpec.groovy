@@ -113,7 +113,7 @@ class TransitionDefImplSpec extends Specification {
         memberIds(transitionDef) == ['op1']
 
         and: 'the configurer reached the member def, not the body'
-        transitionDef.actionDef.getMembers()[0].def().buildBoundAction().action().step().is(body)
+        transitionDef.actionDef.getMembers()[0].def().buildBoundAction(BuildContext.standalone()).action().step().is(body)
     }
 
     def 'step(id, Consumer) should reject null configurer'() {
@@ -198,7 +198,7 @@ class TransitionDefImplSpec extends Specification {
 
         expect:
         td.getActionDef() == null
-        td.buildBoundAction() == null
+        td.buildBoundAction(BuildContext.standalone()) == null
     }
 
     def 'run(id) declares a by-id member on the body'() {

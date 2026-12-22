@@ -43,9 +43,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  *
  * <p>Holds the choice's branches and optional default branch in declaration order. The
  * branches are validated at build time, not at configurer return — the configurer surface is
- * permissive and validation is centralized in {@link #buildBound()}.
+ * permissive and validation is centralized in {@link #buildBound}.
  *
- * <p><b>Building takes two passes.</b> {@link #buildBound()} validates the shape,
+ * <p><b>Building takes two passes.</b> {@link #buildBound} validates the shape,
  * resolves the branch conditions and produces the {@link BoundAction}; {@link #bindMembers}
  * then binds the branch members and installs them. They are separate because a registered choice is
  * built with every other registration, and its members may name any of them. A branch member that
@@ -64,8 +64,6 @@ final class ChoiceDefImpl<T, C>
     private final List<BranchDefImpl<T, C>> branches = new ArrayList<>();
     private DefaultBranchDefImpl<T, C> defaultBranch;
     private NoMatchBehavior noMatchBehavior = NoMatchBehavior.WARN;
-    private ChoiceBranchExecutor<T, C> executor;
-
     private final SiblingIds siblings;
 
     ChoiceDefImpl(String id, Class<C> declaredContextType) {
@@ -207,12 +205,14 @@ final class ChoiceDefImpl<T, C>
      * built by the first pass.
      *
      * @param registered the state machine's registrations
+     * @param build the build in progress, holding this choice's executor
      *
      * @throws TransfluxValidationException if a branch names an id no registered action carries,
      *         or if no executor was built for this choice
      */
     @Override
-    void bindMembers(Registry<T> registered) {
+    void bindMembers(Registry<T> registered, BuildContext<T> build) {
+        ChoiceBranchExecutor<T, C> executor = build.executorOf(this);
         if (executor == null) {
             throw new TransfluxValidationException(
                 positionLabel() + " has no executor; state-machine construction did not build it");
@@ -224,11 +224,11 @@ final class ChoiceDefImpl<T, C>
             resolved.add(new ResolvedBranch<>(
                 branch.getBranchId(),
                 executor.conditions.get(i),
-                branch.sequenceSink().bindMembers(registered)));
+                branch.sequenceSink().bindMembers(registered, build)));
         }
 
         List<CompositeMember<T, C>> defaultMembers = defaultBranch == null ? null
-            : defaultBranch.sequenceSink().bindMembers(registered);
+            : defaultBranch.sequenceSink().bindMembers(registered, build);
 
         executor.bind(resolved, defaultMembers);
     }
@@ -237,20 +237,21 @@ final class ChoiceDefImpl<T, C>
      * First build pass: validates this choice's shape, resolves each branch's condition, and
      * produces the {@link BoundAction} whose executable runs the matching branch
      * against the supplied transition view. The branch members are filled in later, by
-     * {@link #bindMembers}. The branch conditions resolve against the seeded condition registry, as
-     * the loop does.
+     * {@link #bindMembers}. The branch conditions resolve against the build's registered conditions,
+     * as the loop does.
+     *
+     * @param build the build in progress, which keeps the executor for {@link #bindMembers}
      *
      * @return the bound action wrapping this choice's executor, carrying
      *         {@link ActionKind#CHOICE}
      *
      * @throws TransfluxValidationException if validation rules on the choice, its
      *         branches, or the default branch are violated, if any condition descriptor
-     *         cannot be resolved, or if no condition registry was seeded
+     *         cannot be resolved
      */
     @Override
-    @SuppressWarnings("unchecked")
-    BoundAction<T, C> buildBound() {
-        Map<String, BoundCondition<T, C>> conditionRegistry = (Map<String, BoundCondition<T, C>>) conditionRegistry();
+    BoundAction<T, C> buildBound(BuildContext<T> build) {
+        Map<String, BoundCondition<T, C>> conditionRegistry = build.conditions();
 
         if (branches.isEmpty()) {
             throw new TransfluxValidationException(positionLabel() + " must declare at least one branch");
@@ -273,7 +274,7 @@ final class ChoiceDefImpl<T, C>
                     branch.positionLabel() + " must declare at least one action");
             }
 
-            conditions.add(ConditionResolver.resolve(branch.getDescriptor(), conditionRegistry, conditionEvaluator()));
+            conditions.add(ConditionResolver.resolve(branch.getDescriptor(), conditionRegistry, build.evaluator()));
         }
 
         if (defaultBranch != null && defaultBranch.getMembers().isEmpty()) {
@@ -283,9 +284,10 @@ final class ChoiceDefImpl<T, C>
 
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's choice keeps the members it was built with.
-        this.executor = new ChoiceBranchExecutor<>(noMatchBehavior, conditions);
-        return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(),
-                                 buildCompensationRouter(), buildLoop());
+        ChoiceBranchExecutor<T, C> executor = new ChoiceBranchExecutor<>(noMatchBehavior, conditions);
+        build.putExecutor(this, executor);
+        return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(build),
+                                 buildCompensationRouter(), buildLoop(build));
     }
 
     @Override

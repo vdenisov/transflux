@@ -60,7 +60,7 @@ class OperationDefImplSpec extends Specification {
         def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null)
 
         when:
-        composite.buildBound()
+        composite.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -106,8 +106,9 @@ class OperationDefImplSpec extends Specification {
         )
 
         when:
-        def bound = composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry)
+        def build = BuildContext.<TestEntity>standalone()
+        def bound = composite.buildBound(build)
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, build)
         bound.action.execute(entity, execution.context, execution)
 
         then:
@@ -131,7 +132,7 @@ class OperationDefImplSpec extends Specification {
             .run('a-id')
 
         expect:
-        composite.buildBound().compensationRouter()?.fallback().is(compensation)
+        composite.buildBound(BuildContext.standalone()).compensationRouter()?.fallback().is(compensation)
     }
 
     def "build should reject reference to unknown step id"() {
@@ -148,8 +149,9 @@ class OperationDefImplSpec extends Specification {
             .run('known').run('missing')
 
         when:
-        composite.buildBound()
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry)
+        def build = BuildContext.<TestEntity>standalone()
+        composite.buildBound(build)
+        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, build)
 
         then:
         def e = thrown(TransfluxValidationException)

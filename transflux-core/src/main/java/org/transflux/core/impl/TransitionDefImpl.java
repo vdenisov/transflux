@@ -173,10 +173,12 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      * Package-private hook used by {@link BoundTransition} to materialize the runtime executable
      * for this transition's body, or {@code null} when nothing was declared on it.
      *
+     * @param build the build in progress
+     *
      * @return the bound body, or {@code null}
      */
-    BoundAction<T, C> buildBoundAction() {
-        return body.hasMembers() ? body.buildBound() : null;
+    BoundAction<T, C> buildBoundAction(BuildContext<T> build) {
+        return body.hasMembers() ? body.buildBound(build) : null;
     }
 
     /**
@@ -197,10 +199,12 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      * Package-private hook used by {@link BoundTransition} to materialize this transition's async
      * actions, or {@code null} when none were declared.
      *
+     * @param build the build in progress
+     *
      * @return the bound async actions, or {@code null}
      */
-    BoundAction<T, C> buildBoundAsyncActions() {
-        return asyncActions.hasMembers() ? asyncActions.buildBound() : null;
+    BoundAction<T, C> buildBoundAsyncActions(BuildContext<T> build) {
+        return asyncActions.hasMembers() ? asyncActions.buildBound(build) : null;
     }
 
     /**

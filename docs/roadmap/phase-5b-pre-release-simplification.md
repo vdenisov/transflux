@@ -530,7 +530,7 @@ sm.executeTransition(entity, "active")               (removed, C7)
 ### 4.5 Build pipeline structure (A4)
 
 - The build is split by responsibility with no logic change, as the last work item of the phase, when the full DSL scope has emerged and the cuts of section 2 have removed code from both classes.
-- A per-build context is revisited once that split is done.
+- A per-build context follows the split: a `BuildContext` carries what the build hooks used to find on the defs, and the one-build-at-a-time rule goes.
 - `ExecutingTransitionImpl` is renamed `LiveExecution` in the split: since item 24 it implements no interface and is one execution's state - entity, context, executed path, nesting and compensation stacks - plus `runAction`, the engine's core.
 
 Nothing here changes behaviour or the public API. It is done before Phase 6 because the hardening lands on top of whatever shape the build has.
@@ -548,7 +548,7 @@ The split: a `DefinitionValidator` takes the `check*` block out of the def; the 
 | --- | --- | --- |
 | Leave it | Rejected | Phase 6 hardening would land on two classes doing seven jobs |
 | The split before the action-model series | Rejected | It would move code which that series deletes |
-| A per-build context now: a `BuildContext` owns what is stored on defs, the build hooks take it as a parameter, and the one-build-at-a-time rule goes | Revisited after the split | It touches every build hook on `ActionDefImpl`, and M2 removes the scope registry, one of the products it would own |
+| A per-build context now: a `BuildContext` owns what is stored on defs, the build hooks take it as a parameter, and the one-build-at-a-time rule goes | Done after the split | It touched every build hook on `ActionDefImpl`, so it waited for M2 to remove the scope registry and for the split to settle the classes |
 | A compiler over immutable defs: the build hooks leave the defs and become one pass over the sealed def types | Rejected | Large and risky, and little a host would notice |
 
 ### 4.6 Expressions (S3)
@@ -645,7 +645,7 @@ Each item removes surface the next one would otherwise have to edit; 27 is the o
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed `LiveExecution`; the per-build context is revisited when it is done | M | everything above | ready |
+| 20 | A4 (4.5): the build pipeline split by responsibility, `ExecutingTransitionImpl` renamed `LiveExecution`; a per-build context then carries what the build stored on the defs | M | everything above | ready |
 
 There is no item 21: deleting `flatten()` is part of 26.
 

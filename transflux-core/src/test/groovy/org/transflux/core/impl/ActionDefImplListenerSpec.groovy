@@ -99,7 +99,7 @@ class ActionDefImplListenerSpec extends Specification {
             .onError('e1', new NoopListener())
 
         when:
-        def bound = def_.buildBoundAction()
+        def bound = def_.buildBoundAction(BuildContext.standalone())
 
         then:
         bound.listeners().onStart()*.id() == ['s1', 's2']
@@ -113,7 +113,7 @@ class ActionDefImplListenerSpec extends Specification {
         def_.using({ e, ctx, tr -> } as Step)
 
         expect:
-        with(def_.buildBoundAction().listeners()) {
+        with(def_.buildBoundAction(BuildContext.standalone()).listeners()) {
             onStart().isEmpty()
             onComplete().isEmpty()
             onError().isEmpty()

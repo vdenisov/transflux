@@ -104,7 +104,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.step('s1', new NoopStep()) })
 
         when:
-        cond.tap { setConditionRegistry([:]) }.buildBound()
+        cond.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -117,7 +117,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.condition('b1-cond', { e -> true } as Predicate) })
 
         when:
-        cond.tap { setConditionRegistry([:]) }.buildBound()
+        cond.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -133,7 +133,7 @@ class ChoiceDefImplSpec extends Specification {
             .defaultBranch({ DefaultBranchDef<Entity, TestContext> d -> })
 
         when:
-        cond.tap { setConditionRegistry([:]) }.buildBound()
+        cond.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -146,7 +146,7 @@ class ChoiceDefImplSpec extends Specification {
             .defaultBranch({ DefaultBranchDef<Entity, TestContext> d -> d.step('s1', new NoopStep()) })
 
         when:
-        cond.tap { setConditionRegistry([:]) }.buildBound()
+        cond.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -160,7 +160,7 @@ class ChoiceDefImplSpec extends Specification {
             .branch('b1', { BranchDef<Entity, TestContext> b -> b.step('s1', new NoopStep()) })
 
         when:
-        cond.tap { setConditionRegistry([:]) }.buildBound()
+        cond.buildBound(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -172,7 +172,9 @@ class ChoiceDefImplSpec extends Specification {
         def choice = inPlaceChoiceWithExpression('a')
 
         when:
-        def id = choice.tap { setConditionRegistry([:]) }.buildBound().action().conditions[0].id()
+        def build = new BuildContext<Entity>(ListenerRegistrations.standalone(),
+                                             new SpelConditionEvaluator(ChoiceDefImplSpec.classLoader, null), [:])
+        def id = choice.buildBound(build).action().conditions[0].id()
 
         then:
         id == 'value > 0'
@@ -186,7 +188,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         when:
-        def bound = cond.tap { setConditionRegistry([:]) }.buildBound()
+        def bound = cond.buildBound(BuildContext.standalone())
 
         then:
         bound.kind() == ActionKind.CHOICE
@@ -203,7 +205,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         expect:
-        cond.tap { setConditionRegistry([:]) }.buildBound().compensationRouter()?.fallback().is(compensation)
+        cond.buildBound(BuildContext.standalone()).compensationRouter()?.fallback().is(compensation)
     }
 
     def 'a choice that declares no compensation binds none'() {
@@ -214,7 +216,7 @@ class ChoiceDefImplSpec extends Specification {
             })
 
         expect:
-        cond.tap { setConditionRegistry([:]) }.buildBound().compensationRouter() == null
+        cond.buildBound(BuildContext.standalone()).compensationRouter() == null
     }
 
     def 'duplicate branch id is rejected at configurer time'() {
@@ -400,7 +402,6 @@ class ChoiceDefImplSpec extends Specification {
         choice.branch('b1', { BranchDef<Entity, TestContext> b ->
             b.condition(spel('value > 0')).step('s1', new NoopStep())
         })
-        choice.setConditionEvaluator(new SpelConditionEvaluator(ChoiceDefImplSpec.classLoader, null))
         choice
     }
 }

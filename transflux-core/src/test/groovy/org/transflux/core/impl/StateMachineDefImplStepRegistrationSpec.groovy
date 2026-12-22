@@ -119,7 +119,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
             .step('shared', instance)
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions()
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
 
         then:
         map.keySet() == ['shared'] as Set
@@ -288,7 +288,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         smd.step('a', TestContext, { d -> captured = d; d.using(step) })
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions()
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
 
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.step.is(step)
@@ -307,8 +307,8 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         viaFlat.step('a', TestContext, instance)
 
         expect:
-        ((StateMachineDefImpl) viaLambda).buildBoundActions()['a'].action.step.is(instance)
-        ((StateMachineDefImpl) viaFlat).buildBoundActions()['a'].action.step.is(instance)
+        ((StateMachineDefImpl) viaLambda).buildBoundActions(BuildContext.standalone())['a'].action.step.is(instance)
+        ((StateMachineDefImpl) viaFlat).buildBoundActions(BuildContext.standalone())['a'].action.step.is(instance)
     }
 
     def "step(id, Class, Consumer) rejects post-configurer mutation of the captured def"() {
@@ -347,7 +347,7 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         smd.step('a', { d -> captured = d; d.using(step) } as Consumer)
 
         when:
-        def map = ((StateMachineDefImpl) smd).buildBoundActions()
+        def map = ((StateMachineDefImpl) smd).buildBoundActions(BuildContext.standalone())
 
         then: 'the bound step resolves to the supplied instance'
         map['a'].action.step.is(step)

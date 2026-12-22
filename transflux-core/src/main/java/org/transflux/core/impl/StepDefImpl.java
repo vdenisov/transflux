@@ -87,18 +87,20 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     /**
      * Resolves this def into a {@link BoundAction} pairing the executable with this def's id.
      *
+     * @param build the build in progress
+     *
      * @return the bound action
      *
      * @throws TransfluxValidationException if no source has been set
      */
-    BoundAction<T, C> buildBoundAction() {
-        return BoundAction.of(getId(), source.resolve("Step"), ActionKind.STEP, buildBoundListeners(),
-                              buildCompensationRouter(), buildLoop());
+    BoundAction<T, C> buildBoundAction(BuildContext<T> build) {
+        return BoundAction.of(getId(), source.resolve("Step"), ActionKind.STEP, buildBoundListeners(build),
+                              buildCompensationRouter(), buildLoop(build));
     }
 
     @Override
-    BoundAction<T, C> buildBound() {
-        return buildBoundAction();
+    BoundAction<T, C> buildBound(BuildContext<T> build) {
+        return buildBoundAction(build);
     }
 
     @Override
@@ -107,7 +109,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void bindMembers(Registry<T> registered) {
+    void bindMembers(Registry<T> registered, BuildContext<T> build) {
         // An imperative action declares no members.
     }
 

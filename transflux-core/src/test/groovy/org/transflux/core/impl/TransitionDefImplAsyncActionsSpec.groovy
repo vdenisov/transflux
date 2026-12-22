@@ -106,7 +106,7 @@ class TransitionDefImplAsyncActionsSpec extends Specification {
 
         expect:
         td.asyncActionsDef == null
-        td.buildBoundAsyncActions() == null
+        td.buildBoundAsyncActions(BuildContext.standalone()) == null
         td.sequenceDefs.isEmpty()
     }
 

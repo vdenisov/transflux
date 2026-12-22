@@ -89,21 +89,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     private final Map<String, ActionDefImpl<T, ?, ?>> smCompositeOperations = new LinkedHashMap<>();
 
     /**
-     * Resolves listener references for the build in progress. Per build rather than per definition:
-     * it caches one bound record per registration, and a second build must not hand out the first
-     * build's.
-     * <p>
-     * Held on the definition, so one definition builds one machine at a time. Building the same
-     * definition twice is supported and is what the clearing in {@code build()} is for; building it
-     * twice <em>concurrently</em> is not: concurrency is the host's to manage, and a def is mutable
-     * throughout its life and was never safe to share across threads.
-     */
-    private ListenerRegistrations<T> listenerBinder;
-
-    /** Binds this build's expressions; held on the definition for the reason {@link #listenerBinder} is. */
-    private SpelConditionEvaluator conditionEvaluator;
-
-    /**
      * Registered listeners, per category, sharing the state-machine-wide listener namespace. A
      * listener declared in place claims nothing there.
      */
@@ -288,17 +273,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         // The same instance registered again is one registration; the claim says so.
         claimCanonical(componentIds, id, step, "Step");
         stepRegistrations.putIfAbsent(id, StepRegistration.ofInstance(step));
-    }
-
-    /**
-     * Hands every action def the resolved condition registry a loop and a choice's branches bind
-     * against, before any action is built.
-     *
-     * @param conditionRegistry the state machine's registered conditions
-     */
-    @SuppressWarnings("unchecked")
-    void seedConditionRegistry(Map<String, BoundCondition<T, ?>> conditionRegistry) {
-        visitActionDefs(def -> ((ActionDefImpl<T, ?, ?>) def).setConditionRegistry(conditionRegistry));
     }
 
     /**
@@ -545,8 +519,12 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /**
-     * Resolves the condition registrations into {@link BoundCondition} instances. Called from
-     * {@link StateMachineSnapshot} during state machine construction.
+     * Resolves the condition registrations into {@link BoundCondition} instances, the first thing a
+     * build resolves: everything built after them resolves its condition references against them.
+     *
+     * @param evaluator the build's evaluator, which expression conditions bind through
+     *
+     * @return an unmodifiable map of condition id to bound condition
      */
     Map<String, BoundCondition<T, ?>> buildBoundConditions(SpelConditionEvaluator evaluator) {
         Map<String, BoundCondition<T, ?>> resolved = new LinkedHashMap<>();
@@ -561,12 +539,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * Resolves the SM-level step registrations into {@link BoundAction} instances. A step declared
      * in place is built where it is bound, by {@link #bindDeferredMembers}.
      *
+     * @param build the build in progress
+     *
      * @return an unmodifiable map of SM-level step id to bound step
      */
-    Map<String, BoundAction<T, ?>> buildBoundActions() {
+    Map<String, BoundAction<T, ?>> buildBoundActions(BuildContext<T> build) {
         Map<String, BoundAction<T, ?>> resolved = new LinkedHashMap<>();
         for (Map.Entry<String, StepRegistration<T>> e : stepRegistrations.entrySet()) {
-            resolved.put(e.getKey(), e.getValue().toBoundAction(e.getKey()));
+            resolved.put(e.getKey(), e.getValue().toBoundAction(e.getKey(), build));
         }
         return Collections.unmodifiableMap(resolved);
     }
@@ -574,11 +554,14 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /**
      * Resolves the SM-level declarative containers into {@link BoundAction} instances and
      * surfaces each one to the supplied callback. The members each one will iterate are installed
-     * later, by {@link #bindDeferredMembers}. Framework-internal.
+     * later, by {@link #bindDeferredMembers}.
+     *
+     * @param build the build in progress
+     * @param afterBuild receives each bound container and choice
      */
-    void buildBoundOperations(Consumer<BoundAction<T, ?>> afterBuild) {
+    void buildBoundOperations(BuildContext<T> build, Consumer<BoundAction<T, ?>> afterBuild) {
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            afterBuild.accept(composite.buildBound());
+            afterBuild.accept(composite.buildBound(build));
         }
     }
 
@@ -804,24 +787,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         def.requireListenerDeclared();
         requireListenerIdFree(id);
         registrations.put(id, def);
-    }
-
-    /**
-     * Returns the resolver binding this build's listener references.
-     *
-     * @return the binder; never {@code null} while a build is running
-     */
-    ListenerRegistrations<T> listenerBinder() {
-        return listenerBinder;
-    }
-
-    /**
-     * Returns the evaluator binding this build's expressions.
-     *
-     * @return the evaluator; never {@code null} while a build is running
-     */
-    SpelConditionEvaluator conditionEvaluator() {
-        return conditionEvaluator;
     }
 
     Map<String, StateListenerDefImpl<T>> getStateListenerRegistrations() {
@@ -1418,25 +1383,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         new DefinitionValidator<>(this).validate();
 
         Loggers.BUILD_LIFECYCLE.debug("Populating registries and binding components");
-        listenerBinder = new ListenerRegistrations<>(this);
-        conditionEvaluator = SpelGate.evaluatorForBuild(effectiveClassLoader(), beanResolver);
+        SpelConditionEvaluator evaluator = SpelGate.evaluatorForBuild(effectiveClassLoader(), beanResolver);
         Loggers.BUILD_BINDING.debug("Expression bean resolver, configured={}", beanResolver != null);
-        visitActionDefs(actionDef -> {
-            ((ActionDefImpl) actionDef).setListenerBinder(listenerBinder);
-            ((ActionDefImpl) actionDef).setConditionEvaluator(conditionEvaluator);
-        });
-        StateMachineSnapshot<T> snapshot;
-        try {
-            snapshot = new StateMachineSnapshot<>(this, handle);
-        } finally {
-            listenerBinder = null;
-            conditionEvaluator = null;
-            visitActionDefs(actionDef -> {
-                ((ActionDefImpl) actionDef).setListenerBinder(null);
-                ((ActionDefImpl) actionDef).setConditionEvaluator(null);
-                ((ActionDefImpl) actionDef).setConditionRegistry(null);
-            });
-        }
+        BuildContext<T> build = new BuildContext<>(new ListenerRegistrations<>(this), evaluator,
+                                                   buildBoundConditions(evaluator));
+        StateMachineSnapshot<T> snapshot = new StateMachineSnapshot<>(this, handle, build);
 
         Loggers.BUILD_LIFECYCLE.debug("Validating registered components");
         validateComponents(snapshot.getComponentRegistry());
@@ -1465,18 +1416,19 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * one declared after its own position.
      *
      * @param registered the state machine's registrations
+     * @param build the build in progress, holding the executors the members are installed on
      *
      * @throws TransfluxValidationException if a member names an id no registered action carries
      */
-    void bindDeferredMembers(Registry<T> registered) {
+    void bindDeferredMembers(Registry<T> registered, BuildContext<T> build) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.bindMembers(registered);
+                op.bindMembers(registered, build);
             }
         }
 
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.bindMembers(registered);
+            composite.bindMembers(registered, build);
         }
     }
 
@@ -1540,9 +1492,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
-        BoundAction<T, ?> toBoundAction(String id) {
+        BoundAction<T, ?> toBoundAction(String id, BuildContext<T> build) {
             if (def != null) {
-                return def.buildBoundAction();
+                return def.buildBoundAction(build);
             }
             return BoundAction.of(id, (Step) instance, ActionKind.STEP);
         }

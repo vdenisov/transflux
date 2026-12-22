@@ -50,7 +50,7 @@ class CompensationSinkSpec extends Specification {
         def def_ = openStep()
 
         expect:
-        def_.buildBoundAction().compensationRouter() == null
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter() == null
     }
 
     def 'a bare withCompensation builds a routeless table'() {
@@ -60,7 +60,7 @@ class CompensationSinkSpec extends Specification {
         def_.withCompensation(compensation)
 
         when:
-        def router = def_.buildBoundAction().compensationRouter()
+        def router = def_.buildBoundAction(BuildContext.standalone()).compensationRouter()
 
         then:
         router.routes().isEmpty()
@@ -74,7 +74,7 @@ class CompensationSinkSpec extends Specification {
             .forException(IllegalArgumentException, new NoopCompensation())
 
         when:
-        def router = def_.buildBoundAction().compensationRouter()
+        def router = def_.buildBoundAction(BuildContext.standalone()).compensationRouter()
 
         then:
         router.routes()*.exceptionType() == [IllegalStateException, IllegalArgumentException]
@@ -89,7 +89,7 @@ class CompensationSinkSpec extends Specification {
             .withCompensation(fallback)
 
         when:
-        def router = def_.buildBoundAction().compensationRouter()
+        def router = def_.buildBoundAction(BuildContext.standalone()).compensationRouter()
 
         then:
         router.routes().size() == 1
@@ -158,7 +158,7 @@ class CompensationSinkSpec extends Specification {
             .forException(Exception, new NoopCompensation())
 
         expect:
-        def_.buildBoundAction().compensationRouter().fallback() != null
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter().fallback() != null
     }
 
     def 'a narrower route declared first, or an unrelated one, is accepted'() {
@@ -169,7 +169,7 @@ class CompensationSinkSpec extends Specification {
             .forException(Error, new NoopCompensation())
 
         expect:
-        def_.buildBoundAction().compensationRouter().routes()*.exceptionType() ==
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter().routes()*.exceptionType() ==
             [IllegalStateException, RuntimeException, Error]
     }
 
@@ -183,7 +183,7 @@ class CompensationSinkSpec extends Specification {
             .forException(IllegalStateException, new NoopCompensation())
 
         when:
-        def router = cond.tap { setConditionRegistry([:]) }.buildBound().compensationRouter()
+        def router = cond.buildBound(BuildContext.standalone()).compensationRouter()
 
         then:
         router.routes()*.exceptionType() == [IllegalStateException]

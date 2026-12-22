@@ -88,7 +88,7 @@ class StepDefImplSpec extends Specification {
         def_.using(step)
 
         when:
-        def bound = def_.buildBoundAction()
+        def bound = def_.buildBoundAction(BuildContext.standalone())
 
         then:
         bound.id() == 's1'
@@ -104,7 +104,7 @@ class StepDefImplSpec extends Specification {
         def_.using(first).using(second)
 
         expect:
-        def_.buildBoundAction().action().step().is(second)
+        def_.buildBoundAction(BuildContext.standalone()).action().step().is(second)
     }
 
     def 'using(instance) rejects null'() {
@@ -125,7 +125,7 @@ class StepDefImplSpec extends Specification {
         def_.beginConfigurer()
 
         when:
-        def_.buildBoundAction()
+        def_.buildBoundAction(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -139,7 +139,7 @@ class StepDefImplSpec extends Specification {
         def_.beginConfigurer()
 
         when:
-        def_.buildBoundAction()
+        def_.buildBoundAction(BuildContext.standalone())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -153,7 +153,7 @@ class StepDefImplSpec extends Specification {
         def_.using(new NoopStep())
 
         expect:
-        def_.buildBoundAction().compensationRouter() == null
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter() == null
     }
 
     def 'withCompensation(instance) rides onto the bound action'() {
@@ -164,7 +164,7 @@ class StepDefImplSpec extends Specification {
         def_.using(new NoopStep()).withCompensation(compensation)
 
         expect:
-        def_.buildBoundAction().compensationRouter()?.fallback().is(compensation)
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter()?.fallback().is(compensation)
     }
 
     def 'withCompensation(...) twice is last-write-wins'() {
@@ -175,7 +175,7 @@ class StepDefImplSpec extends Specification {
         def_.using(new NoopStep()).withCompensation(new NoopCompensation()).withCompensation(second)
 
         expect:
-        def_.buildBoundAction().compensationRouter()?.fallback().is(second)
+        def_.buildBoundAction(BuildContext.standalone()).compensationRouter()?.fallback().is(second)
     }
 
     def 'withCompensation(instance) rejects null'() {

@@ -32,8 +32,8 @@ import java.util.function.Consumer;
  * Implementation of {@link OperationDef}.
  * <p>
  * Holds the container's member references in declaration order. Building is two passes:
- * {@link #buildBound()} produces the {@link BoundAction}, and
- * {@link #bindMembers(Registry)} binds the members afterwards. They cannot be one pass for a
+ * {@link #buildBound} produces the {@link BoundAction}, and
+ * {@link #bindMembers} binds the members afterwards. They cannot be one pass for a
  * registered container: a member may name another registration, built in the same pass, so members
  * bind only once every registration is in the registry.
  *
@@ -45,8 +45,6 @@ final class OperationDefImpl<T, C>
     implements OperationDef<T, C>, ActionSequenceDelegate<T, C, OperationDef<T, C>> {
 
     private final ActionSequenceSink<T, C> members;
-
-    private CompositeOperationExecutor<T, C> executor;
 
     OperationDefImpl(String id, Class<C> declaredContextType) {
         this(id, "operation", declaredContextType, false, null, null);
@@ -189,14 +187,16 @@ final class OperationDefImpl<T, C>
     /**
      * Produces the {@link BoundAction} carrying this container's executor, listeners and
      * compensation table. The members it will iterate are installed by
-     * {@link #bindMembers(Registry)}; until then the executor holds none.
+     * {@link #bindMembers}; until then the executor holds none.
+     *
+     * @param build the build in progress, which keeps the executor for {@link #bindMembers}
      *
      * @return the bound operation
      *
      * @throws TransfluxValidationException if the container has no members
      */
     @Override
-    BoundAction<T, C> buildBound() {
+    BoundAction<T, C> buildBound(BuildContext<T> build) {
         if (members.members().isEmpty()) {
             throw new TransfluxValidationException(
                 positionLabel() + " has no members; call run(...), step(...), operation(...) or choice(...)"
@@ -205,10 +205,11 @@ final class OperationDefImpl<T, C>
 
         // A fresh executor per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's container keeps the members it was built with.
-        this.executor = new CompositeOperationExecutor<>();
+        CompositeOperationExecutor<T, C> executor = new CompositeOperationExecutor<>();
+        build.putExecutor(this, executor);
 
-        return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(),
-                                 buildCompensationRouter(), buildLoop());
+        return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(build),
+                                 buildCompensationRouter(), buildLoop(build));
     }
 
     @Override
@@ -226,17 +227,19 @@ final class OperationDefImpl<T, C>
      * Binds every member and installs them on the executor.
      *
      * @param registered the state machine's registrations
+     * @param build the build in progress, holding this operation's executor
      *
      * @throws TransfluxValidationException if a referenced id names no registered action
      */
     @Override
-    void bindMembers(Registry<T> registered) {
+    void bindMembers(Registry<T> registered, BuildContext<T> build) {
+        CompositeOperationExecutor<T, C> executor = build.executorOf(this);
         if (executor == null) {
             throw new TransfluxValidationException(
                 positionLabel() + " has no executor; state-machine construction did not build it");
         }
 
-        executor.bind(members.bindMembers(registered));
+        executor.bind(members.bindMembers(registered, build));
     }
 
     @Override
