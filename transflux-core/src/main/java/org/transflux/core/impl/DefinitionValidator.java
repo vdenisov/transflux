@@ -57,7 +57,7 @@ final class DefinitionValidator<T> {
 
     private final Map<String, StateDefImpl<T>> states;
     private final Map<String, TransitionDefImpl<T, ?>> transitionsById;
-    private final Map<String, ?> conditionRegistrations;
+    private final Map<String, ConditionDescriptor> conditionRegistrations;
     private final Map<String, ActionDefImpl<T, ?, ?>> smCompositeOperations;
     private final Map<String, StateListenerDefImpl<T>> stateListenerRegistrations;
     private final Map<String, TransitionListenerDefImpl<T, ?>> transitionListenerRegistrations;

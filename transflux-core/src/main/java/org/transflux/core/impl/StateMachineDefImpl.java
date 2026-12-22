@@ -84,7 +84,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     private final Map<String, StepRegistration<T>> stepRegistrations = new LinkedHashMap<>();
 
-    private final Map<String, ConditionRegistration<T>> conditionRegistrations = new LinkedHashMap<>();
+    private final Map<String, ConditionDescriptor> conditionRegistrations = new LinkedHashMap<>();
 
     private final Map<String, ActionDefImpl<T, ?, ?>> smCompositeOperations = new LinkedHashMap<>();
 
@@ -323,7 +323,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> condition(String id, Condition<? super T, ?> condition) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(condition, "Condition");
-        registerConditionInstance(id, condition);
+        registerCondition(new ConditionDescriptor.InstanceBased(id, condition));
         tagContextType(id, null, "Condition");
         return this;
     }
@@ -332,7 +332,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> condition(String id, BiPredicate<? super T, ?> predicate) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(predicate, "Predicate");
-        registerConditionPredicate(id, predicate);
+        registerCondition(new ConditionDescriptor.PredicateBased(id, predicate));
         tagContextType(id, null, "Condition");
         return this;
     }
@@ -347,7 +347,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     public StateMachineDef<T> condition(String id, Expression expression) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(expression, "Expression");
-        registerConditionExpression(id, expression.text());
+        registerCondition(new ConditionDescriptor.ExpressionBased(id, expression.text()));
         tagContextType(id, null, "Condition");
         return this;
     }
@@ -357,7 +357,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(condition, "Condition");
-        registerConditionInstance(id, condition);
+        registerCondition(new ConditionDescriptor.InstanceBased(id, condition));
         tagContextType(id, contextType, "Condition");
         return this;
     }
@@ -367,7 +367,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(predicate, "Predicate");
-        registerConditionPredicate(id, predicate);
+        registerCondition(new ConditionDescriptor.PredicateBased(id, predicate));
         tagContextType(id, contextType, "Condition");
         return this;
     }
@@ -385,7 +385,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(expression, "Expression");
-        registerConditionExpression(id, expression.text());
+        registerCondition(new ConditionDescriptor.ExpressionBased(id, expression.text()));
         tagContextType(id, contextType, "Condition");
         return this;
     }
@@ -476,46 +476,42 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return this;
     }
 
-    private void registerConditionInstance(String id, Condition<? super T, ?> condition) {
-        ConditionRegistration<T> existing = conditionRegistrations.get(id);
-        if (existing != null && existing.instance != null && existing.instance == condition) {
-            return;
-        }
-        claimCondition(id, ConditionRegistration.ofInstance(condition));
-    }
-
-    private void registerConditionPredicate(String id, BiPredicate<? super T, ?> predicate) {
-        ConditionRegistration<T> existing = conditionRegistrations.get(id);
-        if (existing != null && existing.predicate != null && existing.predicate == predicate) {
-            return;
-        }
-        claimCondition(id, ConditionRegistration.ofPredicate(predicate));
-    }
-
     private static <T> BiPredicate<T, Object> adaptEntityPredicate(Predicate<? super T> predicate) {
         return (entity, context) -> predicate.test(entity);
     }
 
-    private void registerConditionExpression(String id, String expression) {
-        SpelGate.validate(expression);
-        ConditionRegistration<T> existing = conditionRegistrations.get(id);
-        if (existing != null && existing.expression != null && existing.expression.equals(expression)) {
+    /**
+     * Claims a condition registration's id and records its descriptor. The same instance, or the
+     * same expression text, registered again under its id is one registration.
+     *
+     * @param descriptor what is registered, under its id
+     *
+     * @throws TransfluxValidationException if the expression does not parse, or the id is already taken
+     */
+    private void registerCondition(ConditionDescriptor descriptor) {
+        if (descriptor instanceof ConditionDescriptor.ExpressionBased eb) {
+            SpelGate.validate(eb.expression());
+        }
+        ConditionDescriptor existing = conditionRegistrations.get(descriptor.id());
+        if (sameRegistration(existing, descriptor)) {
             return;
         }
-        claimCondition(id, ConditionRegistration.ofExpression(expression));
+        claimCanonical(componentIds, descriptor.id(), descriptor, "Condition");
+        conditionRegistrations.put(descriptor.id(), descriptor);
     }
 
-    /**
-     * Claims a condition registration's id and records it.
-     *
-     * @param id the condition's id
-     * @param registration what is registered under it
-     *
-     * @throws TransfluxValidationException if the id is already taken
-     */
-    private void claimCondition(String id, ConditionRegistration<T> registration) {
-        claimCanonical(componentIds, id, registration, "Condition");
-        conditionRegistrations.put(id, registration);
+    private static boolean sameRegistration(ConditionDescriptor existing, ConditionDescriptor candidate) {
+        if (existing instanceof ConditionDescriptor.InstanceBased a
+                && candidate instanceof ConditionDescriptor.InstanceBased b) {
+            return a.condition() == b.condition();
+        }
+        if (existing instanceof ConditionDescriptor.PredicateBased a
+                && candidate instanceof ConditionDescriptor.PredicateBased b) {
+            return a.predicate() == b.predicate();
+        }
+        return existing instanceof ConditionDescriptor.ExpressionBased a
+            && candidate instanceof ConditionDescriptor.ExpressionBased b
+            && a.expression().equals(b.expression());
     }
 
     /**
@@ -528,8 +524,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      */
     Map<String, BoundCondition<T, ?>> buildBoundConditions(SpelConditionEvaluator evaluator) {
         Map<String, BoundCondition<T, ?>> resolved = new LinkedHashMap<>();
-        for (Map.Entry<String, ConditionRegistration<T>> e : conditionRegistrations.entrySet()) {
-            resolved.put(e.getKey(), e.getValue().toBoundCondition(e.getKey(), evaluator));
+        // A registration is never a reference, so nothing resolves against the map.
+        for (Map.Entry<String, ConditionDescriptor> e : conditionRegistrations.entrySet()) {
+            resolved.put(e.getKey(), ConditionResolver.resolve(e.getValue(), Map.of(), evaluator));
         }
 
         return Collections.unmodifiableMap(resolved);
@@ -682,7 +679,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /** @return the registered conditions, by id */
-    Map<String, ?> getConditionRegistrations() {
+    Map<String, ConditionDescriptor> getConditionRegistrations() {
         return conditionRegistrations;
     }
 
@@ -1484,42 +1481,12 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * One id's entry in the per-build table: what declared it, and as which kind, so a clash can
      * name both sides.
      *
-     * @param payload the declared instance, def or expression; compared by identity, or by equality
-     *        for an expression
+     * @param payload the declared instance, def or condition descriptor; compared by identity
      * @param kind the declaring kind, capitalised as it leads a message: {@code Step},
      *        {@code Operation}, {@code Choice} or {@code Condition}
      */
     record CanonicalClaim(Object payload, String kind) {
     }
-
-    private record ConditionRegistration<T>(Condition<? super T, ?> instance, BiPredicate<? super T, ?> predicate,
-                                            String expression) {
-
-        static <T> ConditionRegistration<T> ofInstance(Condition<? super T, ?> instance) {
-                return new ConditionRegistration<>(instance, null, null);
-            }
-
-            static <T> ConditionRegistration<T> ofPredicate(BiPredicate<? super T, ?> predicate) {
-                return new ConditionRegistration<>(null, predicate, null);
-            }
-
-            static <T> ConditionRegistration<T> ofExpression(String expression) {
-                return new ConditionRegistration<>(null, null, expression);
-            }
-
-            @SuppressWarnings({"unchecked", "rawtypes"})
-            BoundCondition<T, ?> toBoundCondition(String id, SpelConditionEvaluator evaluator) {
-                if (instance != null) {
-                    return BoundCondition.of(id, (Condition) instance);
-                }
-                if (predicate != null) {
-                    BiPredicate<? super T, Object> p = (BiPredicate<? super T, Object>) predicate;
-                    Condition<T, Object> adapted = (entity, ctx, transition) -> p.test(entity, ctx);
-                    return BoundCondition.of(id, (Condition) adapted);
-                }
-                return BoundCondition.fromExpression(id, expression, evaluator);
-            }
-        }
 
     TransitionDef<T, ?> getTransition(String transitionId) {
         var td = transitionsById.get(transitionId);

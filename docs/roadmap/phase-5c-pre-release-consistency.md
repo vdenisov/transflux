@@ -200,7 +200,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 3 | X1: the component validation pass removed | S | - | done |
 | 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | done |
 | 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | done |
-| 6 | X4: a condition registration stores a `ConditionDescriptor` | S | - | |
+| 6 | X4: a condition registration stores a `ConditionDescriptor` | S | - | done |
 | 7 | X5: appendix A | M | 3-6 | |
 | 8 | R2 (5.2): the executors top-level, `Executable` sealed, the reference flag on a bound member | M | 4, 5 | |
 
