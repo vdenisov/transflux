@@ -59,16 +59,6 @@ class EventTriggerDefImplSpec extends Specification {
         outcome.result().get().transitionId() == 't'
     }
 
-    def 'the flat (id, eventId) form sets the event id'() {
-        given:
-        def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', 'PAYMENT') })
-            .state('s2') })
-
-        expect:
-        sm.entity(new Entity('s1')).processEvent('PAYMENT', null).firedTriggerId().get() == 'paid'
-    }
-
     def 'an event trigger declaring no event id is rejected at build'() {
         when:
         build({ d -> d.state('s1')

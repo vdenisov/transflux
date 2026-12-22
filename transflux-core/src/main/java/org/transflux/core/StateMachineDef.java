@@ -498,6 +498,19 @@ public interface StateMachineDef<T> {
                                           Consumer<ActionListenerDef<T, C>> configurer);
 
     /**
+     * Registers a manual trigger with no pre-conditions against this state machine under the given
+     * id, against the {@code Object} context so it attaches to any transition.
+     *
+     * @param id the trigger id; never {@code null} or blank, and unique among this state machine's triggers
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if {@code id} is {@code null} or blank, or another trigger
+     *         already claimed it
+     */
+    StateMachineDef<T> manualTrigger(String id);
+
+    /**
      * Registers a manual trigger against this state machine under the given id, against the
      * {@code Object} context so it attaches to any transition.
      * <p>

@@ -316,21 +316,6 @@ public interface TransitionDef<T, C>
     TransitionDef<T, C> manualTrigger(String id, Consumer<ManualTriggerDef<T, C>> configurer);
 
     /**
-     * Attaches an event trigger to this transition, listening for {@code eventId} with no filter.
-     * The trigger fires on every event of that id published through
-     * {@code entity(e).processEvent(eventId, eventData)} while the entity is in this transition's
-     * source state.
-     *
-     * @param id the trigger id; never {@code null} or blank
-     * @param eventId the event id this trigger listens for; never {@code null} or blank
-     *
-     * @return this transition def for chaining
-     *
-     * @throws TransfluxValidationException if {@code id} or {@code eventId} is {@code null} or blank
-     */
-    TransitionDef<T, C> eventTrigger(String id, String eventId);
-
-    /**
      * Attaches an event trigger built through a fluent configurer. Use this form to declare the
      * event id and an optional payload filter.
      * <p>

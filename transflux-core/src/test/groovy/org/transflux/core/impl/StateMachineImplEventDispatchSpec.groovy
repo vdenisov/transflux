@@ -55,7 +55,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'processEvent fires the trigger whose event id matches'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', { it.withEventId('PAYMENT') }) })
             .state('s2') })
         def entity = new Entity('s1')
 
@@ -72,7 +72,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'processEvent with no matching event id fires nothing'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', 'PAYMENT') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid-trigger', { it.withEventId('PAYMENT') }) })
             .state('s2') })
         def entity = new Entity('s1')
 
@@ -138,8 +138,8 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t1', 's1', 's2', { t -> t
                 .preCondition('blocked', { e -> false } as Predicate)
-                .eventTrigger('first', 'GO') })
-            .transition('t2', 's1', 's3', { t -> t.eventTrigger('second', 'GO') })
+                .eventTrigger('first', { it.withEventId('GO') }) })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('second', { it.withEventId('GO') }) })
             .state('s2')
             .state('s3') })
         def entity = new Entity('s1')
@@ -160,7 +160,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
                 .step('op', { e, c, tr -> seen.add(c) } as Step)
-                .eventTrigger('go', 'GO') })
+                .eventTrigger('go', { it.withEventId('GO') }) })
             .state('s2') })
         def ctx = new TestContext('the-context')
 
@@ -176,7 +176,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', 'GO') })
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { it.withEventId('GO') }) })
             .state('s2') })
 
         when:
@@ -191,8 +191,8 @@ class StateMachineImplEventDispatchSpec extends Specification {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('typed', 's1', 's2', TestContext, { t -> t.eventTrigger('first', 'GO') })
-            .transition('untyped', 's1', 's3', { t -> t.eventTrigger('second', 'GO') })
+            .transition('typed', 's1', 's2', TestContext, { t -> t.eventTrigger('first', { it.withEventId('GO') }) })
+            .transition('untyped', 's1', 's3', { t -> t.eventTrigger('second', { it.withEventId('GO') }) })
             .state('s2')
             .state('s3') })
 
@@ -268,7 +268,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
     def 'a blank event id is rejected'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('go', 'GO') })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('go', { it.withEventId('GO') }) })
             .state('s2') })
 
         when:

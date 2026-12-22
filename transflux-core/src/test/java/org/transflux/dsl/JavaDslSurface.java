@@ -899,8 +899,8 @@ public final class JavaDslSurface {
                     .preCondition("mt-lambda", order -> true)
                     .preCondition("mt-expression", spel("state == 's1'"))
                     .preCondition(spel("state == 's1'")))
-                .eventTrigger("on-paid", "PAID")
-                .eventTrigger("on-settled", "SETTLED")
+                .eventTrigger("on-paid", e -> e.withEventId("PAID"))
+                .eventTrigger("on-settled", e -> e.withEventId("SETTLED"))
                 .eventTrigger("on-refund-expr", et -> et
                     .withEventId("REFUND")
                     .filter(spel("#event == 'full'")))
@@ -1243,15 +1243,17 @@ public final class JavaDslSurface {
      * One manual trigger sits on two transitions leaving different states, so {@code fire(id)}
      * picks between them by the entity's current state.
      *
-     * @return the two transitions the shared trigger fired, the event and data triggers that fired, and the
-     *         transition the typed manual trigger fired, joined
+     * @return the two transitions the shared trigger fired, the event and data triggers that fired, the
+     *         transition the typed manual trigger fired, and whether the guarded one succeeded, joined
      */
     public static String sharedTriggerShapes() {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, next) -> o.state = next)
-            // untyped: registered against Object, so it attaches to any transition
-            .manualTrigger("cancel", t -> { })
+            // bare: no pre-conditions, registered against Object, so it attaches to any transition
+            .manualTrigger("cancel")
+            // untyped, with a pre-condition, which rejects from s1
+            .manualTrigger("guarded-cancel", t -> t.preCondition(spel("state == 's2'")))
             // typed: the build checks this context against every transition attaching it
             .eventTrigger("settled", OrderCtx.class, t -> t
                 .withEventId("SETTLED")
@@ -1263,6 +1265,7 @@ public final class JavaDslSurface {
             .state("s1")
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
                 .trigger("cancel")
+                .trigger("guarded-cancel")
                 .trigger("settled")
                 .trigger("typed-data")
                 .trigger("swept")
@@ -1279,8 +1282,9 @@ public final class JavaDslSurface {
             String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId().orElseThrow();
             String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId().orElseThrow();
             String typed = sm.entity(new Order()).fire("typed-manual", new OrderCtx()).transitionId();
+            boolean guarded = sm.entity(new Order()).fire("guarded-cancel", new OrderCtx()).success();
 
-            return first + ":" + second + ":" + event + ":" + data + ":" + typed;
+            return first + ":" + second + ":" + event + ":" + data + ":" + typed + ":" + guarded;
         }
     }
 

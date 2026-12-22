@@ -64,8 +64,8 @@ class StateMachineImplTriggerKindSpec extends Specification {
     def 'one event declared in place on two transitions under one id is advised to register the trigger once'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.eventTrigger('paid', 'paid') })
-            .transition('t2', 's1', 's3', { t -> t.eventTrigger('paid', 'paid') })
+            .transition('t1', 's1', 's2', { t -> t.eventTrigger('paid', { it.withEventId('paid') }) })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('paid', { it.withEventId('paid') }) })
             .state('s2')
             .state('s3') })
 
@@ -79,8 +79,8 @@ class StateMachineImplTriggerKindSpec extends Specification {
     def 'two event triggers clashing on id but not on event get no such advice'() {
         when:
         build({ d -> d.state('s1')
-            .transition('t1', 's1', 's2', { t -> t.eventTrigger('dup', 'A') })
-            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', 'B') })
+            .transition('t1', 's1', 's2', { t -> t.eventTrigger('dup', { it.withEventId('A') }) })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', { it.withEventId('B') }) })
             .state('s2')
             .state('s3') })
 
@@ -93,7 +93,7 @@ class StateMachineImplTriggerKindSpec extends Specification {
         when:
         build({ d -> d.state('s1')
             .transition('t1', 's1', 's2', { t -> t.manualTrigger('dup') })
-            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', 'EVT') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('dup', { it.withEventId('EVT') }) })
             .state('s2')
             .state('s3') })
 
@@ -156,7 +156,7 @@ class StateMachineImplTriggerKindSpec extends Specification {
     private static StateMachine<Entity> mixedMachine(Consumer<StateMachineDef<Entity>> extra = { d -> }) {
         return build({ d -> extra.accept(d); d.state('s1')
             .transition('t1', 's1', 's2', { t -> t.manualTrigger('m') })
-            .transition('t2', 's1', 's3', { t -> t.eventTrigger('e', 'EVT') })
+            .transition('t2', 's1', 's3', { t -> t.eventTrigger('e', { it.withEventId('EVT') }) })
             .transition('t3', 's1', 's4', { t -> t.dataTrigger('d', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2')
             .state('s3')

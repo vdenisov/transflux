@@ -1578,9 +1578,11 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .condition("high-priority", (subscription, context) -> subscription.getPriority() > 8)
     .condition("business-hours", spel("T(java.time.LocalTime).now().hour >= 9"))
 
-    // Triggers — one verb per kind, each a configurer over that kind's def
+    // Triggers — one verb per kind, each a configurer over that kind's def; a manual trigger
+    // with no pre-conditions needs no configurer
     .manualTrigger("manual-cancel", t -> t
         .preCondition("support-user-authorized"))
+    .manualTrigger("manual-archive")
     .eventTrigger("payment-method-validated-event", t -> t
         .withEventId("PAYMENT_METHOD_VALIDATED")
         .filter(spel("#event.validation == 'CONFIRMED'")))
@@ -1764,7 +1766,7 @@ either order, by the time the state machine is built.
 
     // Triggers
     .manualTrigger("manual-activate")
-    .eventTrigger("payment-confirmed", "PAYMENT_CONFIRMED")
+    .eventTrigger("payment-confirmed", et -> et.withEventId("PAYMENT_CONFIRMED"))
     .eventTrigger("payment-filtered", et -> et
         .withEventId("PAYMENT_CONFIRMED")
         .filter(spel("#event.validation == 'CONFIRMED'")))

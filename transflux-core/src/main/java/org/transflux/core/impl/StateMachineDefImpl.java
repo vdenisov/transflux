@@ -399,6 +399,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
+    public StateMachineDef<T> manualTrigger(String id) {
+        return manualTrigger(id, Object.class, t -> { });
+    }
+
+    @Override
     public StateMachineDef<T> manualTrigger(String id, Consumer<ManualTriggerDef<T, Object>> configurer) {
         return manualTrigger(id, Object.class, configurer);
     }

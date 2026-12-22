@@ -52,7 +52,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         given:
         def firedBy = []
         def sm = build({ d -> d
-            .manualTrigger('cancel', { t -> })
+            .manualTrigger('cancel')
             .onAnyTransitionComplete('capture', { e, c, x -> firedBy << x.firedBy() } as TransitionListener)
             .state('active')
             .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
@@ -72,7 +72,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'firing a shared manual trigger picks the attachment leaving the current state'() {
         given:
         def sm = build({ d -> d
-            .manualTrigger('cancel', { t -> })
+            .manualTrigger('cancel')
             .state('active')
             .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('suspended')
@@ -91,7 +91,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'firing from a state the trigger does not leave names the states it does'() {
         given:
         def sm = build({ d -> d
-            .manualTrigger('cancel', { t -> })
+            .manualTrigger('cancel')
             .state('active')
             .transition('cancel-active', 'active', 'cancelled', { t -> t.trigger('cancel') })
             .state('cancelled') })
@@ -111,7 +111,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.trigger('later') })
             .state('s2')
-            .manualTrigger('later', { t -> }) })
+            .manualTrigger('later') })
 
         expect:
         sm.entity(new Entity('s1')).fire('later').transitionId == 't'
@@ -120,7 +120,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'a registration nothing attaches is still a trigger, attached to nothing'() {
         given: 'a library may register triggers a definition does not use'
         def sm = build({ d -> d
-            .manualTrigger('unused', { t -> })
+            .manualTrigger('unused')
             .state('s1')
             .transition('t', 's1', 's2', { t -> })
             .state('s2') })
@@ -164,7 +164,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'one manual trigger on two transitions leaving one state is ambiguous and fails the build'() {
         when:
         build({ d -> d
-            .manualTrigger('go', { t -> })
+            .manualTrigger('go')
             .state('s1')
             .transition('a', 's1', 's2', { t -> t.trigger('go') })
             .transition('b', 's1', 's3', { t -> t.trigger('go') })
@@ -195,7 +195,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
 
         where:
         kind     | register
-        'manual' | { d -> d.manualTrigger('go', { t -> }) }
+        'manual' | { d -> d.manualTrigger('go') }
         'event'  | { d -> d.eventTrigger('go', { t -> t.withEventId('E') }) }
         'data'   | { d -> d.dataTrigger('go', { t -> t.condition(spel('state != null')) }) }
     }
@@ -218,7 +218,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'an untyped registration attaches to a transition carrying any context'() {
         given: 'registering without a context class means Object, which accepts anything'
         def sm = build({ d -> d
-            .manualTrigger('anywhere', { t -> })
+            .manualTrigger('anywhere')
             .state('s1')
             .transition('t', 's1', 's2', Ctx, { t -> t.trigger('anywhere') })
             .state('s2') })
@@ -227,10 +227,24 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         sm.entity(new Entity('s1')).fire('anywhere', new Ctx()).transitionId == 't'
     }
 
+    def 'the bare manual registration refuses a #desc id'() {
+        when:
+        new StateMachineDefImpl<Entity>(Entity).manualTrigger(id)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == 'Trigger ID cannot be null or blank'
+
+        where:
+        desc    | id
+        'null'  | null
+        'blank' | ' '
+    }
+
     def 'a registration cannot reuse an id another trigger already claimed'() {
         when:
         build({ d -> d
-            .manualTrigger('dup', { t -> })
+            .manualTrigger('dup')
             .eventTrigger('dup', { t -> t.withEventId('E') })
             .state('s1') })
 
@@ -255,7 +269,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'an inline trigger cannot reuse a registered id'() {
         when:
         build({ d -> d
-            .manualTrigger('clash', { t -> })
+            .manualTrigger('clash')
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.manualTrigger('clash') })
             .state('s2') })

@@ -430,7 +430,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
                 .manualTrigger('manual-go')
                 .onStart('capture-manual', capturing(captured)) })
             .transition('t-event', 's1', 's3', { t -> t
-                .eventTrigger('event-go', 'EVT')
+                .eventTrigger('event-go', { it.withEventId('EVT') })
                 .onStart('capture-event', capturing(captured)) })
             .transition('t-data', 's1', 's4', { t -> t
                 .dataTrigger('data-go', { dt -> dt.condition('always', { e -> true } as Predicate) })

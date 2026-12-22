@@ -82,7 +82,7 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .state('cancelled')
             .transition('cancel', ['active', 'suspended'], 'cancelled', TestContext, { t -> t
                 .manualTrigger('cancel-now')
-                .eventTrigger('on-cancel', 'CANCELLED') }) })
+                .eventTrigger('on-cancel', { it.withEventId('CANCELLED') }) }) })
 
         expect:
         sm.entity(new Entity('active')).fire('cancel-now', new TestContext('x')).success
@@ -130,7 +130,7 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
     def 'a shared trigger may not sit on two transitions leaving one of its sources'() {
         when:
         build({ d -> d
-            .manualTrigger('cancel', { t -> })
+            .manualTrigger('cancel')
             .state('active')
             .state('suspended')
             .state('cancelled')

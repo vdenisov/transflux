@@ -422,17 +422,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> eventTrigger(String id, String eventId) {
-        requireConfigurerActive("eventTrigger");
-        requireNotBlank(id, "Trigger ID");
-        requireNotBlank(eventId, "Event ID");
-        EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
-        ConfigurableDefImpl.runConfigurer(trigger, t -> t.withEventId(eventId));
-        declaredTriggers.add(trigger);
-        return this;
-    }
-
-    @Override
     public TransitionDef<T, C> eventTrigger(String id, Consumer<EventTriggerDef<T, C>> configurer) {
         requireConfigurerActive("eventTrigger");
         requireNotBlank(id, "Trigger ID");
