@@ -35,7 +35,7 @@ import java.util.function.Consumer;
  * {@link #buildBound} produces the {@link BoundAction}, and
  * {@link #bindMembers} binds the members afterwards. They cannot be one pass for a
  * registered container: a member may name another registration, built in the same pass, so members
- * bind only once every registration is in the registry.
+ * bind only once every registration is on the build.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
@@ -226,20 +226,19 @@ final class OperationDefImpl<T, C>
     /**
      * Binds every member and installs them on the executor.
      *
-     * @param registered the state machine's registrations
      * @param build the build in progress, holding this operation's executor
      *
      * @throws TransfluxValidationException if a referenced id names no registered action
      */
     @Override
-    void bindMembers(Registry<T> registered, BuildContext<T> build) {
+    void bindMembers(BuildContext<T> build) {
         CompositeOperationExecutor<T, C> executor = build.executorOf(this);
         if (executor == null) {
             throw new TransfluxValidationException(
                 positionLabel() + " has no executor; state-machine construction did not build it");
         }
 
-        executor.bind(members.bindMembers(registered, build));
+        executor.bind(members.bindMembers(build));
     }
 
     @Override

@@ -28,6 +28,7 @@ import org.transflux.core.trigger.Trigger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -77,7 +78,8 @@ class StateMachineSnapshot<T> {
     private final ListenerNotifier<T> notifier;
     private final TransitionEngine<T> engine;
 
-    private final Registry<T> componentRegistry;
+    /** Registrations only; an action declared in place is registered nowhere. */
+    private final int componentCount;
 
     /**
      * Copied rather than read back off the def, which nothing freezes at build: the same
@@ -86,7 +88,6 @@ class StateMachineSnapshot<T> {
     private final String id;
     private final String version;
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     StateMachineSnapshot(StateMachineDefImpl<T> def, StateMachineImpl<T> handle, BuildContext<T> build) {
         this.id = def.getId();
         this.version = def.getVersion();
@@ -102,26 +103,17 @@ class StateMachineSnapshot<T> {
                                                bindGlobalActionListeners(def, build));
         this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier);
 
-        RegistryImpl<T> registry = new RegistryImpl<>();
-        this.componentRegistry = registry;
-
-        // Every registration is in the registry before any member binds, so a member may name a
-        // registration declared after the position holding it.
         for (BoundCondition<T, ?> bc : build.<Object>conditions().values()) {
-            Class<?> ctx = effectiveContextType(def, bc.id());
-            registry.register(new Component.Condition(bc.id(), ctx, bc));
+            logBound(bc.id(), "condition", effectiveContextType(def, bc.id()));
         }
 
-        Map<String, BoundAction<T, ?>> boundSteps = def.buildBoundActions(build);
-        for (BoundAction<T, ?> bs : boundSteps.values()) {
-            Class<?> ctx = effectiveContextType(def, bs.id());
-            registry.register(new Component.Action(bs.id(), ctx, bs));
+        // Every registration is on the build before any member binds, so a member may name a
+        // registration declared after the position holding it.
+        for (BoundAction<T, ?> bs : def.buildBoundActions(build).values()) {
+            registerAction(def, build, bs);
         }
-
-        def.buildBoundOperations(build, bo -> {
-            Class<?> ctx = effectiveContextType(def, bo.id());
-            registry.register(new Component.Action(bo.id(), ctx, bo));
-        });
+        def.buildBoundOperations(build, bo -> registerAction(def, build, bo));
+        this.componentCount = build.conditions().size() + build.actionCount();
 
         BoundTransitionListeners<T, Object> globalTransitionListeners = bindGlobalTransitionListeners(def, build);
         for (TransitionDefImpl<T, ?> td : def.getTransitionsById().values()) {
@@ -137,11 +129,7 @@ class StateMachineSnapshot<T> {
 
         registerTriggers(def, build);
 
-        def.bindDeferredMembers(registry, build);
-    }
-
-    Registry<T> getComponentRegistry() {
-        return componentRegistry;
+        def.bindDeferredMembers(build);
     }
 
     int stateCount() {
@@ -156,17 +144,8 @@ class StateMachineSnapshot<T> {
         return triggers.size();
     }
 
-    /** Registrations only; an action declared in place is in no registry. */
     int componentCount() {
-        return componentRegistry.ids().size();
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    BoundAction<T, ?> getBoundAction(String id) {
-        return componentRegistry.get(id)
-            .filter(Component.Action.class::isInstance)
-            .map(c -> ((Component.Action) c).bound())
-            .orElse(null);
+        return componentCount;
     }
 
     StateApplier<? super T> getStateApplier() {
@@ -502,6 +481,24 @@ class StateMachineSnapshot<T> {
         all.addAll(global);
 
         return List.copyOf(all);
+    }
+
+    private void registerAction(StateMachineDefImpl<T> def, BuildContext<T> build, BoundAction<T, ?> bound) {
+        Class<?> contextType = effectiveContextType(def, bound.id());
+        build.registerAction(bound, contextType);
+        logBound(bound.id(), bound.kind().name().toLowerCase(Locale.ROOT), contextType);
+    }
+
+    /**
+     * Reports what an id resolved to. The context type is the half a reader cannot infer from the
+     * definition: an untyped registration is tagged {@code Object}, which is what a pass-through
+     * check will later admit unconditionally.
+     */
+    private static void logBound(String id, String kind, Class<?> contextType) {
+        if (Loggers.BUILD_BINDING.isDebugEnabled()) {
+            Loggers.BUILD_BINDING.debug("Component bound, id={}, kind={}, contextType={}",
+                                        id, kind, contextType.getName());
+        }
     }
 
     private Class<?> effectiveContextType(StateMachineDefImpl<T> def, String id) {

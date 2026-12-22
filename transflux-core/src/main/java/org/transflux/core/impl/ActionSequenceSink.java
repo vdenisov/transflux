@@ -187,18 +187,17 @@ final class ActionSequenceSink<T, C> {
     /**
      * Binds every member: a reference against the registrations, a declaration by building it.
      *
-     * @param registered the state machine's registrations
      * @param build the build in progress, which a declaration builds in
      *
      * @return the bound members, in declaration order
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    List<CompositeMember<T, C>> bindMembers(Registry<T> registered, BuildContext<T> build) {
+    List<CompositeMember<T, C>> bindMembers(BuildContext<T> build) {
         List<CompositeMember<T, C>> bound = new ArrayList<>(members.size());
         String position = owner.positionLabel();
         for (ActionRef<T, C> ref : members) {
-            bound.add(ref.bind(registered, build, position));
+            bound.add(ref.bind(build, position));
         }
         return Collections.unmodifiableList(bound);
     }

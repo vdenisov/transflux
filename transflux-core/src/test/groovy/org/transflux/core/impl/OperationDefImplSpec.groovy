@@ -90,30 +90,18 @@ class OperationDefImplSpec extends Specification {
             .step('b-id', new AppendStep('b'))
             .step('c-id', new AppendStep('c'))
             .state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
+            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
+                t.operation('op1', { op -> op.run('c-id').run('a-id').run('b-id') })
+            })
             .state(ACTIVE.id)
-        def sm = smd.build()
-
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
-            .run('c-id').run('a-id').run('b-id')
-
         def entity = new TestEntity('TRIAL')
-        def execution = new LiveExecution<TestEntity, TestContext>(
-            ((StateMachineImpl<TestEntity>) sm).snapshot().notifier,
-            ((StateMachineImpl<TestEntity>) sm).snapshot().transitions['t1'],
-            entity,
-            new TestContext()
-        )
 
         when:
-        def build = BuildContext.<TestEntity>standalone()
-        def bound = composite.buildBound(build)
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, build)
-        bound.action.execute(entity, execution.context, execution)
+        def result = smd.build().entity(entity).transitionTo(ACTIVE.id, new TestContext())
 
         then:
         entity.trail == ['c', 'a', 'b']
-        execution.executedPath*.toString() == ['c-id', 'a-id', 'b-id']
+        result.executedPath()*.toString() == ['op1', 'op1/c-id', 'op1/a-id', 'op1/b-id']
     }
 
     def "declared compensation rides onto the bound container"() {
@@ -141,17 +129,13 @@ class OperationDefImplSpec extends Specification {
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('known', new FooStep())
             .state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
+            .transition('t1', TRIAL.id, ACTIVE.id, { t ->
+                t.operation('op1', { op -> op.run('known').run('missing') })
+            })
             .state(ACTIVE.id)
-        def sm = smd.build()
-
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
-            .run('known').run('missing')
 
         when:
-        def build = BuildContext.<TestEntity>standalone()
-        composite.buildBound(build)
-        composite.bindMembers(((StateMachineImpl<TestEntity>) sm).snapshot().componentRegistry, build)
+        smd.build()
 
         then:
         def e = thrown(TransfluxValidationException)

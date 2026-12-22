@@ -19,12 +19,14 @@
 package org.transflux.core.impl;
 
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * What one build hands every def it builds - the listener resolver, the expression evaluator and the
- * registered conditions - and the executors its first pass creates for the second to fill, so nothing
- * a build produces is written onto a definition and one definition may be built by several threads.
+ * What one build hands every def it builds - the listener resolver, the expression evaluator, the
+ * registered conditions and actions - and the executors its first pass creates for the second to
+ * fill, so nothing a build produces is written onto a definition and one definition may be built by
+ * several threads.
  *
  * @param <T> the entity type the definition's state machine manages
  */
@@ -32,6 +34,7 @@ final class BuildContext<T> {
     private final ListenerRegistrations<T> listeners;
     private final SpelConditionEvaluator evaluator;
     private final Map<String, ? extends BoundCondition<T, ?>> conditions;
+    private final Map<String, RegisteredAction<T>> actions = new LinkedHashMap<>();
 
     // By identity, as the def objects are what a pass holds; ids declared in place repeat.
     private final Map<ActionDefImpl<?, ?, ?>, Object> executors = new IdentityHashMap<>();
@@ -81,6 +84,31 @@ final class BuildContext<T> {
     }
 
     /**
+     * Records a registered action, which a by-id member binds against. Every registration is
+     * recorded before any member binds, so a member may name one declared after its own position.
+     *
+     * @param bound the registration's bound action
+     * @param contextType the context it was registered against, {@code Object} when it named none
+     */
+    void registerAction(BoundAction<T, ?> bound, Class<?> contextType) {
+        actions.put(bound.id(), new RegisteredAction<>(bound, contextType));
+    }
+
+    /**
+     * @param id a registered action's id
+     *
+     * @return the action registered under {@code id}, or {@code null} when none is
+     */
+    RegisteredAction<T> action(String id) {
+        return actions.get(id);
+    }
+
+    /** @return how many actions are registered */
+    int actionCount() {
+        return actions.size();
+    }
+
+    /**
      * Records the executor the first pass built for a def, for the second pass to install its
      * members on.
      *
@@ -100,5 +128,16 @@ final class BuildContext<T> {
     @SuppressWarnings("unchecked")
     <E> E executorOf(ActionDefImpl<?, ?, ?> def) {
         return (E) executors.get(def);
+    }
+
+    /**
+     * A registered action and the context it was registered against, which a member referencing it
+     * checks a mapped context against.
+     *
+     * @param bound the bound action
+     * @param contextType the registration's context, {@code Object} when it named none
+     * @param <T> the entity type
+     */
+    record RegisteredAction<T>(BoundAction<T, ?> bound, Class<?> contextType) {
     }
 }

@@ -306,14 +306,13 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     /**
      * Build-time hook: binds every member this action declares - its own, and those inside any
      * choice or container declared among them - and installs them on the executors that will
-     * iterate them. Runs once every registered container's bound action is in the registry, which
+     * iterate them. Runs once every registration's bound action is on the build, which
      * is why it is separate from {@link #buildBound}: a member may name a registration declared
      * after it. A step no-ops.
      *
-     * @param registered the state machine's registrations, which a by-id member binds against
      * @param build the build in progress, holding the executors {@link #buildBound} created
      */
-    abstract void bindMembers(Registry<T> registered, BuildContext<T> build);
+    abstract void bindMembers(BuildContext<T> build);
 
     /**
      * Records the context every action declared in place beneath this one runs against. A

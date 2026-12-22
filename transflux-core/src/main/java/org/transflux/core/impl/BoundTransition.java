@@ -29,7 +29,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * One {@code BoundTransition} is built per declared transition during state machine
  * construction. It carries the topology (id, source/target state ids, declared context type)
  * plus the resolved {@link BoundAction} and pre/post {@link BoundCondition} lists, all
- * computed once against the live registry.
+ * computed once, at build.
  *
  * <p>This type does not implement {@link org.transflux.core.transition.Transition}. The topology
  * accessors user code sees are answered by {@link TransitionImpl}, which copies the strings out of

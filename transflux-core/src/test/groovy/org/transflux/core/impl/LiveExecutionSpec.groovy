@@ -20,6 +20,7 @@ package org.transflux.core.impl
 
 import org.transflux.core.TestContext
 import org.transflux.core.Transflux
+import org.transflux.core.action.ActionKind
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateResolver
@@ -39,19 +40,13 @@ class LiveExecutionSpec extends Specification {
     def "runAction hands a step the read-only transition, never the execution"() {
         given:
         def handed = []
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-            .step('probe', { e, c, tr -> handed << tr } as Step)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, {})
-        smd.state(ACTIVE.id)
-
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
+        def probe = BoundAction.of('probe', { e, c, tr -> handed << tr } as Step, ActionKind.STEP)
+        def sm = ((StateMachineImpl) viewHostStateMachine()).snapshot()
         def execution = new LiveExecution<TestEntity, TestContext>(
             sm.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
-        execution.runAction(sm.getBoundAction('probe'), execution.context, null)
+        execution.runAction(probe, execution.context, null)
 
         then:
         handed.size() == 1

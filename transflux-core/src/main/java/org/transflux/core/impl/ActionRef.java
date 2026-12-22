@@ -23,7 +23,6 @@ import org.transflux.core.action.ContextMapper;
 import org.transflux.core.action.Step;
 import org.transflux.core.exception.TransfluxValidationException;
 
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -84,7 +83,6 @@ sealed interface ActionRef<T, C>
      * Binds this member for one build: a reference to the registered action it names, a declaration
      * to the action it builds - members included, for a form that holds them.
      *
-     * @param registered the state machine's registrations
      * @param build the build in progress, which a declaration builds in
      * @param sequencePosition the position of the sequence holding this member, which a by-id
      *                         reference names when it does not bind; a declaration carries its own
@@ -93,7 +91,7 @@ sealed interface ActionRef<T, C>
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition);
+    CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition);
 
     /**
      * Visits the def this reference carries, and everything declared beneath it, so the build can
@@ -166,16 +164,16 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition) {
-            Optional<Component<T>> found = registered.get(id);
-            if (found.isEmpty()) {
+        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+            BuildContext.RegisteredAction<T> action = build.action(id);
+            if (action == null) {
+                if (build.conditions().containsKey(id)) {
+                    throw new TransfluxValidationException(sequencePosition + " references id '" + id
+                        + "' which is registered as a condition, not an action");
+                }
                 throw new TransfluxValidationException(sequencePosition + " references unknown action id '" + id
                     + "': a reference reaches registered actions only, and an action declared in place"
                     + " is referenced by nothing");
-            }
-            if (!(found.get() instanceof Component.Action<T, ?> action)) {
-                throw new TransfluxValidationException(sequencePosition + " references id '" + id
-                    + "' which is registered as a condition, not an action");
             }
             return CompositeMember.of(action, mapper);
         }
@@ -201,7 +199,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition) {
+        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             return declared(BoundAction.of(id, step, kind), () -> position);
         }
     }
@@ -225,7 +223,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition) {
+        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             return declared(def.buildBoundAction(build), def::positionLabel);
         }
 
@@ -250,10 +248,10 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition) {
+        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             CompositeMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
             // After the choice is built, so a failure names the outer position first.
-            def.bindMembers(registered, build);
+            def.bindMembers(build);
             return member;
         }
 
@@ -286,9 +284,9 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(Registry<T> registered, BuildContext<T> build, String sequencePosition) {
+        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             CompositeMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
-            def.bindMembers(registered, build);
+            def.bindMembers(build);
             return member;
         }
 

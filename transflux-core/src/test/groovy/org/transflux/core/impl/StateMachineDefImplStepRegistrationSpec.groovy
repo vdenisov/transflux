@@ -147,24 +147,6 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         'typed, then untyped'          | { d, a -> d.step('s', TestContext, a) } | { d, a -> d.step('s', a) }               || "Step 's' is registered against ${TestContext.name}; registering it again without one would re-type it"
     }
 
-    def "a step declared in place is in no registry"() {
-        given:
-        def stepInstance = new StepA()
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op1', { c -> c.step('inline-a', stepInstance) })
-            })
-        smd.state(ACTIVE.id)
-
-        when:
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-
-        then:
-        sm.getBoundAction('inline-a') == null
-    }
-
     def "a registration and a declaration in place of one instance under one id are two actions"() {
         given:
         def stepInstance = new StepA()
@@ -172,16 +154,17 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
             .step('shared', stepInstance)
         smd.state(TRIAL.id)
-            .transition('t1', TRIAL.id, ACTIVE.id, { t ->
-                t.operation('op1', { c -> c.step('shared', stepInstance) })
+            .transition('t1', TRIAL.id, ACTIVE.id, TestContext, { t ->
+                t.run('shared').operation('op1', { c -> c.step('shared', stepInstance) })
             })
         smd.state(ACTIVE.id)
 
         when:
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
+        def result = smd.build().entity(new TestEntity(state: TRIAL.id)).transitionTo(ACTIVE.id, new TestContext())
 
-        then: 'the registration is what the registry holds'
-        sm.getBoundAction('shared').action.step.is(stepInstance)
+        then: 'each runs at its own path'
+        result.success()
+        result.executedPath()*.toString() == ['shared', 'op1', 'op1/shared']
     }
 
     def "an id declared in place claims nothing beyond its parent: #parents"() {
@@ -265,19 +248,6 @@ class StateMachineDefImplStepRegistrationSpec extends Specification {
         'an operation'  | "transition 't'" | OPERATION_REFERS   || "operation 't'"
         'a choice'      | "transition 't'" | CHOICE_REFERS      || "choice 't' > branch 'b'"
         'a transition'  | "operation 't'"  | TRANSITION_REFERS  || "transition 't'"
-    }
-
-    def "getBoundAction should return null for unknown id"() {
-        given:
-        def smd = Transflux.defineStateMachine(TestEntity)
-            .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
-        smd.state(TRIAL.id)
-
-        when:
-        def sm = ((StateMachineImpl) smd.build()).snapshot()
-
-        then:
-        sm.getBoundAction('nothing') == null
     }
 
     def "step(id, Class, Consumer) captures the context on the def and resolves to a bound step (instance form)"() {

@@ -1393,8 +1393,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         handle.adoptExecutorIfNeeded(this);
 
         // The one build-time INFO: rare, and the only report a host gets that its definition
-        // resolved into the shape it expected. The component count is the root registry's, matching
-        // the name the binding pass uses.
+        // resolved into the shape it expected. The component count is the registered actions and
+        // conditions, matching the name the binding pass uses.
         Loggers.BUILD_LIFECYCLE.info(
             "State machine built, id={}, version={}, generation={}, states={}, transitions={},"
                 + " triggers={}, rootComponents={}",
@@ -1409,23 +1409,22 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * and installs the bound members on the executors that iterate them.
      * <p>
      * Members cannot bind during {@link OperationDefImpl#buildBound}: a member may name any
-     * registration, and binding here, once every registration is in the registry, frees it to name
+     * registration, and binding here, once every registration is on the build, frees it to name
      * one declared after its own position.
      *
-     * @param registered the state machine's registrations
      * @param build the build in progress, holding the executors the members are installed on
      *
      * @throws TransfluxValidationException if a member names an id no registered action carries
      */
-    void bindDeferredMembers(Registry<T> registered, BuildContext<T> build) {
+    void bindDeferredMembers(BuildContext<T> build) {
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
-                op.bindMembers(registered, build);
+                op.bindMembers(build);
             }
         }
 
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.bindMembers(registered, build);
+            composite.bindMembers(build);
         }
     }
 

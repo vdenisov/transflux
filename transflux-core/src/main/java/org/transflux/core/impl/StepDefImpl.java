@@ -109,7 +109,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void bindMembers(Registry<T> registered, BuildContext<T> build) {
+    void bindMembers(BuildContext<T> build) {
         // An imperative action declares no members.
     }
 

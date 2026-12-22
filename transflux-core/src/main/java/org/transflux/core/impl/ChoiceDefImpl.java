@@ -204,14 +204,13 @@ final class ChoiceDefImpl<T, C>
      * Second build pass: binds every branch member and installs the bound members on the executor
      * built by the first pass.
      *
-     * @param registered the state machine's registrations
      * @param build the build in progress, holding this choice's executor
      *
      * @throws TransfluxValidationException if a branch names an id no registered action carries,
      *         or if no executor was built for this choice
      */
     @Override
-    void bindMembers(Registry<T> registered, BuildContext<T> build) {
+    void bindMembers(BuildContext<T> build) {
         ChoiceBranchExecutor<T, C> executor = build.executorOf(this);
         if (executor == null) {
             throw new TransfluxValidationException(
@@ -224,11 +223,11 @@ final class ChoiceDefImpl<T, C>
             resolved.add(new ResolvedBranch<>(
                 branch.getBranchId(),
                 executor.conditions.get(i),
-                branch.sequenceSink().bindMembers(registered, build)));
+                branch.sequenceSink().bindMembers(build)));
         }
 
         List<CompositeMember<T, C>> defaultMembers = defaultBranch == null ? null
-            : defaultBranch.sequenceSink().bindMembers(registered, build);
+            : defaultBranch.sequenceSink().bindMembers(build);
 
         executor.bind(resolved, defaultMembers);
     }

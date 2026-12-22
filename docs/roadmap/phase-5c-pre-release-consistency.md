@@ -199,7 +199,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 2 | The Phase 6 document, per section 7 | S | - | done |
 | 3 | X1: the component validation pass removed | S | - | done |
 | 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | done |
-| 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | |
+| 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | done |
 | 6 | X4: a condition registration stores a `ConditionDescriptor` | S | - | |
 | 7 | X5: appendix A | M | 3-6 | |
 | 8 | R2 (5.2): the executors top-level, `Executable` sealed, the reference flag on a bound member | M | 4, 5 | |
@@ -257,7 +257,6 @@ One commit or a few. A row is struck by deleting it.
 | `BuildContext`, `ListenerRegistrations` | `standalone()`, called by specs only | Move to a test helper in the same package |
 | `BoundTransitionListeners` | `none()`, one spec | Move to the test side |
 | `StateMachineSnapshot`, `TransitionEngine` | `getStateApplier()`, no main caller | Delete; the two features assert through behaviour |
-| `StateMachineSnapshot` | `getBoundAction`, used by `LiveExecutionSpec` and one other | Delete with item 5; `LiveExecutionSpec`'s three features move behind the DSL or go if covered |
 | `LiveExecution` | The two-argument `runAction`; `pushCompensation`, `recordExecutedPath`, `enterOperation`, `exitOperation` package-private with one caller each | Inline the overload, make the four private |
 | `ManualTriggerImpl` | `kindPhrase()`, `dispatchEntryPoint()` never run | Move both to the two kinds which use them |
 | `ManualTriggerDefImpl`, `DataTriggerDefImpl` | Single-use `getPreConditionDescriptors`, `getGateDescriptor` | Inline |
@@ -294,6 +293,5 @@ Kept, and why: `ActionListenerSink` and `CompensationSink` have one owner each b
 | `StateMachineImplEntityBindingSpec`, `TransitionImplVoidContextSpec` | `EntityBindingImpl` | `EntityBindingImpl*Spec` |
 | `ConditionContextHookSpec` | No production class of that prefix | Rename after the class it enters through |
 | `StateDefImplSpec`, `StateDefImplLambdaConfigurerSpec` | Two features each, overlapping | One spec |
-| `ComponentSpec`, `RegistryImplSpec` | Code items 3 and 5 remove | Go with those items |
 
 `DefinitionValidator`, `TransitionEngine`, `ListenerNotifier` and `BuildContext` get no spec of their own: their behaviour is pinned through the `StateMachineImpl*` and `StateMachineDefImpl*` specs, and a spec per class would repeat them.
