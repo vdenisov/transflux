@@ -194,7 +194,7 @@ final class TransitionEngine<T> {
         }
 
         try {
-            List<CompositeMember<T, C>> members = OperationDefImpl.boundMembers(asyncActions);
+            List<CompositeMember<T, C>> members = ((CompositeOperationExecutor<T, C>) asyncActions.action()).members();
             List<AsyncActionsTask.Unit<T>> units = new ArrayList<>(members.size());
             for (CompositeMember<T, C> member : members) {
                 try {

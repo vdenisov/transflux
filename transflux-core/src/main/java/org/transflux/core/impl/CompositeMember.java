@@ -29,14 +29,15 @@ import org.transflux.core.action.ContextMapper;
  * @param mapper the call-site mapping, or {@code null} for pass-through
  * @param calleeContext the context type the action was declared against, which a mapped call
  *                      site's result is checked against at dispatch
+ * @param reference whether the member names a registered action, rather than declaring one in place
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
 record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Object, Object> mapper,
-                              Class<?> calleeContext) {
+                              Class<?> calleeContext, boolean reference) {
 
     /**
-     * Binds a declared member.
+     * Binds a member referencing a registered action.
      *
      * @param callee the resolved action, tagged with the context type it was declared against
      * @param mapper the call-site mapping, or {@code null} for pass-through
@@ -48,7 +49,7 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
     @SuppressWarnings("unchecked")
     static <T, C> CompositeMember<T, C> of(BuildContext.RegisteredAction<T> callee,
                                            ContextMapper<Object, Object, Object> mapper) {
-        return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType());
+        return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType(), true);
     }
 
     /**

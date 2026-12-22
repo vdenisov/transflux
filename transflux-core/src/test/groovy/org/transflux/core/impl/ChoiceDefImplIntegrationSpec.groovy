@@ -703,8 +703,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def firstRoute = choiceOf(first)
         def secondRoute = choiceOf(second)
         !firstRoute.is(secondRoute)
-        def firstLeaf = firstRoute.resolvedBranches[1].members()[0].action()
-        def secondLeaf = secondRoute.resolvedBranches[1].members()[0].action()
+        def firstLeaf = firstRoute.branches()[1].members()[0].action()
+        def secondLeaf = secondRoute.branches()[1].members()[0].action()
         firstLeaf.id() == 'leaf'
         !firstLeaf.is(secondLeaf)
     }
@@ -715,8 +715,8 @@ class ChoiceDefImplIntegrationSpec extends Specification {
      */
     private static choiceOf(machine) {
         def body = machine.snapshot().transitions['t'].boundAction.action()
-        def container = body.members[0].action().action()
-        container.members[0].action().action()
+        def container = body.members()[0].action().action()
+        container.members()[0].action().action()
     }
 
     def 'a choice attaches straight to a transition, with no wrapping operation'() {

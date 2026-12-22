@@ -19,7 +19,6 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionKind;
-import org.transflux.core.exception.TransfluxNoMatchException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.BranchDef;
 import org.transflux.core.action.ChoiceDef;
@@ -210,7 +209,7 @@ final class ChoiceDefImpl<T, C>
         for (int i = 0; i < branches.size(); i++) {
             BranchDefImpl<T, C> branch = branches.get(i);
             resolved.add(new ResolvedBranch<>(
-                executor.conditions.get(i),
+                executor.conditions().get(i),
                 branch.sequenceSink().bindMembers(build)));
         }
 
@@ -278,70 +277,6 @@ final class ChoiceDefImpl<T, C>
         }
         if (defaultBranch != null) {
             defaultBranch.sequenceSink().collectMemberContexts(scopeContext, sink);
-        }
-    }
-
-    /**
-     * Framework-built executor that evaluates the choice's branches in declaration
-     * order and dispatches the first matching branch's members through the central action
-     * runner.
-     * <p>
-     * The branch conditions arrive with the executor; the members are installed afterwards by
-     * {@link #bindMembers}, once every registration is built.
-     * Both are in place before any execution — the machine is not handed to a host until its
-     * constructor returns.
-     */
-    private static final class ChoiceBranchExecutor<T, C> implements Executable<T, C> {
-        private final List<BoundCondition<T, C>> conditions;
-
-        /**
-         * Captured at construction, not read from the def at dispatch - the class is static so
-         * that it cannot be: an earlier machine must keep what it was built with.
-         */
-        private final NoMatchBehavior noMatchBehavior;
-
-        private List<ResolvedBranch<T, C>> resolvedBranches;
-        private List<CompositeMember<T, C>> defaultMembers;
-
-        ChoiceBranchExecutor(NoMatchBehavior noMatchBehavior, List<BoundCondition<T, C>> conditions) {
-            this.noMatchBehavior = noMatchBehavior;
-            this.conditions = conditions;
-        }
-
-        void bind(List<ResolvedBranch<T, C>> resolvedBranches, List<CompositeMember<T, C>> defaultMembers) {
-            this.resolvedBranches = resolvedBranches;
-            this.defaultMembers = defaultMembers;
-        }
-
-        @Override
-        public void execute(T entity, C context, LiveExecution<T, C> execution) {
-            for (ResolvedBranch<T, C> branch : resolvedBranches) {
-                if (branch.condition().evaluate(BoundCondition.Role.BRANCH, entity, context,
-                                                execution.asReadOnly())) {
-                    dispatchMembers(branch.members(), execution, context);
-                    return;
-                }
-            }
-
-            if (defaultMembers != null) {
-                dispatchMembers(defaultMembers, execution, context);
-                return;
-            }
-
-            // The path, not the id: a registered choice runs at every call site that reaches it, and
-            // an id declared in place is unique only beneath its parent.
-            switch (noMatchBehavior) {
-                case ERROR -> throw new TransfluxNoMatchException(execution.currentPath());
-                case WARN -> Loggers.EXECUTION_CONDITION.warn(
-                    "Choice matched no branch and has no default, actionPath={}", execution.currentPath());
-                case SILENT -> { /* skip silently */ }
-            }
-        }
-
-        private void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution, C context) {
-            for (CompositeMember<T, C> member : members) {
-                member.dispatch(execution, context);
-            }
         }
     }
 

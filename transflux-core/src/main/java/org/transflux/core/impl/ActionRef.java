@@ -123,7 +123,7 @@ sealed interface ActionRef<T, C>
         if (Loggers.BUILD_BINDING.isDebugEnabled()) {
             Loggers.BUILD_BINDING.debug("Action bound in place, position={}", position.get());
         }
-        return new CompositeMember<>(bound, null, null);
+        return new CompositeMember<>(bound, null, null, false);
     }
 
     static <T, C> ActionRef<T, C> byId(String id) {

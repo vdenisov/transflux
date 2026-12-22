@@ -109,20 +109,6 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Returns the members a container's bound action runs, as bound. A transition's async actions
-     * are run one member at a time, each its own unit, rather than through the executor.
-     *
-     * @param container a bound action this class built
-     * @param <T> the entity type
-     * @param <C> the container's context type
-     *
-     * @return the bound members, in declaration order
-     */
-    static <T, C> List<CompositeMember<T, C>> boundMembers(BoundAction<T, C> container) {
-        return ((CompositeOperationExecutor<T, C>) container.action()).members;
-    }
-
-    /**
      * Reports whether anything was declared here. A transition whose body is empty has no action
      * at all, which is a legal definition, so the body has to be able to say so.
      *
@@ -245,25 +231,4 @@ final class OperationDefImpl<T, C>
     void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         members.collectMemberContexts(scopeContext, sink);
     }
-
-    /**
-     * Runs the members, in order, each through {@link CompositeMember#dispatch}.
-     * <p>
-     * The members arrive after construction, since binding them is a later pass.
-     */
-    private static final class CompositeOperationExecutor<T, C> implements Executable<T, C> {
-        private List<CompositeMember<T, C>> members;
-
-        void bind(List<CompositeMember<T, C>> members) {
-            this.members = members;
-        }
-
-        @Override
-        public void execute(T entity, C context, LiveExecution<T, C> execution) {
-            for (CompositeMember<T, C> member : members) {
-                member.dispatch(execution, context);
-            }
-        }
-    }
-
 }
