@@ -43,9 +43,6 @@ final class RegistryImpl<T> implements Registry<T> {
      * the same id is a no-op; a different component under an already-taken id raises
      * {@link TransfluxValidationException}.
      *
-     * <p>{@link Component#validate()} is not called here — it runs once over the whole registry
-     * after the build settles, so a component's rules may depend on the rest of the definition.
-     *
      * @param component the component to register; never {@code null}
      *
      * @throws TransfluxValidationException if the id is already taken by a different component

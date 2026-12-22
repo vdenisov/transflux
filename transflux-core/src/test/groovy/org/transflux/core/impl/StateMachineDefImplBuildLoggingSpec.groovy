@@ -112,8 +112,7 @@ class StateMachineDefImplBuildLoggingSpec extends Specification {
         then: 'in pipeline order'
         def phases = capture.messages().findAll { it.startsWith('Validating') || it.startsWith('Populating') }
         phases == ['Validating context compatibility and cycles',
-                   'Populating registries and binding components',
-                   'Validating registered components']
+                   'Populating registries and binding components']
     }
 
     def 'a build that fails validation reports the phase it got to, and no completion line'() {

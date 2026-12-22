@@ -1374,9 +1374,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @throws TransfluxValidationException if the definition is incomplete or inconsistent
      */
     StateMachineSnapshot<T> buildSnapshot(StateMachineImpl<T> handle, long generation) {
-        // The three phase boundaries, reported so that "why did my definition build into *that*" has
+        // The phase boundaries, reported so that "why did my definition build into *that*" has
         // somewhere to start. Each phase names itself before running, so a throw is attributable to
-        // the phase whose line was last emitted — which is why all three go to one logger rather than
+        // the phase whose line was last emitted — which is why both go to one logger rather than
         // to the logger of the phase they announce: split across leaves, the attribution would hold
         // only for a host who enabled every one of them.
         Loggers.BUILD_LIFECYCLE.debug("Validating context compatibility and cycles");
@@ -1388,9 +1388,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         BuildContext<T> build = new BuildContext<>(new ListenerRegistrations<>(this), evaluator,
                                                    buildBoundConditions(evaluator));
         StateMachineSnapshot<T> snapshot = new StateMachineSnapshot<>(this, handle, build);
-
-        Loggers.BUILD_LIFECYCLE.debug("Validating registered components");
-        validateComponents(snapshot.getComponentRegistry());
 
         // The executor comes last, so a definition that fails validation never leaves a pool behind.
         handle.adoptExecutorIfNeeded(this);
@@ -1429,22 +1426,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
         for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
             composite.bindMembers(registered, build);
-        }
-    }
-
-    /**
-     * Runs {@link Component#validate()} over every registered component, once, after the registry
-     * is built. Validating here rather than at registration time means a component's rules can rely
-     * on the whole definition being settled.
-     *
-     * @param registry the state machine's registrations
-     *
-     * @throws TransfluxValidationException if any component rejects itself; the variant's own
-     *         message names the offending component
-     */
-    void validateComponents(Registry<T> registry) {
-        for (String id : registry.ids()) {
-            registry.get(id).orElseThrow().validate();
         }
     }
 
