@@ -67,7 +67,7 @@ final class AsyncActionsTask<T> implements Runnable {
 
     private static <T> void runUnit(Unit<T> unit) {
         try {
-            unit.execution().runAction(unit.action(), null);
+            unit.execution().runAction(unit.action(), unit.execution().getContext(), null);
             Loggers.EXECUTION_ASYNC.trace("Async action completed, path={}", unit.action().id());
         } catch (Exception | Error e) {
             // A non-fatal Error is contained as an exception is: the transition has committed and

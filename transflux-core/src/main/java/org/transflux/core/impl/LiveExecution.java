@@ -54,11 +54,6 @@ class LiveExecution<T, C> {
     private final T entity;
     private final C context;
 
-    // An ArrayDeque refuses null, and null is a legitimate mapped context for an Object-typed callee.
-    private static final Object NULL_CONTEXT = new Object();
-
-    private final Deque<Object> contextOverrideStack = new ArrayDeque<>();
-
     private final List<ActionPath> executedPath = new ArrayList<>();
 
     private final Deque<BoundCompensation<T, C>> compensationStack = new ArrayDeque<>();
@@ -97,13 +92,8 @@ class LiveExecution<T, C> {
         return entity;
     }
 
-    @SuppressWarnings("unchecked")
     C getContext() {
-        if (contextOverrideStack.isEmpty()) {
-            return context;
-        }
-        Object active = contextOverrideStack.peek();
-        return active == NULL_CONTEXT ? null : (C) active;
+        return context;
     }
 
     /**
@@ -190,10 +180,11 @@ class LiveExecution<T, C> {
      * throws fail the caller rather than the action.
      *
      * @param bound the bound action to run; never {@code null}
+     * @param active the caller's context; may be {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
      */
-    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object, Object> mapper) {
-        runAction(bound, mapper, null);
+    void runAction(BoundAction<T, Object> bound, Object active, ContextMapper<Object, Object, Object> mapper) {
+        runAction(bound, active, mapper, null);
     }
 
     /**
@@ -204,13 +195,13 @@ class LiveExecution<T, C> {
      * action passes {@code null}, having been checked when it was prepared.
      *
      * @param bound the bound action to run; never {@code null}
+     * @param active the caller's context; may be {@code null}
      * @param mapper the mapper to apply at the boundary, or {@code null} for pass-through
      * @param calleeContext the context the callee was registered against, or {@code null} to skip
      *                      the check
      */
-    void runAction(BoundAction<T, Object> bound, ContextMapper<Object, Object, Object> mapper,
+    void runAction(BoundAction<T, Object> bound, Object active, ContextMapper<Object, Object, Object> mapper,
                    Class<?> calleeContext) {
-        Object active = getContext();
         Object child = mapper == null ? null : mapper.mapTo(entity, active);
         // Before anything is recorded or captured, so a rejection is attributed the way a throwing
         // mapTo already is: the child never started.
@@ -268,8 +259,7 @@ class LiveExecution<T, C> {
      * @param bound the action
      * @param path its qualified path
      * @param effective the context it runs against
-     * @param mapped whether a call-site mapping produced {@code effective}, which then becomes the
-     *               context its members read
+     * @param mapped whether a call-site mapping produced {@code effective}
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void invoke(BoundAction<T, Object> bound, ActionPath path, Object effective, boolean mapped) {
@@ -289,16 +279,7 @@ class LiveExecution<T, C> {
                                            readOnly, null, null);
             // Restarted after START so the duration is the body's, not its listeners'.
             startedNanos = System.nanoTime();
-            if (mapped) {
-                contextOverrideStack.push(effective == null ? NULL_CONTEXT : effective);
-                try {
-                    ((Executable) bound.action()).execute(entity, effective, this);
-                } finally {
-                    contextOverrideStack.pop();
-                }
-            } else {
-                ((Executable) bound.action()).execute(entity, effective, this);
-            }
+            ((Executable) bound.action()).execute(entity, effective, this);
             notifier.notifyActionListeners(bound, ActionPhase.COMPLETE, entity, effective, path,
                                            readOnly, null, elapsedSince(startedNanos));
             Loggers.EXECUTION_ACTION.trace("Action completed, path={}", path);

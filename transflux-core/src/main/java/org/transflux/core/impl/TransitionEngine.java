@@ -335,7 +335,7 @@ final class TransitionEngine<T> {
      * dispatches each member, and every member takes the one execution path from there.
      * <p>
      * The entity and context come off the execution rather than from the caller: the cast is raw,
-     * so javac cannot check them, and the execution is where every member reads them from anyway.
+     * so javac cannot check them.
      *
      * @param execution the transition's execution
      * @param body the transition's body

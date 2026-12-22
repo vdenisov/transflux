@@ -69,9 +69,10 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
      * the enclosing transition drains the whole stack on any failure, whatever completed.
      *
      * @param execution the execution this member runs against
+     * @param context the context of the action this member belongs to; may be {@code null}
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void dispatch(LiveExecution<T, C> execution) {
-        execution.runAction((BoundAction) action, mapper, calleeContext);
+    void dispatch(LiveExecution<T, C> execution, C context) {
+        execution.runAction((BoundAction) action, context, mapper, calleeContext);
     }
 }

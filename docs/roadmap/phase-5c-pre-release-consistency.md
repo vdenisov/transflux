@@ -198,7 +198,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 1 | Prose which describes no pending change, per section 7; the root pom to `0.5.0-SNAPSHOT` | M | - | done |
 | 2 | The Phase 6 document, per section 7 | S | - | done |
 | 3 | X1: the component validation pass removed | S | - | done |
-| 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | |
+| 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | done |
 | 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | |
 | 6 | X4: a condition registration stores a `ConditionDescriptor` | S | - | |
 | 7 | X5: appendix A | M | 3-6 | |

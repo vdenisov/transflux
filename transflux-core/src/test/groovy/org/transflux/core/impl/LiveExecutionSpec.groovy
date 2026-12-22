@@ -51,7 +51,7 @@ class LiveExecutionSpec extends Specification {
             sm.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
 
         when:
-        execution.runAction(sm.getBoundAction('probe'), null)
+        execution.runAction(sm.getBoundAction('probe'), execution.context, null)
 
         then:
         handed.size() == 1

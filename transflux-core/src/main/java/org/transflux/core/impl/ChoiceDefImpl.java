@@ -338,13 +338,13 @@ final class ChoiceDefImpl<T, C>
             for (ResolvedBranch<T, C> branch : resolvedBranches) {
                 if (branch.condition().evaluate(BoundCondition.Role.BRANCH, entity, context,
                                                 execution.asReadOnly())) {
-                    dispatchMembers(branch.members(), execution);
+                    dispatchMembers(branch.members(), execution, context);
                     return;
                 }
             }
 
             if (defaultMembers != null) {
-                dispatchMembers(defaultMembers, execution);
+                dispatchMembers(defaultMembers, execution, context);
                 return;
             }
 
@@ -358,9 +358,9 @@ final class ChoiceDefImpl<T, C>
             }
         }
 
-        private void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution) {
+        private void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution, C context) {
             for (CompositeMember<T, C> member : members) {
-                member.dispatch(execution);
+                member.dispatch(execution, context);
             }
         }
     }

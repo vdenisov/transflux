@@ -262,7 +262,7 @@ final class OperationDefImpl<T, C>
         @Override
         public void execute(T entity, C context, LiveExecution<T, C> execution) {
             for (CompositeMember<T, C> member : members) {
-                member.dispatch(execution);
+                member.dispatch(execution, context);
             }
         }
     }
