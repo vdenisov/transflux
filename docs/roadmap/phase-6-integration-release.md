@@ -1,4 +1,4 @@
-> Part of the [Transflux roadmap](../../todo.md). Forward-looking; not yet started.
+> Part of the [Transflux roadmap](../../todo.md). Forward-looking; starts once the work items of [Phase 5c](phase-5c-pre-release-consistency.md) are done.
 
 ## Phase 6: Integration, Polish & Release Prep (v0.6.0 → v1.0.0)
 *Target: 1.0-grade integration, infrastructure, and documentation.*
@@ -32,15 +32,16 @@ Phase 1.1 captured the dependency versions present in the repo when bootstrappin
 - [ ] **Spock** 2.3-groovy-4.0 → **2.4-groovy-4.0**.
 - [ ] **Groovy** 4.0.28 → latest 4.0.x.
 - [ ] **SLF4J** 2.0.17 → latest 2.0.x.
-- [ ] **Logback** (test scope) 1.5.18 → latest 1.5.x.
+- [x] **Logback** (test scope) 1.5.18 → latest 1.5.x - at 1.5.32.
 - [ ] Maven plugin versions audited and aligned with current Maven 3.9.x recommendations.
-- [ ] Pin the exact SpEL 6.2.x patch version (the earlier Java 11 compatibility concern is moot now that the baseline is Java 17).
+- [x] Pin the exact SpEL 6.2.x patch version - pinned at 6.2.13; re-check it with the other bumps.
 - [ ] Update `pom.xml` and re-run the full Spock specification suite after each bump to catch behavioral regressions.
 
 ### 6.5 CI/CD and Quality Infrastructure
 - [x] Basic GitHub Actions workflow (build + test).
 - [ ] Code-quality gates: SpotBugs, Checkstyle, PMD.
 - [ ] Security vulnerability scanning.
+- [ ] API-diff gate (japicmp or revapi) against the last release, active from 1.0: a binary- or source-incompatible change to the public packages fails a 1.x build.
 - [ ] Code-coverage reporting (JaCoCo + Codecov).
 - [ ] Required status checks for PRs; branch protection on `main`.
 - [ ] Dependabot for dependency updates.
@@ -50,10 +51,11 @@ Phase 1.1 captured the dependency versions present in the repo when bootstrappin
 
 ### 6.6 Maven Central Publishing
 - [ ] Complete POM metadata (name, description, URL, licenses, developers, SCM).
-- [ ] Distribution management configuration.
+- [ ] Publishing configuration for the Central Publisher Portal (`central-publishing-maven-plugin`).
 - [ ] Source jar and Javadoc jar plugins.
 - [ ] GPG signing configuration.
-- [ ] Sonatype OSSRH account and group-ID verification.
+- [ ] Central Publisher Portal account and `org.transflux` namespace verification. OSSRH is retired; the Portal is the only path to Maven Central.
+- [ ] `Automatic-Module-Name` in the manifest of both jars (`org.transflux.core`, `org.transflux.yaml`), so a modular host can require them before the library ships a `module-info`.
 - [ ] Release automation (version bumping, tagging, changelog, deployment).
 - [ ] GitHub releases with artifacts.
 
@@ -62,7 +64,7 @@ Phase 1.1 captured the dependency versions present in the repo when bootstrappin
 - [ ] Getting-started guide.
 - [ ] Architecture overview (mirrors `requirements.md` §2 but reader-oriented).
 - [ ] Configuration reference.
-- [ ] Best-practices / patterns guide (when to use simple vs. composite operations, manual vs. event vs. data triggers, etc.).
+- [ ] Best-practices / patterns guide (when to use a step, an operation or a choice, in place vs. registered, manual vs. event vs. data triggers, etc.).
 - [ ] Migration guide template for breaking changes (will be reused at 2.0).
 - [ ] Complete API Javadoc.
 - [ ] Example application: the contracting sample, plain-Java and Spring Boot modules — tracked in [contracting-sample.md](contracting-sample.md), which runs interleaved with this phase.

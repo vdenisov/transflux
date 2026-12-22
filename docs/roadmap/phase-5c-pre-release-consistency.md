@@ -196,7 +196,7 @@ Size: S - under a day, M - one to three days, L - more.
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Prose which describes no pending change, per section 7; the root pom to `0.5.0-SNAPSHOT` | M | - | done |
-| 2 | The Phase 6 document, per section 7 | S | - | |
+| 2 | The Phase 6 document, per section 7 | S | - | done |
 | 3 | X1: the component validation pass removed | S | - | |
 | 4 | X3: the context override stack removed, the context passed to `runAction` | M | - | |
 | 5 | X2: the registry becomes a map on `BuildContext` | M | 3 | |
