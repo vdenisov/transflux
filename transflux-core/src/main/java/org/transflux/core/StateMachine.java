@@ -303,29 +303,23 @@ public interface StateMachine<T> extends AutoCloseable {
         ProcessResult<T> processEvent(String eventId, Object eventData);
 
         /**
-         * Re-evaluates the entity's eligible data triggers, with no firing context.
+         * Re-evaluates the entity's data triggers.
          * <p>
          * Among the data triggers on transitions leaving the entity's current state, each gate is
-         * evaluated in declaration order; the first whose gate holds fires its transition. The
-         * library does not watch fields or evaluate in the background — re-evaluation happens only
-         * on this explicit call. A trigger whose transition declared a context type other than
-         * {@code Object} or {@code Void} is passed over, since no context is supplied.
+         * evaluated in declaration order, against no context; the first whose gate holds is
+         * selected, and its mapping builds the transition's context from the entity - without one
+         * the transition runs with {@code null}. A selected trigger fires; a failing mapping is
+         * reported rather than passed over. The library does not watch fields or evaluate in the
+         * background — re-evaluation happens only on this explicit call.
          *
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
+         *
+         * @throws TransfluxValidationException if a gate or a mapping throws, naming the trigger
+         * @throws TransfluxContextException if the selected trigger's transition declares a context
+         *         other than {@code Object} and its mapping produced {@code null} or another type;
+         *         nothing has started then
          */
         ProcessResult<T> processDataChange();
-
-        /**
-         * Re-evaluates the entity's eligible data triggers, passing {@code context} through to both
-         * gate evaluation (as {@code #context} in SpEL forms) and the fired transition's operation.
-         * A trigger whose transition would not accept {@code context} - see
-         * {@link #transitionTo(String, Object)} - is passed over, and the scan goes on.
-         *
-         * @param context the fire-time context; {@code null} only where the transition accepts it
-         *
-         * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
-         */
-        ProcessResult<T> processDataChange(Object context);
 
         /**
          * Reports whether {@link #transitionTo(String)} would start, with no firing context.

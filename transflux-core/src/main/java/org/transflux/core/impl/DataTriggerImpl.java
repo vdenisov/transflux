@@ -18,26 +18,26 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.trigger.DataTrigger;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * Runtime data trigger paired with its resolved gate condition.
+ * Runtime data trigger paired with its resolved gate condition and the mapping that builds its
+ * transition's context.
  * <p>
- * Implements the public {@link DataTrigger} view. The gate is evaluated during
- * {@code processDataChange} dispatch to decide whether the trigger fires; the accessor is
- * package-private so only the dispatch path reads it.
+ * Implements the public {@link DataTrigger} view. The gate is evaluated, against no context, during
+ * {@code processDataChange} dispatch to decide whether the trigger fires.
  *
  * @param <T> the entity type the surrounding state machine manages
- * @param <C> the host-supplied context type carried through transition execution
  */
-final class DataTriggerImpl<T, C> extends TriggerImpl implements DataTrigger {
+final class DataTriggerImpl<T> extends TriggerImpl implements DataTrigger {
 
-    private final BoundCondition<T, C> gate;
+    private final BoundCondition<T, Object> gate;
 
-    DataTriggerImpl(String id, BoundCondition<T, C> gate) {
-        super(id);
+    DataTriggerImpl(String id, BoundCondition<T, Object> gate, ContextMapper<Object, Object, Object> mapping) {
+        super(id, mapping);
         requireNotNull(gate, "Trigger gate condition");
         this.gate = gate;
     }
@@ -47,12 +47,12 @@ final class DataTriggerImpl<T, C> extends TriggerImpl implements DataTrigger {
      *
      * @return the bound gate condition
      */
-    BoundCondition<T, C> gate() {
+    BoundCondition<T, Object> gate() {
         return gate;
     }
 
     @Override
     void checkDirectlyFireable() {
-        throw notDirectlyFireable("a data trigger", "processDataChange([context])");
+        throw notDirectlyFireable("a data trigger", "processDataChange()");
     }
 }

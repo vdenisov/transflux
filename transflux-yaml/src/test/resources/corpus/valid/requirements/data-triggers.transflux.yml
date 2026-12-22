@@ -2,14 +2,14 @@
 apiVersion: transflux/v1
 
 triggers:
-  # A class — a full Condition<T, C>
+  # A class — a full Condition<T, Object>: a gate runs before any context exists
   - id: priority-change-class
     type: data
     condition:
       id: priority-changed
       class: com.example.triggers.SubscriptionPriorityChangedCondition
 
-  # A class — a lighter BiPredicate<T, C>, under the same key
+  # A class — a lighter Predicate<T> over the entity, under the same key
   - id: payment-failed
     type: data
     condition:

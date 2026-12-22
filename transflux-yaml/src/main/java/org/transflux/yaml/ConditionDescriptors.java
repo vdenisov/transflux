@@ -24,6 +24,7 @@ import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 import org.yaml.snakeyaml.nodes.ScalarNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
@@ -61,6 +62,14 @@ final class ConditionDescriptors {
         void predicate(String id, Predicate<?> predicate);
 
         /**
+         * @return whether the position takes a two-argument predicate; a data trigger's gate, which
+         *         runs before any context exists, does not
+         */
+        default boolean takesBiPredicate() {
+            return true;
+        }
+
+        /**
          * A target made of one def verb per form, each passed as a method reference so it reaches
          * the overload its static type selects.
          *
@@ -68,7 +77,7 @@ final class ConditionDescriptors {
          * @param anonymous declares an expression named by its text
          * @param expression declares an expression under an id
          * @param condition declares a condition instance
-         * @param bi declares a two-argument predicate
+         * @param bi declares a two-argument predicate, or {@code null} where the position takes none
          * @param mono declares a one-argument predicate
          *
          * @return the target
@@ -99,12 +108,21 @@ final class ConditionDescriptors {
 
                 @Override
                 public void predicate(String id, BiPredicate<?, ?> predicate) {
+                    if (bi == null) {
+                        // Callers ask takesBiPredicate() first; reaching here is a loader bug, not a document's.
+                        throw new IllegalStateException("Condition '" + id + "' is a BiPredicate at a position taking none");
+                    }
                     bi.accept(id, TypeArguments.overObjects(predicate));
                 }
 
                 @Override
                 public void predicate(String id, Predicate<?> predicate) {
                     mono.accept(id, TypeArguments.overObjects(predicate));
+                }
+
+                @Override
+                public boolean takesBiPredicate() {
+                    return bi != null;
                 }
             };
         }
@@ -186,13 +204,17 @@ final class ConditionDescriptors {
 
         switch (form) {
             case "class" -> {
-                Runnable declare = oneForm(within, form,
-                    Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
-                        Expected.superOf(entityType), exactly(context)),
-                    Form.of(BiPredicate.class, instance -> target.predicate(id, (BiPredicate<?, ?>) instance),
-                        Expected.superOf(entityType), exactly(context)),
-                    Form.of(Predicate.class, instance -> target.predicate(id, (Predicate<?>) instance),
-                        Expected.superOf(entityType)));
+                List<Form> forms = new ArrayList<>();
+                forms.add(Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
+                    Expected.superOf(entityType), exactly(context)));
+                if (target.takesBiPredicate()) {
+                    forms.add(Form.of(BiPredicate.class,
+                        instance -> target.predicate(id, (BiPredicate<?, ?>) instance),
+                        Expected.superOf(entityType), exactly(context)));
+                }
+                forms.add(Form.of(Predicate.class, instance -> target.predicate(id, (Predicate<?>) instance),
+                    Expected.superOf(entityType)));
+                Runnable declare = oneForm(within, form, forms.toArray(Form[]::new));
                 within.at(at, () -> {
                     declare.run();
                     return null;

@@ -154,28 +154,20 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
 
     @Override
     public ProcessResult<T> processDataChange() {
-        return processDataChange(null);
-    }
-
-    @Override
-    public ProcessResult<T> processDataChange(Object context) {
         String currentStateId = snapshot.resolveCurrentState(entity);
-        List<TriggerBinding<T, DataTriggerImpl<T, ?>>> candidates = snapshot.dataTriggersLeaving(currentStateId);
+        List<TriggerBinding<T, DataTriggerImpl<T>>> candidates = snapshot.dataTriggersLeaving(currentStateId);
         if (Loggers.TRIGGER.isDebugEnabled()) {
             Loggers.TRIGGER.debug("Data change dispatch scan, currentState={}, candidates={}",
                                   currentStateId, candidates.size());
         }
 
-        for (TriggerBinding<T, DataTriggerImpl<T, ?>> binding : candidates) {
-            DataTriggerImpl<T, ?> trigger = binding.trigger();
-            if (!contextFits(binding.transition(), context)) {
-                logSkippedIncompatibleContext(trigger, binding.transition(), context);
-                continue;
-            }
-            if (!gateHolds(trigger, binding.transition(), context)) {
+        for (TriggerBinding<T, DataTriggerImpl<T>> binding : candidates) {
+            DataTriggerImpl<T> trigger = binding.trigger();
+            if (!gateHolds(trigger, binding.transition())) {
                 logSkipped(trigger, "gate-rejected");
                 continue;
             }
+            Object context = triggerContext(trigger, "Data trigger", binding.transition(), null);
             return ProcessResult.fired(trigger.getId(),
                 fireWith(context, binding.transition(), trigger));
         }
@@ -264,39 +256,20 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
     }
 
     /**
-     * Logs a trigger skipped because its transition refuses the context. Guarded separately: the
-     * reason token is built by concatenation, not by the logger.
-     *
-     * @param trigger the skipped trigger
-     * @param transition the transition it would have fired
-     * @param context the context that transition refuses
-     */
-    private void logSkippedIncompatibleContext(Trigger trigger, BoundTransition<T, ?> transition,
-                                               Object context) {
-        if (Loggers.TRIGGER.isDebugEnabled()) {
-            logSkipped(trigger, contextMismatchReason(transition, context));
-        }
-    }
-
-    /**
      * Evaluates a data trigger's gate ahead of any transition being entered, so the gate never
-     * touches the reentrancy guard. The gate is a condition and therefore sees topology only;
-     * a held gate fires a fresh execution.
+     * touches the reentrancy guard. The gate is a condition and therefore sees topology only, and
+     * it runs before any context exists, so it is handed none; a held gate fires a fresh execution.
      *
      * @param trigger the data trigger whose gate is evaluated
      * @param transition the transition it would fire, for the read-only view the gate receives
-     * @param context the context the gate is evaluated against
      *
      * @return whether the gate holds
      *
      * @throws TransfluxValidationException if the gate throws, naming the trigger
      */
-    @SuppressWarnings("unchecked")
-    private <C> boolean gateHolds(DataTriggerImpl<T, C> trigger, BoundTransition<T, ?> transition,
-                                  Object context) {
-        C ctx = (C) context;
+    private boolean gateHolds(DataTriggerImpl<T> trigger, BoundTransition<T, ?> transition) {
         Transition probe = TransitionImpl.of(transition);
-        return sneakyGet(() -> trigger.gate().evaluate(BoundCondition.Role.TRIGGER_GATE, entity, ctx, probe),
+        return sneakyGet(() -> trigger.gate().evaluate(BoundCondition.Role.TRIGGER_GATE, entity, null, probe),
             "Data trigger '" + trigger.getId() + "' gate condition failed");
     }
 
@@ -308,7 +281,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
      * @param trigger the selected trigger
      * @param kind the trigger's kind as a message opens, e.g. {@code "Event trigger"}
      * @param transition the transition it fires
-     * @param payload what the mapping reads beside the entity: the event payload
+     * @param payload what the mapping reads beside the entity: the event payload, or {@code null}
+     *                for a data trigger
      *
      * @return the firing context
      *
@@ -365,8 +339,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
      * accepts anything, {@code null} included, {@code Void} only {@code null}, and any other type a
      * non-null instance of it.
      * <p>
-     * Targeted entry points turn a {@code false} here into a rejection, while the data dispatch
-     * treats it as ineligibility and keeps scanning.
+     * The targeted entry points turn a {@code false} here into a rejection, and the queries into an
+     * answer.
      *
      * @param transition the transition whose declared context type applies
      * @param firingContext the host-supplied context; may be {@code null}
@@ -386,8 +360,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
 
     /**
      * The same mismatch as {@link #contextMismatchMessage}, rendered as one compact token for the
-     * {@code reason=} field of a trigger-scan line, so a host can grep {@code context-incompatible}
-     * across a scan and still read which types disagreed.
+     * {@code reason=} field of a query's log line, so a host can grep {@code context-incompatible}
+     * and still read which types disagreed.
      *
      * <p>The token holds no {@code ", "} and no whitespace: those separate the {@code key=} fields
      * of the surrounding line, and a consumer splitting on them must not find a phantom field inside

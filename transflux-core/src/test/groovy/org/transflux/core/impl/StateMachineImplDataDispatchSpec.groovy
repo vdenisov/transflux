@@ -21,13 +21,15 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
+import org.transflux.core.condition.Condition
+import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
 
-import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
@@ -66,17 +68,21 @@ class StateMachineImplDataDispatchSpec extends Specification {
         entity.state == 's2'
     }
 
-    def 'the gate is evaluated against the entity and the supplied context'() {
+    def 'the gate is evaluated against the entity alone: #form'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('hot', { dt -> dt
-                .condition(spel("priority > 5 && #context.tag == 'go'")) }) })
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('hot', { dt -> declare(dt)
+                .mapping({ e, none -> new TestContext('go') } as ContextMapper) }) })
             .state('s2') })
 
         expect:
-        sm.entity(new Entity('s1', 9)).processDataChange(new TestContext('go')).fired()
-        !sm.entity(new Entity('s1', 9)).processDataChange(new TestContext('stop')).fired()
-        !sm.entity(new Entity('s1', 1)).processDataChange(new TestContext('go')).fired()
+        sm.entity(new Entity('s1', 9)).processDataChange().fired()
+        !sm.entity(new Entity('s1', 1)).processDataChange().fired()
+
+        where:
+        form         | declare
+        'expression' | { dt -> dt.condition(spel('priority > 5 && #context == null')) }
+        'condition'  | { dt -> dt.condition('high', { e, c, tr -> c == null && e.priority > 5 } as Condition) }
     }
 
     def 'when two gates hold, the first declared fires'() {
@@ -99,21 +105,24 @@ class StateMachineImplDataDispatchSpec extends Specification {
         entity.state == 's2'
     }
 
-    def 'the firing context is passed to the operation'() {
+    def 'the mapping builds the firing context from the entity, and is handed no payload'() {
         given:
         def seen = []
+        def payloads = []
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .step('op', { e, c, tr -> seen.add(c) } as Step)
-                .dataTrigger('hot', { dt -> dt.condition('any', { e -> true } as Predicate) }) })
+                .step('op', { e, c, tr -> seen.add(c.tag) } as Step)
+                .dataTrigger('hot', { dt -> dt
+                    .condition('any', { e -> true } as Predicate)
+                    .mapping({ e, none -> payloads << none; new TestContext('p' + e.priority) } as ContextMapper) }) })
             .state('s2') })
-        def ctx = new TestContext('ctx')
 
         when:
-        sm.entity(new Entity('s1')).processDataChange(ctx)
+        sm.entity(new Entity('s1', 7)).processDataChange()
 
         then:
-        seen == [ctx]
+        seen == ['p7']
+        payloads == [null]
     }
 
     def 'a data trigger does not fire until processDataChange is called'() {
@@ -178,49 +187,76 @@ class StateMachineImplDataDispatchSpec extends Specification {
         e.cause === boom
     }
 
-    def 'a typed gate never sees a context its transition would reject: #context'() {
+    def 'a mapping that produces #desc for a typed transition is refused, naming the trigger, with nothing started'() {
         given:
-        def gateCalls = []
-        def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('gated', { dt -> dt
-                .condition('tagged', { e, TestContext c -> gateCalls << c; true } as BiPredicate) }) })
-            .state('s2') })
         def entity = new Entity('s1')
+        def sm = build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('hot', { dt -> dt
+                .condition('any', { e -> true } as Predicate)
+                .mapping({ e, none -> produced } as ContextMapper) }) })
+            .state('s2') })
 
-        when: 'a context the transition refuses is supplied'
-        def result = sm.entity(entity).processDataChange(context)
+        when:
+        sm.entity(entity).processDataChange()
 
-        then: 'the gate is never invoked, so no ClassCastException escapes'
-        noExceptionThrown()
-        !result.fired()
-        gateCalls.isEmpty()
+        then:
+        def e = thrown(TransfluxContextException)
+        e.subjectId == 'hot'
+        e.message == "Data trigger 'hot' fires transition 't', declared for context ${TestContext.name}, but its mapping produced ${desc}".toString()
         entity.state == 's1'
 
         where:
-        context << ['not-a-context', null]
+        produced        || desc
+        null            || 'null'
+        'not-a-context' || 'a java.lang.String'
     }
 
-    def 'a context-incompatible data trigger is skipped and a later compatible one still fires: #context'() {
+    def 'a selected data trigger whose mapping fails does not hand over to a later trigger'() {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
             .transition('typed', 's1', 's2', TestContext, { t -> t.dataTrigger('first', { dt -> dt
-                .condition('always', { e -> true } as Predicate) }) })
+                .condition('always', { e -> true } as Predicate)
+                .mapping({ e, none -> throw new IllegalStateException('no period') } as ContextMapper) }) })
             .transition('untyped', 's1', 's3', { t -> t.dataTrigger('second', { dt -> dt
                 .condition('always2', { e -> true } as Predicate) }) })
             .state('s2')
             .state('s3') })
 
         when:
-        def result = sm.entity(entity).processDataChange(context)
+        sm.entity(entity).processDataChange()
 
         then:
-        result.fired()
-        result.firedTriggerId().get() == 'second'
-        entity.state == 's3'
+        def e = thrown(TransfluxValidationException)
+        e.message == "Data trigger 'first' mapping failed: java.lang.IllegalStateException"
+        entity.state == 's1'
+    }
 
-        where:
-        context << ['not-a-context', null]
+    def 'a typed transition whose data trigger declares no mapping fails the build'() {
+        when:
+        build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('hot', { dt -> dt
+                .condition('any', { e -> true } as Predicate) }) })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Transition 't' (context ${TestContext.name}) fires data trigger 'hot', which declares no mapping;".toString() +
+            ' the trigger builds the context of the transition it fires'
+    }
+
+    def 'a Void transition whose data trigger declares a mapping fails the build'() {
+        when:
+        build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', Void, { t -> t.dataTrigger('hot', { dt -> dt
+                .condition('any', { e -> true } as Predicate)
+                .mapping({ e, none -> null } as ContextMapper) }) })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Transition 't' (context Void) fires data trigger 'hot', which declares a mapping;" +
+            ' a Void transition runs with no context'
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {

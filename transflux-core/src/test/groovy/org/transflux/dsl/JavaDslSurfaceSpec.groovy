@@ -335,7 +335,6 @@ class JavaDslSurfaceSpec extends Specification {
         outcomes.contains("processEvent-mapped:true:on-mapped:$succeeded".toString())
         outcomes.contains('processEvent-unknown:false:null:false')
         outcomes.contains("processDataChange:when-registered:$succeeded".toString())
-        outcomes.contains('processDataChange-ctx:true')
 
         and: 'the queries answer what those calls then bore out'
         outcomes.findAll { it.startsWith('can') || it.startsWith('available') } ==

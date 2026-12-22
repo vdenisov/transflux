@@ -186,8 +186,7 @@ triggers:
       class: org.transflux.yaml.LoaderFixtures$ConfirmedEvent
   - id: ready-data
     type: data
-    context: org.transflux.yaml.LoaderFixtures$Ctx
-    condition: ctx-bi
+    condition: ready
 
 listeners:
   - id: action-audit
@@ -261,17 +260,12 @@ stateMachine:
         - id: post
           class: org.transflux.yaml.LoaderFixtures$CtxBi
       triggers:
-        - ready-data
         - id: t-manual
           type: manual
           preConditions:
             - ready
             - id: t-manual-pre
               class: org.transflux.yaml.LoaderFixtures$CtxBi
-        - id: t-data
-          type: data
-          condition:
-            spel: "priority > 1"
       listeners:
         onStart: [ctx-transition-audit]
         onComplete:
@@ -284,8 +278,13 @@ stateMachine:
       from: b
       to: a
       triggers:
+        - ready-data
         - id: back-event
           type: event
           event: GO
           filter:
             spel: "#event != null"
+        - id: back-data
+          type: data
+          condition:
+            spel: "priority > 1"

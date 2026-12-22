@@ -27,10 +27,11 @@ package org.transflux.core.exception;
  * fails the build with a {@link TransfluxValidationException}.
  *
  * <p>The subject is usually an action, and then this reaches the caller on the transition's result
- * like any other execution failure. An event trigger's mapping runs before its transition starts,
- * so {@code processEvent} throws it. The other exceptions are async work, which runs after the
- * transition has committed: an async action whose context could not be produced is not started,
- * and an async listener whose context would not fork loses that notification, each with a warning.
+ * like any other execution failure. A trigger's mapping runs before its transition starts, so
+ * {@code processEvent} or {@code processDataChange} throws it. The other exceptions are async
+ * work, which runs after the transition has committed: an async action whose context could not be
+ * produced is not started, and an async listener whose context would not fork loses that
+ * notification, each with a warning.
  */
 public class TransfluxContextException extends TransfluxExecutionException {
 

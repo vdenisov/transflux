@@ -1,0 +1,8 @@
+# error: root.transflux.yml -> trigger-gate-bipredicate.transflux.yml:8:14: trigger 'g' > condition 'c': class org.transflux.yaml.LoaderFixtures$PriorityBi is not a Condition or a Predicate
+apiVersion: transflux/v1
+triggers:
+  - id: g
+    type: data
+    condition:
+      id: c
+      class: org.transflux.yaml.LoaderFixtures$PriorityBi

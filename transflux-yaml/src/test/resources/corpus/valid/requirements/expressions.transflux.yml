@@ -37,5 +37,5 @@ triggers:
   - id: pending-and-expedited
     type: data
     condition:
-      # Expedite if pending and the request is marked as expedited in context.
-      spel: "status == 'PENDING' && (#context?.expedited ?: false)"
+      # Expedite if pending and the entity is marked as expedited; a gate sees no context.
+      spel: "status == 'PENDING' && expedited"

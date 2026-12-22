@@ -27,7 +27,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
  * Outcome of a host-driven trigger evaluation — the result of {@code processEvent(...)} or
- * {@code processDataChange(...)}.
+ * {@code processDataChange()}.
  * <p>
  * Unlike {@code transitionTo(...)} / {@code fire(...)}, which always attempt a transition, these
  * entry points evaluate the eligible triggers and may fire nothing at all. The two outcomes are

@@ -43,7 +43,7 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
  * reported when that runs.
  *
  * @param <T> the entity type the surrounding state machine manages
- * @param <C> the host-supplied context type carried through transition execution
+ * @param <C> the context type of the transition this trigger fires
  */
 final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     implements EventTriggerDef<T, C> {

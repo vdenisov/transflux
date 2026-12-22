@@ -18,15 +18,15 @@
 
 package com.example.triggers
 
-import java.util.function.BiPredicate
+import java.util.function.Predicate
 import org.transflux.core.condition.Condition
 import org.transflux.core.transition.Transition
 
 // Inert classes the specification's YAML examples name, generic so the loader leaves their types to the runtime.
 
-class PaymentFailedPredicate<A, B> implements BiPredicate<A, B> {
+class PaymentFailedPredicate<T> implements Predicate<T> {
     @Override
-    boolean test(A first, B second) {
+    boolean test(T entity) {
         return true
     }
 }

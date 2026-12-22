@@ -144,10 +144,11 @@ final class TriggerEntries {
                     (def, id) -> def.eventTrigger(id, configurer));
             }
             case "data" -> {
+                // The gate runs before any context exists, so it is read against none.
                 Consumer<DataTriggerDef<Object, Object>> configurer = trigger -> {
-                    conditions.descriptor(within, within.requiredNode("condition"), context,
+                    conditions.descriptor(within, within.requiredNode("condition"), Object.class,
                         ConditionDescriptors.Target.of(trigger::condition, trigger::condition,
-                            trigger::condition, trigger::condition, trigger::condition, trigger::condition));
+                            trigger::condition, trigger::condition, null, trigger::condition));
                 };
                 return new Kind((def, id) -> def.dataTrigger(id, typed, configurer),
                     (def, id) -> def.dataTrigger(id, configurer));

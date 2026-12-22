@@ -314,7 +314,7 @@
           "description": "Event: judges the event - a BiPredicate<T, Object> or Predicate<Object> class, or an expression with the event as #event.",
           "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
-        "condition": {"description": "Data: the gate that fires it.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]}
+        "condition": {"description": "Data: the gate that fires it, a condition against no context - a Condition<T, Object> or Predicate<T> class, a condition registered without a context, or an expression.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]}
       },
       "required": ["id", "type"],
       "allOf": [

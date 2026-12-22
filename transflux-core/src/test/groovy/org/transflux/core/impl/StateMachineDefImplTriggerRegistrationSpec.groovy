@@ -29,6 +29,7 @@ import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 import static org.transflux.core.condition.Expression.spel
 
@@ -347,6 +348,41 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         registeredFor << [Object, OtherCtx]
     }
 
+    def 'a registered data trigger builds the context at a transition declaring a supertype of it'() {
+        given:
+        def seen = []
+        def sm = build({ d -> d
+            .dataTrigger('swept', SubCtx, { t -> t
+                .condition(spel("state == 's1'"))
+                .mapping({ e, none -> new SubCtx() } as ContextMapper) })
+            .state('s1')
+            .transition('t', 's1', 's2', Ctx, { t -> t
+                .step('record', { e, c, tr -> seen << c.class } as Step)
+                .trigger('swept') })
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).processDataChange()
+
+        then:
+        seen == [SubCtx]
+    }
+
+    def 'an untyped data registration with a mapping is refused on a typed transition'() {
+        when:
+        build({ d -> d
+            .dataTrigger('swept', { t -> t
+                .condition(spel("state == 's1'"))
+                .mapping({ e, none -> new Ctx() } as ContextMapper) })
+            .state('s1')
+            .transition('t', 's1', 's2', Ctx, { t -> t.trigger('swept') })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message.startsWith("Context type mismatch: transition 't' (context ${Ctx.name}) attaches data trigger 'swept'".toString())
+    }
+
     def 'an event registration declaring no mapping is refused on a typed transition'() {
         when:
         build({ d -> d
@@ -397,7 +433,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         when:
         build({ d -> d
             .condition('gate', { e -> true })
-            .dataTrigger('swept', { t -> t.condition('gate', { e, c -> false }) })
+            .dataTrigger('swept', { t -> t.condition('gate', { e -> false } as Predicate) })
             .state('s1') })
 
         then:

@@ -63,7 +63,7 @@ class StateMachineSnapshot<T> {
      */
     private final Map<String, List<TriggerBinding<T, EventTriggerImpl<T>>>> eventTriggersBySource =
         new LinkedHashMap<>();
-    private final Map<String, List<TriggerBinding<T, DataTriggerImpl<T, ?>>>> dataTriggersBySource =
+    private final Map<String, List<TriggerBinding<T, DataTriggerImpl<T>>>> dataTriggersBySource =
         new LinkedHashMap<>();
 
     /**
@@ -347,7 +347,7 @@ class StateMachineSnapshot<T> {
         if (trigger instanceof EventTriggerImpl<?> event) {
             eventTriggersBySource.computeIfAbsent(source, s -> new ArrayList<>())
                                  .add(new TriggerBinding(event, transition));
-        } else if (trigger instanceof DataTriggerImpl<?, ?> data) {
+        } else if (trigger instanceof DataTriggerImpl<?> data) {
             dataTriggersBySource.computeIfAbsent(source, s -> new ArrayList<>())
                                 .add(new TriggerBinding(data, transition));
         } else {
@@ -573,7 +573,7 @@ class StateMachineSnapshot<T> {
      *
      * @return the data triggers leaving that state with their transitions, in scan order
      */
-    List<TriggerBinding<T, DataTriggerImpl<T, ?>>> dataTriggersLeaving(String currentStateId) {
+    List<TriggerBinding<T, DataTriggerImpl<T>>> dataTriggersLeaving(String currentStateId) {
         return dataTriggersBySource.getOrDefault(currentStateId, List.of());
     }
 

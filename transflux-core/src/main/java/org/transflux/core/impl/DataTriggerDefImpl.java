@@ -18,6 +18,7 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
@@ -25,7 +26,6 @@ import org.transflux.core.trigger.DataTriggerDef;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -34,18 +34,18 @@ import static org.transflux.core.Preconditions.requireNotNull;
 /**
  * Default {@link DataTriggerDef} implementation.
  * <p>
- * Captures the trigger's single gate descriptor during configuration and resolves it into a
- * {@link BoundCondition} at build time through {@link #buildBound(Map, SpelConditionEvaluator)},
- * producing a runtime {@link DataTriggerImpl}. A gate condition is mandatory; its absence is
- * reported when that runs.
+ * Captures the trigger's single gate descriptor, typed against no context, and its optional mapping
+ * during configuration, then resolves them into a runtime {@link DataTriggerImpl} at build time
+ * through {@link #buildBound(Map, SpelConditionEvaluator)}. A gate condition is mandatory; its
+ * absence is reported when that runs.
  *
  * @param <T> the entity type the surrounding state machine manages
- * @param <C> the host-supplied context type carried through transition execution
+ * @param <C> the context type of the transition this trigger fires
  */
 final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     implements DataTriggerDef<T, C> {
 
-    private final ConditionDescriptorSink<T, C, DataTriggerDef<T, C>> gate =
+    private final ConditionDescriptorSink<T, Object, DataTriggerDef<T, C>> gate =
         new ConditionDescriptorSink<>(this, this, "condition", Loggers.BUILD_VALIDATION);
 
     DataTriggerDefImpl(String id, TransitionDefImpl<T, C> owner) {
@@ -67,13 +67,8 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public DataTriggerDef<T, C> condition(String id, Condition<? super T, C> condition) {
+    public DataTriggerDef<T, C> condition(String id, Condition<? super T, Object> condition) {
         return gate.instanceBased(id, condition);
-    }
-
-    @Override
-    public DataTriggerDef<T, C> condition(String id, BiPredicate<? super T, C> predicate) {
-        return gate.predicate(id, predicate);
     }
 
     @Override
@@ -84,6 +79,22 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     @Override
     public DataTriggerDef<T, C> condition(String id, Expression expression) {
         return gate.expression(id, expression);
+    }
+
+    @Override
+    public DataTriggerDef<T, C> mapping(ContextMapper<? super T, Object, ? extends C> mapping) {
+        setMapping(mapping);
+        return this;
+    }
+
+    @Override
+    boolean suppliesContext() {
+        return true;
+    }
+
+    @Override
+    Class<?> conditionContext(Class<?> runsAgainst) {
+        return null;
     }
 
     @Override
@@ -98,7 +109,7 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     /**
-     * Resolves this trigger's gate descriptor into a runtime {@link DataTriggerImpl}.
+     * Resolves this trigger's gate descriptor and mapping into a runtime {@link DataTriggerImpl}.
      *
      * @param registry the state machine's resolved condition registry, keyed by id
      * @param evaluator the evaluator its expressions bind through
@@ -109,14 +120,17 @@ final class DataTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      *         cannot be resolved
      */
     @Override
-    DataTriggerImpl<T, C> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    DataTriggerImpl<T> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
         requireNotNull(registry, "Condition registry");
         ConditionDescriptor descriptor = gate.descriptor();
         if (descriptor == null) {
             throw new TransfluxValidationException(
                 "Data trigger '" + getId() + "' declares no condition; call condition(...) in its configurer");
         }
-        BoundCondition<T, C> bound = ConditionResolver.resolve(descriptor, registry, evaluator);
-        return new DataTriggerImpl<>(getId(), bound);
+        // A reference reaches only conditions registered against Object, which the build checked.
+        BoundCondition<T, Object> bound =
+            ConditionResolver.resolve(descriptor, (Map<String, BoundCondition<T, Object>>) (Map) registry, evaluator);
+        return new DataTriggerImpl<>(getId(), bound, mapping());
     }
 }

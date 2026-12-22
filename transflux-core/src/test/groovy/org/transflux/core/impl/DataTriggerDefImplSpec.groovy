@@ -21,6 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
 import org.transflux.core.condition.Condition
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
@@ -29,7 +30,6 @@ import org.transflux.core.transition.Transition
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Predicate
 
@@ -47,9 +47,9 @@ class DataTriggerDefImplSpec extends Specification {
         }
     }
 
-    static class HighPriority implements Condition<Entity, TestContext> {
+    static class HighPriority implements Condition<Entity, Object> {
         @Override
-        boolean test(Entity entity, TestContext context, Transition transition) {
+        boolean test(Entity entity, Object context, Transition transition) {
             return entity.priority > 5
         }
     }
@@ -72,10 +72,6 @@ class DataTriggerDefImplSpec extends Specification {
         'instance'        | { StateMachineDef d -> d
                                 .state('s1')
                                 .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('inst', new HighPriority()) }) })
-                                .state('s2') }
-        'BiPredicate'     | { StateMachineDef d -> d
-                                .state('s1')
-                                .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt -> dt.condition('bip', { e, c -> ((Entity) e).priority > 5 } as BiPredicate) }) })
                                 .state('s2') }
         'Predicate'       | { StateMachineDef d -> d
                                 .state('s1')
@@ -104,21 +100,27 @@ class DataTriggerDefImplSpec extends Specification {
         e.message.contains('no condition')
     }
 
-    def 'mutating the data-trigger def after its configurer returns is rejected'() {
+    def 'mutating the data-trigger def after its configurer returns is rejected: #mutation'() {
         given:
-        DataTriggerDefImpl<Entity, TestContext> escaped = null
-
-        when:
+        DataTriggerDefImpl<Entity, Object> escaped = null
         build({ StateMachineDef d -> d
             .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.dataTrigger('dt', { dt ->
-                escaped = (DataTriggerDefImpl<Entity, TestContext>) dt
+            .transition('t', 's1', 's2', { t -> t.dataTrigger('dt', { dt ->
+                escaped = (DataTriggerDefImpl<Entity, Object>) dt
                 dt.condition('any', { e -> true } as Predicate) }) })
             .state('s2') })
-        escaped.condition('late', { e -> true } as Predicate)
+
+        when:
+        mutate(escaped)
 
         then:
-        thrown(TransfluxValidationException)
+        def e = thrown(TransfluxValidationException)
+        e.message.contains('after its configurer has returned')
+
+        where:
+        mutation    | mutate
+        'condition' | { DataTriggerDefImpl dt -> dt.condition('late', { entity -> true } as Predicate) }
+        'mapping'   | { DataTriggerDefImpl dt -> dt.mapping({ entity, none -> null } as ContextMapper) }
     }
 
 

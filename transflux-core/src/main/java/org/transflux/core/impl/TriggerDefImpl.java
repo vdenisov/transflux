@@ -91,6 +91,19 @@ sealed abstract class TriggerDefImpl<T, C>
     }
 
     /**
+     * Returns the context this trigger's own conditions run against, which a reference among them
+     * is checked against.
+     *
+     * @param runsAgainst the context the trigger runs against: its transition's, or its
+     *                    registration's
+     *
+     * @return that context, or {@code null} where the conditions run before any context exists
+     */
+    Class<?> conditionContext(Class<?> runsAgainst) {
+        return runsAgainst;
+    }
+
+    /**
      * @return the mapping declared on this trigger, erased; {@code null} when none was
      */
     ContextMapper<Object, Object, Object> mapping() {

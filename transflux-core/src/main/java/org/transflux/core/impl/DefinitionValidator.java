@@ -406,8 +406,8 @@ final class DefinitionValidator<T> {
         checkConditionRefs(td.getPostConditionDescriptors(), context, label, "post-condition");
 
         for (TriggerDefImpl<T, ?> trigger : td.getDeclaredTriggers()) {
-            checkConditionRefs(trigger.conditionDescriptors(), context, label + " > " + trigger.defLabel(),
-                               trigger.conditionRole());
+            checkConditionRefs(trigger.conditionDescriptors(), trigger.conditionContext(context),
+                               label + " > " + trigger.defLabel(), trigger.conditionRole());
         }
     }
 
@@ -424,7 +424,8 @@ final class DefinitionValidator<T> {
      */
     private void checkRegisteredTriggerConditionRefs() {
         for (TriggerDefImpl<T, ?> registered : triggerRegistrations.values()) {
-            checkConditionRefs(registered.conditionDescriptors(), registered.getContextType(),
+            checkConditionRefs(registered.conditionDescriptors(),
+                               registered.conditionContext(registered.getContextType()),
                                registered.defLabel(), registered.conditionRole());
         }
     }
@@ -448,7 +449,8 @@ final class DefinitionValidator<T> {
      * own choice crossed, and a condition takes no mapper to get back.
      *
      * @param descriptor the condition as declared at the referencing site
-     * @param scopeContext the context the referencing site runs against
+     * @param scopeContext the context the referencing site runs against, or {@code null} for one that
+     *                     runs before any context exists - a data trigger's gate
      * @param scopeLabel names the referencing site in a rejection
      * @param kind names the condition's role in a rejection, such as {@code "branch condition"}
      *
@@ -469,8 +471,15 @@ final class DefinitionValidator<T> {
                 scopeLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition" + hint);
         }
         Class<?> componentContext = def.getComponentContextType(ref.id());
-        if (componentContext == Object.class || componentContext.isAssignableFrom(scopeContext)) {
+        if (componentContext == Object.class
+                || scopeContext != null && componentContext.isAssignableFrom(scopeContext)) {
             return;
+        }
+        if (scopeContext == null) {
+            throw new TransfluxValidationException(
+                "Context type mismatch: " + scopeLabel + " references " + kind + " '" + ref.id() + "' declared for context "
+                    + componentContext.getName() + "; a gate runs before any context exists, so it references a"
+                    + " condition registered against Object, or declares one in place");
         }
         throw new TransfluxValidationException(
             "Context type mismatch: " + scopeLabel + " (context " + scopeContext.getName()

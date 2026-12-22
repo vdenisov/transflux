@@ -337,7 +337,8 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches a data trigger built through a fluent configurer. The configurer must declare the
-     * trigger's gate condition through {@code condition(...)}.
+     * trigger's gate condition through {@code condition(...)}, and the mapping that builds this
+     * transition's context where it declares one other than {@code Object} or {@code Void}.
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed {@link DataTriggerDef}
      * carrying the supplied {@code id}; the def is not exposed to the caller after the lambda

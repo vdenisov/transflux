@@ -924,10 +924,12 @@ public final class JavaDslSurface {
                     .withEventId("MAPPED")
                     .mapping(new OrderCtxFromEvent()))
                 .dataTrigger("when-flagged", dt -> dt
-                    .condition("flagged", order -> order.trail.contains("flag")))
+                    .condition("flagged", order -> order.trail.contains("flag"))
+                    .mapping((order, none) -> new OrderCtx()))
                 .dataTrigger("when-registered", dt -> dt.condition("registered-open"))
                 .dataTrigger("when-expression", dt -> dt.condition(spel("state == 's1'")))
                 .dataTrigger("when-named-expression", dt -> dt.condition("open", spel("state == 's1'")))
+                .dataTrigger("when-instance", dt -> dt.condition("instance", new OrderIsOpen()))
 
                 .step("pay", (order, ctx, view) -> order.trail.add("pay")))
             .state("s2")
@@ -1061,8 +1063,6 @@ public final class JavaDslSurface {
             ProcessResult<Order> changed = sm.entity(order).processDataChange();
             outcomes.add("processDataChange:" + changed.firedTriggerId().orElseThrow()
                              + ":" + reset(order, changed.result().orElseThrow()));
-            outcomes.add("processDataChange-ctx:"
-                             + sm.entity(order).processDataChange(ctx).fired());
         }
         return outcomes;
     }
@@ -1277,7 +1277,9 @@ public final class JavaDslSurface {
                 .mapping((order, event) -> new OrderCtx()))
             .dataTrigger("swept", t -> t.condition(spel("state == 's1'")))
             .eventTrigger("untyped-event", t -> t.withEventId("ANY"))
-            .dataTrigger("typed-data", OrderCtx.class, t -> t.condition(spel("state == 's1'")))
+            .dataTrigger("typed-data", OrderCtx.class, t -> t
+                .condition(spel("state == 's1'"))
+                .mapping((order, none) -> new OrderCtx()))
             .manualTrigger("typed-manual", OrderCtx.class, t -> { })
             .state("s1")
             .transition("from-s1", "s1", "s2", OrderCtx.class, t -> t
@@ -1285,13 +1287,13 @@ public final class JavaDslSurface {
                 .trigger("guarded-cancel")
                 .trigger("settled")
                 .trigger("typed-data")
-                .trigger("swept")
                 .trigger("typed-manual"))
             .state("s2")
             // untyped and unmapped, so it attaches to a transition declaring no context
             .transition("from-s2", "s2", "s3", t -> t
                 .trigger("cancel")
-                .trigger("untyped-event"))
+                .trigger("untyped-event")
+                .trigger("swept"))
             .state("s3")
             .build()) {
 
@@ -1301,7 +1303,7 @@ public final class JavaDslSurface {
             Order inS2 = new Order();
             inS2.state = "s2";
             String event = sm.entity(inS2).processEvent("ANY", null).firedTriggerId().orElseThrow();
-            String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId().orElseThrow();
+            String data = sm.entity(new Order()).processDataChange().firedTriggerId().orElseThrow();
             String typed = sm.entity(new Order()).fire("typed-manual", new OrderCtx()).transitionId();
             boolean guarded = sm.entity(new Order()).fire("guarded-cancel", new OrderCtx()).success();
 

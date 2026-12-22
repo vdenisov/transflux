@@ -18,27 +18,29 @@
 
 package org.transflux.core.trigger;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.condition.Condition;
 import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
  * Definition builder for a data trigger attached to a transition.
  * <p>
- * A data trigger gates on a single condition over the entity (and the host-supplied context). When
- * the host calls {@code entity(e).processDataChange()}, the framework evaluates each eligible data
- * trigger's condition and fires the first whose gate holds. The library performs no field watching
- * and no background evaluation — re-evaluation happens only on an explicit {@code processDataChange}
+ * A data trigger gates on a single condition over the entity. When the host calls
+ * {@code entity(e).processDataChange()}, the framework evaluates the gate of each data trigger
+ * leaving the entity's current state and fires the first that holds, with the context its
+ * {@link #mapping(ContextMapper) mapping} builds. The library performs no field watching and no
+ * background evaluation — re-evaluation happens only on an explicit {@code processDataChange}
  * call.
  *
- * <p>The condition is authored through the standard Condition Descriptor grammar: a reference to a
- * condition registered on the enclosing state machine, an inline {@link Condition} instance, a
- * {@link BiPredicate} / {@link Predicate}, or an {@link Expression}. The gate is a
- * <b>single</b> condition; re-declaring it replaces the previous declaration. A condition is
- * <b>required</b> — its absence is reported when the state machine is built.
+ * <p>The gate runs before any context exists, so it is a condition against none: a reference to a
+ * condition registered against {@code Object} on the enclosing state machine, a {@link Condition}
+ * over {@code Object}, a {@link Predicate} over the entity, or an {@link Expression}, in which
+ * {@code #context} reads {@code null}. The gate is a <b>single</b> condition; re-declaring it
+ * replaces the previous declaration. A condition is <b>required</b> — its absence is reported when
+ * the state machine is built.
  *
  * <p>Data triggers are declared inside a transition's configurer through
  * {@code TransitionDef.dataTrigger(id, configurer)}. The configurer grants temporary write
@@ -46,13 +48,14 @@ import java.util.function.Predicate;
  * {@link TransfluxValidationException}.
  *
  * @param <T> the entity type managed by the enclosing state machine
- * @param <C> the host-supplied context type carried through transition execution
+ * @param <C> the context type of the transition this trigger fires
  */
 public interface DataTriggerDef<T, C> {
 
     /**
      * Sets the gate to a reference to a condition already registered on the enclosing state machine
-     * through {@link org.transflux.core.StateMachineDef#condition StateMachineDef.condition(...)}.
+     * through {@link org.transflux.core.StateMachineDef#condition StateMachineDef.condition(...)},
+     * against {@code Object}; the build refuses one registered against another context.
      *
      * @param registeredConditionId the registered condition id; never {@code null} or blank
      *
@@ -74,7 +77,8 @@ public interface DataTriggerDef<T, C> {
     DataTriggerDef<T, C> condition(Expression expression);
 
     /**
-     * Sets the gate to a {@link Condition} instance under the given id.
+     * Sets the gate to a {@link Condition} instance under the given id. It is handed a {@code null}
+     * context.
      *
      * @param id the condition id; never {@code null} or blank
      * @param condition the condition instance; never {@code null}
@@ -84,30 +88,18 @@ public interface DataTriggerDef<T, C> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code condition} is {@code null}
      */
-    DataTriggerDef<T, C> condition(String id, Condition<? super T, C> condition);
+    DataTriggerDef<T, C> condition(String id, Condition<? super T, Object> condition);
 
     /**
-     * Sets the gate to a {@link BiPredicate} over {@code (entity, context)} under the given id. The
-     * predicate is adapted into a {@link Condition} that ignores the transition view.
-     *
-     * @param id the condition id; never {@code null} or blank
-     * @param predicate the predicate; never {@code null}
-     *
-     * @return this trigger def for chaining
-     *
-     * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
-     *         {@code predicate} is {@code null}
-     */
-    DataTriggerDef<T, C> condition(String id, BiPredicate<? super T, C> predicate);
-
-    /**
-     * Convenience overload of {@link #condition(String, BiPredicate)} accepting an entity-only
-     * {@link Predicate}; the context is ignored at evaluation time.
+     * Sets the gate to a {@link Predicate} over the entity under the given id.
      *
      * @param id the condition id; never {@code null} or blank
      * @param predicate the entity predicate; never {@code null}
      *
      * @return this trigger def for chaining
+     *
+     * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
+     *         {@code predicate} is {@code null}
      */
     DataTriggerDef<T, C> condition(String id, Predicate<? super T> predicate);
 
@@ -124,4 +116,23 @@ public interface DataTriggerDef<T, C> {
      */
     DataTriggerDef<T, C> condition(String id, Expression expression);
 
+    /**
+     * Sets how the context of the transition this trigger fires is built, from the entity, once
+     * the gate has held; the mapping's second argument is always {@code null}, and {@code mapFrom}
+     * is never called. Replaces any mapping previously set on this trigger.
+     * <p>
+     * A transition declaring a context other than {@code Object} or {@code Void} needs one, a
+     * {@code Void} one refuses one, and without one an {@code Object} transition runs with
+     * {@code null}; the build checks all three. For a transition declaring a context other than
+     * {@code Object}, a result of {@code null} or of another type is a
+     * {@code TransfluxContextException} naming this trigger, thrown from
+     * {@code processDataChange} with nothing started.
+     *
+     * @param mapping builds the context from the entity; never {@code null}
+     *
+     * @return this trigger def for chaining
+     *
+     * @throws TransfluxValidationException if {@code mapping} is {@code null}
+     */
+    DataTriggerDef<T, C> mapping(ContextMapper<? super T, Object, ? extends C> mapping);
 }

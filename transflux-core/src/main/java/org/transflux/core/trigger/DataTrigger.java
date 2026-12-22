@@ -21,9 +21,9 @@ package org.transflux.core.trigger;
 /**
  * Runtime view of a data trigger — a transition initiated by a host-driven data-change check.
  * <p>
- * A data trigger gates on a condition over the entity (and the host-supplied context). The host
- * requests re-evaluation through {@code entity(e).processDataChange()}; the framework evaluates each
- * eligible data trigger's condition and fires the first whose gate holds. The library does
+ * A data trigger gates on a condition over the entity. The host requests re-evaluation through
+ * {@code entity(e).processDataChange()}; the framework evaluates the gate of each data trigger
+ * leaving the entity's current state and fires the first that holds. The library does
  * <b>not</b> watch entity fields, hook into ORM change tracking, or evaluate triggers in the
  * background — re-evaluation happens only on an explicit {@code processDataChange} call.
  * <p>
