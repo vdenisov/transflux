@@ -19,6 +19,8 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.StateMachine;
+import org.transflux.core.action.ContextMapper;
+import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.impl.StateMachineSnapshot.TriggerBinding;
 import org.transflux.core.transition.ProcessResult;
@@ -111,11 +113,6 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
 
     @Override
     public ProcessResult<T> processEvent(String eventId, Object eventData) {
-        return processEvent(eventId, eventData, null);
-    }
-
-    @Override
-    public ProcessResult<T> processEvent(String eventId, Object eventData, Object context) {
         requireNotBlank(eventId, "Event ID");
 
         String currentStateId = snapshot.resolveCurrentState(entity);
@@ -139,16 +136,14 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
             if (!trigger.getEventId().equals(eventId)) {
                 continue;
             }
-            if (!contextFits(binding.transition(), context)) {
-                logSkippedIncompatibleContext(trigger, binding.transition(), context);
-                continue;
-            }
-            boolean matches = sneakyGet(() -> trigger.matches(eventData, entity, context),
+            boolean matches = sneakyGet(() -> trigger.matches(entity, eventData),
                 "Event trigger '" + trigger.getId() + "' filter failed");
             if (!matches) {
                 logSkipped(trigger, "filter-rejected");
                 continue;
             }
+            // Selected: a mapping that fails is reported, not a reason to fire a later trigger.
+            Object context = triggerContext(trigger, "Event trigger", binding.transition(), eventData);
             return ProcessResult.fired(trigger.getId(),
                 fireWith(context, binding.transition(), trigger));
         }
@@ -305,6 +300,41 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
             "Data trigger '" + trigger.getId() + "' gate condition failed");
     }
 
+    /**
+     * Builds the context a selected trigger fires its transition with: what its mapping produces
+     * from the entity and the payload, or {@code null} without one. Runs on the calling thread,
+     * before anything is entered.
+     *
+     * @param trigger the selected trigger
+     * @param kind the trigger's kind as a message opens, e.g. {@code "Event trigger"}
+     * @param transition the transition it fires
+     * @param payload what the mapping reads beside the entity: the event payload
+     *
+     * @return the firing context
+     *
+     * @throws TransfluxValidationException if the mapping throws, naming the trigger
+     * @throws TransfluxContextException if it produced {@code null} or a type the transition refuses
+     */
+    private Object triggerContext(TriggerImpl trigger, String kind, BoundTransition<T, ?> transition,
+                                  Object payload) {
+        ContextMapper<Object, Object, Object> mapping = trigger.mapping();
+        if (mapping == null) {
+            return null;
+        }
+        Object context = sneakyGet(() -> mapping.mapTo(entity, payload),
+            kind + " '" + trigger.getId() + "' mapping failed");
+        Class<?> expected = transition.contextType();
+        // The build proves a mapping may stand here; what it returns is only known now.
+        if (expected != Object.class && !expected.isInstance(context)) {
+            throw new TransfluxContextException(trigger.getId(), kind + " '" + trigger.getId()
+                + "' fires transition '" + transition.id() + "', declared for context " + expected.getName()
+                + ", but its mapping produced " + (context == null ? "null" : "a " + context.getClass().getName()));
+        }
+        Loggers.TRIGGER.debug("Trigger context mapped, triggerId={}, contextType={}",
+                              trigger.getId(), LiveExecution.describeType(context));
+        return context;
+    }
+
     private void verifyFireContext(BoundTransition<T, ?> transition, Object firingContext) {
         if (contextFits(transition, firingContext)) {
             return;
@@ -317,7 +347,7 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
      * emitted here rather than at each dispatch site — {@code Trigger fired} is then a complete
      * record of firings, manual ones included.
      *
-     * @param firingContext the host-supplied context, already checked against the transition's
+     * @param firingContext the context, already checked against the transition's
      * @param transition the transition the trigger fires from the entity's current state
      * @param trigger the trigger that fired
      *
@@ -335,9 +365,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
      * accepts anything, {@code null} included, {@code Void} only {@code null}, and any other type a
      * non-null instance of it.
      * <p>
-     * Targeted entry points turn a {@code false} here into a rejection, while the dispatch entry
-     * points treat it as ineligibility and keep scanning — so a trigger's filter or gate never sees
-     * a context its own transition would refuse.
+     * Targeted entry points turn a {@code false} here into a rejection, while the data dispatch
+     * treats it as ineligibility and keeps scanning.
      *
      * @param transition the transition whose declared context type applies
      * @param firingContext the host-supplied context; may be {@code null}

@@ -18,6 +18,7 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.Trigger;
 
@@ -38,15 +39,31 @@ sealed abstract class TriggerImpl implements Trigger
     permits ManualTriggerImpl, EventTriggerImpl, DataTriggerImpl {
 
     private final String id;
+    private final ContextMapper<Object, Object, Object> mapping;
 
     TriggerImpl(String id) {
+        this(id, null);
+    }
+
+    TriggerImpl(String id, ContextMapper<Object, Object, Object> mapping) {
         requireNotBlank(id, "Trigger ID");
         this.id = id;
+        this.mapping = mapping;
     }
 
     @Override
     public final String getId() {
         return id;
+    }
+
+    /**
+     * Returns what builds the context of the transition this trigger fires, from the entity and the
+     * payload; a manual trigger is handed its context by the host and has none.
+     *
+     * @return the mapping, or {@code null} when the transition runs with {@code null}
+     */
+    ContextMapper<Object, Object, Object> mapping() {
+        return mapping;
     }
 
     /**

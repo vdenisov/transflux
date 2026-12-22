@@ -18,6 +18,7 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.trigger.EventTriggerDef;
@@ -36,8 +37,8 @@ import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 /**
  * Default {@link EventTriggerDef} implementation.
  * <p>
- * Captures the listened-for event id and the optional payload filter during configuration, then
- * resolves them into a runtime {@link EventTriggerImpl} at build time through
+ * Captures the listened-for event id, the optional payload filter and the optional mapping during
+ * configuration, then resolves them into a runtime {@link EventTriggerImpl} at build time through
  * {@link #buildBound(Map, SpelConditionEvaluator)}. The event id is mandatory; its absence is
  * reported when that runs.
  *
@@ -68,17 +69,17 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public EventTriggerDef<T, C> filter(BiPredicate<Object, ? super T> filter) {
+    public EventTriggerDef<T, C> filter(BiPredicate<? super T, Object> filter) {
         requireConfigurerActive("filter");
         requireNotNull(filter, "Filter");
-        return setFilter(evaluator -> (eventData, entity, context) -> filter.test(eventData, entity));
+        return setFilter(evaluator -> filter::test);
     }
 
     @Override
     public EventTriggerDef<T, C> filter(Predicate<Object> filter) {
         requireConfigurerActive("filter");
         requireNotNull(filter, "Filter");
-        return setFilter(evaluator -> (eventData, entity, context) -> filter.test(eventData));
+        return setFilter(evaluator -> (entity, eventData) -> filter.test(eventData));
     }
 
     @Override
@@ -88,6 +89,12 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
         String text = expression.text();
         SpelGate.validate(text);
         return setFilter(evaluator -> evaluator.eventFilter(text));
+    }
+
+    @Override
+    public EventTriggerDef<T, C> mapping(ContextMapper<? super T, Object, ? extends C> mapping) {
+        setMapping(mapping);
+        return this;
     }
 
     /**
@@ -100,12 +107,17 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
+    boolean suppliesContext() {
+        return true;
+    }
+
+    @Override
     List<ConditionDescriptor> conditionDescriptors() {
         return List.of();
     }
 
     /**
-     * Resolves this trigger's event id and filter into a runtime {@link EventTriggerImpl}.
+     * Resolves this trigger's event id, filter and mapping into a runtime {@link EventTriggerImpl}.
      *
      * @param registry unused: an event trigger carries no condition to resolve
      * @param evaluator the evaluator its expressions bind through
@@ -121,7 +133,7 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
                 "Event trigger '" + getId() + "' declares no event id; call withEventId(...) in its configurer");
         }
         EventFilter<T> resolved = resolveFilter(evaluator);
-        return new EventTriggerImpl<>(getId(), eventId, resolved);
+        return new EventTriggerImpl<>(getId(), eventId, resolved, mapping());
     }
 
     /**
@@ -134,7 +146,7 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
      */
     private EventFilter<T> resolveFilter(SpelConditionEvaluator evaluator) {
         if (filterSource == null) {
-            return (eventData, entity, context) -> true;
+            return (entity, eventData) -> true;
         }
         return filterSource.apply(evaluator);
     }

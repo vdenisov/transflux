@@ -268,11 +268,6 @@ stateMachine:
             - ready
             - id: t-manual-pre
               class: org.transflux.yaml.LoaderFixtures$CtxBi
-        - id: t-event
-          type: event
-          event: GO
-          filter:
-            spel: "#event != null"
         - id: t-data
           type: data
           condition:
@@ -285,3 +280,12 @@ stateMachine:
         onError:
           - id: t-audit
             class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
+    - id: back
+      from: b
+      to: a
+      triggers:
+        - id: back-event
+          type: event
+          event: GO
+          filter:
+            spel: "#event != null"

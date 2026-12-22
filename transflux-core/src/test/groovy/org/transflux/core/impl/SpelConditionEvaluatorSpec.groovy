@@ -62,7 +62,7 @@ class SpelConditionEvaluatorSpec extends Specification {
 
         expect: 'a condition and an event filter both bind it'
         evaluate("T(${Named.name}).isNamed(#entity)", entity, null, null)
-        evaluateEventFilter("T(${Named.name}).isNamed(#entity)", entity, null, null)
+        evaluateEventFilter("T(${Named.name}).isNamed(#entity)", entity, null)
 
         and: 'it is the same object the root resolves against'
         evaluate('#entity.value == value', entity, null, null)
@@ -159,8 +159,8 @@ class SpelConditionEvaluatorSpec extends Specification {
         return EVALUATOR.evaluate(SpelConditionEvaluator.parse(expression), entity, context, transition)
     }
 
-    private static boolean evaluateEventFilter(String expression, Object entity, Object eventData, Object context) {
-        return EVALUATOR.evaluateEventFilter(SpelConditionEvaluator.parse(expression), entity, eventData, context)
+    private static boolean evaluateEventFilter(String expression, Object entity, Object eventData) {
+        return EVALUATOR.evaluateEventFilter(SpelConditionEvaluator.parse(expression), entity, eventData)
     }
 
     private static void transition(StateMachineDef<Entity> smd, Closure configurer) {

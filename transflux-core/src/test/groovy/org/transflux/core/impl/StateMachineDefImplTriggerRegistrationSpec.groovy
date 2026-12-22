@@ -20,6 +20,8 @@ package org.transflux.core.impl
 
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
+import org.transflux.core.action.ContextMapper
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -45,6 +47,8 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     }
 
     static class Ctx {}
+
+    static class SubCtx extends Ctx {}
 
     static class OtherCtx {}
 
@@ -296,6 +300,65 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         then:
         fromDraft.result().get().transitionId == 'from-draft'
         fromHeld.result().get().transitionId == 'from-held'
+    }
+
+    def 'a registered event trigger builds the context at every transition attaching it'() {
+        given:
+        def seen = []
+        def sm = build({ d -> d
+            .eventTrigger('paid', SubCtx, { t -> t
+                .withEventId('PAID')
+                .mapping({ e, ev -> new SubCtx() } as ContextMapper) })
+            .state('draft')
+            .transition('from-draft', 'draft', 'done', Ctx, { t -> t
+                .step('record', { e, c, tr -> seen << c.class } as Step)
+                .trigger('paid') })
+            .state('held')
+            .transition('from-held', 'held', 'done', SubCtx, { t -> t
+                .step('record', { e, c, tr -> seen << c.class } as Step)
+                .trigger('paid') })
+            .state('done') })
+
+        when: 'one transition declares the context the registration does, the other a supertype of it'
+        sm.entity(new Entity('draft')).processEvent('PAID', null)
+        sm.entity(new Entity('held')).processEvent('PAID', null)
+
+        then:
+        seen == [SubCtx, SubCtx]
+    }
+
+    def 'an event registration declared for #registeredFor is refused on a transition declaring Ctx'() {
+        when:
+        build({ d -> d
+            .eventTrigger('paid', registeredFor, { t -> t
+                .withEventId('PAID')
+                .mapping({ e, ev -> null } as ContextMapper) })
+            .state('s1')
+            .transition('t', 's1', 's2', Ctx, { t -> t.trigger('paid') })
+            .state('s2') })
+
+        then: 'the trigger builds the context, so what it is declared for has to fit the transition'
+        def e = thrown(TransfluxValidationException)
+        e.message == "Context type mismatch: transition 't' (context ${Ctx.name}) attaches event trigger 'paid'".toString() +
+            " declared for context ${registeredFor.name}; the trigger builds the context of the transition it fires," +
+            ' so it is registered for that context or a subtype of it'
+
+        where:
+        registeredFor << [Object, OtherCtx]
+    }
+
+    def 'an event registration declaring no mapping is refused on a typed transition'() {
+        when:
+        build({ d -> d
+            .eventTrigger('paid', Ctx, { t -> t.withEventId('PAID') })
+            .state('s1')
+            .transition('t', 's1', 's2', Ctx, { t -> t.trigger('paid') })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Transition 't' (context ${Ctx.name}) fires event trigger 'paid', which declares no mapping;".toString() +
+            ' the trigger builds the context of the transition it fires'
     }
 
     def "a transition's own declarations are scanned before the triggers it attaches"() {

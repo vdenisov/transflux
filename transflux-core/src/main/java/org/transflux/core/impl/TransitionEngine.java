@@ -52,7 +52,7 @@ final class TransitionEngine<T> {
      * Runs one transition the host invoked directly, with no trigger.
      *
      * @param entity the entity under transition
-     * @param firingContext the host-supplied context, already checked against the transition's
+     * @param firingContext the firing context, already checked against the transition's
      * @param transition the transition leaving the entity's current state
      *
      * @return the outcome
@@ -66,7 +66,7 @@ final class TransitionEngine<T> {
      * Runs one transition end to end.
      *
      * @param entity the entity under transition
-     * @param firingContext the host-supplied context, already checked against the transition's
+     * @param firingContext the firing context, already checked against the transition's
      * @param transition the transition leaving the entity's current state
      * @param firingTrigger the trigger that caused this execution, or {@code null} when the host
      *                      invoked the transition directly. It contributes the pre-conditions its

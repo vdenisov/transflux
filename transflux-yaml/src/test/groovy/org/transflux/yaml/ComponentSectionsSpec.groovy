@@ -243,6 +243,6 @@ class ComponentSectionsSpec extends Specification {
         'an event trigger with no event'| 'triggers:\n  - id: t\n    type: event\n'                                            || "root.yml:5:5: trigger 't': 'event' is required"
         'a data trigger with no gate'   | 'triggers:\n  - id: t\n    type: data\n'                                             || "root.yml:5:5: trigger 't': 'condition' is required"
         'a filter implementing both'    | "triggers:\n  - id: t\n    type: event\n    event: E\n    filter:\n      class: ${BothPredicates.name}\n" || "root.yml:9:14: trigger 't' > filter: class ${BothPredicates.name} implements both BiPredicate and Predicate; implement one"
-        'a filter over another event'   | "triggers:\n  - id: t\n    type: event\n    event: E\n    filter:\n      class: ${PriorityBi.name}\n" || "root.yml:9:14: trigger 't' > filter: class ${PriorityBi.name} declares BiPredicate's T as ${Order.name}, where this position needs java.lang.Object"
+        'a filter written event first'  | "triggers:\n  - id: t\n    type: event\n    event: E\n    filter:\n      class: ${EventFirst.name}\n" || "root.yml:9:14: trigger 't' > filter: class ${EventFirst.name} declares BiPredicate's U as ${Order.name}, where this position needs java.lang.Object"
     }
 }

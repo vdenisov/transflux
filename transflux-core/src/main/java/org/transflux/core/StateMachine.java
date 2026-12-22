@@ -18,6 +18,7 @@
 
 package org.transflux.core;
 
+import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.transition.ProcessResult;
 import org.transflux.core.transition.Transition;
@@ -280,40 +281,26 @@ public interface StateMachine<T> extends AutoCloseable {
         TransitionResult<T> fire(String triggerId, Object context);
 
         /**
-         * Processes a host-published event against the entity's eligible event triggers, with no
-         * firing context.
+         * Processes a host-published event against the entity's eligible event triggers.
          * <p>
          * Among the event triggers on transitions leaving the entity's current state, those whose
          * declared event id equals {@code eventId} are evaluated in declaration order; the first
-         * whose filter holds fires its transition. {@code eventData} is the event payload — it is
-         * exposed to filters (as {@code #event} in SpEL forms) but is <b>not</b> passed to the
-         * transition as its context. A trigger whose transition declared a context type other than
-         * {@code Object} or {@code Void} is passed over, since no context is supplied.
+         * whose filter holds is selected, and its mapping builds the transition's context from the
+         * entity and {@code eventData} - without one the transition runs with {@code null}. A
+         * selected trigger fires; a failing mapping is reported rather than passed over.
          *
          * @param eventId the published event id; never {@code null} or blank
          * @param eventData the event payload; may be {@code null}
          *
          * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
          *
-         * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank
+         * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank, or a
+         *         filter or a mapping throws, naming the trigger
+         * @throws TransfluxContextException if the selected trigger's transition declares a context
+         *         other than {@code Object} and its mapping produced {@code null} or another type;
+         *         nothing has started then
          */
         ProcessResult<T> processEvent(String eventId, Object eventData);
-
-        /**
-         * Processes a host-published event against the entity's eligible event triggers, passing
-         * {@code context} through to the fired transition's operation. A trigger whose transition
-         * would not accept {@code context} - see
-         * {@link #transitionTo(String, Object)} - is passed over, and the scan goes on.
-         *
-         * @param eventId the published event id; never {@code null} or blank
-         * @param eventData the event payload; may be {@code null}
-         * @param context the fire-time context; {@code null} only where the transition accepts it
-         *
-         * @return the outcome — a fired transition's result, or a not-fired marker when nothing matched
-         *
-         * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank
-         */
-        ProcessResult<T> processEvent(String eventId, Object eventData, Object context);
 
         /**
          * Re-evaluates the entity's eligible data triggers, with no firing context.

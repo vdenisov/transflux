@@ -317,7 +317,8 @@ public interface TransitionDef<T, C>
 
     /**
      * Attaches an event trigger built through a fluent configurer. Use this form to declare the
-     * event id and an optional payload filter.
+     * event id, an optional payload filter, and the mapping that builds this transition's context -
+     * required when the transition declares one other than {@code Object} or {@code Void}.
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed {@link EventTriggerDef}
      * carrying the supplied {@code id}; the def is not exposed to the caller after the lambda

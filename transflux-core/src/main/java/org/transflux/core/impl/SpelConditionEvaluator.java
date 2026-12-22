@@ -96,7 +96,7 @@ final class SpelConditionEvaluator {
      */
     <T> EventFilter<T> eventFilter(String expression) {
         Expression parsed = parse(expression);
-        return (eventData, entity, context) -> evaluateEventFilter(parsed, entity, eventData, context);
+        return (entity, eventData) -> evaluateEventFilter(parsed, entity, eventData);
     }
 
     /**
@@ -124,23 +124,22 @@ final class SpelConditionEvaluator {
 
     /**
      * Evaluates a parsed event-filter expression, which binds the entity as the root and as
-     * {@code #entity}, the event payload as {@code #event}, and the context as {@code #context}.
+     * {@code #entity} and the event payload as {@code #event}. No context exists yet, so none is
+     * bound.
      *
      * @param expression the parsed expression
      * @param entity the entity bound as the SpEL root object and as {@code #entity}; may be {@code null}
      * @param eventData the event payload bound as {@code #event}; may be {@code null}
-     * @param context the host-supplied context bound as {@code #context}; may be {@code null}
      * @param <T> the entity type
      *
      * @return the boolean result of evaluating the expression
      *
      * @throws TransfluxValidationException if evaluation fails or does not yield a {@code Boolean}
      */
-    <T> boolean evaluateEventFilter(Expression expression, T entity, Object eventData, Object context) {
+    <T> boolean evaluateEventFilter(Expression expression, T entity, Object eventData) {
         StandardEvaluationContext evalContext = context(entity);
         evalContext.setVariable("entity", entity);
         evalContext.setVariable("event", eventData);
-        evalContext.setVariable("context", context);
 
         return evaluateBoolean(expression, evalContext);
     }

@@ -18,12 +18,14 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.transflux.core.Preconditions.requireNotNull;
+import static org.transflux.core.impl.ValidationUtils.warnIfSet;
 
 /**
  * Shared base for the trigger definition family.
@@ -42,6 +44,7 @@ sealed abstract class TriggerDefImpl<T, C>
 
     private final TransitionDefImpl<T, C> owner;
     private final Class<C> registeredContext;
+    private ContextMapper<Object, Object, Object> mapping;
 
     /** A trigger declared in place on a transition, which is the only one that may attach it. */
     TriggerDefImpl(String id, String kind, TransitionDefImpl<T, C> owner) {
@@ -74,6 +77,39 @@ sealed abstract class TriggerDefImpl<T, C>
      */
     TransitionDefImpl<T, C> getOwner() {
         return owner;
+    }
+
+    /**
+     * Reports whether this trigger builds its transition's context itself rather than being handed
+     * one by the host, which is what the build checks a mapping, and a registration's context,
+     * against.
+     *
+     * @return {@code true} for a kind the framework selects
+     */
+    boolean suppliesContext() {
+        return false;
+    }
+
+    /**
+     * @return the mapping declared on this trigger, erased; {@code null} when none was
+     */
+    ContextMapper<Object, Object, Object> mapping() {
+        return mapping;
+    }
+
+    /**
+     * Records the mapping a kind that {@link #suppliesContext() supplies its context} declared;
+     * a second one replaces the first with a warning.
+     *
+     * @param incoming the mapping; never {@code null}
+     */
+    // Erased here: the runtime hands a mapping Objects, and checks what it produces at dispatch.
+    @SuppressWarnings("unchecked")
+    void setMapping(ContextMapper<?, ?, ?> incoming) {
+        requireConfigurerActive("mapping");
+        requireNotNull(incoming, "Mapping");
+        warnIfSet(mapping != null, "Mapping", defLabel(), Loggers.BUILD_VALIDATION);
+        mapping = (ContextMapper<Object, Object, Object>) incoming;
     }
 
     /**

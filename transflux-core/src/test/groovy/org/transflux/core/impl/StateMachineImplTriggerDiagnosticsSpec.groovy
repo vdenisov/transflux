@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
@@ -104,41 +105,21 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         capture.messages().every { !it.startsWith('Trigger skipped') }
     }
 
-    def 'a trigger whose transition refuses the context is skipped, naming both types'() {
+    def 'a selected trigger reports the type its mapping produced'() {
         given:
         def sm = build({ d -> d
             .state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { it.withEventId('PAYMENT') }) })
-            .state('s2') })
-
-        when: 'the firing context - not the payload - is of the wrong type'
-        def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null, 'not a TestContext')
-
-        then:
-        !result.fired()
-        capture.messages().contains('Trigger skipped, triggerId=paid, reason=context-incompatible('
-            + "expects=${TestContext.name};got=java.lang.String)".toString())
-
-        and: 'the reason value carries neither the field separator nor whitespace'
-        def reason = capture.messages().find { it.startsWith('Trigger skipped') }.split('reason=')[1]
-        !reason.contains(', ')
-        !reason.contains(' ')
-    }
-
-    def 'a Void-context transition renders its expected type without a space'() {
-        given: 'the reason token would otherwise read "expects=Void (no context)"'
-        def sm = build({ d -> d
-            .state('s1')
-            .transition('t', 's1', 's2', Void, { t -> t.eventTrigger('paid', { it.withEventId('PAYMENT') }) })
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et -> et
+                .withEventId('PAYMENT')
+                .mapping({ e, ev -> new TestContext('x') } as ContextMapper) }) })
             .state('s2') })
 
         when:
-        def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null, 'unwanted')
+        def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null)
 
         then:
-        !result.fired()
-        capture.messages().contains('Trigger skipped, triggerId=paid, '
-            + 'reason=context-incompatible(expects=Void;got=java.lang.String)')
+        result.fired()
+        capture.messages().contains("Trigger context mapped, triggerId=paid, contextType=${TestContext.name}".toString())
     }
 
     def 'a filter that rejects the payload is skipped as filter-rejected'() {
@@ -147,7 +128,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
                 .withEventId('PAYMENT')
-                .filter({ ev, e -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
+                .filter({ e, ev -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
             .state('s2') })
 
         when:
@@ -175,33 +156,30 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
     }
 
     def 'the scan explains every candidate it passed over before firing'() {
-        given: 'a non-candidate, two candidates skipped for different reasons, then one that fires'
+        given: 'a non-candidate, a candidate its filter rejects, then one that fires'
         def sm = build({ d -> d
             .state('s1')
             .transition('wrong-event', 's1', 's2', { t -> t.eventTrigger('other-event', { it.withEventId('SHIPPED') }) })
-            .transition('picky-ctx', 's1', 's2', TestContext, { t -> t.eventTrigger('bad-ctx', { it.withEventId('PAYMENT') }) })
             .transition('filtered', 's1', 's2', { t -> t.eventTrigger('rejects', { et -> et
                 .withEventId('PAYMENT')
-                .filter({ ev, e -> false } as BiPredicate) }) })
+                .filter({ e, ev -> false } as BiPredicate) }) })
             .transition('accepts', 's1', 's2', { t -> t.eventTrigger('winner', { it.withEventId('PAYMENT') }) })
             .state('s2') })
 
         when:
-        def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null, 'not a TestContext')
+        def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null)
 
         then:
         result.firedTriggerId().get() == 'winner'
 
         and: 'one skip line per passed-over candidate, and nothing unexplained'
         def skips = capture.messages().findAll { it.startsWith('Trigger skipped') }
-        skips.size() == 2
-        skips[0].startsWith('Trigger skipped, triggerId=bad-ctx, reason=context-incompatible(')
-        skips[1] == 'Trigger skipped, triggerId=rejects, reason=filter-rejected'
+        skips == ['Trigger skipped, triggerId=rejects, reason=filter-rejected']
         capture.messages().contains('Trigger fired, triggerId=winner, transitionId=accepts')
 
         and: 'the trigger listening for SHIPPED shows up as the gap between the two counts'
         capture.messages()
-            .contains('Event dispatch scan, eventId=PAYMENT, currentState=s1, candidates=3, leaving=4')
+            .contains('Event dispatch scan, eventId=PAYMENT, currentState=s1, candidates=2, leaving=3')
     }
 
     // --- processDataChange ---

@@ -100,6 +100,7 @@ final class DefinitionValidator<T> {
                 asyncActions.sequenceSink().warnSharedAsyncContexts(transitionContext, td.getId());
             }
             checkConditionRefs(td);
+            td.getDeclaredTriggers().forEach(trigger -> checkTriggerMapping(trigger, td));
         }
         checkRegisteredTriggerConditionRefs();
         for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
@@ -268,7 +269,7 @@ final class DefinitionValidator<T> {
 
     /**
      * Validates every {@code trigger(id)} attachment: that the id names a registration, that
-     * the registration's context accepts the attaching transition's, and that no trigger, whatever
+     * the registration fits the attaching transition's context, and that no trigger, whatever
      * its kind, ends up on two transitions leaving one state.
      * <p>
      * A trigger declared in place gets its own message rather than "unknown": it exists, it is
@@ -303,6 +304,7 @@ final class DefinitionValidator<T> {
                             + "'; register it under its own id to attach it elsewhere");
                 }
 
+                checkTriggerMapping(registered, td);
                 checkTriggerContext(registered, td);
 
                 // Any kind: nothing at two attachments of one trigger could choose between them.
@@ -322,9 +324,39 @@ final class DefinitionValidator<T> {
     }
 
     /**
-     * Checks a registered trigger's declared context against a transition attaching it, by the rule
-     * a by-id component reference follows: a registration typed to {@code Object} attaches
-     * anywhere, and any other must accept what the transition carries.
+     * Checks that a trigger which builds its transition's context can: a transition declaring a
+     * context other than {@code Object} or {@code Void} needs a mapping, and a {@code Void} one
+     * refuses one. A manual trigger is handed its context by the host and is not checked.
+     *
+     * @param trigger the trigger, declared in place or attached
+     * @param td the transition it fires
+     *
+     * @throws TransfluxValidationException if the mapping is missing or refused
+     */
+    private void checkTriggerMapping(TriggerDefImpl<T, ?> trigger, TransitionDefImpl<T, ?> td) {
+        if (!trigger.suppliesContext()) {
+            return;
+        }
+        Class<?> context = td.getContextType();
+        boolean mapped = trigger.mapping() != null;
+        if (context == Void.class && mapped) {
+            throw new TransfluxValidationException(
+                "Transition '" + td.getId() + "' (context Void) fires " + trigger.defLabel()
+                    + ", which declares a mapping; a Void transition runs with no context");
+        }
+        if (context != Void.class && context != Object.class && !mapped) {
+            throw new TransfluxValidationException(
+                "Transition '" + td.getId() + "' (context " + context.getName() + ") fires " + trigger.defLabel()
+                    + ", which declares no mapping; the trigger builds the context of the transition it fires");
+        }
+    }
+
+    /**
+     * Checks a registered trigger's declared context against a transition attaching it. A manual
+     * trigger runs against what the host hands the transition, so it follows the rule a by-id
+     * component reference does: a registration typed to {@code Object} attaches anywhere, and any
+     * other must accept what the transition carries. An event or data trigger builds that context,
+     * so where the transition declares one its registration must be for it or a subtype.
      *
      * @param registered the trigger registration
      * @param td the transition attaching it
@@ -332,6 +364,19 @@ final class DefinitionValidator<T> {
     private void checkTriggerContext(TriggerDefImpl<T, ?> registered, TransitionDefImpl<T, ?> td) {
         Class<?> declared = registered.getContextType();
         Class<?> transitionContext = td.getContextType();
+        if (registered.suppliesContext()) {
+            // A Void transition runs with no context, so whatever the registration declares builds nothing there.
+            if (transitionContext == Object.class || transitionContext == Void.class
+                    || transitionContext.isAssignableFrom(declared)) {
+                return;
+            }
+            throw new TransfluxValidationException(
+                "Context type mismatch: transition '" + td.getId() + "' (context "
+                    + transitionContext.getName() + ") attaches " + registered.defLabel()
+                    + " declared for context " + declared.getName()
+                    + "; the trigger builds the context of the transition it fires, so it is registered"
+                    + " for that context or a subtype of it");
+        }
         if (declared == Object.class || declared.isAssignableFrom(transitionContext)) {
             return;
         }

@@ -243,6 +243,50 @@ class StateMachineImplAvailabilitySpec extends Specification {
         thrown(IllegalStateException)
     }
 
+    def 'a refused context is logged as one token naming both types'() {
+        given:
+        def capture = LogCapture.start('org.transflux.execution.transition')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', TestContext, {})
+            .state('s2') })
+
+        when:
+        def startable = sm.entity(new Entity('s1')).canTransitionTo('s2', 'not a TestContext')
+
+        then:
+        !startable
+        capture.messages().contains('Transition queried, transitionId=t, startable=false, reason=context-incompatible('
+            + "expects=${TestContext.name};got=java.lang.String)".toString())
+
+        and: 'the reason value carries neither the field separator nor whitespace'
+        def reason = capture.messages().find { it.startsWith('Transition queried') }.split('reason=')[1]
+        !reason.contains(', ')
+        !reason.contains(' ')
+
+        cleanup:
+        capture.stop()
+    }
+
+    def 'a Void-context transition renders its expected type without a space'() {
+        given: 'the reason token would otherwise read "expects=Void (no context)"'
+        def capture = LogCapture.start('org.transflux.execution.transition')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', Void, {})
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).canTransitionTo('s2', 'unwanted')
+
+        then:
+        capture.messages().contains('Transition queried, transitionId=t, startable=false, '
+            + 'reason=context-incompatible(expects=Void;got=java.lang.String)')
+
+        cleanup:
+        capture.stop()
+    }
+
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {
         def smd = Transflux.defineStateMachine(Entity)
             .withStateResolver({ e -> e.state } as StateResolver<Entity>)

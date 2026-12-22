@@ -168,7 +168,7 @@ final class TriggerEntries {
             Runnable declare = conditions.oneForm(filter, "class",
                 ConditionDescriptors.Form.of(BiPredicate.class,
                     instance -> def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(instance)),
-                    Expected.exactly(Object.class), Expected.superOf(entityType)),
+                    Expected.superOf(entityType), Expected.exactly(Object.class)),
                 ConditionDescriptors.Form.of(Predicate.class,
                     instance -> def.filter(TypeArguments.<Predicate<Object>>overObjects(instance)),
                     Expected.exactly(Object.class)));

@@ -18,6 +18,7 @@
 
 package org.transflux.core.trigger;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.condition.Expression;
 import org.transflux.core.exception.TransfluxValidationException;
 
@@ -31,15 +32,15 @@ import java.util.function.Predicate;
  * firing against the event payload. When the host calls
  * {@code entity(e).processEvent(eventId, eventData)}, the framework selects the triggers whose
  * {@link #withEventId(String) event id} equals the published id, evaluates each candidate's filter, and
- * fires the first eligible match.
+ * fires the first whose filter holds, with the context its {@link #mapping(ContextMapper) mapping}
+ * builds.
  *
- * <p>The filter receives the published payload as its first argument and the entity as its second.
- * Three forms are offered: a {@link BiPredicate} over {@code (eventData, entity)}, an entity-blind
- * {@link Predicate} over {@code eventData}, and an {@link Expression}. In a SpEL expression the
- * entity is the expression root (and is bound as {@code #entity} for passing it whole),
- * the payload is bound as {@code #event}, and the host-supplied context (if any) is bound as
- * {@code #context}. A trigger declared with no filter
- * fires on every published event of its id.
+ * <p>The filter sees the entity and the published payload. Three forms are offered: a
+ * {@link BiPredicate} over {@code (entity, eventData)}, an entity-blind {@link Predicate} over
+ * {@code eventData}, and an {@link Expression}. In a SpEL expression the entity is the expression
+ * root (and is bound as {@code #entity} for passing it whole) and the payload is bound as
+ * {@code #event}; there is no context yet, so {@code #context} reads {@code null}. A trigger
+ * declared with no filter fires on every published event of its id.
  *
  * <p>Event triggers are declared inside a transition's configurer through
  * {@code TransitionDef.eventTrigger(id, configurer)}. The configurer grants temporary write
@@ -48,7 +49,7 @@ import java.util.function.Predicate;
  * the state machine is built.
  *
  * @param <T> the entity type managed by the enclosing state machine
- * @param <C> the host-supplied context type carried through transition execution
+ * @param <C> the context type of the transition this trigger fires
  */
 public interface EventTriggerDef<T, C> {
 
@@ -64,7 +65,7 @@ public interface EventTriggerDef<T, C> {
     EventTriggerDef<T, C> withEventId(String eventId);
 
     /**
-     * Sets a filter over {@code (eventData, entity)} that further gates firing once the event id
+     * Sets a filter over {@code (entity, eventData)} that further gates firing once the event id
      * matches. Replaces any filter previously set on this trigger.
      *
      * @param filter the filter; never {@code null}
@@ -73,7 +74,7 @@ public interface EventTriggerDef<T, C> {
      *
      * @throws TransfluxValidationException if {@code filter} is {@code null}
      */
-    EventTriggerDef<T, C> filter(BiPredicate<Object, ? super T> filter);
+    EventTriggerDef<T, C> filter(BiPredicate<? super T, Object> filter);
 
     /**
      * Convenience overload of {@link #filter(BiPredicate)} accepting an entity-blind
@@ -89,9 +90,8 @@ public interface EventTriggerDef<T, C> {
 
     /**
      * Sets a filter written as an expression. The entity is the expression root and is also bound
-     * as {@code #entity}, the event payload is bound as {@code #event}, and the host-supplied
-     * context (if any) is bound as {@code #context}. The expression must evaluate to a boolean.
-     * Replaces any filter previously set on this trigger.
+     * as {@code #entity}, and the event payload is bound as {@code #event}. The expression must
+     * evaluate to a boolean. Replaces any filter previously set on this trigger.
      *
      * @param expression the expression; never {@code null}
      *
@@ -100,4 +100,24 @@ public interface EventTriggerDef<T, C> {
      * @throws TransfluxValidationException if {@code expression} is {@code null} or cannot be parsed
      */
     EventTriggerDef<T, C> filter(Expression expression);
+
+    /**
+     * Sets how the context of the transition this trigger fires is built, from the entity and the
+     * event payload, once the filter has passed. {@code mapFrom} is never called. Replaces any
+     * mapping previously set on this trigger.
+     * <p>
+     * A transition declaring a context other than {@code Object} or {@code Void} needs one, a
+     * {@code Void} one refuses one, and without one an {@code Object} transition runs with
+     * {@code null}; the build checks all three. For a transition declaring a context other than
+     * {@code Object}, a result of {@code null} or of another type is a
+     * {@code TransfluxContextException} naming this trigger, thrown from {@code processEvent} with
+     * nothing started; an {@code Object} transition runs with whatever the mapping produced.
+     *
+     * @param mapping builds the context from the entity and the payload; never {@code null}
+     *
+     * @return this trigger def for chaining
+     *
+     * @throws TransfluxValidationException if {@code mapping} is {@code null}
+     */
+    EventTriggerDef<T, C> mapping(ContextMapper<? super T, Object, ? extends C> mapping);
 }

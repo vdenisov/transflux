@@ -223,6 +223,16 @@ public final class JavaDslSurface {
         }
     }
 
+    /** A trigger's mapping as a class: it builds the context from the entity and the event payload. */
+    public static final class OrderCtxFromEvent implements ContextMapper<Order, Object, OrderCtx> {
+        @Override
+        public OrderCtx mapTo(Order order, Object event) {
+            OrderCtx ctx = new OrderCtx();
+            ctx.receipt = String.valueOf(event);
+            return ctx;
+        }
+    }
+
     /** A mapping as a method, for the method-reference shape. */
     public static NotifyCtx notifyFor(Order order, OrderCtx parent) {
         return new NotifyCtx(parent.orderId);
@@ -909,7 +919,10 @@ public final class JavaDslSurface {
                     .filter(event -> "partial".equals(event)))
                 .eventTrigger("on-refund-entity", et -> et
                     .withEventId("REFUND")
-                    .filter((event, order) -> order.label().equals(event)))
+                    .filter((order, event) -> order.label().equals(event)))
+                .eventTrigger("on-mapped", et -> et
+                    .withEventId("MAPPED")
+                    .mapping(new OrderCtxFromEvent()))
                 .dataTrigger("when-flagged", dt -> dt
                     .condition("flagged", order -> order.trail.contains("flag")))
                 .dataTrigger("when-registered", dt -> dt.condition("registered-open"))
@@ -1039,8 +1052,11 @@ public final class JavaDslSurface {
             ProcessResult<Order> paid = sm.entity(order).processEvent("PAID", "payload");
             outcomes.add("processEvent:" + paid.fired() + ":" + paid.firedTriggerId().orElseThrow()
                              + ":" + reset(order, paid.result().orElseThrow()));
-            ProcessResult<Order> unknown = sm.entity(order).processEvent("UNKNOWN", null, ctx);
-            outcomes.add("processEvent-ctx:" + unknown.fired() + ":" + unknown.firedTriggerId().orElse(null)
+            ProcessResult<Order> mapped = sm.entity(order).processEvent("MAPPED", "payload");
+            outcomes.add("processEvent-mapped:" + mapped.fired() + ":" + mapped.firedTriggerId().orElseThrow()
+                             + ":" + reset(order, mapped.result().orElseThrow()));
+            ProcessResult<Order> unknown = sm.entity(order).processEvent("UNKNOWN", null);
+            outcomes.add("processEvent-unknown:" + unknown.fired() + ":" + unknown.firedTriggerId().orElse(null)
                              + ":" + unknown.result().isPresent());
             ProcessResult<Order> changed = sm.entity(order).processDataChange();
             outcomes.add("processDataChange:" + changed.firedTriggerId().orElseThrow()
@@ -1257,7 +1273,8 @@ public final class JavaDslSurface {
             // typed: the build checks this context against every transition attaching it
             .eventTrigger("settled", OrderCtx.class, t -> t
                 .withEventId("SETTLED")
-                .filter(spel("#event == 'ok'")))
+                .filter(spel("#event == 'ok'"))
+                .mapping((order, event) -> new OrderCtx()))
             .dataTrigger("swept", t -> t.condition(spel("state == 's1'")))
             .eventTrigger("untyped-event", t -> t.withEventId("ANY"))
             .dataTrigger("typed-data", OrderCtx.class, t -> t.condition(spel("state == 's1'")))
@@ -1269,17 +1286,21 @@ public final class JavaDslSurface {
                 .trigger("settled")
                 .trigger("typed-data")
                 .trigger("swept")
-                .trigger("untyped-event")
                 .trigger("typed-manual"))
             .state("s2")
-            .transition("from-s2", "s2", "s3", t -> t.trigger("cancel"))
+            // untyped and unmapped, so it attaches to a transition declaring no context
+            .transition("from-s2", "s2", "s3", t -> t
+                .trigger("cancel")
+                .trigger("untyped-event"))
             .state("s3")
             .build()) {
 
             Order order = new Order();
             String first = sm.entity(order).fire("cancel", new OrderCtx()).transitionId();
             String second = sm.entity(order).fire("cancel").transitionId();
-            String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId().orElseThrow();
+            Order inS2 = new Order();
+            inS2.state = "s2";
+            String event = sm.entity(inS2).processEvent("ANY", null).firedTriggerId().orElseThrow();
             String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId().orElseThrow();
             String typed = sm.entity(new Order()).fire("typed-manual", new OrderCtx()).transitionId();
             boolean guarded = sm.entity(new Order()).fire("guarded-cancel", new OrderCtx()).success();

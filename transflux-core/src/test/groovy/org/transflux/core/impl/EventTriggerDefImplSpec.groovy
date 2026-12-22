@@ -21,6 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Step
 import org.transflux.core.state.StateApplier
@@ -99,7 +100,7 @@ class EventTriggerDefImplSpec extends Specification {
 
         where:
         firstForm     | declareFirst
-        'BiPredicate' | { et -> et.filter({ payload, entity -> payload == 'reject' } as BiPredicate) }
+        'BiPredicate' | { et -> et.filter({ entity, payload -> payload == 'reject' } as BiPredicate) }
         'Predicate'   | { et -> et.filter({ payload -> payload == 'reject' } as Predicate) }
         'expression'  | { et -> et.filter(spel("#event == 'reject'")) }
     }
@@ -114,20 +115,45 @@ class EventTriggerDefImplSpec extends Specification {
         sm.entity(new Entity('s1')).processEvent('PAYMENT', 'anything').fired()
     }
 
-    def 'mutating the event-trigger def after its configurer returns is rejected'() {
+    def 'a second mapping replaces the first'() {
         given:
-        EventTriggerDefImpl<Entity, TestContext> escaped = null
+        def seen = []
+        def sm = build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t
+                .step('op', { e, c, tr -> seen << c.tag } as Step)
+                .eventTrigger('paid', { et -> et
+                    .withEventId('PAYMENT')
+                    .mapping({ e, ev -> new TestContext('first') } as ContextMapper)
+                    .mapping({ e, ev -> new TestContext('second') } as ContextMapper) }) })
+            .state('s2') })
 
         when:
-        build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et ->
-                escaped = (EventTriggerDefImpl<Entity, TestContext>) et
-                et.withEventId('PAYMENT') }) })
-            .state('s2') })
-        escaped.withEventId('LATE')
+        sm.entity(new Entity('s1')).processEvent('PAYMENT', null)
 
         then:
-        thrown(TransfluxValidationException)
+        seen == ['second']
+    }
+
+    def 'mutating the event-trigger def after its configurer returns is rejected: #mutation'() {
+        given:
+        EventTriggerDefImpl<Entity, Object> escaped = null
+        build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et ->
+                escaped = (EventTriggerDefImpl<Entity, Object>) et
+                et.withEventId('PAYMENT') }) })
+            .state('s2') })
+
+        when:
+        mutate(escaped)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message.contains('after its configurer has returned')
+
+        where:
+        mutation      | mutate
+        'withEventId' | { EventTriggerDefImpl et -> et.withEventId('LATE') }
+        'mapping'     | { EventTriggerDefImpl et -> et.mapping({ entity, ev -> null } as ContextMapper) }
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {

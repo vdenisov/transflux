@@ -21,6 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
 import org.transflux.core.Transflux
 import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
@@ -82,11 +83,13 @@ class StateMachineImplSeveralSourcesSpec extends Specification {
             .state('cancelled')
             .transition('cancel', ['active', 'suspended'], 'cancelled', TestContext, { t -> t
                 .manualTrigger('cancel-now')
-                .eventTrigger('on-cancel', { it.withEventId('CANCELLED') }) }) })
+                .eventTrigger('on-cancel', { et -> et
+                    .withEventId('CANCELLED')
+                    .mapping({ e, ev -> new TestContext('x') } as ContextMapper) }) }) })
 
         expect:
         sm.entity(new Entity('active')).fire('cancel-now', new TestContext('x')).success
-        sm.entity(new Entity('suspended')).processEvent('CANCELLED', null, new TestContext('x')).fired()
+        sm.entity(new Entity('suspended')).processEvent('CANCELLED', null).fired()
         sm.entity(new Entity('suspended')).canFire('cancel-now', new TestContext('x'))
         !sm.entity(new Entity('draft')).canFire('cancel-now', new TestContext('x'))
         sm.entity(new Entity('suspended')).availableTransitions(new TestContext('x'))*.sourceStateId == ['suspended']

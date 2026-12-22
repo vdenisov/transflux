@@ -238,11 +238,13 @@ Manages the various mechanisms for initiating state transitions.
 
 - **ManualTrigger** — names an explicit invocation point. A manual trigger is more than syntactic noise: it provides a handle that carries trigger-specific pre-conditions, which may differ from the transition's defaults. Useful for cases like "cancellation cron" — the cron itself runs in the host's scheduler, but the in-library `cancellation-cron` handle anchors its pre-conditions. Reacting to a specific trigger does not require binding listeners to it: a transition listener reads the firing trigger off its payload (see §2.2.10). There is no trigger catalog: a host fires the ids its own code knows, since firing needs a meaning and a context only it supplies, and asks `canFire` (§4.9.1) which of them may fire now.
 
-- **EventTrigger** — transitions initiated by host-published events. The host pushes events into the state machine via `processEvent(...)`; the framework matches them against registered triggers.
+- **EventTrigger** — transitions initiated by host-published events. The host pushes events into the state machine via `processEvent(eventId, eventData)`; the framework matches them against the triggers leaving the entity's current state, and the first whose filter passes fires.
 
 - **DataTrigger** — transitions initiated by the host calling `entity(e).processDataChange()`. The framework re-evaluates the data triggers on transitions leaving the entity's current state, in declaration order, and fires the first whose gate holds. **Transflux does not watch entity fields, hook into ORM change tracking, or run background evaluations** — data triggers are host-driven re-evaluation only in 1.0. Background watching is a Post-1.0 theme (see §7.2).
 
-**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. It stays **one trigger**: a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build, counting every state a transition leaves. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and firing it reports that it leaves no state. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide all the same, since a host fires it by that id, and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
+**An event trigger builds the context of the transition it fires.** Whoever selects the transition supplies its context: `transitionTo`, `execute` and `fire` name the transition, so the host passes the context; `processEvent` lets the framework select one - the first trigger whose filter passes - so that trigger's mapping builds the context from the entity and the event payload, on the calling thread, once the filter has passed. A transition declaring a context other than `Object` or `Void` requires each event trigger on it to declare a mapping, a `Void` one refuses one, and on `Object` it is optional, the transition running with `null` without one; the build checks all three. What a mapping produces is checked as a call-site mapping's is (§4.5.2): `null` or a wrong type for a transition that declared a context is a `TransfluxContextException` naming the trigger, thrown from `processEvent` with nothing started, and a mapping that throws is reported naming the trigger, as a filter that throws is. The scan does not move on to the next trigger - the trigger was selected, and a broken mapping is a failure to report, not a reason to fire something else. Data that is neither on the entity nor in the event comes from a service the mapping calls, or rides in the payload, which is the host's own object.
+
+**A trigger is declared on a transition or registered once and attached to several.** A registration on the state-machine definition claims the trigger's id and carries everything the trigger is — its kind, a manual trigger's pre-conditions, an event trigger's event and filter, a data trigger's gate, and the context type it was declared against; a transition then attaches it by id, and the build checks that context against each transition it is attached to. A manual trigger runs against the context the host hands the transition, so its registration's context must accept the transition's; an event trigger builds that context, so where the transition declares one, its registration must be declared for it or a subtype of it. It stays **one trigger**: a transition listener's payload names it as the origin whichever of them ran — the payload carries the transition beside it. Firing a shared manual trigger selects the attachment leaving the entity's current state, so a host fires `manual-cancel` without knowing whether the entity is `active` or `suspended`; two attachments of one manual trigger leaving the same state would make that choice ambiguous and fail the build, counting every state a transition leaves. Registering a trigger nothing attaches is not an error — a component library may register what a given definition does not use, and firing it reports that it leaves no state. Within one transition, dispatch scans the triggers it declared in place before the ones it attaches, and a transition may not attach the same trigger twice. The same holds for an event or data trigger, and there it is a deliberate uniformity rather than a deduction: its filter or gate is one object, evaluated identically at both attachments, so neither can choose between them, and the one thing that still could — a firing context one transition accepts and the other refuses — is not made to carry that weight. Context eligibility decides between *different* trigger ids, not between two attachments of one. What stays legal is two *different* triggers leaving one state, which is what first-match in declaration order decides. A trigger declared in place on a transition claims its id state-machine-wide all the same, since a host fires it by that id, and is visible to that transition alone: nothing else can attach it, and sharing one means registering it.
 
 #### 2.2.9 Condition System
 
@@ -1005,7 +1007,7 @@ triggers:
       # OR  class: com.example.triggers.ConfirmedValidationFilter
 ```
 
-A `filter:` is not a condition (§3.6.1): it judges the event, so it has no id, cannot be referenced, and cannot reference a registered condition. Its class implements `BiPredicate<Object, T>` over `(event, entity)` or `Predicate<Object>` over the event alone, and not both; its expression sees the event as `#event` (§3.9).
+A `filter:` is not a condition (§3.6.1): it judges the event, so it has no id, cannot be referenced, and cannot reference a registered condition. Its class implements `BiPredicate<T, Object>` over `(entity, event)` or `Predicate<Object>` over the event alone, and not both; its expression sees the event as `#event` and no context, since none exists until the trigger is selected (§3.9). The trigger whose filter passes builds its transition's context through its mapping (§2.2.8).
 
 #### 3.3.4 Data Triggers
 
@@ -1486,7 +1488,7 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `spel:
 | Position | Root | Variables | Result |
 | --- | --- | --- | --- |
 | a condition, at any of its six positions (§3.6.1) | the entity | `#context`, `#transition`, `#entity` | boolean |
-| an event trigger's `filter:` (§3.3.3) | the entity | `#event`, `#context`, `#entity` | boolean |
+| an event trigger's `filter:` (§3.3.3) | the entity | `#event`, `#entity` | boolean |
 | `stateResolver:` (§3.2.1) | the entity | `#entity` | the state id |
 | `stateApplier:` (§3.2.1) | the entity | — | none: the expression is assigned to |
 | an `input:` value (§3.5.2) | the entity | `#entity`, `#context` | the value of the callee's component or property the key names |
@@ -1583,9 +1585,10 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .manualTrigger("manual-cancel", t -> t
         .preCondition("support-user-authorized"))
     .manualTrigger("manual-archive")
-    .eventTrigger("payment-method-validated-event", t -> t
+    .eventTrigger("payment-method-validated-event", ActivationContext.class, t -> t
         .withEventId("PAYMENT_METHOD_VALIDATED")
-        .filter(spel("#event.validation == 'CONFIRMED'")))
+        .filter(spel("#event.validation == 'CONFIRMED'"))
+        .mapping((subscription, event) -> new ActivationContext()))
     .dataTrigger("data-priority-change", t -> t
         .condition(spel("status == 'READY_FOR_ACTIVATION' && priority > 5")))
 
@@ -1597,7 +1600,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .actionListener("charge-audit", BillingContext.class, new ChargeAuditListener());
 ```
 
-Every kind has a typed form taking the context class the component was written against. A step, operation, choice, condition, trigger or listener registered without one is registered against `Object` and attaches anywhere.
+Every kind has a typed form taking the context class the component was written against. A step, operation, choice, condition, manual trigger or listener registered without one is registered against `Object` and attaches anywhere. An event trigger builds the context of the transition it fires, so one registered without a context attaches only where the transition declares none, and one attached to a typed transition is registered for that context or a subtype of it (§2.2.8).
 
 **Every position that accepts a host executable is contravariant in the entity type.** A `Step`, `Condition`, `Compensation`, the `BiPredicate` / `Predicate` condition forms, the three listener interfaces, and `StateResolver` / `StateApplier` are all taken as `? super T` — on these registrations, on the inline `ActionSequence` forms, and on `using(...)`, `withCompensation(...)` and the listener hooks. So one component written against an interface that several entity types share registers on a machine for each of them, as the same instance, rather than having to be a generic class. A `Step` and a `Compensation` are also taken as `? super C` - a step in place, at `using(...)` and at the typed registrations, a compensation at `withCompensation(...)` and `forException(...)` - so one written against an interface the context implements is used as it is; the def it sits on still declares the context it runs against. Every other position keeps the context invariant: widening it would make a component's declared context a claim about what it accepts rather than what it runs against, which is what the call-site check in §4.5.2 rests on. Nothing about how a call site is written changes, because an implicitly-typed lambda infers `T` from a `? super T` target exactly as it did from `T`.
 
@@ -1619,7 +1622,7 @@ def.state("draft", s -> s
         .run("notification-flow"));
 ```
 
-Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `trigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener; a listener declared in place is referenced by nothing. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2).
+Attaching by id claims nothing, so the same trigger or listener may be attached any number of times (§2.2.8, §2.2.10): `trigger("manual-cancel")` on two transitions is one trigger reported with both, and the one-argument `onStart(id)` — beside the two-argument form that declares a listener in place — attaches a registered listener; a listener declared in place is referenced by nothing. The state-machine-wide hooks take the same one-argument form (`onAnyTransitionStart("audit-start")`). The build checks a registered trigger's or listener's context type against every owner it is attached to, exactly as it checks a typed step against its call sites (§4.5.2) - except an event trigger's, which is checked the other way round, since it builds the context rather than receiving it (§2.2.8).
 
 **Sharing across state machines** is a component library (§4.1.3).
 
@@ -1748,8 +1751,8 @@ ordering rules.
 A transition is declared on the state machine by its id, its source state - or a list of them,
 `List.of("active", "suspended")` - and its target state, and configured inside its own configurer. The context type is pre-bound in `transition(...)` as
 shown, and a firing must supply a non-null instance of it: `transitionTo`, `execute` and `fire` throw on a
-missing or mismatched context, while `processEvent` and `processDataChange` pass such a transition's
-trigger over and keep scanning. Omitting the type defaults the transition to `Object`, which accepts
+missing or mismatched context, `processDataChange` passes such a transition's trigger over and keeps
+scanning, and an event trigger builds the context itself through its mapping (§2.2.8). Omitting the type defaults the transition to `Object`, which accepts
 any firing context, `null` included; `Void` accepts `null` only. Both states must be declared, in
 either order, by the time the state machine is built.
 
@@ -1766,10 +1769,13 @@ either order, by the time the state machine is built.
 
     // Triggers
     .manualTrigger("manual-activate")
-    .eventTrigger("payment-confirmed", et -> et.withEventId("PAYMENT_CONFIRMED"))
+    .eventTrigger("payment-confirmed", et -> et
+        .withEventId("PAYMENT_CONFIRMED")
+        .mapping((subscription, event) -> new SubscriptionContext(subscription.getId())))
     .eventTrigger("payment-filtered", et -> et
         .withEventId("PAYMENT_CONFIRMED")
-        .filter(spel("#event.validation == 'CONFIRMED'")))
+        .filter(spel("#event.validation == 'CONFIRMED'"))
+        .mapping(new SubscriptionContextFromPayment()))
     .dataTrigger("ready-for-activation", dt -> dt
         .condition("subscription-activated", new SubscriptionActivatedCondition()))
 
@@ -2423,8 +2429,8 @@ List<Transition> startable = binding.availableTransitions(context);
 #### 4.9.2 Event and Trigger Processing
 
 ```java
-// Process an event — eventData is the payload exposed to event-trigger filters;
-// the firing context is a separate argument, needed when the transition declares a context type.
+// Process an event — eventData is the payload exposed to event-trigger filters; the first
+// trigger whose filter passes builds its transition's context through its mapping.
 ProcessResult<Subscription> outcome = stateMachine
     .entity(subscription)
     .processEvent("CHECKOUT_FULFILLED", eventData);

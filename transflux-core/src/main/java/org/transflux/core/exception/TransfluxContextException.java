@@ -19,25 +19,26 @@
 package org.transflux.core.exception;
 
 /**
- * Something that needs a context could not be handed one it accepts: a call-site mapper that
- * produced {@code null} or the wrong type, or a {@code ForkableContext} that forked to
- * {@code null}.
+ * Something that needs a context could not be handed one it accepts: a call-site mapper or a
+ * trigger's mapping that produced {@code null} or the wrong type, or a {@code ForkableContext} that
+ * forked to {@code null}.
  * <p>
  * Only the crossings the definition cannot prove are reported this way. One it can prove wrong
  * fails the build with a {@link TransfluxValidationException}.
  *
  * <p>The subject is usually an action, and then this reaches the caller on the transition's result
- * like any other execution failure. The exceptions are async work, which runs after the transition
- * has committed: an async action whose context could not be produced is not started, and an async
- * listener whose context would not fork loses that notification, each with a warning.
+ * like any other execution failure. An event trigger's mapping runs before its transition starts,
+ * so {@code processEvent} throws it. The other exceptions are async work, which runs after the
+ * transition has committed: an async action whose context could not be produced is not started,
+ * and an async listener whose context would not fork loses that notification, each with a warning.
  */
 public class TransfluxContextException extends TransfluxExecutionException {
 
     private final String subjectId;
 
     /**
-     * @param subjectId the id of the action - or, for a notification that could not be forked, the
-     *                  listener - that could not be given a context
+     * @param subjectId the id of the action, the trigger whose mapping failed, or - for a notification
+     *                  that could not be forked - the listener, that could not be given a context
      * @param message the detail message
      */
     public TransfluxContextException(String subjectId, String message) {
@@ -46,8 +47,8 @@ public class TransfluxContextException extends TransfluxExecutionException {
     }
 
     /**
-     * Returns what could not be given a context: an action id, or a listener id when an async
-     * listener's context would not fork.
+     * Returns what could not be given a context: an action id, a trigger id when its mapping
+     * failed, or a listener id when an async listener's context would not fork.
      *
      * @return the subject's id
      */

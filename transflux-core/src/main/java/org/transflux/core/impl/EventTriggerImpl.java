@@ -18,17 +18,18 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.trigger.EventTrigger;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * Runtime event trigger paired with its resolved payload filter.
+ * Runtime event trigger paired with its resolved payload filter and the mapping that builds its
+ * transition's context.
  * <p>
- * Implements the public {@link EventTrigger} view. The filter is resolved at build time;
- * {@link #matches(Object, Object, Object)} is consulted during {@code processEvent} dispatch after
- * the event id has matched. The accessor is package-private so only the dispatch path reads it.
+ * Implements the public {@link EventTrigger} view. {@link #matches(Object, Object)} is consulted
+ * during {@code processEvent} dispatch after the event id has matched.
  *
  * @param <T> the entity type the surrounding state machine manages
  */
@@ -37,8 +38,8 @@ final class EventTriggerImpl<T> extends TriggerImpl implements EventTrigger {
     private final String eventId;
     private final EventFilter<T> filter;
 
-    EventTriggerImpl(String id, String eventId, EventFilter<T> filter) {
-        super(id);
+    EventTriggerImpl(String id, String eventId, EventFilter<T> filter, ContextMapper<Object, Object, Object> mapping) {
+        super(id, mapping);
         requireNotBlank(eventId, "Trigger event ID");
         requireNotNull(filter, "Trigger filter");
         this.eventId = eventId;
@@ -52,19 +53,18 @@ final class EventTriggerImpl<T> extends TriggerImpl implements EventTrigger {
 
     @Override
     void checkDirectlyFireable() {
-        throw notDirectlyFireable("an event trigger", "processEvent(eventId, eventData[, context])");
+        throw notDirectlyFireable("an event trigger", "processEvent(eventId, eventData)");
     }
 
     /**
-     * Evaluates this trigger's filter against the published payload and the current scope.
+     * Evaluates this trigger's filter against the entity and the published payload.
      *
-     * @param eventData the published event payload; may be {@code null}
      * @param entity the entity the event is being processed for; never {@code null}
-     * @param context the host-supplied firing context; may be {@code null}
+     * @param eventData the published event payload; may be {@code null}
      *
      * @return {@code true} if the filter holds and the trigger may fire
      */
-    boolean matches(Object eventData, T entity, Object context) {
-        return filter.test(eventData, entity, context);
+    boolean matches(T entity, Object eventData) {
+        return filter.test(entity, eventData);
     }
 }

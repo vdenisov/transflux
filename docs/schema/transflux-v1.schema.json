@@ -311,7 +311,7 @@
         "preConditions": {"description": "Manual: conditions the trigger requires.", "$ref": "#/$defs/conditions"},
         "event": {"description": "Event: the event id it fires on.", "$ref": "#/$defs/optionalText"},
         "filter": {
-          "description": "Event: judges the event - a BiPredicate<Object, T> or Predicate<Object> class, or an expression with the event as #event.",
+          "description": "Event: judges the event - a BiPredicate<T, Object> or Predicate<Object> class, or an expression with the event as #event.",
           "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
         "condition": {"description": "Data: the gate that fires it.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]}

@@ -304,10 +304,17 @@ class LoaderFixtures {
         }
     }
 
-    static class ConfirmedEvent implements BiPredicate<Object, Order> {
+    static class ConfirmedEvent implements BiPredicate<Order, Object> {
+        @Override
+        boolean test(Order entity, Object event) {
+            return event == 'CONFIRMED'
+        }
+    }
+
+    static class EventFirst implements BiPredicate<Object, Order> {
         @Override
         boolean test(Object event, Order entity) {
-            return event == 'CONFIRMED'
+            return true
         }
     }
 

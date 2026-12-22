@@ -540,8 +540,11 @@ public interface StateMachineDef<T> {
     <C> StateMachineDef<T> manualTrigger(String id, Class<C> contextType, Consumer<ManualTriggerDef<T, C>> configurer);
 
     /**
-     * Registers a event trigger against this state machine under the given id, against the
-     * {@code Object} context so it attaches to any transition.
+     * Registers an event trigger against this state machine under the given id, against the
+     * {@code Object} context. The trigger builds the context of the transition it fires, so this
+     * form attaches to a transition declaring {@code Object} or {@code Void}; one declaring another
+     * context attaches a registration typed to it through
+     * {@link #eventTrigger(String, Class, Consumer)}.
      * <p>
      * A registration claims the id and carries everything the trigger is; a transition attaches it
      * by id through {@link TransitionDef#trigger(String)}, any number of times, and stays one
@@ -555,9 +558,9 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> eventTrigger(String id, Consumer<EventTriggerDef<T, Object>> configurer);
 
     /**
-     * Registers a event trigger against this state machine under the given id, tagged with the
-     * supplied context class. The build checks that context against every transition it is
-     * attached to.
+     * Registers an event trigger against this state machine under the given id, tagged with the
+     * supplied context class, which its mapping builds. The build checks that every transition
+     * attaching it declares that context, a supertype of it, or {@code Object}.
      *
      * @param id the trigger id; unique among this state machine's triggers
      * @param contextType the context class the trigger was written against; never {@code null}

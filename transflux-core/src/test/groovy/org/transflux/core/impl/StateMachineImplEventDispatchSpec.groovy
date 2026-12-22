@@ -21,8 +21,11 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
+import org.transflux.core.action.ContextMapper
+import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.action.Step
+import org.transflux.core.transition.TransitionListener
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
@@ -91,7 +94,7 @@ class StateMachineImplEventDispatchSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
                 .withEventId('PAYMENT')
-                .filter({ ev, e -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
+                .filter({ e, ev -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
             .state('s2') })
 
         expect:
@@ -99,25 +102,24 @@ class StateMachineImplEventDispatchSpec extends Specification {
         sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('paid')).fired()
     }
 
-    def 'an expression filter binds the entity as root, the payload as #event, and the context as #context'() {
+    def 'an expression filter binds the entity as root and the payload as #event, and no context'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et -> et
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
                 .withEventId('PAYMENT')
-                .filter(spel("state == 's1' && #event.kind == 'paid' && #context.tag == 'ok'")) }) })
+                .filter(spel("state == 's1' && #event.kind == 'paid' && #context == null")) }) })
             .state('s2') })
 
         expect:
-        sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('paid'), new TestContext('ok')).fired()
-        !sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('pending'), new TestContext('ok')).fired()
-        !sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('paid'), new TestContext('no')).fired()
+        sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('paid')).fired()
+        !sm.entity(new Entity('s1')).processEvent('PAYMENT', new Payload('pending')).fired()
     }
 
     def 'among triggers on different transitions, the first declared whose filter passes fires'() {
         given:
         def sm = build({ d -> d.state('s1')
             .transition('t1', 's1', 's2', { t -> t.eventTrigger('first', { et -> et
-                .withEventId('GO').filter({ ev, e -> false } as BiPredicate) }) })
+                .withEventId('GO').filter({ e, ev -> false } as BiPredicate) }) })
             .transition('t2', 's1', 's3', { t -> t.eventTrigger('second', { et -> et
                 .withEventId('GO') }) })
             .state('s2')
@@ -154,81 +156,206 @@ class StateMachineImplEventDispatchSpec extends Specification {
         entity.state == 's1'
     }
 
-    def 'the firing context is passed to the operation and is distinct from the event payload'() {
+    def 'the mapping builds the firing context from the entity and the payload'() {
         given:
         def seen = []
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t
-                .step('op', { e, c, tr -> seen.add(c) } as Step)
-                .eventTrigger('go', { it.withEventId('GO') }) })
+                .step('op', { e, c, tr -> seen.add(c.tag) } as Step)
+                .eventTrigger('go', { et -> et
+                    .withEventId('GO')
+                    .mapping({ e, ev -> new TestContext(e.state + ':' + ((Payload) ev).kind) } as ContextMapper) }) })
             .state('s2') })
-        def ctx = new TestContext('the-context')
 
         when:
-        def result = sm.entity(new Entity('s1')).processEvent('GO', new Payload('paid'), ctx)
+        def result = sm.entity(new Entity('s1')).processEvent('GO', new Payload('paid'))
 
         then:
         result.fired()
-        seen == [ctx]
+        seen == ['s1:paid']
     }
 
-    def 'a trigger whose transition rejects the supplied context type is skipped, not fired'() {
+    def 'on an Object transition the mapping result is passed as produced: #produced'() {
         given:
-        def entity = new Entity('s1')
+        def seen = []
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { it.withEventId('GO') }) })
+            .transition('t', 's1', 's2', { t -> t
+                .step('op', { e, c, tr -> seen.add(c) } as Step)
+                .eventTrigger('go', { et -> et.withEventId('GO').mapping({ e, ev -> produced } as ContextMapper) }) })
             .state('s2') })
 
         when:
-        def result = sm.entity(entity).processEvent('GO', null, 'not-a-context')
+        def result = sm.entity(new Entity('s1')).processEvent('GO', null)
 
         then:
-        !result.fired()
-        entity.state == 's1'
+        result.result().get().success
+        seen == [produced]
+
+        where:
+        produced << ['anything', null]
     }
 
-    def 'a context-incompatible trigger is skipped and a later compatible one still fires: #context'() {
+    def 'without a mapping the transition runs with no context: #context'() {
+        given:
+        def seen = []
+        def sm = build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', context, { t -> t
+                .step('op', { e, c, tr -> seen.add(c) } as Step)
+                .eventTrigger('go', { it.withEventId('GO') }) })
+            .state('s2') })
+
+        when:
+        def result = sm.entity(new Entity('s1')).processEvent('GO', 'payload')
+
+        then:
+        result.result().get().success
+        seen == [null]
+
+        where:
+        context << [Object, Void]
+    }
+
+    def 'only the trigger whose filter passed is mapped'() {
+        given:
+        def mapped = []
+        def sm = build({ d -> d.state('s1')
+            .transition('t1', 's1', 's2', TestContext, { t -> t.eventTrigger('first', { et -> et
+                .withEventId('GO')
+                .filter({ ev -> false } as Predicate)
+                .mapping({ e, ev -> mapped << 'first'; new TestContext('first') } as ContextMapper) }) })
+            .transition('t2', 's1', 's3', TestContext, { t -> t.eventTrigger('second', { et -> et
+                .withEventId('GO')
+                .mapping({ e, ev -> mapped << 'second'; new TestContext('second') } as ContextMapper) }) })
+            .state('s2')
+            .state('s3') })
+
+        when:
+        def result = sm.entity(new Entity('s1')).processEvent('GO', null)
+
+        then:
+        result.firedTriggerId().get() == 'second'
+        mapped == ['second']
+    }
+
+    def 'a mapping that produces #desc for a typed transition is refused, naming the trigger, with nothing started'() {
+        given:
+        def starts = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d.state('s1')
+            .onAnyTransitionStart('audit', { e, c, x -> starts << x } as TransitionListener)
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { et -> et
+                .withEventId('GO')
+                .mapping({ e, ev -> produced } as ContextMapper) }) })
+            .state('s2') })
+
+        when:
+        sm.entity(entity).processEvent('GO', null)
+
+        then:
+        def e = thrown(TransfluxContextException)
+        e.subjectId == 'go'
+        e.message == "Event trigger 'go' fires transition 't', declared for context ${TestContext.name}, but its mapping produced ${desc}".toString()
+        entity.state == 's1'
+        starts.isEmpty()
+
+        where:
+        produced        || desc
+        null            || 'null'
+        'not-a-context' || 'a java.lang.String'
+    }
+
+    def 'a selected trigger whose mapping fails does not hand the event to a later trigger'() {
         given:
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
-            .transition('typed', 's1', 's2', TestContext, { t -> t.eventTrigger('first', { it.withEventId('GO') }) })
+            .transition('typed', 's1', 's2', TestContext, { t -> t.eventTrigger('first', { et -> et
+                .withEventId('GO')
+                .mapping({ e, ev -> null } as ContextMapper) }) })
             .transition('untyped', 's1', 's3', { t -> t.eventTrigger('second', { it.withEventId('GO') }) })
             .state('s2')
             .state('s3') })
 
-        when: 'a context the first trigger cannot accept is supplied'
-        def result = sm.entity(entity).processEvent('GO', null, context)
+        when:
+        sm.entity(entity).processEvent('GO', null)
 
-        then: 'the first is passed over rather than aborting the scan'
-        result.fired()
-        result.firedTriggerId().get() == 'second'
-        entity.state == 's3'
-
-        where:
-        context << ['not-a-context', null]
+        then:
+        thrown(TransfluxContextException)
+        entity.state == 's1'
     }
 
-    def 'a context-incompatible trigger never reaches its filter: #context'() {
+    def 'a mapping that throws is attributed to its trigger and keeps the original cause'() {
         given:
-        def filterCalls = []
+        def boom = new IllegalStateException('no settlement id')
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { et -> et
                 .withEventId('GO')
-                .filter({ payload, e -> filterCalls << payload; true } as BiPredicate) }) })
+                .mapping({ e, ev -> throw boom } as ContextMapper) }) })
             .state('s2') })
 
         when:
-        def result = sm.entity(new Entity('s1')).processEvent('GO', 'payload', context)
+        sm.entity(new Entity('s1')).processEvent('GO', 'payload')
 
         then:
-        !result.fired()
-        filterCalls.isEmpty()
-
-        where:
-        context << ['not-a-context', null]
+        def e = thrown(TransfluxValidationException)
+        e.message == "Event trigger 'go' mapping failed: ${boom.class.name}".toString()
+        e.cause === boom
     }
 
-    def 'a targeted fire() still rejects the context the dispatch scan would skip: #context'() {
+    def 'a mapping is never asked to write back'() {
+        given:
+        def calls = []
+        def mapping = new ContextMapper<Entity, Object, TestContext>() {
+            @Override
+            TestContext mapTo(Entity e, Object payload) {
+                calls << 'mapTo'
+                return new TestContext('x')
+            }
+
+            @Override
+            void mapFrom(Object payload, TestContext result) {
+                calls << 'mapFrom'
+            }
+        }
+        def sm = build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { et -> et
+                .withEventId('GO')
+                .mapping(mapping) }) })
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).processEvent('GO', null)
+
+        then:
+        calls == ['mapTo']
+    }
+
+    def 'a typed transition whose event trigger declares no mapping fails the build'() {
+        when:
+        build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { it.withEventId('GO') }) })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Transition 't' (context ${TestContext.name}) fires event trigger 'go', which declares no mapping;".toString() +
+            ' the trigger builds the context of the transition it fires'
+    }
+
+    def 'a Void transition whose event trigger declares a mapping fails the build'() {
+        when:
+        build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', Void, { t -> t.eventTrigger('go', { et -> et
+                .withEventId('GO')
+                .mapping({ e, ev -> null } as ContextMapper) }) })
+            .state('s2') })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == "Transition 't' (context Void) fires event trigger 'go', which declares a mapping;" +
+            ' a Void transition runs with no context'
+    }
+
+    def 'a targeted fire() rejects a missing or mismatched context: #context'() {
         given:
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.manualTrigger('go') })
