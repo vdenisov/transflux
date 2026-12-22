@@ -156,8 +156,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF maxIterations(int limit) {
-        requireConfigurerActive("maxIterations");
+    public SELF withMaxIterations(int limit) {
+        requireConfigurerActive("withMaxIterations");
         if (limit < 1) {
             throw new TransfluxValidationException(
                 "Iteration limit on " + positionLabel() + " must be at least 1; got " + limit);
@@ -180,7 +180,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
         ConditionDescriptor descriptor = loopCondition.descriptor();
         if (descriptor == null) {
             if (maxIterations != null) {
-                throw new TransfluxValidationException(positionLabel() + " declares maxIterations but no"
+                throw new TransfluxValidationException(positionLabel() + " declares withMaxIterations but no"
                     + " repeatWhile condition; a limit guards a loop, so declare one or drop the limit");
             }
             return;

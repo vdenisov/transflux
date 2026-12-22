@@ -23,7 +23,6 @@ import org.transflux.core.ComponentFactory
 import org.transflux.core.action.ActionSequence
 import org.transflux.core.exception.TransfluxContextException
 import org.transflux.core.exception.TransfluxNoMatchException
-import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.yaml.source.DefinitionResource
 import org.transflux.yaml.source.DefinitionSource
 import spock.lang.Specification
@@ -383,8 +382,8 @@ class ActionEntriesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "state machine > transition 't' > run 'child'"
-        e.problem() == "class ${CtxMapper.name} declares ContextMapper's N as ${Ctx.name}, where this position needs ${ChildCtx.name} or a subtype of it"
+        e.getDeclarationPath() == "state machine > transition 't' > run 'child'"
+        e.getProblem() == "class ${CtxMapper.name} declares ContextMapper's N as ${Ctx.name}, where this position needs ${ChildCtx.name} or a subtype of it"
     }
 
     def 'an unchecked exception #source in an input value throws reaches the transition as it is'() {
@@ -431,8 +430,8 @@ class ActionEntriesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "state machine > transition 't' > run 'child' > output"
-        e.problem().startsWith("'status' cannot be read as ${Status.name}: ")
+        e.getDeclarationPath() == "state machine > transition 't' > run 'child' > output"
+        e.getProblem().startsWith("'status' cannot be read as ${Status.name}: ")
     }
 
     def 'output keys are checked when the call runs where the caller declares no context, with a warning'() {
@@ -518,8 +517,8 @@ class ActionEntriesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "state machine > transition 't' > async actions > ${form}".toString()
-        e.problem() == "'output' never runs for an async action; nothing waits to take its write-back"
+        e.getDeclarationPath() == "state machine > transition 't' > async actions > ${form}".toString()
+        e.getProblem() == "'output' never runs for an async action; nothing waits to take its write-back"
 
         where:
         form      | entry
@@ -597,8 +596,8 @@ class ActionEntriesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "state machine > transition 't'${path}".toString()
-        e.problem().startsWith(problem)
+        e.getDeclarationPath() == "state machine > transition 't'${path}".toString()
+        e.getProblem().startsWith(problem)
 
         where:
         what                                  | body                                                                                                                  || path                             | problem

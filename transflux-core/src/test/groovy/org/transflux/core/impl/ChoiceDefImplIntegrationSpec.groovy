@@ -263,7 +263,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 cs.branch('a', { BranchDef<Entity, TestContext> b ->
                     b.condition('a-cond', { Entity e -> false } as Predicate).step('a-step', new TrailStep('A'))
                 })
-                 .onNoMatch(NoMatchBehavior.WARN)
+                 .withNoMatchBehavior(NoMatchBehavior.WARN)
             })
         }) })
         def entity = new Entity('s1')
@@ -294,7 +294,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 cs.branch('a', { BranchDef<Entity, TestContext> b ->
                     b.condition('a-cond', { Entity e -> false } as Predicate).step('a-step', new TrailStep('A'))
                 })
-                 .onNoMatch(NoMatchBehavior.SILENT)
+                 .withNoMatchBehavior(NoMatchBehavior.SILENT)
             })
         }) })
         def entity = new Entity('s1')
@@ -319,7 +319,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
                 cs.branch('a', { BranchDef<Entity, TestContext> b ->
                     b.condition('a-cond', { Entity e -> false } as Predicate).step('a-step', new TrailStep('A'))
                 })
-                 .onNoMatch(NoMatchBehavior.ERROR)
+                 .withNoMatchBehavior(NoMatchBehavior.ERROR)
             })
         }) })
         def entity = new Entity('s1')
@@ -768,7 +768,7 @@ class ChoiceDefImplIntegrationSpec extends Specification {
         def applied = []
         def sm = build(applied, { smd -> },
             { t -> t.choice('route', { ChoiceDef<Entity, TestContext> cs -> cs
-                .onNoMatch(NoMatchBehavior.ERROR)
+                .withNoMatchBehavior(NoMatchBehavior.ERROR)
                 .branch('never', { BranchDef<Entity, TestContext> b -> b
                     .condition('no', { Entity e -> false } as Predicate)
                     .step('unreached', new TrailStep('unreached')) }) }) })
@@ -853,12 +853,12 @@ class ChoiceDefImplIntegrationSpec extends Specification {
     def 'a registered choice matching nothing is named by the call site that reached it'() {
         given:
         def sm = build([],
-            { smd -> smd.choice('route', TestContext, { ChoiceDef<Entity, TestContext> cs -> cs
+                       { smd -> smd.choice('route', TestContext, { ChoiceDef<Entity, TestContext> cs -> cs
                 .branch('never', { BranchDef<Entity, TestContext> b -> b
                     .condition('no', { Entity e -> false } as Predicate)
                     .step('unreached', new TrailStep('unreached')) })
-                .onNoMatch(NoMatchBehavior.WARN) }) },
-            { t -> t
+                .withNoMatchBehavior(NoMatchBehavior.WARN) }) },
+                       { t -> t
                 .operation('first', { OperationDef<Entity, TestContext> c -> c.run('route') })
                 .operation('second', { OperationDef<Entity, TestContext> c -> c.run('route') }) })
         def capture = LogCapture.start('org.transflux.execution.condition')

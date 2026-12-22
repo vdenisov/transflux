@@ -59,8 +59,8 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public EventTriggerDef<T, C> onEvent(String eventId) {
-        requireConfigurerActive("onEvent");
+    public EventTriggerDef<T, C> withEventId(String eventId) {
+        requireConfigurerActive("withEventId");
         requireNotBlank(eventId, "Event ID");
         warnIfSet(this.eventId, eventId, "Event ID", Loggers.BUILD_VALIDATION);
         this.eventId = eventId;
@@ -118,7 +118,7 @@ final class EventTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     EventTriggerImpl<T> buildBound(Map<String, BoundCondition<T, C>> registry, SpelConditionEvaluator evaluator) {
         if (eventId == null) {
             throw new TransfluxValidationException(
-                "Event trigger '" + getId() + "' declares no event id; call onEvent(...) in its configurer");
+                "Event trigger '" + getId() + "' declares no event id; call withEventId(...) in its configurer");
         }
         EventFilter<T> resolved = resolveFilter(evaluator);
         return new EventTriggerImpl<>(getId(), eventId, resolved);

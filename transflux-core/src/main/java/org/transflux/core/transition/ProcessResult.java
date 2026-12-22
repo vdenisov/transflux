@@ -33,8 +33,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * entry points evaluate the eligible triggers and may fire nothing at all. The two outcomes are
  * kept distinct:
  * <ul>
- * <li><b>Nothing matched</b> — {@link #fired()} is {@code false}, {@link #result()} is empty, and
- *     {@link #firedTriggerId()} is {@code null}. No transition ran.</li>
+ * <li><b>Nothing matched</b> — {@link #fired()} is {@code false}, and {@link #result()} and
+ *     {@link #firedTriggerId()} are empty. No transition ran.</li>
  * <li><b>A trigger fired</b> — {@link #fired()} is {@code true}, {@link #firedTriggerId()} names the
  *     trigger, and {@link #result()} carries the {@link TransitionResult} of the transition it
  *     drove.</li>
@@ -104,11 +104,11 @@ public final class ProcessResult<T> {
     }
 
     /**
-     * Returns the id of the trigger that fired, or {@code null} when nothing matched.
+     * Returns the id of the trigger that fired, if any.
      *
-     * @return the fired trigger id, or {@code null}
+     * @return the fired trigger id when a trigger fired; empty otherwise
      */
-    public String firedTriggerId() {
-        return firedTriggerId;
+    public Optional<String> firedTriggerId() {
+        return Optional.ofNullable(firedTriggerId);
     }
 }

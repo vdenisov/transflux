@@ -97,7 +97,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         sm = definition('v1', []).build()
 
         then:
-        sm.generation() == 1
+        sm.getGeneration() == 1
     }
 
     def 'each successful replacement returns the next generation and adds exactly one'() {
@@ -108,7 +108,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         expect:
         sm.replaceDefinition(definition('v2', trail)) == 2
         sm.replaceDefinition(definition('v3', trail)) == 3
-        sm.generation() == 3
+        sm.getGeneration() == 3
     }
 
     def 'a rejected replacement leaves the generation and the behaviour untouched'() {
@@ -128,7 +128,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
         then:
         thrown(TransfluxValidationException)
-        sm.generation() == 1
+        sm.getGeneration() == 1
 
         and: 'the definition in force still runs'
         sm.entity(new Entity('s1')).transitionTo('s2').success
@@ -187,7 +187,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         def e = thrown(TransfluxValidationException)
         e.message.contains(Entity.name)
         e.message.contains(entityType.name)
-        sm.generation() == 1
+        sm.getGeneration() == 1
 
         where:
         kind          || entityType
@@ -205,7 +205,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
         then:
         thrown(TransfluxValidationException)
-        sm.generation() == 1
+        sm.getGeneration() == 1
     }
 
     def 'a null definition is refused'() {
@@ -245,7 +245,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         then: 'it completes, and it ran generation 1\'s step'
         outcome.get(WAIT_SECONDS, TimeUnit.SECONDS).success
         trail == ['v1']
-        sm.generation() == 3
+        sm.getGeneration() == 3
     }
 
     def 'an entity binding runs against the definition it captured'() {
@@ -282,7 +282,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         sm.entity(entity).transitionTo('s2')
 
         then: 'the guard keys on the state machine, not on the version the execution started under'
-        sm.generation() == 2
+        sm.getGeneration() == 2
         reentrant.get() instanceof TransfluxReentrancyException
     }
 
@@ -412,7 +412,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains('closed')
-        sm.generation() == 1
+        sm.getGeneration() == 1
     }
 
     def 'a close racing a replacement waits for it, and shuts down the pool it adopted'() {
@@ -436,7 +436,7 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         closer.join(WAIT_SECONDS * 1000)
 
         then: 'the replacement landed, and the pool it adopted did not outlive the close'
-        sm.generation() == 2
+        sm.getGeneration() == 2
         capture.messages().any { it.contains('Async pool created') }
         capture.messages().any { it.contains('Async pool shut down') }
     }

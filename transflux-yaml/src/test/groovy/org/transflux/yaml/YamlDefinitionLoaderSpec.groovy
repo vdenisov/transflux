@@ -191,7 +191,7 @@ class YamlDefinitionLoaderSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message == 'missing.yml: no such document'
-        e.line() == null
+        e.getLine() == null
     }
 
     def 'a source failing to open the document is reported by its identifier: #failure.class.simpleName'() {
@@ -201,10 +201,10 @@ class YamlDefinitionLoaderSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message == "root.yml: ${problem}"
-        e.problem() == problem
-        e.importChain() == []
-        e.line() == null
-        e.column() == null
+        e.getProblem() == problem
+        e.getImportChain() == []
+        e.getLine() == null
+        e.getColumn() == null
         e.cause.is(failure)
 
         where:
@@ -225,7 +225,7 @@ class YamlDefinitionLoaderSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.problem().endsWith('(loaded by another class loader)')
+        e.getProblem().endsWith('(loaded by another class loader)')
 
         cleanup:
         isolated.close()
@@ -244,7 +244,7 @@ class YamlDefinitionLoaderSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.problem() == "class ${Order.name} cannot be loaded"
+        e.getProblem() == "class ${Order.name} cannot be loaded"
     }
 
     def 'with no context class loader either, a loader falls back to its own'() {

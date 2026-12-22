@@ -196,7 +196,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         where:
         kind     | register
         'manual' | { d -> d.manualTrigger('go', { t -> }) }
-        'event'  | { d -> d.eventTrigger('go', { t -> t.onEvent('E') }) }
+        'event'  | { d -> d.eventTrigger('go', { t -> t.withEventId('E') }) }
         'data'   | { d -> d.dataTrigger('go', { t -> t.condition(spel('state != null')) }) }
     }
 
@@ -231,7 +231,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         when:
         build({ d -> d
             .manualTrigger('dup', { t -> })
-            .eventTrigger('dup', { t -> t.onEvent('E') })
+            .eventTrigger('dup', { t -> t.withEventId('E') })
             .state('s1') })
 
         then:
@@ -268,7 +268,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'a shared event trigger fires from whichever state the entity is in'() {
         given:
         def sm = build({ d -> d
-            .eventTrigger('paid', { t -> t.onEvent('PAID') })
+            .eventTrigger('paid', { t -> t.withEventId('PAID') })
             .state('draft')
             .transition('from-draft', 'draft', 'done', { t -> t.trigger('paid') })
             .state('held')
@@ -287,18 +287,18 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def "a transition's own declarations are scanned before the triggers it attaches"() {
         given:
         def sm = build({ d -> d
-            .eventTrigger('attached', { t -> t.onEvent('E') })
+            .eventTrigger('attached', { t -> t.withEventId('E') })
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .trigger('attached')
-                .eventTrigger('inline', { et -> et.onEvent('E') }) })
+                .eventTrigger('inline', { et -> et.withEventId('E') }) })
             .state('s2') })
 
         when: 'both match the same event on the same transition'
         def fired = sm.entity(new Entity('s1')).processEvent('E', null)
 
         then: 'the inline one wins, whichever order the two were written in'
-        fired.firedTriggerId() == 'inline'
+        fired.firedTriggerId().get() == 'inline'
     }
 
     def "a registration's own condition references are checked against its declared context"() {
@@ -330,7 +330,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'attaching the same trigger twice to one transition is rejected'() {
         when:
         build({ d -> d
-            .eventTrigger('paid', { t -> t.onEvent('PAID') })
+            .eventTrigger('paid', { t -> t.withEventId('PAID') })
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.trigger('paid').trigger('paid') })
             .state('s2') })
@@ -343,12 +343,12 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
     def 'scan order stays per transition when a registration is attached from two states'() {
         given: 'an earlier transition attaches the registration, a later one declares its own too'
         def sm = build({ d -> d
-            .eventTrigger('shared', { t -> t.onEvent('E') })
+            .eventTrigger('shared', { t -> t.withEventId('E') })
             .state('s1')
             .transition('first', 's1', 's2', { t -> t.trigger('shared') })
             .state('s2')
             .transition('second', 's2', 's3', { t -> t
-                .eventTrigger('own', { et -> et.onEvent('E') })
+                .eventTrigger('own', { et -> et.withEventId('E') })
                 .trigger('shared') })
             .state('s3') })
 
@@ -356,7 +356,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
         def fired = sm.entity(new Entity('s2')).processEvent('E', null)
 
         then: 'its own declaration is scanned first, not the registration an earlier one attached'
-        fired.firedTriggerId() == 'own'
+        fired.firedTriggerId().get() == 'own'
     }
 
     private static StateMachine<Entity> build(Consumer<StateMachineDef<Entity>> cfg) {

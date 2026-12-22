@@ -137,7 +137,7 @@ final class TriggerEntries {
             case "event" -> {
                 Consumer<EventTriggerDef<Object, Object>> configurer = trigger -> {
                     String event = within.requiredString("event");
-                    within.at(within.requiredNode("event"), () -> trigger.onEvent(event));
+                    within.at(within.requiredNode("event"), () -> trigger.withEventId(event));
                     filter(within, trigger);
                 };
                 return new Kind((def, id) -> def.eventTrigger(id, typed, configurer),

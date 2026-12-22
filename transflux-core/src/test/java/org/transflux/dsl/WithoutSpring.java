@@ -61,7 +61,7 @@ public final class WithoutSpring {
                  .state("s3")
                  .transition("go", "s1", "s2", t -> t
                      .manualTrigger("go-now")
-                     .eventTrigger("paid", e -> e.onEvent("PAID").filter(payload -> "ok".equals(payload)))
+                     .eventTrigger("paid", e -> e.withEventId("PAID").filter(payload -> "ok".equals(payload)))
                      .preCondition("open")
                      .preCondition("has-trail", item -> item.trail != null)
                      .choice("route", c -> c
@@ -92,7 +92,7 @@ public final class WithoutSpring {
         declare(outcomes, "data trigger gate", def -> def.state("a").state("b")
             .transition("t", "a", "b", t -> t.dataTrigger("d", d -> d.condition(spel("true")))));
         declare(outcomes, "event filter", def -> def.state("a").state("b")
-            .transition("t", "a", "b", t -> t.eventTrigger("e", e -> e.onEvent("E").filter(spel("true")))));
+            .transition("t", "a", "b", t -> t.eventTrigger("e", e -> e.withEventId("E").filter(spel("true")))));
         return outcomes;
     }
 

@@ -203,7 +203,7 @@ class StateMachineImplLoopSpec extends Specification {
     def 'a limit lets the loop run that many iterations'() {
         given:
         def sm = build({ t -> t.step('drain', { StepDef s -> s
-            .using(new Decrement()).repeatWhile('more', MORE).maxIterations(3) } as Consumer) })
+            .using(new Decrement()).repeatWhile('more', MORE).withMaxIterations(3) } as Consumer) })
         def entity = new Entity(3)
 
         when:
@@ -217,7 +217,7 @@ class StateMachineImplLoopSpec extends Specification {
     def 'a loop whose condition still holds past its limit fails, and every iteration is rolled back, last first'() {
         given:
         def sm = build({ t -> t.step('drain', { StepDef s -> s
-            .using(new Decrement()).repeatWhile('more', MORE).maxIterations(3) } as Consumer) })
+            .using(new Decrement()).repeatWhile('more', MORE).withMaxIterations(3) } as Consumer) })
         def entity = new Entity(5)
 
         when:
@@ -260,7 +260,7 @@ class StateMachineImplLoopSpec extends Specification {
         def sm = build({ t -> t.operation('outer', { OperationDef op -> op
             .forException(TransfluxIterationLimitException, { Entity e, c, f -> e.trail << "limit:${f.limit}".toString() } as Compensation)
             .withCompensation({ Entity e, c, f -> e.trail << 'other' } as Compensation)
-            .step('drain', { StepDef s -> s.using({ e, c, tr -> } as Step).repeatWhile('more', MORE).maxIterations(2) } as Consumer)
+            .step('drain', { StepDef s -> s.using({ e, c, tr -> } as Step).repeatWhile('more', MORE).withMaxIterations(2) } as Consumer)
         } as Consumer) })
         def entity = new Entity(1)
 
@@ -314,7 +314,7 @@ class StateMachineImplLoopSpec extends Specification {
         def smd = machine().withAsyncExecutor(executor)
         smd.state('s1').state('s2').transition('t', 's1', 's2', TestContext, { t ->
             t.asyncActions({ AsyncActionsDef tail -> tail
-                .step('capped', { StepDef s -> s.using(new Decrement()).repeatWhile('more', MORE).maxIterations(1) } as Consumer)
+                .step('capped', { StepDef s -> s.using(new Decrement()).repeatWhile('more', MORE).withMaxIterations(1) } as Consumer)
                 .step('drain', { StepDef s -> s.using(new Decrement()).repeatWhile('more', MORE) } as Consumer)
             } as Consumer)
         } as Consumer)

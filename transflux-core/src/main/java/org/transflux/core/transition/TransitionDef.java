@@ -336,7 +336,7 @@ public interface TransitionDef<T, C>
      * <p>
      * The configurer is invoked synchronously against a freshly-constructed {@link EventTriggerDef}
      * carrying the supplied {@code id}; the def is not exposed to the caller after the lambda
-     * returns. The event id is mandatory — declare it with {@code onEvent(...)} inside the
+     * returns. The event id is mandatory — declare it with {@code withEventId(...)} inside the
      * configurer.
      *
      * @param id the trigger id; never {@code null} or blank

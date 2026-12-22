@@ -119,7 +119,7 @@ class SpelConditionEvaluatorSpec extends Specification {
         'a branch'                       | { StateMachineDef d -> transition(d) { t -> t.choice('ch') { it.branch('b') { b -> b.condition(spel('value >')) } } } }
         'a manual trigger pre-condition' | { StateMachineDef d -> d.manualTrigger('m') { it.preCondition(spel('value >')) } }
         'a data trigger gate'            | { StateMachineDef d -> d.dataTrigger('g') { it.condition('c', spel('value >')) } }
-        'an event filter'                | { StateMachineDef d -> d.eventTrigger('e') { it.onEvent('E').filter(spel('value >')) } }
+        'an event filter'                | { StateMachineDef d -> d.eventTrigger('e') { it.withEventId('E').filter(spel('value >')) } }
     }
 
     def "should throw TransfluxValidationException when evaluation fails"() {

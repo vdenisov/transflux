@@ -141,7 +141,7 @@ class StateMachineImplTriggerKindSpec extends Specification {
         def entity = new Entity('s1')
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t.eventTrigger('gated', { et -> et
-                .onEvent('EVT')
+                .withEventId('EVT')
                 .filter({ payload -> false } as Predicate) }) })
             .state('s2') })
 

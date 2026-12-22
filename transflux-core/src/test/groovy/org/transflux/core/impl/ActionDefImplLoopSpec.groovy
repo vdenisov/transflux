@@ -31,8 +31,6 @@ import spock.lang.Specification
 import java.util.function.Consumer
 import java.util.function.Predicate
 
-import static org.transflux.core.condition.Expression.spel
-
 /**
  * What a loop's declaration is refused for, at the declaring call or at build, and how its
  * condition's id is claimed.
@@ -52,7 +50,7 @@ class ActionDefImplLoopSpec extends Specification {
 
     def 'a limit below 1 is refused at the call'() {
         when:
-        build({ t -> t.step('drain', { StepDef s -> s.using(NOOP).repeatWhile('never', NEVER).maxIterations(0) } as Consumer) })
+        build({ t -> t.step('drain', { StepDef s -> s.using(NOOP).repeatWhile('never', NEVER).withMaxIterations(0) } as Consumer) })
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -61,11 +59,11 @@ class ActionDefImplLoopSpec extends Specification {
 
     def 'a limit without a loop condition is refused at build'() {
         when:
-        build({ t -> t.step('drain', { StepDef s -> s.using(NOOP).maxIterations(3) } as Consumer) })
+        build({ t -> t.step('drain', { StepDef s -> s.using(NOOP).withMaxIterations(3) } as Consumer) })
 
         then:
         def e = thrown(TransfluxValidationException)
-        e.message == "transition 't' > step 'drain' declares maxIterations but no repeatWhile condition;" +
+        e.message == "transition 't' > step 'drain' declares withMaxIterations but no repeatWhile condition;" +
             ' a limit guards a loop, so declare one or drop the limit'
     }
 

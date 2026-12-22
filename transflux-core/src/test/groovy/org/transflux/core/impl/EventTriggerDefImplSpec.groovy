@@ -48,14 +48,14 @@ class EventTriggerDefImplSpec extends Specification {
     def 'a configured event trigger fires its transition on its event'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.withEventId('PAYMENT') }) })
             .state('s2') })
 
         when:
         def outcome = sm.entity(new Entity('s1')).processEvent('PAYMENT', null)
 
         then:
-        outcome.firedTriggerId() == 'paid'
+        outcome.firedTriggerId().get() == 'paid'
         outcome.result().get().transitionId() == 't'
     }
 
@@ -66,7 +66,7 @@ class EventTriggerDefImplSpec extends Specification {
             .state('s2') })
 
         expect:
-        sm.entity(new Entity('s1')).processEvent('PAYMENT', null).firedTriggerId() == 'paid'
+        sm.entity(new Entity('s1')).processEvent('PAYMENT', null).firedTriggerId().get() == 'paid'
     }
 
     def 'an event trigger declaring no event id is rejected at build'() {
@@ -88,9 +88,9 @@ class EventTriggerDefImplSpec extends Specification {
         def sm = build({ d -> d.state('s1')
             .transition('t', 's1', 's2', { t -> t
                 .step('op', { e, c, tr -> seen << 'fired' } as Step)
-                .eventTrigger('paid', { et -> et.onEvent('PAYMENT') })
+                .eventTrigger('paid', { et -> et.withEventId('PAYMENT') })
                 .eventTrigger('paid2', { et ->
-                    et.onEvent('OTHER')
+                    et.withEventId('OTHER')
                     declareFirst.call(et)
                     et.filter({ payload -> payload == 'accept' } as Predicate) }) })
             .state('s2') })
@@ -117,7 +117,7 @@ class EventTriggerDefImplSpec extends Specification {
     def 'a trigger declaring no filter fires on every published event of its id'() {
         given:
         def sm = build({ d -> d.state('s1')
-            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.onEvent('PAYMENT') }) })
+            .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et.withEventId('PAYMENT') }) })
             .state('s2') })
 
         expect:
@@ -132,9 +132,9 @@ class EventTriggerDefImplSpec extends Specification {
         build({ d -> d.state('s1')
             .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('paid', { et ->
                 escaped = (EventTriggerDefImpl<Entity, TestContext>) et
-                et.onEvent('PAYMENT') }) })
+                et.withEventId('PAYMENT') }) })
             .state('s2') })
-        escaped.onEvent('LATE')
+        escaped.withEventId('LATE')
 
         then:
         thrown(TransfluxValidationException)

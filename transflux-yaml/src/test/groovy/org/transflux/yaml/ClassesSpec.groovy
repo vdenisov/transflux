@@ -69,7 +69,7 @@ class ClassesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.problem() == 'class pkg.Outer.Broken cannot be loaded'
+        e.getProblem() == 'class pkg.Outer.Broken cannot be loaded'
         e.cause instanceof NoClassDefFoundError
     }
 
@@ -82,9 +82,9 @@ class ClassesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.line() == 2
-        e.column() == 8
-        e.problem() == problem
+        e.getLine() == 2
+        e.getColumn() == 8
+        e.getProblem() == problem
 
         where:
         what                      | name             | factory                                                                   || problem
@@ -141,8 +141,8 @@ class ClassesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.line() == 2
-        e.problem() == "class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String"
+        e.getLine() == 2
+        e.getProblem() == "class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String"
         created == 0
     }
 
@@ -165,8 +165,8 @@ class ClassesSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.line() == 2
-        e.problem() == problem
+        e.getLine() == 2
+        e.getProblem() == problem
 
         where:
         where             | name          | expected                                 || problem

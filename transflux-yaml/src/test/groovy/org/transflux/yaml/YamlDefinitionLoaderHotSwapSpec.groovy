@@ -66,7 +66,7 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
 
         then: 'the same handle runs the new version, the imported library re-read with it'
         generation == 2
-        sm.generation() == 2
+        sm.getGeneration() == 2
         result.success
         order.state == 'c'
         TRAIL == ['step', 'generic-step']
@@ -79,12 +79,12 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.identifier() == 'root.transflux.yml'
-        e.location() == dir.resolve('root.transflux.yml').toRealPath().toString()
-        e.problem().startsWith("unknown key 'initialState'")
+        e.getIdentifier() == 'root.transflux.yml'
+        e.getLocation() == dir.resolve('root.transflux.yml').toRealPath().toString()
+        e.getProblem().startsWith("unknown key 'initialState'")
 
         and: 'the first version is still the one running'
-        sm.generation() == 1
+        sm.getGeneration() == 1
         sm.entity(new Order()).transitionTo('b').success
     }
 
@@ -100,7 +100,7 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
         e.message == "transition 't' references unknown action id 'nothing': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
 
         and:
-        sm.generation() == 1
+        sm.getGeneration() == 1
         sm.entity(new Order()).transitionTo('b').success
         TRAIL == ['step']
     }

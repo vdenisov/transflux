@@ -121,7 +121,7 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     @Override
-    public long generation() {
+    public long getGeneration() {
         return generation;
     }
 

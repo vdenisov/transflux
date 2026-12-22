@@ -145,7 +145,7 @@ class StateMachineImplAvailabilitySpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', { t -> t
-                .eventTrigger('evt', { et -> et.onEvent('happened') })
+                .eventTrigger('evt', { et -> et.withEventId('happened') })
                 .dataTrigger('data', { dt -> dt.condition('gate', { Entity e -> true } as Predicate) }) })
             .state('s2') })
 

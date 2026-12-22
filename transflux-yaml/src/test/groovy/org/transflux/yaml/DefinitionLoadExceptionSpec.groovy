@@ -46,13 +46,13 @@ class DefinitionLoadExceptionSpec extends Specification {
         def e = new DefinitionLoadException(['root.yml'], 'a.yml', '/x/a.yml', 3, 5, "state 's'", 'broken', cause)
 
         expect:
-        e.importChain() == ['root.yml']
-        e.identifier() == 'a.yml'
-        e.location() == '/x/a.yml'
-        e.line() == 3
-        e.column() == 5
-        e.declarationPath() == "state 's'"
-        e.problem() == 'broken'
+        e.getImportChain() == ['root.yml']
+        e.getIdentifier() == 'a.yml'
+        e.getLocation() == '/x/a.yml'
+        e.getLine() == 3
+        e.getColumn() == 5
+        e.getDeclarationPath() == "state 's'"
+        e.getProblem() == 'broken'
         e.cause.is(cause)
     }
 }

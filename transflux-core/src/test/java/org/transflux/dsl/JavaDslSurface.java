@@ -577,7 +577,7 @@ public final class JavaDslSurface {
                 .step("mono", st -> st
                     .using((order, ctx, view) -> order.trail.add("mono"))
                     .repeatWhile("mono-while", order -> order.trail.size() < 2)
-                    .maxIterations(5))
+                    .withMaxIterations(5))
                 .operation("bi", op -> op
                     .repeatWhile("bi-while", (order, ctx) -> order.trail.size() < 3)
                     .step("bi-step", (order, ctx, view) -> order.trail.add("bi")))
@@ -902,13 +902,13 @@ public final class JavaDslSurface {
                 .eventTrigger("on-paid", "PAID")
                 .eventTrigger("on-settled", "SETTLED")
                 .eventTrigger("on-refund-expr", et -> et
-                    .onEvent("REFUND")
+                    .withEventId("REFUND")
                     .filter(spel("#event == 'full'")))
                 .eventTrigger("on-refund-payload", et -> et
-                    .onEvent("REFUND")
+                    .withEventId("REFUND")
                     .filter(event -> "partial".equals(event)))
                 .eventTrigger("on-refund-entity", et -> et
-                    .onEvent("REFUND")
+                    .withEventId("REFUND")
                     .filter((event, order) -> order.label().equals(event)))
                 .dataTrigger("when-flagged", dt -> dt
                     .condition("flagged", order -> order.trail.contains("flag")))
@@ -997,7 +997,7 @@ public final class JavaDslSurface {
                     .withCompensation((order, ctx, failure) -> order.trail.add("-routed"))
                     .run("notify", new NotifyFromOrder()))
                 .choice("route", choice -> choice
-                    .onNoMatch(NoMatchBehavior.SILENT)
+                    .withNoMatchBehavior(NoMatchBehavior.SILENT)
                     .branch("labelled", b -> b
                         .condition("is-labelled", new OrderHasLabel())
                         .step("labelled-member", (order, ctx, view) -> order.trail.add("labelled")))
@@ -1037,13 +1037,13 @@ public final class JavaDslSurface {
             outcomes.add("fire-ctx:" + reset(order, sm.entity(order).fire("pay-checked", ctx)));
 
             ProcessResult<Order> paid = sm.entity(order).processEvent("PAID", "payload");
-            outcomes.add("processEvent:" + paid.fired() + ":" + paid.firedTriggerId()
+            outcomes.add("processEvent:" + paid.fired() + ":" + paid.firedTriggerId().orElseThrow()
                              + ":" + reset(order, paid.result().orElseThrow()));
             ProcessResult<Order> unknown = sm.entity(order).processEvent("UNKNOWN", null, ctx);
-            outcomes.add("processEvent-ctx:" + unknown.fired() + ":" + unknown.firedTriggerId()
+            outcomes.add("processEvent-ctx:" + unknown.fired() + ":" + unknown.firedTriggerId().orElse(null)
                              + ":" + unknown.result().isPresent());
             ProcessResult<Order> changed = sm.entity(order).processDataChange();
-            outcomes.add("processDataChange:" + changed.firedTriggerId()
+            outcomes.add("processDataChange:" + changed.firedTriggerId().orElseThrow()
                              + ":" + reset(order, changed.result().orElseThrow()));
             outcomes.add("processDataChange-ctx:"
                              + sm.entity(order).processDataChange(ctx).fired());
@@ -1083,7 +1083,7 @@ public final class JavaDslSurface {
                         .branch("never", b -> b
                             .condition("no", order -> false)
                             .step("unreached", (order, ctx, view) -> order.trail.add("unreached")))
-                        .onNoMatch(NoMatchBehavior.ERROR))))
+                        .withNoMatchBehavior(NoMatchBehavior.ERROR))))
             .state("s2")
             .build()) {
             return describeRefusal(sm.entity(new Order()).transitionTo("s2").error());
@@ -1157,7 +1157,7 @@ public final class JavaDslSurface {
         try (StateMachine<Order> sm = tinyDefinition("first", "s2").build()) {
             Order order = new Order();
             sm.entity(order).transitionTo("s2");
-            long before = sm.generation();
+            long before = sm.getGeneration();
 
             // A different target state, a different step, a different version - same Order.class.
             long after = sm.replaceDefinition(tinyDefinition("second", "s3"));
@@ -1254,10 +1254,10 @@ public final class JavaDslSurface {
             .manualTrigger("cancel", t -> { })
             // typed: the build checks this context against every transition attaching it
             .eventTrigger("settled", OrderCtx.class, t -> t
-                .onEvent("SETTLED")
+                .withEventId("SETTLED")
                 .filter(spel("#event == 'ok'")))
             .dataTrigger("swept", t -> t.condition(spel("state == 's1'")))
-            .eventTrigger("untyped-event", t -> t.onEvent("ANY"))
+            .eventTrigger("untyped-event", t -> t.withEventId("ANY"))
             .dataTrigger("typed-data", OrderCtx.class, t -> t.condition(spel("state == 's1'")))
             .manualTrigger("typed-manual", OrderCtx.class, t -> { })
             .state("s1")
@@ -1276,8 +1276,8 @@ public final class JavaDslSurface {
             Order order = new Order();
             String first = sm.entity(order).fire("cancel", new OrderCtx()).transitionId();
             String second = sm.entity(order).fire("cancel").transitionId();
-            String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId();
-            String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId();
+            String event = sm.entity(new Order()).processEvent("ANY", null, new OrderCtx()).firedTriggerId().orElseThrow();
+            String data = sm.entity(new Order()).processDataChange(new OrderCtx()).firedTriggerId().orElseThrow();
             String typed = sm.entity(new Order()).fire("typed-manual", new OrderCtx()).transitionId();
 
             return first + ":" + second + ":" + event + ":" + data + ":" + typed;

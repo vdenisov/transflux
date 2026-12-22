@@ -34,7 +34,7 @@ class ProcessResultSpec extends Specification {
 
         then:
         result.fired()
-        result.firedTriggerId() == 'go'
+        result.firedTriggerId().get() == 'go'
         result.result().isPresent()
         result.result().get() == tr
     }
@@ -45,7 +45,7 @@ class ProcessResultSpec extends Specification {
 
         then:
         !result.fired()
-        result.firedTriggerId() == null
+        result.firedTriggerId().isEmpty()
         result.result().isEmpty()
     }
 

@@ -321,7 +321,7 @@ final class ActionEntries {
 
         NoMatchBehavior onNoMatch = within.optionalEnum("onNoMatch", NoMatchBehavior.class);
         if (onNoMatch != null) {
-            within.at(within.requiredNode("onNoMatch"), () -> choice.onNoMatch(onNoMatch));
+            within.at(within.requiredNode("onNoMatch"), () -> choice.withNoMatchBehavior(onNoMatch));
         }
     }
 

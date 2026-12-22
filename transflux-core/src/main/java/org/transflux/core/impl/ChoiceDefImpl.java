@@ -115,8 +115,8 @@ final class ChoiceDefImpl<T, C>
     }
 
     @Override
-    public ChoiceDef<T, C> onNoMatch(NoMatchBehavior behavior) {
-        requireConfigurerActive("onNoMatch");
+    public ChoiceDef<T, C> withNoMatchBehavior(NoMatchBehavior behavior) {
+        requireConfigurerActive("withNoMatchBehavior");
         requireNotNull(behavior, "No-match behavior");
         this.noMatchBehavior = behavior;
         return this;

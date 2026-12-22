@@ -146,7 +146,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         def sm = build({ d -> d
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.eventTrigger('paid', { et -> et
-                .onEvent('PAYMENT')
+                .withEventId('PAYMENT')
                 .filter({ ev, e -> ((Payload) ev).kind == 'paid' } as BiPredicate) }) })
             .state('s2') })
 
@@ -181,7 +181,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
             .transition('wrong-event', 's1', 's2', { t -> t.eventTrigger('other-event', 'SHIPPED') })
             .transition('picky-ctx', 's1', 's2', TestContext, { t -> t.eventTrigger('bad-ctx', 'PAYMENT') })
             .transition('filtered', 's1', 's2', { t -> t.eventTrigger('rejects', { et -> et
-                .onEvent('PAYMENT')
+                .withEventId('PAYMENT')
                 .filter({ ev, e -> false } as BiPredicate) }) })
             .transition('accepts', 's1', 's2', { t -> t.eventTrigger('winner', 'PAYMENT') })
             .state('s2') })
@@ -190,7 +190,7 @@ class StateMachineImplTriggerDiagnosticsSpec extends Specification {
         def result = sm.entity(new Entity('s1')).processEvent('PAYMENT', null, 'not a TestContext')
 
         then:
-        result.firedTriggerId() == 'winner'
+        result.firedTriggerId().get() == 'winner'
 
         and: 'one skip line per passed-over candidate, and nothing unexplained'
         def skips = capture.messages().findAll { it.startsWith('Trigger skipped') }

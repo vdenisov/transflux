@@ -101,7 +101,7 @@ class NodeMapSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == "transition 't' > operation 'op'"
+        e.getDeclarationPath() == "transition 't' > operation 'op'"
     }
 
     def 'a rejection from a definition call is reported at the node it was made for'() {

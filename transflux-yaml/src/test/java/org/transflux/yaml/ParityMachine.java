@@ -122,7 +122,7 @@ public final class ParityMachine {
                     .run("audit")))
             .transition("suspend", "active", "suspended", transition -> transition
                 .eventTrigger("overdue", trigger -> trigger
-                    .onEvent("OVERDUE")
+                    .withEventId("OVERDUE")
                     .filter(spel("#event == 'LATE'"))))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
                 .trigger("manual-activate")
@@ -130,7 +130,7 @@ public final class ParityMachine {
                 .step("attempt", step -> step
                     .using(new Attempt())
                     .repeatWhile("under-two", spel("#context.attempts < 2"))
-                    .maxIterations(3)))
+                    .withMaxIterations(3)))
             .transition("close", "suspended", "closed", transition -> transition
                 .dataTrigger("closing", trigger -> trigger.condition(spel("priority < 0"))))
             .transition("terminate", "active", "closed", transition -> transition

@@ -99,13 +99,13 @@ public interface StateMachine<T> extends AutoCloseable {
      *
      * @return the current generation; always positive
      */
-    long generation();
+    long getGeneration();
 
     /**
      * Replaces the definition this state machine runs, atomically.
      * <p>
      * The new definition is validated and built in full before anything is swapped, so a rejection
-     * leaves the state machine exactly as it was - same behaviour, same {@link #generation()}. Once
+     * leaves the state machine exactly as it was - same behaviour, same {@link #getGeneration()}. Once
      * installed, every call that starts afterwards runs against the new definition; a transition
      * already in flight finishes against the one it started under, as does an
      * {@link EntityBinding} obtained before the swap.

@@ -136,23 +136,23 @@ class ConfigurableDefImplSpec extends Specification {
         e.message.contains("after its configurer has returned")
 
         where:
-        desc                  | mutator                  | factory                                               | action                                                                | label
-        'composite operation' | 'step'                   | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('s') }                                                       | "operation 'op1'"
-        'composite operation' | 'operation'              | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('o') }                                                       | "operation 'op1'"
-        'composite operation' | 'choice'                 | { new OperationDefImpl<Object, Object>('op1', null) } | { it.choice('cc', {}) }                                               | "operation 'op1'"
-        'composite operation' | 'withCompensation'       | { new OperationDefImpl<Object, Object>('op1', null) } | { it.withCompensation(NOOP_COMP) }                                    | "operation 'op1'"
-        'composite operation' | 'forException'           | { new OperationDefImpl<Object, Object>('op1', null) } | { it.forException(RuntimeException, NOOP_COMP) }                      | "operation 'op1'"
-        'step'                | 'using'                  | { new StepDefImpl<Object, Object>('op1') }            | { it.using(NOOP_STEP) }                                               | "step 'op1'"
-        'step'                | 'withCompensation'       | { new StepDefImpl<Object, Object>('op1') }            | { it.withCompensation(NOOP_COMP) }                                    | "step 'op1'"
-        'step'                | 'forException'           | { new StepDefImpl<Object, Object>('op1') }            | { it.forException(RuntimeException, NOOP_COMP) }                      | "step 'op1'"
-        'choice'              | 'branch'                 | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.branch('b', {}) }                                                | "choice 'c1'"
-        'choice'              | 'defaultBranch'          | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.defaultBranch({}) }                                              | "choice 'c1'"
-        'choice'              | 'onNoMatch'              | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.onNoMatch(NoMatchBehavior.SILENT) }                              | "choice 'c1'"
-        'choice'              | 'withCompensation'       | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.withCompensation(NOOP_COMP) }                                    | "choice 'c1'"
-        'choice'              | 'forException'           | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.forException(RuntimeException, NOOP_COMP) }                      | "choice 'c1'"
-        'branch'              | 'condition'              | { newBranch() }                                       | { it.condition('cnd') }                                               | "branch 'b1'"
-        'branch'              | 'step'                   | { newBranch() }                                       | { it.run('s') }                                                       | "branch 'b1'"
-        'default branch'      | 'step'                   | { newDefaultBranch() }                                | { it.run('s') }                                                       | 'default branch'
+        desc                  | mutator               | factory                                               | action                                             | label
+        'composite operation' | 'step'                | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('s') }                                    | "operation 'op1'"
+        'composite operation' | 'operation'           | { new OperationDefImpl<Object, Object>('op1', null) } | { it.run('o') }                                    | "operation 'op1'"
+        'composite operation' | 'choice'              | { new OperationDefImpl<Object, Object>('op1', null) } | { it.choice('cc', {}) }                            | "operation 'op1'"
+        'composite operation' | 'withCompensation'    | { new OperationDefImpl<Object, Object>('op1', null) } | { it.withCompensation(NOOP_COMP) }                 | "operation 'op1'"
+        'composite operation' | 'forException'        | { new OperationDefImpl<Object, Object>('op1', null) } | { it.forException(RuntimeException, NOOP_COMP) }   | "operation 'op1'"
+        'step'                | 'using'               | { new StepDefImpl<Object, Object>('op1') }            | { it.using(NOOP_STEP) }                            | "step 'op1'"
+        'step'                | 'withCompensation'    | { new StepDefImpl<Object, Object>('op1') }            | { it.withCompensation(NOOP_COMP) }                 | "step 'op1'"
+        'step'                | 'forException'        | { new StepDefImpl<Object, Object>('op1') }            | { it.forException(RuntimeException, NOOP_COMP) }   | "step 'op1'"
+        'choice'              | 'branch'              | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.branch('b', {}) }                             | "choice 'c1'"
+        'choice'              | 'defaultBranch'       | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.defaultBranch({}) }                           | "choice 'c1'"
+        'choice'              | 'withNoMatchBehavior' | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.withNoMatchBehavior(NoMatchBehavior.SILENT) } | "choice 'c1'"
+        'choice'              | 'withCompensation'    | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.withCompensation(NOOP_COMP) }                 | "choice 'c1'"
+        'choice'              | 'forException'        | { new ChoiceDefImpl<Object, Object>('c1', null) }     | { it.forException(RuntimeException, NOOP_COMP) }   | "choice 'c1'"
+        'branch'              | 'condition'           | { newBranch() }                                       | { it.condition('cnd') }                            | "branch 'b1'"
+        'branch'              | 'step'                | { newBranch() }                                       | { it.run('s') }                                    | "branch 'b1'"
+        'default branch'      | 'step'                | { newDefaultBranch() }                                | { it.run('s') }                                    | 'default branch'
     }
 
     private static BranchDefImpl<Object, Object> newBranch() {

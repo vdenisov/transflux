@@ -53,35 +53,35 @@ public class DefinitionLoadException extends TransfluxValidationException {
      * @return the identifiers of the documents whose imports reached the one the problem is in, the
      *         root first; empty when the problem is in the root
      */
-    public List<String> importChain() {
+    public List<String> getImportChain() {
         return importChain;
     }
 
     /**
      * @return the identifier of the document the problem is in, as it was asked of the source
      */
-    public String identifier() {
+    public String getIdentifier() {
         return identifier;
     }
 
     /**
      * @return where the source found that document, or {@code null} when it did not say
      */
-    public String location() {
+    public String getLocation() {
         return location;
     }
 
     /**
      * @return the 1-based line, or {@code null} when the problem is with the document as a whole
      */
-    public Integer line() {
+    public Integer getLine() {
         return line;
     }
 
     /**
      * @return the 1-based column, or {@code null} when the problem is with the document as a whole
      */
-    public Integer column() {
+    public Integer getColumn() {
         return column;
     }
 
@@ -89,14 +89,14 @@ public class DefinitionLoadException extends TransfluxValidationException {
      * @return the enclosing declarations, such as {@code transition 't' > operation 'op'}, or
      *         {@code null} when the problem sits outside any declaration
      */
-    public String declarationPath() {
+    public String getDeclarationPath() {
         return declarationPath;
     }
 
     /**
      * @return what was wrong, without the location that leads the message
      */
-    public String problem() {
+    public String getProblem() {
         return problem;
     }
 

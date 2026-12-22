@@ -102,7 +102,7 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message == message
-        e.importChain() == chain
+        e.getImportChain() == chain
 
         where:
         documents                                                     || message                                                        | chain
@@ -132,7 +132,7 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message == message
-        e.importChain() == ['root.yml']
+        e.getImportChain() == ['root.yml']
 
         where:
         library                                                                  || message
@@ -214,9 +214,9 @@ class YamlDefinitionLoaderImportSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.identifier() == 'root.yml'
-        e.line() == line
-        e.problem().endsWith(". 'dup' was first declared at lib.yml:3:9")
+        e.getIdentifier() == 'root.yml'
+        e.getLine() == line
+        e.getProblem().endsWith(". 'dup' was first declared at lib.yml:3:9")
 
         where:
         kind        | section                                                                                                          || line
@@ -265,7 +265,7 @@ class YamlDefinitionLoaderImportSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message.startsWith("root.yml:${line}:")
-        e.problem().endsWith(" was first declared at root.yml:${first}")
+        e.getProblem().endsWith(" was first declared at root.yml:${first}")
 
         where:
         state | transition || line | first
@@ -283,9 +283,9 @@ class YamlDefinitionLoaderImportSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.importChain() == ['root.yml', 'mid.yml']
-        e.identifier() == 'lib.yml'
-        e.line() == 5
+        e.getImportChain() == ['root.yml', 'mid.yml']
+        e.getIdentifier() == 'lib.yml'
+        e.getLine() == 5
         e.message.startsWith("root.yml -> mid.yml -> lib.yml:5:5: step 's': unknown key 'bogus'")
     }
 

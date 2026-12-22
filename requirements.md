@@ -50,7 +50,7 @@ The `StateApplier<T>` is invoked **once**, after all post-conditions have passed
 
 #### 2.1.2 Thread Safety
 
-A `StateMachine<T>` handle (see §2.7) is safe for concurrent use across threads and across entities. The library guarantees only that its own internal data structures are not corrupted under concurrent use, and that snapshot reads, `generation()`, and `replaceDefinition(...)` are coherent without host-side synchronisation.
+A `StateMachine<T>` handle (see §2.7) is safe for concurrent use across threads and across entities. The library guarantees only that its own internal data structures are not corrupted under concurrent use, and that snapshot reads, `getGeneration()`, and `replaceDefinition(...)` are coherent without host-side synchronisation.
 
 Concurrent transitions on the **same entity** are the host's responsibility to serialize; the framework does not lock or queue per-entity work. Hosts that need single-writer semantics must enforce them externally (database row locks, application-level mutexes, single-threaded executors, etc.).
 
@@ -70,7 +70,7 @@ The guard the two rules use is deliberately not the same mechanism. The reentran
 
 #### 2.1.4 TransitionResult
 
-Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(...)`) returns a `TransitionResult<T>` describing the execution outcome. The host-driven trigger entry points `processEvent(...)` and `processDataChange(...)` instead return a `ProcessResult<T>`, because they may match no trigger at all and fire nothing: `ProcessResult` exposes `fired()` (whether any trigger matched), `firedTriggerId()` (the matched trigger, or `null`), and `result()` (an `Optional<TransitionResult<T>>` carrying the fired transition's outcome). `fired() == true` does **not** imply success — a matched trigger can fire a transition that then fails. The `TransitionResult<T>` carried inside a fired `ProcessResult` (and returned directly by the other entry points) describes the execution outcome:
+Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(...)`) returns a `TransitionResult<T>` describing the execution outcome. The host-driven trigger entry points `processEvent(...)` and `processDataChange(...)` instead return a `ProcessResult<T>`, because they may match no trigger at all and fire nothing: `ProcessResult` exposes `fired()` (whether any trigger matched), `firedTriggerId()` (the matched trigger, an `Optional<String>`), and `result()` (an `Optional<TransitionResult<T>>` carrying the fired transition's outcome). `fired() == true` does **not** imply success — a matched trigger can fire a transition that then fails. The `TransitionResult<T>` carried inside a fired `ProcessResult` (and returned directly by the other entry points) describes the execution outcome:
 
 `TransitionResult` is a record, as the listener payloads are:
 
@@ -84,7 +84,7 @@ Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(.
 
 Business outcomes (failed conditions, failed actions, post-condition violations) are reported through `TransitionResult` rather than thrown. The one exception is a `java.lang.Error`, which is rolled back and rethrown rather than reported (§2.2.11). **Configuration and validation errors** — invalid definitions, missing transitions, unknown states, illegal builder usage — throw `TransfluxValidationException` synchronously.
 
-**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has four subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `onNoMatch(ERROR)`), `TransfluxIterationLimitException` (`getActionPath()` and `getLimit()`, for a loop whose condition still holds once its iteration limit has run, §2.2.5.2), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
+**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has four subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `withNoMatchBehavior(ERROR)`), `TransfluxIterationLimitException` (`getActionPath()` and `getLimit()`, for a loop whose condition still holds once its iteration limit has run, §2.2.5.2), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
 
 #### 2.1.5 Action Result Mapping
 
@@ -456,7 +456,7 @@ Every validation error raised against a definition loaded through a `DefinitionS
 git://main/root.transflux.yml -> git://main/shared.transflux.yml -> db://workflows/subscription:12:9: condition 'foo': ...
 ```
 
-An error the loader raises is a `DefinitionLoadException`, a `TransfluxValidationException` whose message leads with where the problem is written — the importers, root first, then `identifier:line:column: declaration path: problem`, the source's location beside the identifier when it differs — and which carries each part as an accessor, the chain as `importChain()`. A source that fails to open a document is reported the same way, the source's own exception as the cause: at the import's line for an import, by the identifier alone for the root. A rejection thrown by a definition call the loader makes on behalf of an entry is reported at that entry's line; one refusing an id as already taken also names where the load first declared it, anywhere in the import graph. A failure raised later, by the host's `build()` or `replaceDefinition(...)`, carries the build's own message: the loader returns a definition and never builds one. That message names no file or line; it names what it refuses by id, and where the check knows it, by the path to it - `transition 't' > choice 'c' > branch 'b' references branch condition 'x', which is not a registered condition` - so an author finds it by searching for the id.
+An error the loader raises is a `DefinitionLoadException`, a `TransfluxValidationException` whose message leads with where the problem is written — the importers, root first, then `identifier:line:column: declaration path: problem`, the source's location beside the identifier when it differs — and which carries each part as an accessor, the chain as `getImportChain()`. A source that fails to open a document is reported the same way, the source's own exception as the cause: at the import's line for an import, by the identifier alone for the root. A rejection thrown by a definition call the loader makes on behalf of an entry is reported at that entry's line; one refusing an id as already taken also names where the load first declared it, anywhere in the import graph. A failure raised later, by the host's `build()` or `replaceDefinition(...)`, carries the build's own message: the loader returns a definition and never builds one. That message names no file or line; it names what it refuses by id, and where the check knows it, by the path to it - `transition 't' > choice 'c' > branch 'b' references branch condition 'x', which is not a registered condition` - so an author finds it by searching for the id.
 
 #### 2.6.5 Caching
 
@@ -476,7 +476,7 @@ The loader parses each resource exactly once per load. It does **not** cache par
 
 ```java
 public interface StateMachine<T> {
-    long generation();
+    long getGeneration();
     long replaceDefinition(StateMachineDef<T> newDef);
     // ... existing API ...
 }
@@ -487,9 +487,9 @@ public interface StateMachine<T> {
 1. **Enforces entity-type compatibility**, once it has refused a closed state machine (§2.7.6). The new def's entity type must be `==` the handle's. Replacing a `StateMachine<Foo>`'s definition with a `StateMachineDef<Bar>` — even a `Bar` that extends `Foo`, or a `Foo` subtype — is rejected with a `TransfluxValidationException` naming both classes. The entity type is the handle's identity contract; widening or narrowing it would break every host call site that already holds the handle. This is why **every definition declares its entity type**: `Transflux.defineStateMachine(Class)` takes it as a required argument.
 2. **Validates and builds the new def in full.** All build-time checks (state graph coherence, condition resolution, member references, context compatibility, cycle detection, id uniqueness) run, and the new `StateMachineSnapshot<T>` is constructed, before anything is installed. A `TransfluxValidationException` thrown here leaves the current snapshot in place; the swap did not happen.
 3. **Installs** the new snapshot with a volatile write. The previous snapshot's in-flight executions retain their reference and continue uninterrupted.
-4. **Increments `generation()`** and returns the new generation number for the caller's diagnostics, audit logs, and metrics.
+4. **Increments `getGeneration()`** and returns the new generation number for the caller's diagnostics, audit logs, and metrics.
 
-`generation()` starts at `1` after `build()` and increments by exactly `1` per successful swap; failed swaps do not increment it. Generation numbers are monotonic per-handle and are not comparable across handles.
+`getGeneration()` starts at `1` after `build()` and increments by exactly `1` per successful swap; failed swaps do not increment it. Generation numbers are monotonic per-handle and are not comparable across handles.
 
 #### 2.7.3 Use Cases
 
@@ -500,7 +500,7 @@ public interface StateMachine<T> {
 #### 2.7.4 Concurrency Guarantees
 
 - `replaceDefinition` is safe to call from any thread. Concurrent swaps are serialised internally; only one wins per generation increment.
-- `generation()` returns a `long` that is a coherent read of the current generation.
+- `getGeneration()` returns a `long` that is a coherent read of the current generation.
 - The handle imposes no host-side synchronisation requirement for ordinary reads.
 - **One definition object may be built by several threads at once.** A build only reads the definition and keeps everything it produces to itself, so the same `StateMachineDef` may go to `build()` and to any number of state machines' replacements concurrently. What is not safe is changing a definition while it is being built: a definition is a builder, and concurrent use of it is the host's to manage.
 - **In-flight isolation:** an execution started against generation N runs against generation N's snapshot regardless of how many swaps happen during it. That includes an `EntityBinding` obtained from `entity(...)`: it runs on the snapshot it captured, however late its terminal method is invoked.
@@ -1571,7 +1571,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
         .branch("premium", b -> b
             .condition(spel("customerTier == 'PREMIUM'"))
             .run("notification-flow"))
-        .onNoMatch(NoMatchBehavior.SILENT))
+        .withNoMatchBehavior(NoMatchBehavior.SILENT))
 
     // Conditions
     .condition("payment-method-valid", new PaymentMethodValidCondition())
@@ -1582,7 +1582,7 @@ StateMachineDef<Subscription> def = Transflux.defineStateMachine(Subscription.cl
     .manualTrigger("manual-cancel", t -> t
         .preCondition("support-user-authorized"))
     .eventTrigger("payment-method-validated-event", t -> t
-        .onEvent("PAYMENT_METHOD_VALIDATED")
+        .withEventId("PAYMENT_METHOD_VALIDATED")
         .filter(spel("#event.validation == 'CONFIRMED'")))
     .dataTrigger("data-priority-change", t -> t
         .condition(spel("status == 'READY_FOR_ACTIVATION' && priority > 5")))
@@ -1766,7 +1766,7 @@ either order, by the time the state machine is built.
     .manualTrigger("manual-activate")
     .eventTrigger("payment-confirmed", "PAYMENT_CONFIRMED")
     .eventTrigger("payment-filtered", et -> et
-        .onEvent("PAYMENT_CONFIRMED")
+        .withEventId("PAYMENT_CONFIRMED")
         .filter(spel("#event.validation == 'CONFIRMED'")))
     .dataTrigger("ready-for-activation", dt -> dt
         .condition("subscription-activated", new SubscriptionActivatedCondition()))
@@ -1895,7 +1895,7 @@ t.asyncActions(tail -> tail
 
 #### 4.4.3 Choices
 
-Branches are evaluated in declaration order; the first branch whose condition matches is executed. If no branch matches and a `defaultBranch()` is defined, it runs; otherwise the choice's behavior is controlled by `.onNoMatch(NoMatchBehavior)` — `WARN` (default; log + complete without dispatching inner actions), `SILENT` (complete without logging, suiting the guard pattern), or `ERROR` (fail the transition). See §3.4.3 for full semantics — the Java API mirrors them exactly.
+Branches are evaluated in declaration order; the first branch whose condition matches is executed. If no branch matches and a `defaultBranch()` is defined, it runs; otherwise the choice's behavior is controlled by `.withNoMatchBehavior(NoMatchBehavior)` — `WARN` (default; log + complete without dispatching inner actions), `SILENT` (complete without logging, suiting the guard pattern), or `ERROR` (fail the transition). See §3.4.3 for full semantics — the Java API mirrors them exactly.
 
 **A choice is an action, so it occupies every position an action can.** It is a member of any sequence — a container's list, a transition's body, and a branch or default branch of another choice — and it registers at state-machine level under `choice(id, [Class<C>,] cfg)`, sharing one id namespace with steps, operations and conditions. A registered choice is reached by `run(...)` like any other action, since a reference says nothing about the form of what it names.
 
@@ -1903,7 +1903,7 @@ Branches are evaluated in declaration order; the first branch whose condition ma
 
 #### 4.4.4 Loops
 
-`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `maxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an `Expression` — and `repeatWhile(spel(...))` declares an expression named by its text. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name; YAML writes `while:` (§3.4.4).
+`repeatWhile(...)` on the def of a step, an operation or a choice makes the action a loop (§2.2.5.2), and `withMaxIterations(n)` is its optional guard. `repeatWhile` takes the forms a branch's `condition(...)` does — a registered condition's id, or an id with a `Condition`, a `BiPredicate`, a `Predicate` or an `Expression` — and `repeatWhile(spel(...))` declares an expression named by its text. A loop condition declared in place claims nothing beyond its action, so its id may equal a registered one. Java cannot spell `while`, hence the name; YAML writes `while:` (§3.4.4).
 
 ```java
 .operation("release-milestones", op -> op
@@ -1919,7 +1919,7 @@ Branches are evaluated in declaration order; the first branch whose condition ma
 .step("charge-card", s -> s
     .using(new ChargeCard())
     .repeatWhile("not-charged", (order, ctx) -> !ctx.charged())
-    .maxIterations(3))                     // still not charged after 3 attempts: the transition fails
+    .withMaxIterations(3))                 // still not charged after 3 attempts: the transition fails
 ```
 
 ### 4.5 Context Usage in Transitions
@@ -2429,7 +2429,7 @@ ProcessResult<Subscription> outcome = stateMachine
 
 if (outcome.fired()) {
     TransitionResult<Subscription> result = outcome.result().orElseThrow();
-    log.info("Event fired trigger {} -> {}", outcome.firedTriggerId(), result.success());
+    log.info("Event fired trigger {} -> {}", outcome.firedTriggerId().orElseThrow(), result.success());
 } else {
     log.info("No event trigger matched");
 }
@@ -2446,7 +2446,7 @@ ProcessResult<Subscription> dataOutcome = stateMachine
 ```java
 // One handle, held for the life of the process; what is behind it can change.
 StateMachine<Subscription> stateMachine = subscriptionDefinition(rules).build();
-stateMachine.generation();                       // 1
+stateMachine.getGeneration();                    // 1
 
 // Later - an admin endpoint, a config change, a reloaded YAML document (§2.6).
 StateMachineDef<Subscription> updated = subscriptionDefinition(newRules);
@@ -2457,7 +2457,7 @@ long generation = stateMachine.replaceDefinition(updated);   // 2
 try {
     stateMachine.replaceDefinition(brokenDefinition);
 } catch (TransfluxValidationException e) {
-    // generation() is still 2, and the state machine still runs `updated`
+    // getGeneration() is still 2, and the state machine still runs `updated`
 }
 ```
 

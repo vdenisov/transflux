@@ -61,7 +61,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
 
         then:
         result.fired()
-        result.firedTriggerId() == 'hot'
+        result.firedTriggerId().get() == 'hot'
         result.result().get().success
         entity.state == 's2'
     }
@@ -95,7 +95,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
 
         then:
         result.fired()
-        result.firedTriggerId() == 'first'
+        result.firedTriggerId().get() == 'first'
         entity.state == 's2'
     }
 
@@ -155,7 +155,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
 
         then:
         result.fired()
-        result.firedTriggerId() == 'from-s2'
+        result.firedTriggerId().get() == 'from-s2'
         entity.state == 's3'
     }
 
@@ -216,7 +216,7 @@ class StateMachineImplDataDispatchSpec extends Specification {
 
         then:
         result.fired()
-        result.firedTriggerId() == 'second'
+        result.firedTriggerId().get() == 'second'
         entity.state == 's3'
 
         where:

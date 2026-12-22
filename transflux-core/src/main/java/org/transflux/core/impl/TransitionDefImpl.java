@@ -427,7 +427,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         requireNotBlank(id, "Trigger ID");
         requireNotBlank(eventId, "Event ID");
         EventTriggerDefImpl<T, C> trigger = new EventTriggerDefImpl<>(id, this);
-        ConfigurableDefImpl.runConfigurer(trigger, t -> t.onEvent(eventId));
+        ConfigurableDefImpl.runConfigurer(trigger, t -> t.withEventId(eventId));
         declaredTriggers.add(trigger);
         return this;
     }

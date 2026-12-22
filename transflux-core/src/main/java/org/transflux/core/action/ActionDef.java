@@ -147,7 +147,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      * and its path recorded every time, so a path repeats on the executed and the compensated path
      * once per iteration. A failing iteration fails the transition at once; the loop does not retry.
      * The condition is the loop's own, so a condition that throws, or a loop stopped by
-     * {@link #maxIterations(int)}, fails the action enclosing it rather than this one.
+     * {@link #withMaxIterations(int)}, fails the action enclosing it rather than this one.
      *
      * <p>Calling any {@code repeatWhile} form a second time replaces the prior condition and logs a
      * warning.
@@ -247,7 +247,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      * @throws org.transflux.core.exception.TransfluxValidationException if {@code limit} is below 1,
      *         or if the configurer has already returned
      */
-    SELF maxIterations(int limit);
+    SELF withMaxIterations(int limit);
 
     /**
      * Attaches a registered listener to this action's onStart hook.

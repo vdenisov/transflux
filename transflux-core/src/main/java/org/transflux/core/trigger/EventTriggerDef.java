@@ -30,7 +30,7 @@ import java.util.function.Predicate;
  * An event trigger names the event id it listens for and, optionally, a filter that further gates
  * firing against the event payload. When the host calls
  * {@code entity(e).processEvent(eventId, eventData)}, the framework selects the triggers whose
- * {@link #onEvent(String) event id} equals the published id, evaluates each candidate's filter, and
+ * {@link #withEventId(String) event id} equals the published id, evaluates each candidate's filter, and
  * fires the first eligible match.
  *
  * <p>The filter receives the published payload as its first argument and the entity as its second.
@@ -61,7 +61,7 @@ public interface EventTriggerDef<T, C> {
      *
      * @throws TransfluxValidationException if {@code eventId} is {@code null} or blank
      */
-    EventTriggerDef<T, C> onEvent(String eventId);
+    EventTriggerDef<T, C> withEventId(String eventId);
 
     /**
      * Sets a filter over {@code (eventData, entity)} that further gates firing once the event id

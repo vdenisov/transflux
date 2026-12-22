@@ -18,12 +18,13 @@
 
 package org.transflux.core.exception;
 
+import org.transflux.core.action.ActionDef;
 import org.transflux.core.transition.ActionPath;
 
 import static org.transflux.core.Preconditions.requireNotNull;
 
 /**
- * A loop ran as many iterations as its {@code maxIterations} allows and its condition still held.
+ * A loop ran as many iterations as its {@link ActionDef#withMaxIterations(int) limit} allows and its condition still held.
  */
 public class TransfluxIterationLimitException extends TransfluxExecutionException {
 

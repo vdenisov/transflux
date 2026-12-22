@@ -49,7 +49,7 @@ class ExecutableSpec extends Specification {
                 .choice('ch', { ch -> ch
                     .branch('first', { b -> b.condition(spel('true')).run('registered') })
                     .defaultBranch({ d -> d.step('fallback', step) })
-                    .onNoMatch(NoMatchBehavior.ERROR) })
+                    .withNoMatchBehavior(NoMatchBehavior.ERROR) })
             })
             .build() as StateMachineImpl<Entity>
 

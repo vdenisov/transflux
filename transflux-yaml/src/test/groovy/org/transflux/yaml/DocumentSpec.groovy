@@ -78,7 +78,7 @@ class DocumentSpec extends Specification {
         then:
         def e = thrown(DefinitionLoadException)
         e.message.startsWith('root.yml -> lib.yml -> doc.yml:2:1: not valid YAML')
-        e.importChain() == ['root.yml', 'lib.yml']
+        e.getImportChain() == ['root.yml', 'lib.yml']
     }
 
     private static Document parse(String text) {

@@ -92,7 +92,7 @@ final class ActionKeys {
             throw map.error(map.requiredNode("maxIterations"), "'maxIterations' guards a loop; it needs 'while' beside it");
         }
         if (limit != null) {
-            map.at(map.requiredNode("maxIterations"), () -> def.maxIterations(limit));
+            map.at(map.requiredNode("maxIterations"), () -> def.withMaxIterations(limit));
         }
     }
 

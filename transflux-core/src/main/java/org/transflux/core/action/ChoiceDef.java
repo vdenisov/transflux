@@ -92,6 +92,6 @@ public interface ChoiceDef<T, C> extends ActionDef<T, C, ChoiceDef<T, C>> {
      *
      * @throws TransfluxValidationException if {@code behavior} is {@code null}
      */
-    ChoiceDef<T, C> onNoMatch(NoMatchBehavior behavior);
+    ChoiceDef<T, C> withNoMatchBehavior(NoMatchBehavior behavior);
 
 }

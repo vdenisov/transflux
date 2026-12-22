@@ -64,7 +64,7 @@ class ChoiceDefImplSpec extends Specification {
         '  ' || _
     }
 
-    def 'onNoMatch WARN is the default'() {
+    def 'withNoMatchBehavior WARN is the default'() {
         given:
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
 
@@ -73,12 +73,12 @@ class ChoiceDefImplSpec extends Specification {
     }
 
     @Unroll
-    def 'onNoMatch sets the behavior to #behavior'() {
+    def 'withNoMatchBehavior sets the behavior to #behavior'() {
         given:
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
 
         when:
-        cond.onNoMatch(behavior)
+        cond.withNoMatchBehavior(behavior)
 
         then:
         cond.noMatchBehavior == behavior
@@ -87,12 +87,12 @@ class ChoiceDefImplSpec extends Specification {
         behavior << [NoMatchBehavior.WARN, NoMatchBehavior.SILENT, NoMatchBehavior.ERROR]
     }
 
-    def 'onNoMatch rejects null behavior'() {
+    def 'withNoMatchBehavior rejects null behavior'() {
         given:
         def cond = new ChoiceDefImpl<Entity, TestContext>('c1', null).tap { beginConfigurer() }
 
         when:
-        cond.onNoMatch(null)
+        cond.withNoMatchBehavior(null)
 
         then:
         thrown(TransfluxValidationException)

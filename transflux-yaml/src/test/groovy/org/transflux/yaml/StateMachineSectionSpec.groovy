@@ -359,8 +359,8 @@ class StateMachineSectionSpec extends Specification {
 
         then:
         def e = thrown(DefinitionLoadException)
-        e.declarationPath() == path
-        e.problem().startsWith(problem)
+        e.getDeclarationPath() == path
+        e.getProblem().startsWith(problem)
 
         where:
         what                                | parts                                                                                                           || path                                                | problem
