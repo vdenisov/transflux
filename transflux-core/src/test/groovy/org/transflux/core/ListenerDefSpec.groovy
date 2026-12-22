@@ -24,6 +24,7 @@ import org.transflux.core.transition.TransitionListenerDef
 import spock.lang.Specification
 
 import java.lang.reflect.ParameterizedType
+import java.lang.reflect.TypeVariable
 
 /**
  * The listener def surface lives on {@link ListenerDef} alone, so a declaration added there
@@ -43,6 +44,15 @@ class ListenerDefSpec extends Specification {
 
         where:
         type << [StateListenerDef, TransitionListenerDef, ActionListenerDef]
+    }
+
+    def 'every method ListenerDef declares is a setter returning SELF'() {
+        when:
+        def setters = ListenerDef.declaredMethods.findAll { !it.synthetic }
+
+        then:
+        setters*.name.toSet() == ['using', 'withAsync'] as Set
+        setters.every { it.genericReturnType instanceof TypeVariable && it.genericReturnType.name == 'SELF' }
     }
 
     def '#type.simpleName declares nothing of its own'() {

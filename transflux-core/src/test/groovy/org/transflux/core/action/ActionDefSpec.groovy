@@ -43,9 +43,9 @@ class ActionDefSpec extends Specification {
         type << [StepDef, OperationDef, ChoiceDef]
     }
 
-    def 'every setter ActionDef declares returns SELF'() {
+    def 'every method ActionDef declares is a setter returning SELF'() {
         when:
-        def setters = ActionDef.declaredMethods.findAll { !it.synthetic && !(it.name in ['getId', 'getContextType']) }
+        def setters = ActionDef.declaredMethods.findAll { !it.synthetic }
 
         then:
         setters.size() == 18

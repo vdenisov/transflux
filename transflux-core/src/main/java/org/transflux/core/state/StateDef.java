@@ -55,13 +55,6 @@ import java.util.function.Consumer;
 public interface StateDef<T> {
 
     /**
-     * Returns the state's identifier.
-     *
-     * @return the state ID
-     */
-    String getId();
-
-    /**
      * Attaches a registered listener to this state's onEntry hook.
      * <p>
      * The id names a listener registered on the state machine. A listener declared in place is

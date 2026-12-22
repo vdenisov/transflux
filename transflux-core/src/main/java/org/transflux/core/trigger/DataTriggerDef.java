@@ -51,20 +51,6 @@ import java.util.function.Predicate;
 public interface DataTriggerDef<T, C> {
 
     /**
-     * Returns the unique identifier of this trigger.
-     *
-     * @return the trigger id; never {@code null} or blank
-     */
-    String getId();
-
-    /**
-     * Returns the context class carried by the enclosing transition.
-     *
-     * @return the context class; never {@code null}
-     */
-    Class<C> getContextType();
-
-    /**
      * Sets the gate to a reference to a condition already registered on the enclosing state machine
      * through {@link org.transflux.core.StateMachineDef#condition StateMachineDef.condition(...)}.
      *

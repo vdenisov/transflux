@@ -82,7 +82,12 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
         this.declaredContextType = declaredContextType;
     }
 
-    @Override
+    /**
+     * Returns the context this action runs against when reached by reference: the one its
+     * declaration site named, or the {@code Object} sentinel when it named none.
+     *
+     * @return the context type; never {@code null}
+     */
     @SuppressWarnings("unchecked")
     public final Class<C> getContextType() {
         return declaredContextType != null ? declaredContextType : (Class<C>) Object.class;

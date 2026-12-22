@@ -139,7 +139,11 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         super.endConfigurer();
     }
 
-    @Override
+    /**
+     * Returns the context class this transition declared, {@code Object} when it named none.
+     *
+     * @return the context type; never {@code null}
+     */
     public Class<C> getContextType() {
         return contextType;
     }
@@ -149,7 +153,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      *
      * @return the source state IDs; at least one
      */
-    @Override
     public List<String> getSourceStateIds() {
         return sourceStateIds;
     }
@@ -159,7 +162,6 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      *
      * @return the target state ID
      */
-    @Override
     public String getTargetStateId() {
         return targetStateId;
     }

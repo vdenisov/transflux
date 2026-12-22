@@ -26,7 +26,6 @@ import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
 import org.transflux.core.trigger.ManualTriggerDef;
 
-import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -94,37 +93,6 @@ import java.util.function.Predicate;
  */
 public interface TransitionDef<T, C>
     extends ActionSequence<T, C, TransitionDef<T, C>> {
-
-    /**
-     * Returns the unique identifier of this transition.
-     *
-     * @return the transition ID
-     */
-    String getId();
-
-    /**
-     * Returns the states this transition may leave, in declaration order.
-     *
-     * @return the source state IDs; at least one
-     */
-    List<String> getSourceStateIds();
-
-    /**
-     * Returns the ID of the target state for this transition.
-     *
-     * @return the target state ID
-     */
-    String getTargetStateId();
-
-    /**
-     * Returns the context class declared for this transition at
-     * {@code transition(id, source, target, Class, configurer)}. Defaults to {@code Object.class},
-     * which accepts any firing context, {@code null} included; {@code Void.class} accepts only
-     * {@code null}, and any other class a non-null instance of itself.
-     *
-     * @return the declared context class; never {@code null}
-     */
-    Class<C> getContextType();
 
     /**
      * Declares members which run after this transition has committed, on the state machine's

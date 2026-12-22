@@ -45,28 +45,6 @@ import java.util.function.Predicate;
 public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
 
     /**
-     * Returns the identifier of this action def.
-     *
-     * @return the action id; never {@code null} or blank
-     */
-    String getId();
-
-    /**
-     * Returns the context class this action requires.
-     * <p>
-     * The default implementation returns {@link Object} as a permissive sentinel meaning
-     * "any context is acceptable"; concrete defs override this to expose the actual class
-     * supplied at registration so call-site mappers and pass-through compatibility checks
-     * can validate the parent-to-child boundary at build time.
-     *
-     * @return the action's context class; never {@code null}
-     */
-    @SuppressWarnings("unchecked")
-    default Class<C> getContextType() {
-        return (Class<C>) Object.class;
-    }
-
-    /**
      * Declares the {@link Compensation} that rolls this action's effects back, whatever the failure.
      * <p>
      * This is the second of the three authoring channels for a compensation. An imperative action can
