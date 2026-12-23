@@ -20,7 +20,8 @@ package org.transflux.core.exception;
 
 /**
  * A transition's pre- or post-condition did not hold. A pre-condition rejection means nothing ran;
- * a post-condition rejection means the transition ran and was rolled back.
+ * a post-condition rejection means the transition ran and was rolled back. A pre-condition which
+ * threw is reported as one too, with what it threw as the cause.
  */
 public class TransfluxConditionException extends TransfluxExecutionException {
 
@@ -44,6 +45,22 @@ public class TransfluxConditionException extends TransfluxExecutionException {
                   + "' failed for transition '" + transitionId + "'");
         this.conditionId = conditionId;
         this.role = role;
+        this.transitionId = transitionId;
+    }
+
+    /**
+     * A pre-condition which threw rather than answering.
+     *
+     * @param conditionId the id of the condition which threw
+     * @param transitionId the id of the rejected transition
+     * @param cause what the condition threw
+     */
+    public TransfluxConditionException(String conditionId, String transitionId, Throwable cause) {
+        // The cause's type, never its message: a host's exception may carry anything.
+        super("Pre-condition '" + conditionId + "' threw " + cause.getClass().getName() + " for transition '"
+                  + transitionId + "'", cause);
+        this.conditionId = conditionId;
+        this.role = Role.PRE_CONDITION;
         this.transitionId = transitionId;
     }
 

@@ -82,7 +82,7 @@
           "type": ["array", "null"],
           "items": {"$ref": "#/$defs/route"}
         },
-        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]},
+        "listeners": {"description": "Action listeners, by hook.", "anyOf": [{"$ref": "#/$defs/actionHooks"}, {"type": "null"}]},
         "while": {
           "description": "Makes the action a loop: it runs again while this condition holds, checked before each iteration.",
           "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]
@@ -404,14 +404,26 @@
       "items": {"anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/inlineListener"}]}
     },
     "executionHooks": {
-      "description": "A transition's or an action's listeners.",
+      "description": "The hooks a transition and an action share; each closes the set itself.",
       "type": "object",
       "properties": {
         "onStart": {"$ref": "#/$defs/listenerEntries"},
         "onComplete": {"$ref": "#/$defs/listenerEntries"},
         "onError": {"$ref": "#/$defs/listenerEntries"}
+      }
+    },
+    "actionHooks": {
+      "description": "An action's listeners.",
+      "$ref": "#/$defs/executionHooks",
+      "unevaluatedProperties": false
+    },
+    "transitionHooks": {
+      "description": "A transition's listeners; onRejected fires when a pre-condition rejects it or throws.",
+      "properties": {
+        "onRejected": {"$ref": "#/$defs/listenerEntries"}
       },
-      "additionalProperties": false
+      "$ref": "#/$defs/executionHooks",
+      "unevaluatedProperties": false
     },
     "stateHooks": {
       "description": "A state's listeners.",
@@ -428,6 +440,7 @@
         "onAnyTransitionStart": {"$ref": "#/$defs/listenerEntries"},
         "onAnyTransitionComplete": {"$ref": "#/$defs/listenerEntries"},
         "onAnyTransitionError": {"$ref": "#/$defs/listenerEntries"},
+        "onAnyTransitionRejected": {"$ref": "#/$defs/listenerEntries"},
         "onAnyActionStart": {"$ref": "#/$defs/listenerEntries"},
         "onAnyActionComplete": {"$ref": "#/$defs/listenerEntries"},
         "onAnyActionError": {"$ref": "#/$defs/listenerEntries"}
@@ -463,7 +476,7 @@
       "type": "object",
       "properties": {
         "async": {"description": "Sizes the pool async work runs on; async: {} keeps the default sizing.", "$ref": "#/$defs/asyncConfig"},
-        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They attach under the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
+        "logging": {"description": "Attaches the shipped trace listeners; logging: {} for the defaults. They attach under the listener ids transflux-log-state-entry, transflux-log-state-exit, transflux-log-transition-start, transflux-log-transition-complete, transflux-log-transition-error, transflux-log-transition-rejected, transflux-log-action-start, transflux-log-action-complete and transflux-log-action-error.", "$ref": "#/$defs/loggingConfig"}
       },
       "additionalProperties": false
     },
@@ -540,7 +553,7 @@
           "type": ["array", "null"],
           "items": {"anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/inlineTrigger"}]}
         },
-        "listeners": {"description": "Transition listeners, by hook.", "anyOf": [{"$ref": "#/$defs/executionHooks"}, {"type": "null"}]}
+        "listeners": {"description": "Transition listeners, by hook.", "anyOf": [{"$ref": "#/$defs/transitionHooks"}, {"type": "null"}]}
       },
       "required": ["id", "from", "to"],
       "additionalProperties": false

@@ -134,7 +134,8 @@ final class TransitionEngine<T> {
 
     /**
      * Evaluates the pre-conditions and, when one rejects or throws, builds the failure result and
-     * notifies the rejected hook.
+     * notifies the rejected hook. Either way the result's error names the condition; one which
+     * threw carries what it threw as the cause.
      * <p>
      * Nothing is drained: no action has run yet, so the compensation stack is provably empty.
      *
@@ -154,22 +155,30 @@ final class TransitionEngine<T> {
         C context = execution.getContext();
         Transition view = execution.asReadOnly();
 
-        Throwable failure;
-        try {
-            BoundCondition<T, C> rejecting = firstRejecting(transition, firingTrigger, entity, context, view);
-            if (rejecting == null) {
-                return null;
+        TransfluxConditionException failure = null;
+        Throwable thrown = null;
+        for (BoundCondition<T, C> pc : preConditionsOf(transition, firingTrigger)) {
+            boolean held;
+            try {
+                held = pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, view);
+            } catch (Exception | Error e) {
+                ThrowingUtils.rethrowIfFatal(e);
+                Loggers.EXECUTION_TRANSITION.debug("Transition rejected, pre-condition threw, transitionId={}, conditionId={}",
+                                                   transition.id(), pc.id());
+                thrown = e;
+                failure = new TransfluxConditionException(pc.id(), transition.id(), e);
+                break;
             }
-            Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
-                                               transition.id(), rejecting.id());
-            failure = new TransfluxConditionException(rejecting.id(), TransfluxConditionException.Role.PRE_CONDITION,
-                                                      transition.id());
-        } catch (Exception | Error e) {
-            ThrowingUtils.rethrowIfFatal(e);
-            // The condition's id is on the condition logger's line, which reported the throw.
-            Loggers.EXECUTION_TRANSITION.debug("Transition rejected, pre-condition threw, transitionId={}, errorType={}",
-                                               transition.id(), e.getClass().getName());
-            failure = e;
+            if (!held) {
+                Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
+                                                   transition.id(), pc.id());
+                failure = new TransfluxConditionException(pc.id(), TransfluxConditionException.Role.PRE_CONDITION,
+                                                          transition.id());
+                break;
+            }
+        }
+        if (failure == null) {
+            return null;
         }
 
         TransitionResult<T> rejected = new TransitionResult<>(
@@ -178,8 +187,9 @@ final class TransitionEngine<T> {
         notifier.notifyTransitionListeners(transition, view, TransitionPhase.REJECTED, entity, context,
                                            firingTrigger, rejected);
 
-        // Reported like any other failure, then rethrown - an Error is never turned into a result.
-        if (failure instanceof Error error) {
+        // Reported like any other failure, then rethrown as itself - an Error is never turned into
+        // a result.
+        if (thrown instanceof Error error) {
             throw error;
         }
         return rejected;
@@ -352,23 +362,36 @@ final class TransitionEngine<T> {
      *
      * @return the rejecting condition, or {@code null} when all hold
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     static <T, C> BoundCondition<T, C> firstRejecting(BoundTransition<T, C> transition,
                                                       TriggerImpl trigger,
                                                       T entity, C context, Transition readOnly) {
-        List<BoundCondition<T, C>> triggerPreConditions =
-            trigger == null ? List.of() : (List) trigger.preConditions();
-        for (BoundCondition<T, C> pc : transition.boundPreConditions()) {
-            if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, readOnly)) {
-                return pc;
-            }
-        }
-        for (BoundCondition<T, C> pc : triggerPreConditions) {
+        for (BoundCondition<T, C> pc : preConditionsOf(transition, trigger)) {
             if (!pc.evaluate(BoundCondition.Role.PRE_CONDITION, entity, context, readOnly)) {
                 return pc;
             }
         }
         return null;
+    }
+
+    /**
+     * Returns the pre-conditions an execution evaluates, in order: the transition's, then the
+     * trigger's.
+     *
+     * @param transition the transition
+     * @param trigger the firing trigger, or {@code null} for a direct invocation
+     *
+     * @return the pre-conditions
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static <T, C> List<BoundCondition<T, C>> preConditionsOf(BoundTransition<T, C> transition,
+                                                                     TriggerImpl trigger) {
+        List<BoundCondition<T, C>> own = transition.boundPreConditions();
+        if (trigger == null || trigger.preConditions().isEmpty()) {
+            return own;
+        }
+        List<BoundCondition<T, C>> all = new ArrayList<>(own);
+        all.addAll((List) trigger.preConditions());
+        return all;
     }
 
     /**

@@ -115,7 +115,7 @@ class LoggingTransitionListenerSpec extends Specification {
                                    + 'executionId=x']
     }
 
-    def 'a pre-condition which throws is written by its error type, with no condition id'() {
+    def 'a pre-condition which throws is written by its id and the type of what it threw'() {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).transitionListener()
         def sm = machine({ smd ->
@@ -128,6 +128,6 @@ class LoggingTransitionListenerSpec extends Specification {
 
         then:
         capture.messages() == ['Transition rejected, transitionId=t, source=s1, target=s2, firedBy=null, '
-                                   + 'conditionId=null, errorType=java.lang.IllegalStateException, executionId=x']
+                                   + 'conditionId=gate, errorType=java.lang.IllegalStateException, executionId=x']
     }
 }

@@ -239,6 +239,8 @@ final class StateMachineSection {
                      (id, cfg) -> machine.onAnyTransitionComplete(id, cfg::accept)),
             new Hook("onAnyTransitionError", Category.TRANSITION, machine::onAnyTransitionError,
                      (id, cfg) -> machine.onAnyTransitionError(id, cfg::accept)),
+            new Hook("onAnyTransitionRejected", Category.TRANSITION, machine::onAnyTransitionRejected,
+                     (id, cfg) -> machine.onAnyTransitionRejected(id, cfg::accept)),
             new Hook("onAnyActionStart", Category.ACTION, machine::onAnyActionStart,
                      (id, cfg) -> machine.onAnyActionStart(id, cfg::accept)),
             new Hook("onAnyActionComplete", Category.ACTION, machine::onAnyActionComplete,
@@ -298,7 +300,9 @@ final class StateMachineSection {
                 new Hook("onComplete", Category.TRANSITION, transition::onComplete,
                          (lid, cfg) -> transition.onComplete(lid, cfg::accept)),
                 new Hook("onError", Category.TRANSITION, transition::onError,
-                         (lid, cfg) -> transition.onError(lid, cfg::accept))));
+                         (lid, cfg) -> transition.onError(lid, cfg::accept)),
+                new Hook("onRejected", Category.TRANSITION, transition::onRejected,
+                         (lid, cfg) -> transition.onRejected(lid, cfg::accept))));
         };
         sites.declare(within, within.requiredNode("id"), Namespace.TRANSITION, id, () -> declared == null
             ? machine.transition(id, from, to, configurer)

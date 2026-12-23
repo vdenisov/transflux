@@ -137,8 +137,10 @@ public final class ParityMachine {
             .transition("close", "suspended", "closed", transition -> transition
                 .dataTrigger("closing", trigger -> trigger.condition(spel("priority < 0"))))
             .transition("terminate", "active", "closed", transition -> transition
+                .preCondition("not-frozen", spel("failure != 'frozen'"))
                 .onStart("transition-audit")
                 .onError("transition-audit")
+                .onRejected("transition-audit")
                 .step("reserve", step -> step
                     .using(new Reserve())
                     .withCompensation(new Release())

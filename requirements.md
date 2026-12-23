@@ -86,7 +86,7 @@ Direct transition execution (via `transitionTo(...)`, `execute(...)` and `fire(.
 
 Business outcomes (failed conditions, failed actions, post-condition violations) are reported through `TransitionResult` rather than thrown. The one exception is a `java.lang.Error`, which is rolled back and rethrown rather than reported (§2.2.11). **Configuration and validation errors** — invalid definitions, missing transitions, unknown states, illegal builder usage — throw `TransfluxValidationException` synchronously.
 
-**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has four subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `withNoMatchBehavior(ERROR)`), `TransfluxIterationLimitException` (`getActionPath()` and `getLimit()`, for a loop whose condition still holds once its iteration limit has run, §2.2.5.2), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
+**What the framework itself refuses mid-transition has its own type**, `TransfluxExecutionException`, so that a result's error — and a compensation route (§2.2.11) — can tell "the framework rejected this" from "the definition is broken" and from "host code threw". It has four subtypes, each carrying the ids a host would otherwise parse out of a message: `TransfluxConditionException` (`getConditionId()`, `getRole()` — `PRE_CONDITION` or `POST_CONDITION` — and `getTransitionId()`; a pre-condition that throws an exception is reported as one too, with the exception as its cause), `TransfluxNoMatchException` (`getChoicePath()` — the choice's qualified path, as on the executed path — and `getChoiceId()`, its leaf, for a choice declared `withNoMatchBehavior(ERROR)`), `TransfluxIterationLimitException` (`getActionPath()` and `getLimit()`, for a loop whose condition still holds once its iteration limit has run, §2.2.5.2), and `TransfluxContextException` (`getSubjectId()` — the action, or the listener for an async notification whose context would not fork — for a context crossing only runtime can check: a call-site mapper producing `null` or the wrong type, a `ForkableContext` forking to `null`). None of them extends `TransfluxValidationException`. A context crossing that fails for async work happens after the commit and reaches no result: the async action is not started, or the notification is lost, with a warning.
 
 #### 2.1.5 Action Result Mapping
 
@@ -284,7 +284,7 @@ The three categories differ in what they can tell the host. A state listener ans
 
 **Complete and error partition the outcomes.** Exactly one of them follows every start notification, and neither occurs without one. This holds for transitions and for actions alike. A completion listener therefore never has to check whether the transition actually worked, because a failure reaches the error hook instead. For actions the error hook fires at *every* enclosing level as the failure propagates outwards, each reporting the same throwable: a container whose member threw did fail, and the whole subtree failed with it.
 
-**A rejection stands alone.** A transition whose pre-condition - its own, or the firing trigger's - rejects it or throws never reached the start hook, which §2.4 places after the pre-conditions, so it notifies the rejected hook and nothing else. Every execution that returns a result, or rethrows an `Error` short of a `VirtualMachineError`, therefore notifies one of two shapes: a start followed by its outcome, or a rejection. The payload's result carries a `TransfluxConditionException` naming the condition that rejected, or what the pre-condition threw; a listener counting rejections alone checks the error's type. A query (§4.9.1) evaluates the same pre-conditions and notifies nothing, the rejected hook included, and so does an entry point that throws rather than running a pre-condition - an unknown id, a context the transition refuses, a trigger's mapping that fails.
+**A rejection stands alone.** A transition whose pre-condition - its own, or the firing trigger's - rejects it or throws never reached the start hook, which §2.4 places after the pre-conditions, so it notifies the rejected hook and nothing else. Every execution that returns a result, or rethrows an `Error` short of a `VirtualMachineError`, therefore notifies one of two shapes: a start followed by its outcome, or a rejection. The payload's result carries a `TransfluxConditionException` naming the condition either way; when the condition threw, what it threw is the exception's cause, which is how a listener tells a broken condition from a refusal. A query (§4.9.1) evaluates the same pre-conditions and notifies nothing, the rejected hook included, and so does an entry point that throws rather than running a pre-condition - an unknown id, a context the transition refuses, a trigger's mapping that fails.
 
 **Transition listeners receive the outcome and the origin.** At every hook but the start the payload carries the same `TransitionResult` the caller receives, so a listener sees the executed path, the compensated path, the error, and the timings without the host having to thread them through. The payload also names the trigger that caused the execution, or reports none when the host invoked the transition directly — that is how a listener reacts to one invocation path (`cancellation-cron` but not `manual-cancel`) without listeners being bound to triggers individually.
 
@@ -1410,9 +1410,9 @@ All three listener categories (§2.2.10) are written the same way: the owner car
 | Owner | Hooks |
 | --- | --- |
 | a state | `onEntry`, `onExit` |
-| a transition | `onStart`, `onComplete`, `onError` |
+| a transition | `onStart`, `onComplete`, `onError`, `onRejected` |
 | an action's declaration — registered or inline, in any form | `onStart`, `onComplete`, `onError` |
-| the state machine | `onAnyStateEntry`, `onAnyStateExit`, `onAnyTransitionStart`, `onAnyTransitionComplete`, `onAnyTransitionError`, `onAnyActionStart`, `onAnyActionComplete`, `onAnyActionError` |
+| the state machine | `onAnyStateEntry`, `onAnyStateExit`, `onAnyTransitionStart`, `onAnyTransitionComplete`, `onAnyTransitionError`, `onAnyTransitionRejected`, `onAnyActionStart`, `onAnyActionComplete`, `onAnyActionError` |
 
 <!-- corpus: listeners -->
 ```yaml
@@ -1463,12 +1463,14 @@ stateMachine:
       from: trial
       to: active
       context: com.example.contexts.BillingContext    # the context charge-card is registered against
-      listeners:                          # one registered listener at three hooks
+      listeners:                          # one registered listener at four hooks
         onStart:
           - activation-audit
         onComplete:
           - activation-audit
         onError:
+          - activation-audit
+        onRejected:
           - activation-audit
       actions:
         - run: charge-card                # charge-audit fires here, and at every other call site
@@ -1476,7 +1478,7 @@ stateMachine:
 
 **A listener entry** declared in place carries `id`, `class`, and `async: true` to deliver it on the executor (§2.2.10). Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
 
-**The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. `activation-audit` above is one listener at three hooks. A listener declared in place is referenced by nothing, and its id is unique only among its hook's entries: `transition-audit` above is two listeners, one per hook, which is what writing the declaration under each hook means. One class serving several hooks tells them apart by the phase in its payload.
+**The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. `activation-audit` above is one listener at four hooks. A listener declared in place is referenced by nothing, and its id is unique only among its hook's entries: `transition-audit` above is two listeners, one per hook, which is what writing the declaration under each hook means. One class serving several hooks tells them apart by the phase in its payload.
 
 **An action listener attaches to the action, not to the call site.** It is written on the action's declaration and fires wherever that action is invoked, so a `run:` entry carries the callee's listeners with it and accepts none of its own — `listeners:` on a `run:` entry is an error that names the action whose declaration it belongs on.
 

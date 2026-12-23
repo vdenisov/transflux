@@ -23,6 +23,7 @@ import org.transflux.core.StateMachineDef
 import org.transflux.core.TestContext
 import org.transflux.core.action.Step
 import org.transflux.core.condition.Condition
+import org.transflux.core.exception.TransfluxConditionException
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
@@ -133,8 +134,9 @@ class TransitionImplSpec extends Specification {
 
         then: 'there is no run method to find on the read-only view'
         !result.success
-        result.error instanceof TransfluxValidationException
-        result.error.message.startsWith('Failed to evaluate SpEL expression')
+        result.error instanceof TransfluxConditionException
+        result.error.cause instanceof TransfluxValidationException
+        result.error.cause.message.startsWith('Failed to evaluate SpEL expression')
         stepRuns.isEmpty()
         entity.state == 's1'
     }
@@ -153,8 +155,9 @@ class TransitionImplSpec extends Specification {
 
         then: 'the view copies strings only, so there is no bound transition to walk into'
         !result.success
-        result.error instanceof TransfluxValidationException
-        result.error.message.startsWith('Failed to evaluate SpEL expression')
+        result.error instanceof TransfluxConditionException
+        result.error.cause instanceof TransfluxValidationException
+        result.error.cause.message.startsWith('Failed to evaluate SpEL expression')
         entity.state == 's1'
     }
 

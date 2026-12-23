@@ -288,7 +288,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         error.role == TransfluxConditionException.Role.PRE_CONDITION
     }
 
-    def 'a pre-condition that throws reaches the rejected hook with what it threw'() {
+    def 'a pre-condition that throws reaches the rejected hook named, with what it threw as the cause'() {
         given:
         def captured = []
         def entity = new Entity('s1')
@@ -306,7 +306,11 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         TransitionExecution execution = captured.first()
         execution.phase() == TransitionPhase.REJECTED
         execution.result().is(result)
-        result.error instanceof IllegalStateException
+        def error = result.error as TransfluxConditionException
+        error.conditionId == 'gate'
+        error.role == TransfluxConditionException.Role.PRE_CONDITION
+        error.cause instanceof IllegalStateException
+        !error.message.contains('gate blew up')
     }
 
     def 'an Error a pre-condition throws reaches the rejected hook, then propagates'() {

@@ -49,12 +49,14 @@ stateMachine:
       from: trial
       to: active
       context: com.example.contexts.BillingContext    # the context charge-card is registered against
-      listeners:                          # one registered listener at three hooks
+      listeners:                          # one registered listener at four hooks
         onStart:
           - activation-audit
         onComplete:
           - activation-audit
         onError:
+          - activation-audit
+        onRejected:
           - activation-audit
       actions:
         - run: charge-card                # charge-audit fires here, and at every other call site

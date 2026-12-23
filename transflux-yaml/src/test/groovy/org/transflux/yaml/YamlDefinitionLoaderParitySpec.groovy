@@ -42,6 +42,7 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         'transition:COMPLETE:activate:manual-activate',
         'transition:START:terminate:null',
         'transition:ERROR:terminate:null',
+        'transition:REJECTED:terminate:null',
         'action:START:charge:STEP',
         'action:COMPLETE:notification-flow:OPERATION',
         'action:ERROR:explode:STEP',
@@ -70,12 +71,19 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         java.outcomes[8..10]*.compensated == [['reserve'], ['reserve'], ['reserve']]
         java.outcomes[11].transition == 'reactivate'
         java.outcomes[11].success
+        java.outcomes[12] == [success: false, source: 'active', target: 'closed', transition: 'terminate',
+                              executed: [], compensated: [], error: 'TransfluxConditionException']
         java.inline.findAll { it in ['route-undo', 'release', 'argument-undo'] } ==
             ['route-undo', 'release', 'argument-undo']
         java.async.findAll { it.startsWith('audit:') } == ['audit:e', 'audit:p1', 'audit:p4', 'audit:p7']
 
         and: 'every listener category delivered'
         java.inline.containsAll(LISTENED)
+
+        and: 'the rejection notified its own hook alone: start and error for terminate come from the three failures'
+        java.inline.count('transition:START:terminate:null') == 3
+        java.inline.count('transition:ERROR:terminate:null') == 3
+        java.inline.count('transition:REJECTED:terminate:null') == 1
     }
 
     /**
@@ -122,6 +130,11 @@ class YamlDefinitionLoaderParitySpec extends Specification {
             Account resumed = new Account(5, null)
             resumed.state = 'suspended'
             outcomes << describe(sm.entity(resumed).processEvent('RESUMED', 'back'))
+
+            // A pre-condition refusing, which the rejected hook observes.
+            Account frozen = new Account(1, 'frozen')
+            frozen.state = 'active'
+            outcomes << describe(sm.entity(frozen).transitionTo('closed'))
 
             metadata = [id: sm.id, version: sm.version]
         } finally {

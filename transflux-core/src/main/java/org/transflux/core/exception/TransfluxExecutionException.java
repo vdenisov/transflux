@@ -34,4 +34,12 @@ public class TransfluxExecutionException extends TransfluxException {
     public TransfluxExecutionException(String message) {
         super(message);
     }
+
+    /**
+     * @param message the detail message
+     * @param cause what host code threw, which the framework reports under this type
+     */
+    public TransfluxExecutionException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

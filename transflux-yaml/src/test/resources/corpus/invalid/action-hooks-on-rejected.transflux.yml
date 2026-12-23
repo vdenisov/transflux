@@ -1,0 +1,8 @@
+# error: root.transflux.yml -> action-hooks-on-rejected.transflux.yml:8:7: step 's': unknown key 'onRejected'; expected one of onStart, onComplete, onError
+# schema: /steps/0/listeners/onRejected
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    listeners:
+      onRejected: []

@@ -228,6 +228,7 @@ stateMachine:
       - id: global-transition-audit
         class: org.transflux.yaml.LoaderFixtures$TransitionAudit
     onAnyTransitionError: [state-machine-transition-audit]
+    onAnyTransitionRejected: [state-machine-transition-audit]
     onAnyActionStart: [every-action]
     onAnyActionComplete: [every-action]
     onAnyActionError: [every-action]
@@ -292,6 +293,9 @@ stateMachine:
           - id: t-audit
             class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
         onError:
+          - id: t-audit
+            class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
+        onRejected:
           - id: t-audit
             class: org.transflux.yaml.LoaderFixtures$CtxTransitionAudit
     - id: back

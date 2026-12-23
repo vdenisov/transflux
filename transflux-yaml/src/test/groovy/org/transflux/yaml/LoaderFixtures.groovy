@@ -376,6 +376,14 @@ class LoaderFixtures {
         }
     }
 
+    /** Records apart from {@link TransitionAudit}, so a spec can tell an owner's listener from a global one. */
+    static class AnyTransitionAudit implements TransitionListener<Order, Object> {
+        @Override
+        void onTransition(Order entity, Object context, TransitionExecution<Order> execution) {
+            TRAIL << "any-transition:${execution.phase()}".toString()
+        }
+    }
+
     static class CtxTransitionAudit implements TransitionListener<Order, Ctx> {
         @Override
         void onTransition(Order entity, Ctx context, TransitionExecution<Order> execution) {

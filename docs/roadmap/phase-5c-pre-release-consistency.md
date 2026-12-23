@@ -118,7 +118,7 @@ The premise of 5b's P1 is that the listeners are enough for a metrics module. Th
 ### 4.1 A rejection hook (O1)
 
 - `TransitionDef.onRejected(id, ...)` and `StateMachineDef.onAnyTransitionRejected(id, ...)`, in the three forms every hook has; YAML `onRejected:` in a transition's `listeners:` and `onAnyTransitionRejected:` among the global hooks.
-- `TransitionPhase.REJECTED`. The payload carries the failed `TransitionResult`: its error is a `TransfluxConditionException` naming the condition which rejected, or what a pre-condition threw - a pre-condition which throws notifies the hook too, where today it notifies nothing.
+- `TransitionPhase.REJECTED`. The payload carries the failed `TransitionResult`: its error is a `TransfluxConditionException` naming the condition which rejected or threw, what it threw being the cause - a pre-condition which throws notifies the hook too, where today it notifies nothing. The id rides on the error because the shipped trace runs at INFO while the framework's own condition line is DEBUG, off in production.
 - It stands alone: a rejected transition never reached `onStart`, so the pairing of `onStart` with exactly one of `onComplete` / `onError` holds as it does today. Every execution which returns a result now notifies one of the two shapes.
 - The shipped transition logging listener gains the phase, so a host which attached `withExecutionLogging(...)` sees a rejection in the trace.
 
@@ -227,7 +227,7 @@ Size: S - under a day, M - one to three days, L - more.
 | --- | --- | --- | --- | --- |
 | 16 | O3 (4.3): the execution id and its factory | M | - | done |
 | 17 | O2 (4.2): compensation failures on the result | S | 16 | done |
-| 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | core done |
+| 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | done |
 | 19 | R1 (5.1): the executor follows the definition | M | - | |
 | 20 | R3 (5.3): `bean:` in YAML | M | - | |
 

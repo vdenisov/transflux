@@ -270,6 +270,38 @@ class StateMachineSectionSpec extends Specification {
         sm?.close()
     }
 
+    def 'a rejected transition notifies its onRejected listeners, then the onAnyTransitionRejected ones'() {
+        given:
+        def sm = loadDocument(document(
+            listeners: """\
+                listeners:
+                  onAnyTransitionRejected:
+                    - id: any-rejected
+                      class: ${AnyTransitionAudit.name}
+                """,
+            transition: """\
+                preConditions:
+                  - spel: "false"
+                listeners:
+                  onStart:
+                    - id: transition-audit
+                      class: ${TransitionAudit.name}
+                  onRejected:
+                    - id: transition-audit
+                      class: ${TransitionAudit.name}
+                """)).build()
+
+        when:
+        def result = sm.entity(new Order()).transitionTo('b')
+
+        then:
+        !result.success
+        TRAIL == ['transition:REJECTED', 'any-transition:REJECTED']
+
+        cleanup:
+        sm?.close()
+    }
+
     def 'the onAny hooks take listeners of all three categories in one block'() {
         given:
         def definition = loadDocument(document(

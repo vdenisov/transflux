@@ -50,8 +50,8 @@ public enum TransitionPhase {
     /**
      * A pre-condition - the transition's, or the firing trigger's - rejected the transition or
      * threw, so it never started and nothing ran. The result's error is a
-     * {@link TransfluxConditionException} naming the condition which rejected, or what the
-     * pre-condition threw; a listener counting rejections alone checks its type.
+     * {@link TransfluxConditionException} naming the condition; when the condition threw, what it
+     * threw is the cause, which tells a broken condition from a refusal.
      */
     REJECTED
 }

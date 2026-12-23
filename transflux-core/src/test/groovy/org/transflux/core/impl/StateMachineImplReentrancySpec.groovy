@@ -21,6 +21,7 @@ package org.transflux.core.impl
 import org.transflux.core.StateMachine
 import org.transflux.core.TestContext
 import org.transflux.core.condition.Condition
+import org.transflux.core.exception.TransfluxConditionException
 import org.transflux.core.exception.TransfluxReentrancyException
 import org.transflux.core.action.OperationDef
 import org.transflux.core.action.Step
@@ -124,9 +125,11 @@ class StateMachineImplReentrancySpec extends Specification {
         when:
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
-        then:
+        then: 'reported under the pre-condition which made the call'
         !result.success
-        result.error instanceof TransfluxReentrancyException
+        result.error instanceof TransfluxConditionException
+        result.error.conditionId == 'reentrant-cond'
+        result.error.cause instanceof TransfluxReentrancyException
     }
 
     def 'same SM, different entity reentrant call succeeds'() {

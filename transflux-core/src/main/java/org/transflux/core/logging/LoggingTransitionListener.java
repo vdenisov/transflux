@@ -73,6 +73,8 @@ final class LoggingTransitionListener<T> implements TransitionListener<T, Object
             case REJECTED -> {
                 Trigger firedBy = execution.firedBy();
                 Throwable error = result.error();
+                // A pre-condition which threw: what it threw is the cause, and the type worth reading.
+                Throwable reported = error.getCause() == null ? error : error.getCause();
                 TraceLine.write(TraceLine.TRANSITION, typed, "Transition rejected", entity, transition,
                                 result.duration(), context,
                                 "transitionId", transitionId,
@@ -81,7 +83,7 @@ final class LoggingTransitionListener<T> implements TransitionListener<T, Object
                                 "firedBy", firedBy == null ? null : firedBy.getId(),
                                 "conditionId", error instanceof TransfluxConditionException condition
                                     ? condition.getConditionId() : null,
-                                "errorType", error.getClass().getName());
+                                "errorType", reported.getClass().getName());
             }
         }
     }

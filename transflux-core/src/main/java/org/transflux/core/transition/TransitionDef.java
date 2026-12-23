@@ -511,8 +511,8 @@ public interface TransitionDef<T, C>
     /**
      * Attaches a listener notified when a pre-condition - this transition's, or the firing
      * trigger's - rejects it or throws. Nothing ran, so the payload's result carries no executed
-     * path, and its error is the {@link TransfluxConditionException}
-     * naming the condition, or what the pre-condition threw.
+     * path, and its error is the {@link TransfluxConditionException} naming the condition, with
+     * what the condition threw as its cause when it threw.
      *
      * <p>A rejection stands alone: neither {@link #onStart} nor {@link #onError} is notified for
      * it. A query such as {@code canExecute} notifies nothing.

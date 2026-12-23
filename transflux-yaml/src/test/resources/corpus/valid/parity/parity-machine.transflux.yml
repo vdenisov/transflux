@@ -155,9 +155,13 @@ stateMachine:
     - id: terminate
       from: active
       to: closed
+      preConditions:
+        - id: not-frozen
+          spel: "failure != 'frozen'"
       listeners:
         onStart: [transition-audit]
         onError: [transition-audit]
+        onRejected: [transition-audit]
       actions:
         - step: reserve
           class: org.transflux.yaml.ParityMachine$Reserve
