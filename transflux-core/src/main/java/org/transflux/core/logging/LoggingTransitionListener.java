@@ -65,7 +65,8 @@ final class LoggingTransitionListener<T> implements TransitionListener<T, Object
                                           transition, result.duration(), context,
                                           "transitionId", transitionId,
                                           "errorType", result.error().getClass().getName(),
-                                          "compensatedPath", result.compensatedPath());
+                                          "compensatedPath", result.compensatedPath(),
+                                          "compensationFailures", result.compensationFailures());
         }
     }
 }

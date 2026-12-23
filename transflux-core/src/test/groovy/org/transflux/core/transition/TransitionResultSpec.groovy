@@ -34,7 +34,7 @@ class TransitionResultSpec extends Specification {
 
         when:
         def result = new TransitionResult(true, entity, "S", "T", "tx", "ex-1", null,
-                [ActionPath.of("step-a"), ActionPath.of("step-b")], null, start, end)
+                [ActionPath.of("step-a"), ActionPath.of("step-b")], null, null, start, end)
 
         then:
         result.success()
@@ -47,18 +47,21 @@ class TransitionResultSpec extends Specification {
         result.error() == null
         result.executedPath() == [ActionPath.of("step-a"), ActionPath.of("step-b")]
         result.compensatedPath() == []
+        result.compensationFailures() == []
         result.startedAt() == start
         result.completedAt() == end
         result.duration() == Duration.ofSeconds(5)
     }
 
-    def "a failed result carries its error and both paths"() {
+    def "a failed result carries its error, both paths and the compensation failures"() {
         given:
         def error = new RuntimeException("kaboom")
+        def undoError = new IllegalStateException("undo")
 
         when:
         def result = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", error,
-                [ActionPath.of("s1")], [ActionPath.of("s1")], Instant.now(), Instant.now())
+                [ActionPath.of("s1")], [ActionPath.of("s1")], [new CompensationFailure(ActionPath.of("s1"), undoError)],
+                Instant.now(), Instant.now())
 
         then:
         !result.success()
@@ -66,11 +69,13 @@ class TransitionResultSpec extends Specification {
         result.error().is(error)
         result.executedPath() == [ActionPath.of("s1")]
         result.compensatedPath() == [ActionPath.of("s1")]
+        result.compensationFailures()*.path() == [ActionPath.of("s1")]
+        result.compensationFailures()[0].error().is(undoError)
     }
 
     def "a result whose outcome and error disagree is refused: #outcome"() {
         when:
-        new TransitionResult(success, "entity", "S", "T", "tx", "ex-1", error, null, null, null, null)
+        new TransitionResult(success, "entity", "S", "T", "tx", "ex-1", error, null, null, null, null, null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -84,7 +89,7 @@ class TransitionResultSpec extends Specification {
 
     def "a result without an execution id is refused: #executionId"() {
         when:
-        new TransitionResult(true, "entity", "S", "T", "tx", executionId, null, null, null, null, null)
+        new TransitionResult(true, "entity", "S", "T", "tx", executionId, null, null, null, null, null, null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -94,18 +99,27 @@ class TransitionResultSpec extends Specification {
         executionId << [null, '', '  ']
     }
 
-    def "both paths are copied and unmodifiable"() {
+    def "both paths and the compensation failures are copied and unmodifiable"() {
         given:
         def steps = [ActionPath.of("s1")] as ArrayList
+        def failures = [new CompensationFailure(ActionPath.of("s1"), new RuntimeException())] as ArrayList
         def result = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", new RuntimeException(),
-                steps, steps, Instant.now(), Instant.now())
+                steps, steps, failures, Instant.now(), Instant.now())
 
         when:
         steps.add(ActionPath.of("s2"))
+        failures.add(new CompensationFailure(ActionPath.of("s2"), new RuntimeException()))
 
         then:
         result.executedPath() == [ActionPath.of("s1")]
         result.compensatedPath() == [ActionPath.of("s1")]
+        result.compensationFailures().size() == 1
+
+        when:
+        result.compensationFailures().clear()
+
+        then:
+        thrown(UnsupportedOperationException)
 
         when:
         result.executedPath().add(ActionPath.of("intruder"))
@@ -122,7 +136,17 @@ class TransitionResultSpec extends Specification {
 
     def "duration is null when either timestamp is missing"() {
         expect:
-        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, null, null).duration() == null
+        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, null, null, null).duration() == null
+    }
+
+    def "null lists become empty ones"() {
+        when:
+        def result = new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, null, null, null)
+
+        then:
+        result.executedPath() == []
+        result.compensatedPath() == []
+        result.compensationFailures() == []
     }
 
     def "toString of a successful result mentions the key fields"() {
@@ -139,16 +163,19 @@ class TransitionResultSpec extends Specification {
     def "toString of a failed result names the error type, never its message"() {
         when:
         def s = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", new RuntimeException("boom"),
-                null, null, Instant.now(), Instant.now()).toString()
+                null, null, [new CompensationFailure(ActionPath.of("s1"), new IllegalStateException("undo"))],
+                Instant.now(), Instant.now()).toString()
 
         then:
         s.contains("success=false")
+        s.contains("compensationFailures=1")
         s.contains(RuntimeException.name)
         !s.contains("boom")
+        !s.contains("undo")
     }
 
     private static TransitionResult<String> success() {
         def now = Instant.now()
-        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, now, now)
+        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, null, now, now)
     }
 }

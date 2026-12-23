@@ -309,7 +309,7 @@ class StateMachineImplCompensationSpec extends Specification {
         applied.isEmpty()
     }
 
-    def 'compensation that itself throws is logged and skipped, remaining compensations still run'() {
+    def 'compensation that itself throws is reported on the result, and the remaining compensations still run'() {
         given:
         def applied = []
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
@@ -318,16 +318,80 @@ class StateMachineImplCompensationSpec extends Specification {
              .step('s3', new ThrowingStep('boom'))
         }) })
         def entity = new Entity('s1')
+        def capture = LogCapture.start('org.transflux.execution.compensation')
 
         when:
         def result = sm.entity(entity).transitionTo('s2', new TestContext())
 
-        then:
+        then: 'the failing one stays on the compensated path, since it was invoked'
         !result.success
         result.executedPath*.toString() == ['op', 'op/s1', 'op/s2', 'op/s3']
         result.compensatedPath*.toString() == ['op/s2', 'op/s1']
+        result.compensationFailures*.toString() == ['op/s2:java.lang.RuntimeException']
+        result.compensationFailures[0].error().message == 'comp-blew-up-b'
         entity.trail == ['a', 'b', '-a']
         applied.isEmpty()
+
+        and: 'it is still logged, for a host that reads neither the result nor a listener'
+        capture.messages().contains('Compensation threw, actionPath=op/s2, errorType=java.lang.RuntimeException')
+
+        cleanup:
+        capture.stop()
+    }
+
+    def 'compensations that throw are reported in drain order'() {
+        given:
+        def sm = build([], { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
+            c.step('s1', new CompThrowsStep('a'))
+             .step('s2', new TrailStep('b'))
+             .step('s3', new CompThrowsStep('c'))
+             .step('s4', new ThrowingStep('boom'))
+        }) })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+
+        then:
+        result.compensatedPath*.toString() == ['op/s3', 'op/s2', 'op/s1']
+        result.compensationFailures*.path()*.toString() == ['op/s3', 'op/s1']
+        result.compensationFailures*.error()*.message == ['comp-blew-up-c', 'comp-blew-up-a']
+    }
+
+    def 'no compensation failure is reported when every compensation returns, or on a success'() {
+        given:
+        def failing = build([], { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
+            c.step('s1', new TrailStep('a')).step('s2', new ThrowingStep('boom'))
+        }) })
+        def succeeding = build([], { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
+            c.step('s1', new TrailStep('a'))
+        }) })
+
+        when:
+        def failed = failing.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+        def succeeded = succeeding.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+
+        then:
+        !failed.success
+        failed.compensatedPath*.toString() == ['op/s1']
+        failed.compensationFailures.isEmpty()
+        succeeded.success
+        succeeded.compensationFailures.isEmpty()
+    }
+
+    def 'a route that throws is reported under its action'() {
+        given:
+        def sm = build([], { t -> t
+            .step('routed', { StepDef<Entity, TestContext> s -> s
+                .using(new TrailStep('a'))
+                .forException(IllegalStateException, { e, c, f -> throw new UnsupportedOperationException('route') } as Compensation) } as Consumer)
+            .step('fails', { e, c, tr -> throw new IllegalStateException('boom') } as Step) })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2', new TestContext())
+
+        then:
+        result.compensatedPath*.toString() == ['routed']
+        result.compensationFailures*.toString() == ['routed:java.lang.UnsupportedOperationException']
     }
 
     def 'pre-condition failure: no compensation runs, compensatedPath is empty'() {

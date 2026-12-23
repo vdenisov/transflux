@@ -238,6 +238,26 @@ class StateMachineImplAsyncActionsSpec extends Specification {
             ['Async action failed, path=group, errorType=java.lang.IllegalStateException']
     }
 
+    def 'a compensation which throws in an async action\'s drain is logged, having no result to reach'() {
+        given:
+        capture = LogCapture.start('org.transflux.execution.compensation')
+        sm = build({ AsyncActionsDef tail ->
+            tail.step('undoable', { StepDef<Entity, Object> s ->
+                s.using({ e, c, t -> throw new IllegalStateException('async failed') } as Step)
+                 .withCompensation({ e, c, f -> throw new UnsupportedOperationException('undo failed') } as Compensation)
+            } as Consumer)
+        })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
+        settle()
+
+        then:
+        result.success
+        capture.messagesAtOrAbove(Level.WARN) ==
+            ['Compensation threw, actionPath=undoable, errorType=java.lang.UnsupportedOperationException']
+    }
+
     def 'a non-fatal Error is contained as an exception is'() {
         given:
         sm = build({ AsyncActionsDef tail ->

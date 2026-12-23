@@ -124,7 +124,7 @@ The premise of 5b's P1 is that the listeners are enough for a metrics module. Th
 
 ### 4.2 Compensation failures on the result (O2)
 
-A compensation which throws during a drain is logged at WARN and nothing else: its action is on `compensatedPath`, and the host reads it as rolled back. `TransitionResult` gains `compensationFailures()`, a list of `CompensationFailure(ActionPath path, Throwable error)` in drain order, empty when every compensation returned. `compensatedPath` keeps its meaning - the compensations which were invoked. The drain of an async action has no result to report to and stays a WARN.
+A compensation which throws during a drain is logged at WARN and nothing else: its action is on `compensatedPath`, and the host reads it as rolled back. `TransitionResult` gains `compensationFailures()`, a list of `CompensationFailure(ActionPath path, Throwable error)` in drain order, empty when every compensation returned. `compensatedPath` keeps its meaning - the compensations which were invoked. The drain of an async action has no result to report to and stays a WARN. A transition's drain keeps its WARN too: a failed rollback leaves side effects in place, worth a line for a host that reads neither the result nor a listener.
 
 ### 4.3 Execution id (O3)
 
@@ -224,7 +224,7 @@ Size: S - under a day, M - one to three days, L - more.
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 16 | O3 (4.3): the execution id and its factory | M | - | done |
-| 17 | O2 (4.2): compensation failures on the result | S | 16 | |
+| 17 | O2 (4.2): compensation failures on the result | S | 16 | done |
 | 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | |
 | 19 | R1 (5.1): the executor follows the definition | M | - | |
 | 20 | R3 (5.3): `bean:` in YAML | M | - | |

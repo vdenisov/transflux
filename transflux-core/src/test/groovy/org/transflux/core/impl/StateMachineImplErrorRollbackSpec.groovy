@@ -183,10 +183,32 @@ class StateMachineImplErrorRollbackSpec extends Specification {
         when:
         def result = sm.entity(new Entity("s1")).transitionTo("s2")
 
-        then: "the transition still reports what actually failed"
+        then: "the transition still reports what actually failed, and the Error as a compensation failure"
         result.error instanceof IllegalStateException
         result.compensatedPath*.toString() == ["second", "first"]
+        result.compensationFailures*.toString() == ["second:java.lang.AssertionError"]
         log == ["undo-first"]
+    }
+
+    def "a transition ended by an Error reports its compensation failures to the error hook, then rethrows"() {
+        given:
+        def seen = []
+        def sm = build({ d -> d
+            .onAnyTransitionError("error", { e, c, x -> seen.addAll(x.result().compensationFailures()) } as TransitionListener)
+            .step("undo-fails", { StepDef s -> s
+                .using(noop())
+                .withCompensation({ e, c, f -> throw new IllegalStateException("undo failed") } as Compensation) } as Consumer)
+            .step("assert", failingWith(new AssertionError("boom")))
+            .state("s1")
+            .transition("t", "s1", "s2", { t -> t.run("undo-fails").run("assert") })
+            .state("s2") })
+
+        when:
+        sm.entity(new Entity("s1")).transitionTo("s2")
+
+        then:
+        thrown(AssertionError)
+        seen*.toString() == ["undo-fails:java.lang.IllegalStateException"]
     }
 
     def "an Error in an async action rolls that action back"() {

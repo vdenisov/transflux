@@ -120,7 +120,7 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
         then:
         !result.success
         capture.messages().contains(
-            'Transition failed, transitionId=t, errorType=java.lang.IllegalStateException, compensated=0')
+            'Transition failed, transitionId=t, errorType=java.lang.IllegalStateException, compensated=0, compensationFailures=0')
 
         and: 'the throwable message is not logged - it is the host\'s and may carry anything'
         capture.messages().every { !it.contains('boom') }

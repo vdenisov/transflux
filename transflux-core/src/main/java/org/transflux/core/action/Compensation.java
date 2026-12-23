@@ -18,6 +18,8 @@
 
 package org.transflux.core.action;
 
+import org.transflux.core.transition.TransitionResult;
+
 /**
  * Rollback contract for the effects of an operation or step.
  * <p>
@@ -41,7 +43,8 @@ package org.transflux.core.action;
  * actions that completed successfully.
  *
  * <p>Implementations should be best-effort: a throw from {@code compensate} is logged and the
- * runtime continues with the remaining compensations on the stack.
+ * runtime continues with the remaining compensations on the stack. During a transition's rollback
+ * it is also listed on {@link TransitionResult#compensationFailures()}.
  *
  * <p><b>Do not assume an invocation has an instance to itself.</b> Nothing promises that each call
  * site, or each invocation, is given its own object. A registration may be an instance the host

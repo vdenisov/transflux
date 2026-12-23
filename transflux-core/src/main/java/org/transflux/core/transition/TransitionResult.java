@@ -28,8 +28,8 @@ import static org.transflux.core.Preconditions.requireNotBlank;
 
 /**
  * The outcome of one transition execution: whether it succeeded, the transition and the state it
- * left, the execution's id, the failure if any, the actions that ran and were rolled back, and the
- * timings.
+ * left, the execution's id, the failure if any, the actions that ran and were rolled back, the
+ * compensations that threw, and the timings.
  *
  * <p>Only business outcomes (failed conditions, failed actions, post-condition violations,
  * exceptions thrown by host code) are reported through this type. Configuration and lookup errors
@@ -53,8 +53,11 @@ import static org.transflux.core.Preconditions.requireNotBlank;
  * @param error the failure cause on a failed result, {@code null} on success
  * @param executedPath the actions that ran, in invocation order; never {@code null}, a
  *                     {@code null} argument becoming an empty list
- * @param compensatedPath the actions rolled back, in the order they unwound; never {@code null},
- *                        a {@code null} argument becoming an empty list
+ * @param compensatedPath the actions whose compensation was invoked, in the order they unwound;
+ *                        never {@code null}, a {@code null} argument becoming an empty list
+ * @param compensationFailures the compensations among those which threw, in the same order; empty
+ *                             when every one returned. Never {@code null}, a {@code null} argument
+ *                             becoming an empty list
  * @param startedAt when execution began
  * @param completedAt when execution finished
  * @param <T> the type of entity involved in the transition
@@ -68,11 +71,13 @@ public record TransitionResult<T>(boolean success,
                                   Throwable error,
                                   List<ActionPath> executedPath,
                                   List<ActionPath> compensatedPath,
+                                  List<CompensationFailure> compensationFailures,
                                   Instant startedAt,
                                   Instant completedAt) {
 
     /**
-     * Copies both paths, so a result never changes after it is returned.
+     * Copies both paths and the compensation failures, so a result never changes after it is
+     * returned.
      *
      * @throws TransfluxValidationException if a successful result carries an error, or a failed
      *         one carries none, or the execution id is {@code null} or blank
@@ -86,6 +91,7 @@ public record TransitionResult<T>(boolean success,
         }
         executedPath = executedPath == null ? List.of() : List.copyOf(executedPath);
         compensatedPath = compensatedPath == null ? List.of() : List.copyOf(compensatedPath);
+        compensationFailures = compensationFailures == null ? List.of() : List.copyOf(compensationFailures);
     }
 
     /**
@@ -113,9 +119,9 @@ public record TransitionResult<T>(boolean success,
                                transitionId, executionId, sourceStateId, targetStateId,
                                executedPath.size(), duration());
         } else {
-            return String.format("TransitionResult{success=false, transition=%s, executionId=%s, %s -> %s, steps=%d, compensated=%d, error=%s}",
+            return String.format("TransitionResult{success=false, transition=%s, executionId=%s, %s -> %s, steps=%d, compensated=%d, compensationFailures=%d, error=%s}",
                                transitionId, executionId, sourceStateId, targetStateId,
-                               executedPath.size(), compensatedPath.size(),
+                               executedPath.size(), compensatedPath.size(), compensationFailures.size(),
                                // The type, never the message: a host's exception can carry anything.
                                error != null ? error.getClass().getName() : "unknown");
         }

@@ -22,7 +22,6 @@ import org.transflux.core.exception.TransfluxConditionException;
 import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.StateApplier;
-import org.transflux.core.transition.ActionPath;
 import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionPhase;
 import org.transflux.core.transition.TransitionResult;
@@ -170,7 +169,7 @@ final class TransitionEngine<T> {
 
             TransitionResult<T> succeeded = new TransitionResult<>(
                 true, entity, sourceStateId, targetStateId, transitionId, executionId, null,
-                execution.getExecutedPath(), null, startedAt, Instant.now());
+                execution.getExecutedPath(), null, null, startedAt, Instant.now());
 
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
                                                transitionId, succeeded.executedPath().size());
@@ -257,19 +256,19 @@ final class TransitionEngine<T> {
                                              BoundTransition<T, C> transition, T entity, C context,
                                              TriggerImpl firingTrigger, Throwable failure,
                                              boolean started, Instant startedAt) {
-        List<ActionPath> compensatedPath =
-            CompensationDrain.forTransition(execution, failure, transition.id());
+        CompensationDrain.Outcome drained = CompensationDrain.forTransition(execution, failure, transition.id());
 
         Transition view = execution.asReadOnly();
         TransitionResult<T> failed = new TransitionResult<>(
             false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
-            view.getExecutionId(), failure, execution.getExecutedPath(), compensatedPath, startedAt,
-            Instant.now());
+            view.getExecutionId(), failure, execution.getExecutedPath(), drained.compensated(),
+            drained.failures(), startedAt, Instant.now());
 
         if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
             Loggers.EXECUTION_TRANSITION.debug(
-                "Transition failed, transitionId={}, errorType={}, compensated={}",
-                transition.id(), failure.getClass().getName(), compensatedPath.size());
+                "Transition failed, transitionId={}, errorType={}, compensated={}, compensationFailures={}",
+                transition.id(), failure.getClass().getName(), drained.compensated().size(),
+                drained.failures().size());
         }
 
         if (started) {
@@ -341,7 +340,7 @@ final class TransitionEngine<T> {
             new TransfluxConditionException(rejecting.id(),
                                             TransfluxConditionException.Role.PRE_CONDITION,
                                             transition.id()),
-            execution.getExecutedPath(), null, startedAt, Instant.now());
+            execution.getExecutedPath(), null, null, startedAt, Instant.now());
     }
 
     /**

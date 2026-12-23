@@ -39,7 +39,8 @@ public enum TransitionPhase {
     /**
      * The transition failed and its new state was not committed. Rollback has already finished by
      * the time the notification arrives; {@link TransitionResult#compensatedPath()} reports
-     * which compensations ran, and is empty when none did.
+     * which compensations ran, and is empty when none did; {@link TransitionResult#compensationFailures()}
+     * reports which of them threw.
      */
     ERROR
 }

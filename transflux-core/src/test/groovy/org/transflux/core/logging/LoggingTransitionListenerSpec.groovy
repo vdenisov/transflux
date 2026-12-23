@@ -19,9 +19,13 @@
 package org.transflux.core.logging
 
 import org.slf4j.event.Level
+import org.transflux.core.action.Compensation
 import org.transflux.core.action.Step
+import org.transflux.core.action.StepDef
 import org.transflux.core.impl.LogCapture
 import spock.lang.Specification
+
+import java.util.function.Consumer
 
 import static org.transflux.core.logging.TraceFixture.Order
 import static org.transflux.core.logging.TraceFixture.machine
@@ -68,7 +72,28 @@ class LoggingTransitionListenerSpec extends Specification {
 
         then:
         def line = capture.messages().first()
-        line =~ /^Transition failed, transitionId=t, errorType=java\.lang\.IllegalStateException, compensatedPath=\[\], executionId=x, durationMs=\d+$/
+        line =~ /^Transition failed, transitionId=t, errorType=java\.lang\.IllegalStateException, compensatedPath=\[\], compensationFailures=\[\], executionId=x, durationMs=\d+$/
         !line.contains('SECRET-MESSAGE')
+    }
+
+    def 'a failed transition writes the compensations which threw, by path and error type'() {
+        given:
+        def listener = ExecutionLogging.atLevel(Level.INFO).transitionListener()
+        def sm = machine({ smd ->
+            smd.step('undo-fails', { StepDef s -> s
+                   .using({ o, c, t -> } as Step)
+                   .withCompensation({ o, c, f -> throw new IllegalStateException('SECRET-UNDO') } as Compensation) } as Consumer)
+               .step('work', { o, c, t -> throw new IllegalArgumentException('boom') } as Step)
+               .onAnyTransitionError('failed', listener)
+        }, { t -> t.run('undo-fails').run('work') })
+        capture = LogCapture.start('org.transflux.trace.transition')
+
+        when:
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
+
+        then:
+        capture.messages() == ['Transition failed, transitionId=t, errorType=java.lang.IllegalArgumentException, '
+                                   + 'compensatedPath=[undo-fails], '
+                                   + 'compensationFailures=[undo-fails:java.lang.IllegalStateException], executionId=x']
     }
 }

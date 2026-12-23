@@ -32,7 +32,8 @@ package org.transflux.core.transition;
  * before the operation runs. The complete hook fires after the post-conditions have passed and
  * the {@link org.transflux.core.state.StateApplier} has committed the new state. The error hook
  * fires when the transition fails and rollback has finished; the payload's
- * {@link TransitionResult#compensatedPath()} reports which compensations ran.
+ * {@link TransitionResult#compensatedPath()} reports which compensations ran, and
+ * {@link TransitionResult#compensationFailures()} which of them threw.
  *
  * <p><b>Start pairs with exactly one terminal hook.</b> Complete and error partition the
  * outcomes: every start notification is followed by one or the other, and neither occurs without

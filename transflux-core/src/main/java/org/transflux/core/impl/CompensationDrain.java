@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.Compensation;
 import org.transflux.core.transition.ActionPath;
+import org.transflux.core.transition.CompensationFailure;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,15 @@ import java.util.List;
  */
 final class CompensationDrain {
 
+    /**
+     * What one drain did.
+     *
+     * @param compensated the paths whose compensation was invoked, in drain order
+     * @param failures the compensations among them which threw, in drain order
+     */
+    record Outcome(List<ActionPath> compensated, List<CompensationFailure> failures) {
+    }
+
     private CompensationDrain() {
         // utility class — no instances
     }
@@ -47,10 +57,10 @@ final class CompensationDrain {
      * @param <T> the entity type
      * @param <C> the transition's context type
      *
-     * @return the paths that actually rolled back, in the order they did
+     * @return the compensations invoked and those which threw, both in the order they ran
      */
-    static <T, C> List<ActionPath> forTransition(LiveExecution<T, C> execution, Throwable failure,
-                                                 String transitionId) {
+    static <T, C> Outcome forTransition(LiveExecution<T, C> execution, Throwable failure,
+                                        String transitionId) {
         List<BoundCompensation<T, C>> drained = execution.drainCompensationsLifo();
         if (!drained.isEmpty()) {
             // Candidates rather than a count: an action whose routes all miss the failure is on
@@ -73,23 +83,22 @@ final class CompensationDrain {
      * @param actionPath the async action's path, for diagnostics
      * @param <T> the entity type
      * @param <C> the async action's context type
-     *
-     * @return the paths that actually rolled back, in the order they did
      */
-    static <T, C> List<ActionPath> forAsyncAction(LiveExecution<T, C> execution, Throwable failure,
-                                                  ActionPath actionPath) {
+    static <T, C> void forAsyncAction(LiveExecution<T, C> execution, Throwable failure,
+                                      ActionPath actionPath) {
         List<BoundCompensation<T, C>> drained = execution.drainCompensationsLifo();
         if (!drained.isEmpty()) {
             Loggers.EXECUTION_COMPENSATION.info(
                 "Draining async action compensations, actionPath={}, candidates={}, errorType={}",
                 actionPath, drained.size(), failure.getClass().getName());
         }
-        return run(drained, execution.getEntity(), failure);
+        // No result awaits an async action, so its compensations' failures are the warnings alone.
+        run(drained, execution.getEntity(), failure);
     }
 
-    private static <T, C> List<ActionPath> run(List<BoundCompensation<T, C>> drained, T entity,
-                                               Throwable failure) {
+    private static <T, C> Outcome run(List<BoundCompensation<T, C>> drained, T entity, Throwable failure) {
         List<ActionPath> compensatedPath = new ArrayList<>(drained.size());
+        List<CompensationFailure> failures = new ArrayList<>(0);
 
         for (BoundCompensation<T, C> bc : drained) {
             Compensation<? super T, ? super C> selected = bc.router().select(failure, bc.path());
@@ -105,12 +114,15 @@ final class CompensationDrain {
                 // anything short of a fatal Error is a warning and the drain goes on.
             } catch (Exception | Error ce) {
                 ThrowingUtils.rethrowIfFatal(ce);
+                failures.add(new CompensationFailure(bc.path(), ce));
+                // Logged although a transition's result carries it: a rollback that failed leaves
+                // side effects in place, which is worth a line for a host that read neither.
                 Loggers.EXECUTION_COMPENSATION.warn(
                     "Compensation threw, actionPath={}, errorType={}",
                     bc.path(), ce.getClass().getName());
             }
         }
 
-        return compensatedPath;
+        return new Outcome(compensatedPath, failures);
     }
 }
