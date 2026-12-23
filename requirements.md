@@ -2441,10 +2441,11 @@ TransitionResult<Subscription> result = stateMachine
 StateMachine.EntityBinding<Subscription> binding = stateMachine.entity(subscription);
 boolean mayActivate = binding.canTransitionTo("active", context);
 boolean mayCancel = binding.canFire("cancel", context);
+boolean mayActivateTrial = binding.canExecute("trial-to-active", context);
 List<Transition> startable = binding.availableTransitions(context);
 ```
 
-`canTransitionTo` and `canFire` answer whether the matching `transitionTo` or `fire` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `execute(transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo` and `fire` throw on, a query throws on too: an unknown state or trigger id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
+`canTransitionTo`, `canFire` and `canExecute` answer whether the matching `transitionTo`, `fire` or `execute` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `execute(transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo`, `fire` and `execute` throw on, a query throws on too: an unknown state, trigger or transition id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
 
 #### 4.9.2 Event and Trigger Processing
 

@@ -214,7 +214,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 12 | Section 2: triggers assemble the context. Three commits: the event side with the filter's new shape, the data side with the gate against no context, then YAML (`input:` / `mapper:` on a trigger, schema, corpus) | L | 10, 11 | done |
 | 13 | V1: `? super C` on conditions, predicates and listeners; the bound records and YAML's type check widen | M | 12 | done |
 | 14 | V2: the untyped `step` and `condition` registrations take `Object` | S | 13 | done |
-| 15 | Q1: `canExecute` | S | - | |
+| 15 | Q1: `canExecute` | S | - | done |
 
 ### 8.3 Observability and runtime
 

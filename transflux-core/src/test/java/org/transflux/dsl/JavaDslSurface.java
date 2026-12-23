@@ -1124,6 +1124,7 @@ public final class JavaDslSurface {
             outcomes.add("canTransitionTo:" + binding.canTransitionTo("s2")
                              + ":" + binding.canTransitionTo("s2", ctx));
             outcomes.add("canFire:" + binding.canFire("pay-now") + ":" + binding.canFire("pay-checked", ctx));
+            outcomes.add("canExecute:" + binding.canExecute("t") + ":" + binding.canExecute("t", ctx));
             outcomes.add("availableTransitions:" + ids(binding.availableTransitions())
                              + ":" + ids(binding.availableTransitions(ctx)));
 

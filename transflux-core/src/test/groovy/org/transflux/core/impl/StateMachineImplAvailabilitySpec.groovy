@@ -162,6 +162,69 @@ class StateMachineImplAvailabilitySpec extends Specification {
         'a data trigger'   | 'data'
     }
 
+    // canExecute
+
+    def 'canExecute answers whether execute would start'() {
+        given:
+        def sm = build({ d -> d
+            .state('s1')
+            .state('s2')
+            .state('s3')
+            .transition('guarded', 's1', 's2', { t -> t.preCondition('allowed', { Entity e -> e.allowed } as Predicate) })
+            .transition('parallel', 's1', 's2', {})
+            .transition('either', ['s1', 's3'], 's2', {}) })
+
+        expect: 'two transitions sharing a source and a target are told apart by id'
+        sm.entity(new Entity('s1')).canExecute('guarded')
+        !sm.entity(new Entity('s1').tap { allowed = false }).canExecute('guarded')
+        sm.entity(new Entity('s1').tap { allowed = false }).canExecute('parallel')
+
+        and: 'a transition leaving another state is not startable'
+        !sm.entity(new Entity('s2')).canExecute('guarded')
+
+        and: 'a transition listing several sources answers for each'
+        sm.entity(new Entity('s1')).canExecute('either')
+        sm.entity(new Entity('s3')).canExecute('either')
+    }
+
+    def 'canExecute is false for a context the transition does not accept'() {
+        given:
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('typed', 's1', 's2', TestContext, {})
+            .transition('none', 's1', 's3', Void, {})
+            .state('s2')
+            .state('s3') })
+        def binding = sm.entity(new Entity('s1'))
+
+        expect:
+        binding.canExecute('typed', new TestContext('x'))
+        !binding.canExecute('typed')
+        !binding.canExecute('typed', 'wrong type')
+        binding.canExecute('none')
+        !binding.canExecute('none', new TestContext('x'))
+    }
+
+    def 'canExecute throws for #what'() {
+        given:
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', {})
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).canExecute(transitionId)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message.contains(message)
+
+        where:
+        what            | transitionId || message
+        'an unknown id' | 'missing'    || "Transition 'missing' does not exist"
+        'a blank id'    | ' '          || 'Transition ID'
+    }
+
     // availableTransitions
 
     def 'availableTransitions lists the startable transitions leaving the current state, in declaration order'() {
@@ -219,16 +282,17 @@ class StateMachineImplAvailabilitySpec extends Specification {
         def binding = sm.entity(entity)
         binding.canTransitionTo('s2')
         binding.canFire('go')
+        binding.canExecute('t')
         binding.availableTransitions()
 
         then:
         log.isEmpty()
         entity.state == 's1'
-        seen.size() == 3
+        seen.size() == 4
         seen.every { it.id == 't' }
     }
 
-    def 'a pre-condition that throws propagates out of the query'() {
+    def 'a pre-condition that throws propagates out of #query'() {
         given:
         def sm = build({ d -> d
             .state('s1')
@@ -237,10 +301,15 @@ class StateMachineImplAvailabilitySpec extends Specification {
             .state('s2') })
 
         when:
-        sm.entity(new Entity('s1')).canTransitionTo('s2')
+        ask(sm.entity(new Entity('s1')))
 
         then:
         thrown(IllegalStateException)
+
+        where:
+        query             | ask
+        'canTransitionTo' | { it.canTransitionTo('s2') }
+        'canExecute'      | { it.canExecute('t') }
     }
 
     def 'a refused context is logged as one token naming both types'() {

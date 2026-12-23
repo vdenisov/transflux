@@ -368,7 +368,7 @@ class JavaDslSurfaceSpec extends Specification {
 
         and: 'the queries answer what those calls then bore out'
         outcomes.findAll { it.startsWith('can') || it.startsWith('available') } ==
-            ['canTransitionTo:true:true', 'canFire:true:true', 'availableTransitions:[t]:[t]']
+            ['canTransitionTo:true:true', 'canFire:true:true', 'canExecute:true:true', 'availableTransitions:[t]:[t]']
     }
 
     def 'every listener hook fires in both forms'() {

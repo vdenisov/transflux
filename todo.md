@@ -67,7 +67,7 @@ The first stable release. Semantic versioning applies from this point on.
 - LIFO compensation engine with exception-specific routing.
 - Loops (`repeatWhile`) on any declared action.
 - A transition's async tail, fire-and-forget once the transition succeeded, on a per-state-machine executor.
-- Queries which ask whether a transition would start: `canFire`, `canTransitionTo`, `availableTransitions`.
+- Queries which ask whether a transition would start: `canFire`, `canTransitionTo`, `canExecute`, `availableTransitions`.
 - Hot-swap: `replaceDefinition(...)` installs a new definition on a running state machine.
 - Definition sources: YAML documents and their imports read through a `DefinitionSource` the host chooses.
 - Execution logging: the shipped logging listeners, attached through `withExecutionLogging(...)` or YAML `config.logging`.

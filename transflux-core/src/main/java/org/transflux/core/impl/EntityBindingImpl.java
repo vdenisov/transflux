@@ -208,6 +208,21 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
     }
 
     @Override
+    public boolean canExecute(String transitionId) {
+        return canExecute(transitionId, null);
+    }
+
+    @Override
+    public boolean canExecute(String transitionId, Object context) {
+        // An unknown id throws, as execute does; one leaving another state answers false.
+        snapshot.getTransition(transitionId);
+
+        BoundTransition<T, ?> transition =
+            snapshot.leavingOrNull(snapshot.resolveCurrentState(entity), transitionId);
+        return transition != null && wouldStart(transition, null, context);
+    }
+
+    @Override
     public List<Transition> availableTransitions() {
         return availableTransitions(null);
     }

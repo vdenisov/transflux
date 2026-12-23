@@ -383,6 +383,34 @@ public interface StateMachine<T> extends AutoCloseable {
         boolean canFire(String triggerId, Object context);
 
         /**
+         * Reports whether {@link #execute(String)} would start, with no firing context.
+         *
+         * @param transitionId the transition id; never {@code null} or blank
+         *
+         * @return whether the transition would start
+         *
+         * @throws TransfluxValidationException if no transition is declared under {@code transitionId}
+         *
+         * @see #canExecute(String, Object)
+         */
+        boolean canExecute(String transitionId);
+
+        /**
+         * Reports whether {@link #execute(String, Object)} would start: the transition leaves the
+         * entity's current state, it accepts {@code context}, and its pre-conditions hold. Nothing
+         * is executed and no listener is notified; the pre-conditions receive the read-only
+         * transition, and one that throws propagates.
+         *
+         * @param transitionId the transition id; never {@code null} or blank
+         * @param context the fire-time context; {@code null} only where the transition accepts it
+         *
+         * @return whether the transition would start
+         *
+         * @throws TransfluxValidationException if no transition is declared under {@code transitionId}
+         */
+        boolean canExecute(String transitionId, Object context);
+
+        /**
          * Returns the transitions {@link #execute(String)} would start, with no firing context.
          *
          * @return the startable transitions in declaration order; empty when there are none
