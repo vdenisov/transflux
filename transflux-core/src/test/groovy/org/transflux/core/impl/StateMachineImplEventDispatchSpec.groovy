@@ -301,6 +301,23 @@ class StateMachineImplEventDispatchSpec extends Specification {
         e.cause === boom
     }
 
+    def 'a Transflux exception a mapping throws propagates as it is'() {
+        given:
+        def refusal = new TransfluxContextException('go', 'no settlement for this offer')
+        def sm = build({ d -> d.state('s1')
+            .transition('t', 's1', 's2', TestContext, { t -> t.eventTrigger('go', { et -> et
+                .withEventId('GO')
+                .mapping({ e, ev -> throw refusal } as ContextMapper) }) })
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).processEvent('GO', 'payload')
+
+        then:
+        def e = thrown(TransfluxContextException)
+        e.is(refusal)
+    }
+
     def 'a mapping is never asked to write back'() {
         given:
         def calls = []

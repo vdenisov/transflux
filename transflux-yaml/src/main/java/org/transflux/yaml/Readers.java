@@ -53,7 +53,7 @@ record Readers(Classes classes, Class<?> entityType, DeclarationSites sites, Con
         ListenerEntries listeners = new ListenerEntries(classes, entityType, sites);
         ActionEntries actions = new ActionEntries(classes, entityType, conditions,
             new ActionKeys(classes, entityType, listeners, conditions), sites, expressions);
-        TriggerEntries triggers = new TriggerEntries(classes, entityType, conditions, sites);
+        TriggerEntries triggers = new TriggerEntries(classes, entityType, conditions, sites, expressions);
         return new Readers(classes, entityType, sites, conditions, listeners, actions, triggers, expressions);
     }
 }

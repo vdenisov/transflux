@@ -60,11 +60,17 @@ triggers:
     event: PAYMENT_METHOD_VALIDATED
     filter:
       spel: "#event.validation == 'CONFIRMED'"
+    context: com.example.contexts.ActivationContext
+    input:
+      subscriptionId: "#event.subscriptionId"
 
   - id: data-priority-change
     type: data
     condition:
       spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+    context: com.example.contexts.ActivationContext
+    input:
+      subscriptionId: "#entity.id"
 
 # One pool for all three listener categories. The category is read off the interface the class
 # implements; `type: state | transition | action` is required only when it implements several.

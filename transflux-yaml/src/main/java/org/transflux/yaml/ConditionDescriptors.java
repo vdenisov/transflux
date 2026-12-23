@@ -110,7 +110,8 @@ final class ConditionDescriptors {
                 public void predicate(String id, BiPredicate<?, ?> predicate) {
                     if (bi == null) {
                         // Callers ask takesBiPredicate() first; reaching here is a loader bug, not a document's.
-                        throw new IllegalStateException("Condition '" + id + "' is a BiPredicate at a position taking none");
+                        throw new IllegalStateException(
+                            "Condition '" + id + "' is a BiPredicate at a position taking none");
                     }
                     bi.accept(id, TypeArguments.overObjects(predicate));
                 }

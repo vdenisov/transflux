@@ -68,6 +68,8 @@ class YamlDefinitionLoaderParitySpec extends Specification {
         java.outcomes[3..7]*.transition == [null, 'suspend', 'reactivate', 'suspend', 'close']
         java.outcomes[5].executed == ['prepare', 'attempt', 'attempt']
         java.outcomes[8..10]*.compensated == [['reserve'], ['reserve'], ['reserve']]
+        java.outcomes[11].transition == 'reactivate'
+        java.outcomes[11].success
         java.inline.findAll { it in ['route-undo', 'release', 'argument-undo'] } ==
             ['route-undo', 'release', 'argument-undo']
         java.async.findAll { it.startsWith('audit:') } == ['audit:e', 'audit:p1', 'audit:p4', 'audit:p7']
@@ -115,6 +117,11 @@ class YamlDefinitionLoaderParitySpec extends Specification {
                 failing.state = 'active'
                 outcomes << describe(sm.entity(failing).transitionTo('closed'))
             }
+
+            // An event trigger building its typed transition's context from the event.
+            Account resumed = new Account(5, null)
+            resumed.state = 'suspended'
+            outcomes << describe(sm.entity(resumed).processEvent('RESUMED', 'back'))
 
             metadata = [id: sm.id, version: sm.version]
         } finally {

@@ -21,6 +21,9 @@ triggers:
     type: data
     condition:
       spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+    context: com.example.contexts.ActivationContext
+    input:                              # over the entity; there is no event
+      subscriptionId: "#entity.id"
 
   # Reference to a registered condition
   - id: ready-and-high-priority

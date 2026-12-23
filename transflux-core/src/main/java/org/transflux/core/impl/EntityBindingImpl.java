@@ -21,6 +21,7 @@ package org.transflux.core.impl;
 import org.transflux.core.StateMachine;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.exception.TransfluxContextException;
+import org.transflux.core.exception.TransfluxException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.impl.StateMachineSnapshot.TriggerBinding;
 import org.transflux.core.transition.ProcessResult;
@@ -286,7 +287,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
      *
      * @return the firing context
      *
-     * @throws TransfluxValidationException if the mapping throws, naming the trigger
+     * @throws TransfluxValidationException if the mapping throws, naming the trigger; a
+     *         {@code TransfluxException} it throws propagates as it is
      * @throws TransfluxContextException if it produced {@code null} or a type the transition refuses
      */
     private Object triggerContext(TriggerImpl trigger, String kind, BoundTransition<T, ?> transition,
@@ -295,8 +297,16 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
         if (mapping == null) {
             return null;
         }
-        Object context = sneakyGet(() -> mapping.mapTo(entity, payload),
-            kind + " '" + trigger.getId() + "' mapping failed");
+        Object context;
+        try {
+            context = mapping.mapTo(entity, payload);
+        } catch (TransfluxException e) {
+            // Already names what failed, as a YAML input: block's refusal does; wrapping would bury its type.
+            throw e;
+        } catch (Exception e) {
+            throw new TransfluxValidationException(
+                kind + " '" + trigger.getId() + "' mapping failed: " + e.getClass().getName(), e);
+        }
         Class<?> expected = transition.contextType();
         // The build proves a mapping may stand here; what it returns is only known now.
         if (expected != Object.class && !expected.isInstance(context)) {

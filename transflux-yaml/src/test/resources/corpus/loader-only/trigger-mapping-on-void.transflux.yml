@@ -1,0 +1,22 @@
+# error: trigger-mapping-on-void.transflux.yml:21:11: state machine > transition 't' > trigger 'go': 'input' builds a context, and a Void transition runs with none; drop it
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    spel: state
+  stateApplier:
+    spel: state
+  states:
+    - id: a
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b
+      context: java.lang.Void
+      triggers:
+        - id: go
+          type: event
+          event: GO
+          input:
+            note: x

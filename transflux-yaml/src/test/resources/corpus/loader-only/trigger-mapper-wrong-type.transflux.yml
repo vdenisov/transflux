@@ -1,0 +1,8 @@
+# error: root.transflux.yml -> trigger-mapper-wrong-type.transflux.yml:8:13: trigger 'd': class org.transflux.yaml.LoaderFixtures$ChildMapper declares ContextMapper's P as org.transflux.yaml.LoaderFixtures$Ctx, where this position needs java.lang.Object
+apiVersion: transflux/v1
+triggers:
+  - id: d
+    type: data
+    condition:
+      spel: 'true'
+    mapper: org.transflux.yaml.LoaderFixtures$ChildMapper

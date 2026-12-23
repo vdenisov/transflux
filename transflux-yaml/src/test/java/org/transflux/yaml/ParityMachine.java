@@ -126,6 +126,9 @@ public final class ParityMachine {
                     .filter(spel("#event == 'LATE'"))))
             .transition("reactivate", "suspended", "active", Activation.class, transition -> transition
                 .trigger("manual-activate")
+                .eventTrigger("resumed", trigger -> trigger
+                    .withEventId("RESUMED")
+                    .mapping((account, event) -> new Activation(String.valueOf(event))))
                 .run("prepare")
                 .step("attempt", step -> step
                     .using(new Attempt())

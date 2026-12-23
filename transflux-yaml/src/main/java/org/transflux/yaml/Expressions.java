@@ -40,13 +40,16 @@ import org.yaml.snakeyaml.nodes.ScalarNode;
 import org.yaml.snakeyaml.nodes.Tag;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
 /**
  * The expressions a document writes where the Java DSL takes a lambda: the state resolver and
- * applier, and the values of a {@code run:} entry's {@code input:} and {@code output:}. Each is parsed when
+ * applier, the values of a {@code run:} entry's {@code input:} and {@code output:}, and those of an
+ * event or data trigger's {@code input:}. Each is parsed when
  * it is read, so a malformed one is refused at its line; conditions and event filters are not here,
  * since the definition they are handed to parses them itself. One instance serves one load, and
  * resolves {@code T(...)} type references through the loader's class loader, whichever thread evaluates.
@@ -110,11 +113,55 @@ final class Expressions {
         String unbound = unboundVariable(((SpelExpression) expression).getAST(), variables);
         if (unbound != null) {
             List<String> bound = variables.stream().sorted().map(variable -> "#" + variable).toList();
-            throw block.error(node, "'" + key + "' names " + unbound + ", which is not bound here; "
-                + String.join(", ", bound.subList(0, bound.size() - 1)) + " and " + bound.get(bound.size() - 1)
-                + " are, and text starting with '#' or '@' is always an expression");
+            String named = bound.size() == 1 ? bound.get(0) + " is"
+                : String.join(", ", bound.subList(0, bound.size() - 1)) + " and " + bound.get(bound.size() - 1)
+                    + " are";
+            throw block.error(node, "'" + key + "' names " + unbound + ", which is not bound here; " + named
+                + ", and text starting with '#' or '@' is always an expression");
         }
         return expression;
+    }
+
+    /**
+     * Parses every value of an {@code input:} or {@code output:} block, so a malformed one is refused
+     * at its line.
+     *
+     * @param block the block
+     * @param variables the variables bound where the values are evaluated
+     *
+     * @return the values by key, in document order
+     *
+     * @throws DefinitionLoadException when a value is not valid
+     */
+    Map<String, Expression> values(NodeMap block, Set<String> variables) {
+        Map<String, Expression> values = new LinkedHashMap<>();
+        for (String key : block.keys()) {
+            values.put(key, value(block, key, variables));
+        }
+        return values;
+    }
+
+    /**
+     * Converts a literal value at load, so a misspelt one is refused at its line; each call converts
+     * afresh, as the result may be mutable. An expression is left to its evaluation.
+     *
+     * @param block the block holding the value
+     * @param key the value's key
+     * @param value the parsed value
+     * @param target the type it is written into
+     *
+     * @throws DefinitionLoadException when a literal cannot be read as {@code target}
+     */
+    void checkLiteral(NodeMap block, String key, Expression value, Class<?> target) {
+        if (!(value instanceof LiteralExpression literal)) {
+            return;
+        }
+        try {
+            evaluate(literal, key, inputContext(null, null), target);
+        } catch (RuntimeException e) {
+            throw block.error(block.valueNode(key), "'" + key + "' cannot be read as " + target.getName() + ": "
+                + (e.getCause() != null ? e.getCause() : e).getClass().getName());
+        }
     }
 
     /**
@@ -127,6 +174,19 @@ final class Expressions {
     StandardEvaluationContext inputContext(Object entity, Object context) {
         StandardEvaluationContext evaluation = entityContext(entity);
         evaluation.setVariable("context", context);
+        return evaluation;
+    }
+
+    /**
+     * @param entity the entity
+     * @param event the event payload, or {@code null} for a data trigger
+     *
+     * @return the context a trigger's {@code input:} value is evaluated in: the entity as root,
+     *         bound to {@code #entity}, and the event payload bound to {@code #event}
+     */
+    StandardEvaluationContext triggerContext(Object entity, Object event) {
+        StandardEvaluationContext evaluation = entityContext(entity);
+        evaluation.setVariable("event", event);
         return evaluation;
     }
 

@@ -153,6 +153,28 @@ class ComponentSectionsSpec extends Specification {
         'Predicate class'   | "class: ${ConfirmedEventOnly.name}"
     }
 
+    def 'a registered trigger builds the context it declares from its input'() {
+        given:
+        def sm = machine(load("""            triggers:
+              - id: typed
+                type: data
+                context: ${Ctx.name}
+                condition:
+                  spel: 'priority > 5'
+                input:
+                  note: '#entity.priority'
+            """), Ctx) { it.step('record', new CtxStep()).trigger('typed') }
+
+        when:
+        sm.entity(new Order(priority: 9)).processDataChange()
+
+        then:
+        TRAIL == ['ctx-step:9']
+
+        cleanup:
+        sm?.close()
+    }
+
     def 'a data trigger fires when its #form gate holds'() {
         given:
         def sm = machine(load("""\

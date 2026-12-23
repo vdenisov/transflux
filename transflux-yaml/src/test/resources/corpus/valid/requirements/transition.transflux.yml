@@ -34,6 +34,8 @@ stateMachine:
           condition:
             id: subscription-activated-externally
             class: com.example.triggers.SubscriptionActivatedCondition
+          input:                            # builds the ActivationContext declared above
+            subscriptionId: "#entity.id"
 
       listeners:
         onStart:

@@ -1,0 +1,9 @@
+# error: root.transflux.yml -> trigger-with-output.transflux.yml:8:5: trigger 'e': 'output' never runs for a trigger; nothing waits to take its write-back
+# schema: /triggers/0/output
+apiVersion: transflux/v1
+triggers:
+  - id: e
+    type: event
+    event: GO
+    output:
+      note: x

@@ -127,7 +127,13 @@ stateMachine:
       from: suspended
       to: active
       context: org.transflux.yaml.ParityMachine$Activation
-      triggers: [manual-activate]
+      triggers:
+        - manual-activate
+        - id: resumed
+          type: event
+          event: RESUMED
+          input:
+            note: "#event"
       actions:
         - run: prepare
         - step: attempt

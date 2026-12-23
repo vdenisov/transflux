@@ -19,6 +19,7 @@
 package org.transflux.yaml;
 
 import org.transflux.core.StateMachineDef;
+import org.transflux.core.action.ContextMapper;
 import org.transflux.core.transition.TransitionDef;
 import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
@@ -54,12 +55,15 @@ final class TriggerEntries {
     private final Class<?> entityType;
     private final ConditionDescriptors conditions;
     private final DeclarationSites sites;
+    private final Expressions expressions;
 
-    TriggerEntries(Classes classes, Class<?> entityType, ConditionDescriptors conditions, DeclarationSites sites) {
+    TriggerEntries(Classes classes, Class<?> entityType, ConditionDescriptors conditions, DeclarationSites sites,
+                   Expressions expressions) {
         this.classes = classes;
         this.entityType = entityType;
         this.conditions = conditions;
         this.sites = sites;
+        this.expressions = expressions;
     }
 
     /**
@@ -75,7 +79,7 @@ final class TriggerEntries {
         NodeMap within = entry.within("trigger '" + id + "'");
         String type = within.requiredString("type");
         Class<?> context = classes.optionalClass(within, "context", null);
-        Kind kind = kind(within, type, context == null ? Object.class : context);
+        Kind kind = kind(within, id, type, context == null ? Object.class : context, "the registration declares none");
 
         sites.declare(within, within.requiredNode("id"), DeclarationSites.Namespace.TRIGGER, id,
             () -> kind.register().apply(TypeArguments.overObjects(def), id));
@@ -104,7 +108,7 @@ final class TriggerEntries {
         String id = declaration.requiredId("trigger");
         NodeMap within = declaration.within("trigger '" + id + "'");
         String type = within.requiredString("type");
-        Kind kind = kind(within, type, context);
+        Kind kind = kind(within, id, type, context, "its transition declares none");
 
         within.at(within.requiredNode("id"), () -> kind.declare().apply(TypeArguments.overObjects(def), id));
         within.rejectUnknownKeys();
@@ -115,14 +119,17 @@ final class TriggerEntries {
      * Resolves a trigger entry's {@code type} into its kind, whose configurer reads the entry's keys.
      *
      * @param within the trigger's mapping
+     * @param triggerId the trigger's id
      * @param type the type the entry names
-     * @param context the trigger's context, which its conditions are typed against
+     * @param context the trigger's context: what its conditions are typed against, and what its
+     *                mapping builds
+     * @param noContext says why {@code context} is {@code Object}, should an {@code input:} need more
      *
      * @return the kind
      *
      * @throws DefinitionLoadException when the type is not a trigger kind
      */
-    private Kind kind(NodeMap within, String type, Class<?> context) {
+    private Kind kind(NodeMap within, String triggerId, String type, Class<?> context, String noContext) {
         Class<Object> typed = TypeArguments.overObjects(context);
         switch (type) {
             case "manual" -> {
@@ -139,6 +146,7 @@ final class TriggerEntries {
                     String event = within.requiredString("event");
                     within.at(within.requiredNode("event"), () -> trigger.withEventId(event));
                     filter(within, trigger);
+                    mapping(within, triggerId, true, context, noContext, trigger::mapping);
                 };
                 return new Kind((def, id) -> def.eventTrigger(id, typed, configurer),
                     (def, id) -> def.eventTrigger(id, configurer));
@@ -149,6 +157,7 @@ final class TriggerEntries {
                     conditions.descriptor(within, within.requiredNode("condition"), Object.class,
                         ConditionDescriptors.Target.of(trigger::condition, trigger::condition,
                             trigger::condition, trigger::condition, null, trigger::condition));
+                    mapping(within, triggerId, false, context, noContext, trigger::mapping);
                 };
                 return new Kind((def, id) -> def.dataTrigger(id, typed, configurer),
                     (def, id) -> def.dataTrigger(id, configurer));
@@ -156,6 +165,62 @@ final class TriggerEntries {
             default -> throw within.error(within.requiredNode("type"),
                 "'type' must be one of manual, event, data, not '" + type + "'");
         }
+    }
+
+    /**
+     * Reads what builds the context of the transition an event or data trigger fires: a
+     * {@code mapper:} class, or an {@code input:} block over the entity and, for an event trigger,
+     * {@code #event}. Neither may stand beside the other, and nothing is written back.
+     *
+     * @param within the trigger's mapping
+     * @param id the trigger's id
+     * @param event whether the trigger is an event trigger
+     * @param context the context the mapping builds
+     * @param noContext says why {@code context} is {@code Object}
+     * @param declare hands the mapping to the trigger's def
+     *
+     * @throws DefinitionLoadException when the keys do not declare a mapping this trigger can take
+     */
+    private void mapping(NodeMap within, String id, boolean event, Class<?> context, String noContext,
+                         Consumer<ContextMapper<Object, Object, Object>> declare) {
+        if (within.holds("output")) {
+            throw within.error(within.keyNode("output"),
+                "'output' never runs for a trigger; nothing waits to take its write-back");
+        }
+        Node mapper = within.optionalNode("mapper");
+        NodeMap input = within.optionalMap("input", "input");
+        if (mapper != null && input != null) {
+            throw within.error(within.keyNode("mapper"),
+                "'mapper' builds the transition's context itself; it cannot stand beside 'input'");
+        }
+        if (context == Void.class && (mapper != null || input != null)) {
+            String key = mapper != null ? "mapper" : "input";
+            throw within.error(within.keyNode(key),
+                "'" + key + "' builds a context, and a Void transition runs with none; drop it");
+        }
+        ContextMapper<?, ?, ?> mapping;
+        Node at;
+        if (mapper != null) {
+            Class<?> type = classes.requiredClass(within, "mapper", ContextMapper.class);
+            mapping = classes.instantiate(within, "mapper", type, ContextMapper.class, Expected.superOf(entityType),
+                Expected.exactly(Object.class), Expected.subOf(context));
+            at = mapper;
+        } else if (input != null) {
+            if (context == Object.class) {
+                throw within.error(within.keyNode("input"), "'input' builds the context of the transition the trigger"
+                    + " fires, and " + noContext + "; declare it, or name a 'mapper' class");
+            }
+            mapping = new TriggerMapping(expressions, id, event, context, input);
+            at = within.keyNode("input");
+        } else {
+            return;
+        }
+        ContextMapper<Object, Object, Object> typed = TypeArguments.overObjects(mapping);
+        within.at(at, () -> {
+            declare.accept(typed);
+            return null;
+        });
+        Loggers.YAML_BINDING.debug("Trigger mapping declared, id={}, form={}", id, mapper != null ? "mapper" : "input");
     }
 
     private void filter(NodeMap trigger, EventTriggerDef<Object, Object> def) {

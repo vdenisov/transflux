@@ -19,7 +19,6 @@
 package org.transflux.yaml;
 
 import org.springframework.expression.Expression;
-import org.springframework.expression.common.LiteralExpression;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.transflux.core.action.ContextMapper;
 import org.transflux.core.exception.TransfluxContextException;
@@ -80,8 +79,8 @@ final class CallSiteMapping implements ContextMapper<Object, Object, Object> {
         this.callerContext = callerContext;
         this.inputBlock = inputBlock;
         this.outputBlock = outputBlock;
-        this.input = values(inputBlock, INPUT_VARIABLES);
-        this.output = outputBlock == null ? Map.of() : values(outputBlock, OUTPUT_VARIABLES);
+        this.input = expressions.values(inputBlock, INPUT_VARIABLES);
+        this.output = outputBlock == null ? Map.of() : expressions.values(outputBlock, OUTPUT_VARIABLES);
     }
 
     /**
@@ -103,13 +102,14 @@ final class CallSiteMapping implements ContextMapper<Object, Object, Object> {
                 + "' is registered with, and it is registered with none; declare its context, or name a 'mapper' class");
         }
         binding = InputBinding.of(type, inputBlock, input);
-        binding.targets().forEach((key, target) -> checkLiteral(inputBlock, key, input.get(key), target));
+        binding.checkLiterals(expressions, inputBlock, input);
         if (outputBlock != null) {
             if (callerContext == Object.class) {
                 Loggers.YAML_BINDING.warn("Output keys not checked, the caller declares no context, actionId={}", actionId);
             } else {
                 outputProperties = InputBinding.writable(callerContext, outputBlock, output);
-                outputProperties.forEach((key, property) -> checkLiteral(outputBlock, key, output.get(key), property.type()));
+                outputProperties.forEach((key, property) ->
+                    expressions.checkLiteral(outputBlock, key, output.get(key), property.type()));
             }
         }
         Loggers.YAML_BINDING.debug("Input bound, actionId={}, contextType={}", actionId, type.getName());
@@ -120,15 +120,8 @@ final class CallSiteMapping implements ContextMapper<Object, Object, Object> {
 
     @Override
     public Object mapTo(Object entity, Object context) {
-        StandardEvaluationContext evaluation = expressions.inputContext(entity, context);
-        return binding.build((key, type) -> {
-            Object value = expressions.evaluate(input.get(key), key, evaluation, type);
-            if (value == null && type.isPrimitive()) {
-                throw new TransfluxContextException(actionId, "'input' of action '" + actionId + "' gives '" + key
-                    + "' null, whose type is the primitive " + type.getName());
-            }
-            return value;
-        });
+        return binding.build(expressions, input, expressions.inputContext(entity, context), actionId,
+            "action '" + actionId + "'");
     }
 
     @Override
@@ -170,26 +163,5 @@ final class CallSiteMapping implements ContextMapper<Object, Object, Object> {
             properties.put(key, lookup.property());
         }
         return properties;
-    }
-
-    // Converted at load so a misspelt literal is refused at its line; each call converts afresh, as the result may be mutable.
-    private void checkLiteral(NodeMap block, String key, Expression value, Class<?> target) {
-        if (!(value instanceof LiteralExpression literal)) {
-            return;
-        }
-        try {
-            expressions.evaluate(literal, key, expressions.inputContext(null, null), target);
-        } catch (RuntimeException e) {
-            throw block.error(block.valueNode(key), "'" + key + "' cannot be read as " + target.getName() + ": "
-                + (e.getCause() != null ? e.getCause() : e).getClass().getName());
-        }
-    }
-
-    private Map<String, Expression> values(NodeMap block, Set<String> variables) {
-        Map<String, Expression> values = new LinkedHashMap<>();
-        for (String key : block.keys()) {
-            values.put(key, expressions.value(block, key, variables));
-        }
-        return values;
     }
 }

@@ -1,0 +1,8 @@
+# error: root.transflux.yml -> trigger-manual-with-input.transflux.yml:7:5: trigger 'm': unknown key 'input'; expected one of id, type, context, preConditions
+# schema: /triggers/0
+apiVersion: transflux/v1
+triggers:
+  - id: m
+    type: manual
+    input:
+      note: x

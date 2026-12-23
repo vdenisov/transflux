@@ -1,0 +1,20 @@
+# error: Transition 't' (context org.transflux.yaml.LoaderFixtures$Ctx) fires event trigger 'go', which declares no mapping; the trigger builds the context of the transition it fires
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    spel: state
+  stateApplier:
+    spel: state
+  states:
+    - id: a
+    - id: b
+  transitions:
+    - id: t
+      from: a
+      to: b
+      context: org.transflux.yaml.LoaderFixtures$Ctx
+      triggers:
+        - id: go
+          type: event
+          event: GO

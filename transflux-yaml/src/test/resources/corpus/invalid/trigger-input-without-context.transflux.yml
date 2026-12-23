@@ -1,0 +1,9 @@
+# error: root.transflux.yml -> trigger-input-without-context.transflux.yml:8:5: trigger 'e': 'input' builds the context of the transition the trigger fires, and the registration declares none; declare it, or name a 'mapper' class
+# schema: /triggers/0
+apiVersion: transflux/v1
+triggers:
+  - id: e
+    type: event
+    event: GO
+    input:
+      note: x

@@ -19,6 +19,7 @@
 package org.transflux.yaml
 
 import ch.qos.logback.classic.Level
+import org.transflux.core.exception.TransfluxContextException
 import spock.lang.Specification
 
 import static org.transflux.yaml.LoaderFixtures.*
@@ -150,6 +151,57 @@ class StateMachineSectionSpec extends Specification {
         !sm.entity(new Order()).processEvent('CONFIRMED', 'not-ready').fired()
         sm.entity(new Order(priority: 9)).processDataChange().fired()
         !sm.entity(new Order(priority: 1)).processDataChange().fired()
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'an in-place trigger builds the context of its typed transition through #form'() {
+        given:
+        def sm = loadDocument(document(transition: """\
+            context: ${Ctx.name}
+            actions:
+              - step: record
+                class: ${CtxStep.name}
+            triggers:
+              - id: go
+            """.stripIndent() + trigger)).build()
+
+        when:
+        fire(sm)
+
+        then:
+        TRAIL == [recorded]
+
+        cleanup:
+        sm?.close()
+
+        where:
+        form                    | trigger                                                                                  | fire                                                       || recorded
+        'input over the event'  | "    type: event\n    event: GO\n    input:\n      note: '#event'"                       | { m -> m.entity(new Order()).processEvent('GO', 'hello') } || 'ctx-step:hello'
+        'input over the entity' | "    type: data\n    condition: {spel: 'true'}\n    input:\n      note: '#entity.state'" | { m -> m.entity(new Order()).processDataChange() }         || 'ctx-step:a'
+        'a mapper class'        | "    type: data\n    condition: {spel: 'true'}\n    mapper: ${CtxMapper.name}"           | { m -> m.entity(new Order()).processDataChange() }         || 'ctx-step:from-parent'
+    }
+
+    def 'an input that evaluates to null for a primitive is refused when the trigger fires, naming the trigger and the key'() {
+        given:
+        def sm = loadDocument(document(transition: """\
+            context: ${Ctx.name}
+            triggers:
+              - id: go
+                type: event
+                event: GO
+                input:
+                  attempts: '#event'
+            """)).build()
+
+        when:
+        sm.entity(new Order()).processEvent('GO', null)
+
+        then:
+        def e = thrown(TransfluxContextException)
+        e.subjectId == 'go'
+        e.message == "'input' of trigger 'go' gives 'attempts' null, whose type is the primitive int"
 
         cleanup:
         sm?.close()

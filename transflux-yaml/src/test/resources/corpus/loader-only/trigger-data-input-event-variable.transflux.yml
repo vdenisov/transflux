@@ -1,0 +1,10 @@
+# error: root.transflux.yml -> trigger-data-input-event-variable.transflux.yml:10:13: trigger 'd' > input: 'note' names #event, which is not bound here; #entity is, and text starting with '#' or '@' is always an expression
+apiVersion: transflux/v1
+triggers:
+  - id: d
+    type: data
+    condition:
+      spel: 'true'
+    context: org.transflux.yaml.LoaderFixtures$Ctx
+    input:
+      note: "#event"

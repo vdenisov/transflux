@@ -314,13 +314,23 @@
           "description": "Event: judges the event - a BiPredicate<T, Object> or Predicate<Object> class, or an expression with the event as #event.",
           "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
         },
-        "condition": {"description": "Data: the gate that fires it, a condition against no context - a Condition<T, Object> or Predicate<T> class, a condition registered without a context, or an expression.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]}
+        "condition": {"description": "Data: the gate that fires it, a condition against no context - a Condition<T, Object> or Predicate<T> class, a condition registered without a context, or an expression.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]},
+        "mapper": {"description": "Event or data: a ContextMapper class building the context of the transition the trigger fires, from the entity and, for an event trigger, the event.", "$ref": "#/$defs/optionalClassName"},
+        "input": {
+          "description": "Event or data: the context of the transition the trigger fires, built from named values: a record's components, or another class's writable properties. The entity is the root; #entity is bound, and #event for an event trigger.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/mappingValue"}
+        }
       },
       "required": ["id", "type"],
       "allOf": [
         {
           "if": {"required": ["type"], "properties": {"type": {"const": "manual"}}},
-          "then": {"not": {"anyOf": [{"required": ["event"]}, {"required": ["filter"]}, {"required": ["condition"]}]}}
+          "then": {"not": {"anyOf": [{"required": ["event"]}, {"required": ["filter"]}, {"required": ["condition"]}, {"required": ["mapper"]}, {"required": ["input"]}]}}
+        },
+        {
+          "if": {"required": ["mapper"], "properties": {"mapper": {"not": {"type": "null"}}}},
+          "then": {"properties": {"input": {"type": "null"}}}
         },
         {
           "if": {"required": ["type"], "properties": {"type": {"const": "event"}}},
@@ -346,6 +356,8 @@
       "properties": {
         "context": {"description": "The context class of the transitions it attaches to.", "$ref": "#/$defs/optionalClassName"}
       },
+      "if": {"required": ["input"], "properties": {"input": {"not": {"type": "null"}}}},
+      "then": {"required": ["context"], "properties": {"context": {"not": {"type": "null"}}}},
       "$ref": "#/$defs/triggerBody",
       "unevaluatedProperties": false
     },

@@ -19,6 +19,8 @@
 package org.transflux.yaml;
 
 import org.springframework.expression.Expression;
+import org.springframework.expression.spel.support.StandardEvaluationContext;
+import org.transflux.core.exception.TransfluxContextException;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.lang.reflect.Constructor;
@@ -113,6 +115,46 @@ final class InputBinding {
             properties.forEach(property -> targets.put(property.name(), property.type()));
         }
         return targets;
+    }
+
+    /**
+     * Converts the block's literal values at load, each to the type its target takes, so a misspelt
+     * one is refused at its line.
+     *
+     * @param expressions converts the values
+     * @param block the {@code input:} block
+     * @param values the block's values by key
+     *
+     * @throws DefinitionLoadException when a literal cannot be read as its target's type
+     */
+    void checkLiterals(Expressions expressions, NodeMap block, Map<String, Expression> values) {
+        targets().forEach((key, target) -> expressions.checkLiteral(block, key, values.get(key), target));
+    }
+
+    /**
+     * Builds the context from the block's values, evaluated in {@code evaluation}.
+     *
+     * @param expressions evaluates and converts the values
+     * @param values the block's values by key
+     * @param evaluation what the values are evaluated in
+     * @param subjectId the id of what the block belongs to, for a refusal
+     * @param subject names what the block belongs to in a refusal, such as {@code action 'charge'}
+     *
+     * @return the built context
+     *
+     * @throws TransfluxContextException when a value is {@code null} for a primitive
+     * @throws TransfluxValidationException when a value cannot be evaluated or converted
+     */
+    Object build(Expressions expressions, Map<String, Expression> values, StandardEvaluationContext evaluation,
+                 String subjectId, String subject) {
+        return build((key, type) -> {
+            Object value = expressions.evaluate(values.get(key), key, evaluation, type);
+            if (value == null && type.isPrimitive()) {
+                throw new TransfluxContextException(subjectId, "'input' of " + subject + " gives '" + key
+                    + "' null, whose type is the primitive " + type.getName());
+            }
+            return value;
+        });
     }
 
     /**

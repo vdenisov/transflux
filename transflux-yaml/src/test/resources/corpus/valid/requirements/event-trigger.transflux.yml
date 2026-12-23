@@ -5,6 +5,10 @@ triggers:
   - id: payment-method-validated-event
     type: event
     event: PAYMENT_METHOD_VALIDATED
+    context: com.example.contexts.ActivationContext   # what input: builds
     filter:
       spel: "#event.validation == 'CONFIRMED'"
       # OR  class: com.example.triggers.ConfirmedValidationFilter
+    input:
+      subscriptionId: "#event.subscriptionId"
+      # OR, in place of input:  mapper: com.example.triggers.ActivationFromEvent

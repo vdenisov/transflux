@@ -628,11 +628,17 @@ triggers:
     event: PAYMENT_METHOD_VALIDATED
     filter:
       spel: "#event.validation == 'CONFIRMED'"
+    context: com.example.contexts.ActivationContext
+    input:
+      subscriptionId: "#event.subscriptionId"
 
   - id: data-priority-change
     type: data
     condition:
       spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+    context: com.example.contexts.ActivationContext
+    input:
+      subscriptionId: "#entity.id"
 
 # One pool for all three listener categories. The category is read off the interface the class
 # implements; `type: state | transition | action` is required only when it implements several.
@@ -957,6 +963,8 @@ transitions:
         condition:
           id: subscription-activated-externally
           class: com.example.triggers.SubscriptionActivatedCondition
+        input:                            # builds the ActivationContext declared above
+          subscriptionId: "#entity.id"
 
     listeners:
       onStart:
@@ -1002,12 +1010,18 @@ triggers:
   - id: payment-method-validated-event
     type: event
     event: PAYMENT_METHOD_VALIDATED
+    context: com.example.contexts.ActivationContext   # what input: builds
     filter:
       spel: "#event.validation == 'CONFIRMED'"
       # OR  class: com.example.triggers.ConfirmedValidationFilter
+    input:
+      subscriptionId: "#event.subscriptionId"
+      # OR, in place of input:  mapper: com.example.triggers.ActivationFromEvent
 ```
 
-A `filter:` is not a condition (§3.6.1): it judges the event, so it has no id, cannot be referenced, and cannot reference a registered condition. Its class implements `BiPredicate<T, Object>` over `(entity, event)` or `Predicate<Object>` over the event alone, and not both; its expression sees the event as `#event` and no context, since none exists until the trigger is selected (§3.9). The trigger whose filter passes builds its transition's context through its mapping (§2.2.8).
+A `filter:` is not a condition (§3.6.1): it judges the event, so it has no id, cannot be referenced, and cannot reference a registered condition. Its class implements `BiPredicate<T, Object>` over `(entity, event)` or `Predicate<Object>` over the event alone, and not both; its expression sees the event as `#event` and no context, since none exists until the trigger is selected (§3.9).
+
+The trigger whose filter passes builds the context of the transition it fires (§2.2.8), with the keys a `run:` entry builds a callee's with (§3.5.2): `input:` names the values of that context's components or properties, evaluated with the entity as the root, `#entity` and the event as `#event`, or `mapper:` names a `ContextMapper<T, Object, C>` class. The context is a registration's `context:`, or the transition's for a trigger declared in place, so `input:` needs one of the two; `mapper:` does not, but a registration attached to a transition declaring a context declares that context or a subtype of it, whichever key it uses (§2.2.8). The two exclude each other, and `output:` is refused: nothing waits to take a write-back. A transition declaring a context other than `Object` or `Void` needs one of them, and a `Void` one refuses both.
 
 #### 3.3.4 Data Triggers
 
@@ -1015,7 +1029,7 @@ Data triggers fire when the host calls `entity(e).processDataChange()` and the t
 
 > **Reminder:** Transflux does not watch entity fields, hook into ORM change tracking, or evaluate triggers automatically in 1.0 — data triggers are host-driven re-evaluation only (see §1.3 Non-Goals). The host's typical pattern is: update the entity → call `entity(e).processDataChange()` → framework evaluates the data triggers on transitions leaving the current state, in declaration order, and fires the first whose gate holds.
 
-A data trigger's `condition:` follows the standard Condition Descriptor grammar (§3.6.1), against no context: the gate runs before the trigger is selected, so a class is a `Condition` over `Object` or a `Predicate` over the entity, never a `BiPredicate` over `(entity, context)`; a reference names a condition registered without a context; and an expression's `#context` reads `null`. The trigger whose gate holds builds its transition's context through its mapping (§2.2.8).
+A data trigger's `condition:` follows the standard Condition Descriptor grammar (§3.6.1), against no context: the gate runs before the trigger is selected, so a class is a `Condition` over `Object` or a `Predicate` over the entity, never a `BiPredicate` over `(entity, context)`; a reference names a condition registered without a context; and an expression's `#context` reads `null`. The trigger whose gate holds builds its transition's context through `input:` or `mapper:`, as an event trigger does (§3.3.3), over the entity alone: an `input:` value has no `#event`.
 
 <!-- corpus: data-triggers -->
 ```yaml
@@ -1039,6 +1053,9 @@ triggers:
     type: data
     condition:
       spel: "status == 'READY_FOR_ACTIVATION' && priority > 5"
+    context: com.example.contexts.ActivationContext
+    input:                              # over the entity; there is no event
+      subscriptionId: "#entity.id"
 
   # Reference to a registered condition
   - id: ready-and-high-priority
@@ -1267,7 +1284,7 @@ A `step:` / `operation:` / `choice:` declared in an `actions:` list takes no `co
 
 #### 3.5.2 Mapping at a Call Site
 
-A `run:` entry whose callee runs against a context of its own builds that context at the call, and may write results back when the callee returns. Mapping is a property of the call site, never of the callee (§4.5.2), and it has two spellings: `input:` and `output:` blocks of named values, or `mapper:` naming a `ContextMapper` class.
+A `run:` entry whose callee runs against a context of its own builds that context at the call, and may write results back when the callee returns. Mapping is a property of the call site, never of the callee (§4.5.2), and it has two spellings: `input:` and `output:` blocks of named values, or `mapper:` naming a `ContextMapper` class. An event or data trigger builds the context of the transition it fires with the same `input:` and `mapper:` keys (§3.3.3).
 
 <!-- corpus: call-site-mapping -->
 ```yaml
@@ -1492,6 +1509,7 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `spel:
 | `stateResolver:` (§3.2.1) | the entity | `#entity` | the state id |
 | `stateApplier:` (§3.2.1) | the entity | — | none: the expression is assigned to |
 | an `input:` value (§3.5.2) | the entity | `#entity`, `#context` | the value of the callee's component or property the key names |
+| a trigger's `input:` value (§3.3.3) | the entity | `#entity`, and `#event` for an event trigger | the value of the transition context's component or property the key names |
 | an `output:` value (§3.5.2) | the callee's context | `#result`, `#context` | the value written into the caller's property the key names |
 
 **An expression is parsed where it is declared**, in either DSL: a malformed one is refused by the def call that declares it — at its line, in a document — rather than at its first evaluation. It is still evaluated only when the position runs.

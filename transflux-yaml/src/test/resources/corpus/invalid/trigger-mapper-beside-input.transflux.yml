@@ -1,0 +1,11 @@
+# error: root.transflux.yml -> trigger-mapper-beside-input.transflux.yml:8:5: trigger 'e': 'mapper' builds the transition's context itself; it cannot stand beside 'input'
+# schema: /triggers/0/input
+apiVersion: transflux/v1
+triggers:
+  - id: e
+    type: event
+    event: GO
+    mapper: org.transflux.yaml.LoaderFixtures$CtxMapper
+    context: org.transflux.yaml.LoaderFixtures$Ctx
+    input:
+      note: x

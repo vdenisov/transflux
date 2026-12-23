@@ -1,0 +1,9 @@
+# error: root.transflux.yml -> trigger-input-context-variable.transflux.yml:9:13: trigger 'e' > input: 'note' names #context, which is not bound here; #entity and #event are, and text starting with '#' or '@' is always an expression
+apiVersion: transflux/v1
+triggers:
+  - id: e
+    type: event
+    event: GO
+    context: org.transflux.yaml.LoaderFixtures$Ctx
+    input:
+      note: "#context.note"
