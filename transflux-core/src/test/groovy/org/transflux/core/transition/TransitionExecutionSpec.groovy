@@ -94,6 +94,15 @@ class TransitionExecutionSpec extends Specification {
         e.message == 'Transition execution result cannot be null at phase ERROR'
     }
 
+    def 'REJECTED requires a result'() {
+        when:
+        new TransitionExecution<Entity>(TransitionPhase.REJECTED, Stub(Transition), null, null)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == 'Transition execution result cannot be null at phase REJECTED'
+    }
+
     def 'COMPLETE rejects a failed result'() {
         when:
         new TransitionExecution<Entity>(TransitionPhase.COMPLETE, Stub(Transition), null, failure())
@@ -110,6 +119,15 @@ class TransitionExecutionSpec extends Specification {
         then:
         def e = thrown(TransfluxValidationException)
         e.message == 'Transition execution at phase ERROR requires a failed result'
+    }
+
+    def 'REJECTED rejects a successful result'() {
+        when:
+        new TransitionExecution<Entity>(TransitionPhase.REJECTED, Stub(Transition), null, success())
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == 'Transition execution at phase REJECTED requires a failed result'
     }
 
     private static TransitionResult<Entity> success() {

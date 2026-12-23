@@ -498,6 +498,12 @@ class JavaDslSurfaceSpec extends Specification {
                 + 'typed-transition-lambda,any,EXIT,exit-audit,ENTRY')
     }
 
+    def 'a rejected transition notifies both rejected hooks in every form, its own first'() {
+        expect:
+        JavaDslSurface.rejectedListenerShapes() ==
+            't-rejected:false,REJECTED:t:direct:false,typed-rejected:REJECTED,g-rejected,g-rejected-cfg,any:REJECTED'
+    }
+
     def 'a listener declared in place at several hooks under one id is a listener per hook'() {
         expect:
         JavaDslSurface.inPlaceListenerShapes() == 'transition-START,action-START,body,transition-COMPLETE'

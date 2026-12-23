@@ -48,6 +48,7 @@ public final class ExecutionLogging<T> {
     public static final String TRANSITION_START_LISTENER_ID = "transflux-log-transition-start";
     public static final String TRANSITION_COMPLETE_LISTENER_ID = "transflux-log-transition-complete";
     public static final String TRANSITION_ERROR_LISTENER_ID = "transflux-log-transition-error";
+    public static final String TRANSITION_REJECTED_LISTENER_ID = "transflux-log-transition-rejected";
     public static final String ACTION_START_LISTENER_ID = "transflux-log-action-start";
     public static final String ACTION_COMPLETE_LISTENER_ID = "transflux-log-action-complete";
     public static final String ACTION_ERROR_LISTENER_ID = "transflux-log-action-error";

@@ -47,8 +47,8 @@ class TransitionDefImplListenerSpec extends Specification {
         listeners.call(td)*.id() == ['l1']
         listeners.call(td).first().declared().buildBoundListener().listener() != null
 
-        and: 'the other two hooks stay empty'
-        td.getStartListeners().size() + td.getCompleteListeners().size() + td.getErrorListeners().size() == 1
+        and: 'the other hooks stay empty'
+        [td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners(), td.getRejectedListeners()]*.size().sum() == 1
 
         where:
         hook         | form         | declare                                     | listeners
@@ -58,6 +58,8 @@ class TransitionDefImplListenerSpec extends Specification {
         'onComplete' | 'configurer' | { it.onComplete('l1', usingNoop()) }        | { it.getCompleteListeners() }
         'onError'    | 'instance'   | { it.onError('l1', new NoopListener()) }    | { it.getErrorListeners() }
         'onError'    | 'configurer' | { it.onError('l1', usingNoop()) }           | { it.getErrorListeners() }
+        'onRejected' | 'instance'   | { it.onRejected('l1', new NoopListener()) } | { it.getRejectedListeners() }
+        'onRejected' | 'configurer' | { it.onRejected('l1', usingNoop()) }        | { it.getRejectedListeners() }
     }
 
     def 'listeners are kept in declaration order'() {
@@ -93,6 +95,9 @@ class TransitionDefImplListenerSpec extends Specification {
         'onComplete-cfg' | { it.onComplete('  ', usingNoop()) }
         'onError'        | { it.onError('  ', new NoopListener()) }
         'onError-cfg'    | { it.onError('  ', usingNoop()) }
+        'onRejected'     | { it.onRejected('  ', new NoopListener()) }
+        'onRejected-cfg' | { it.onRejected('  ', usingNoop()) }
+        'onRejected-ref' | { it.onRejected('  ') }
     }
 
     @Unroll
@@ -117,6 +122,9 @@ class TransitionDefImplListenerSpec extends Specification {
         'onComplete-cfg' | { it.onComplete('l1', usingNoop()) }
         'onError'        | { it.onError('l1', new NoopListener()) }
         'onError-cfg'    | { it.onError('l1', usingNoop()) }
+        'onRejected'     | { it.onRejected('l1', new NoopListener()) }
+        'onRejected-cfg' | { it.onRejected('l1', usingNoop()) }
+        'onRejected-ref' | { it.onRejected('l1') }
     }
 
     private static TransitionDefImpl<Object, Object> transition() {

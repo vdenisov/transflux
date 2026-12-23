@@ -139,7 +139,8 @@ final class DefinitionValidator<T> {
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             checkReferences(td.defLabel(), td.getContextType(), transitionListenerRegistrations, "transition",
-                            td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners());
+                            td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners(),
+                            td.getRejectedListeners());
         }
         def.visitActionDefs(ad -> checkReferences(ad.positionLabel(), actionContext(ad), actionListenerRegistrations,
                                                   "action", ad.getListeners(ActionPhase.START),
@@ -252,7 +253,7 @@ final class DefinitionValidator<T> {
     }
 
     /**
-     * The eight state-machine-wide hooks take {@code Object}: a hook spanning every transition, or
+     * The nine state-machine-wide hooks take {@code Object}: a hook spanning every transition, or
      * every action, cannot promise one context, so a registration typed to anything narrower is
      * refused here rather than at whichever owner it would break on.
      *
@@ -262,7 +263,8 @@ final class DefinitionValidator<T> {
         checkReferences(GLOBAL_OWNER, Object.class, stateListenerRegistrations, "state",
                         globalHooks.stateEntry, globalHooks.stateExit);
         checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
-                        globalHooks.transitionStart, globalHooks.transitionComplete, globalHooks.transitionError);
+                        globalHooks.transitionStart, globalHooks.transitionComplete, globalHooks.transitionError,
+                        globalHooks.transitionRejected);
         checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
                         globalHooks.actionStart, globalHooks.actionComplete, globalHooks.actionError);
     }

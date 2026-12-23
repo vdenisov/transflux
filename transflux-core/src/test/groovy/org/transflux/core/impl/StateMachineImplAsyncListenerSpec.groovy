@@ -40,6 +40,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 /**
  * What declaring a listener async changes: where and when it runs, which context it sees, and what
@@ -134,6 +135,29 @@ class StateMachineImplAsyncListenerSpec extends Specification {
         result.success
         done.await(WAIT_SECONDS, TimeUnit.SECONDS)
         ranOn.peek() != Thread.currentThread().name
+    }
+
+    def 'an async listener declared only at a transition\'s onRejected builds a pool and runs on it'() {
+        given:
+        def done = new CountDownLatch(1)
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        sm = build({ smd -> }, { t ->
+            t.preCondition('never', { e -> false } as Predicate)
+             .onRejected('audit', { l ->
+                 l.using({ e, c, execution ->
+                     ranOn.add(Thread.currentThread().name)
+                     done.countDown()
+                 } as TransitionListener).withAsync()
+             } as Consumer)
+        })
+
+        when:
+        def result = sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then:
+        !result.success
+        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        ranOn.peek().startsWith('transflux-async')
     }
 
     def 'an async action listener runs on another thread'() {

@@ -165,7 +165,7 @@ Defines valid state changes and their associated operations, conditions, and tri
 - Pre-conditions (must be met **before** execution).
 - Post-conditions (must be met **after** execution; violation triggers rollback / compensation).
 - Triggers (manual, event-based, data-based).
-- Transition-specific listeners (`onStart`, `onComplete`, `onError`).
+- Transition-specific listeners (`onStart`, `onComplete`, `onError`, `onRejected`).
 
 A transition declares no compensation of its own; rollback belongs to the actions in its body (§2.2.11).
 
@@ -267,24 +267,26 @@ Enables observation and reaction to state machine events.
 
 **Listener Types:**
 - **State entry/exit listeners** — fire when an entity enters or exits a particular state.
-- **Transition start/complete/error listeners** — fire when a transition starts, when it completes successfully, and when it fails.
+- **Transition start/complete/error/rejected listeners** — fire when a transition starts, when it completes successfully, when it fails, and when a pre-condition rejects it.
 - **Action start/complete/error listeners** — fire when an individual action starts, returns, and throws, at every nesting depth.
 
 Both DSLs support all three listener categories symmetrically.
 
 The three categories differ in what they can tell the host. A state listener answers "this entity reached this state"; a transition listener answers "this unit of work ran, and here is its outcome"; an action listener answers what happened *inside* that unit of work — which actions ran, in what order, under which context, and which one threw. The last is the capture a metrics collector cannot give: counters and timings answer "how often" and "how long", not "what did this particular invocation see". Recording individual payloads when they match a condition — "where does this null come from?", "how does this user reach this end state?" — is what action listeners exist for.
 
-**Listeners observe; they do not gate.** An exception thrown by a listener is caught and logged; it does not fail the transition, does not trigger compensation, does not suppress the listeners registered after it, and does not appear in the `TransitionResult`. This holds at every hook, and it is deliberate: no hook is positioned where failing the transition would be honest. The start hook runs before any step could have been compensated; the complete, exit and entry hooks run after the `StateApplier` has already committed; the transition's error hook runs after compensation is finished. The action hooks are the one position that sits in the middle of a live execution, which makes the rule stricter rather than weaker there: failing on an observer's behalf would compensate work the transition itself had no complaint about. Rejecting a transition is a pre-condition's job (§2.2.9).
+**Listeners observe; they do not gate.** An exception thrown by a listener is caught and logged; it does not fail the transition, does not trigger compensation, does not suppress the listeners registered after it, and does not appear in the `TransitionResult`. This holds at every hook, and it is deliberate: no hook is positioned where failing the transition would be honest. The start hook runs before any step could have been compensated; the complete, exit and entry hooks run after the `StateApplier` has already committed; the transition's error hook runs after compensation is finished; its rejected hook runs once the pre-condition's verdict is in, with nothing having run. The action hooks are the one position that sits in the middle of a live execution, which makes the rule stricter rather than weaker there: failing on an observer's behalf would compensate work the transition itself had no complaint about. Rejecting a transition is a pre-condition's job (§2.2.9).
 
-**Registration and ordering.** A listener attaches either to a single owner — a state, through `onEntry` / `onExit`; a transition or an action, through `onStart` / `onComplete` / `onError` — or to every owner of that kind, through the `onAnyStateEntry` / `onAnyStateExit` / `onAnyTransitionStart` / `onAnyTransitionComplete` / `onAnyTransitionError` / `onAnyActionStart` / `onAnyActionComplete` / `onAnyActionError` registrations on the state-machine definition. At each hook the owner's own listeners run first, in declaration order, followed by the global ones, also in declaration order. Every listener carries a required id per §2.2.1; registered listeners share one namespace across all three categories, and one declared in place is unique only among its hook's entries.
+**Registration and ordering.** A listener attaches either to a single owner — a state, through `onEntry` / `onExit`; a transition or an action, through `onStart` / `onComplete` / `onError`, and a transition through `onRejected` too — or to every owner of that kind, through the `onAnyStateEntry` / `onAnyStateExit` / `onAnyTransitionStart` / `onAnyTransitionComplete` / `onAnyTransitionError` / `onAnyTransitionRejected` / `onAnyActionStart` / `onAnyActionComplete` / `onAnyActionError` registrations on the state-machine definition. At each hook the owner's own listeners run first, in declaration order, followed by the global ones, also in declaration order. Every listener carries a required id per §2.2.1; registered listeners share one namespace across all three categories, and one declared in place is unique only among its hook's entries.
 
 **The id names the listener, not the attachment.** A listener is either declared in place at a hook or registered once on the state-machine definition — under its category, with the context type it was written against — and attached by id wherever it is wanted. Attaching claims nothing, so one registered listener sits on any number of owners and hooks, and everything declared on it, `withAsync` included, holds at every one of them. It is not additive either: a hook holds one id once, so attaching a listener twice at one hook, or beside a declaration of the same id, is refused where the second is written rather than notifying twice. The build checks a registration's context type against each owner it is attached to. A registration spanning every transition or every action — attached at one of the state-machine-wide hooks — takes `Object`, and one declared against a narrower context is refused there rather than at whichever owner it would first break on. The same listener may be attached to an owner and at a state-machine-wide hook at once, and is then notified at both. A listener declared in place is referenced by nothing, as an action or a condition declared in place is (§2.2.1): no hook reaches it by id, its owner's other hooks included. A listener serving several hooks is therefore registered, or declared at each of them — the same instance in Java, which is a listener per hook, each with its own `withAsync`.
 
 **An action listener attaches to the action, not to the call site.** It is declared on the action's own definition and fires at every invocation of that action — as a member of a transition's body, as a container member, and as a choice's branch member, declared in place or referenced by id. Which observers an action has is a property of the action, exactly as its compensation is; a by-id reference therefore carries no listener attachment of its own, and needs none. A transition's body is not itself an action (§2.2.5.1), so nothing notifies for it: the first action notification of a transition is its first member's, and there is no root node above that to observe.
 
-**Complete and error partition the outcomes.** Exactly one of them follows every start notification, and neither occurs without one. This holds for transitions and for actions alike. Two consequences follow. A transition rejected by a pre-condition notifies nothing at all — it never reached the start hook, which §2.4 places after the pre-conditions, and the host already learns of the rejection from the returned `TransitionResult`. And a completion listener never has to check whether the transition actually worked, because a failure reaches the error hook instead. For actions the error hook fires at *every* enclosing level as the failure propagates outwards, each reporting the same throwable: a container whose member threw did fail, and the whole subtree failed with it.
+**Complete and error partition the outcomes.** Exactly one of them follows every start notification, and neither occurs without one. This holds for transitions and for actions alike. A completion listener therefore never has to check whether the transition actually worked, because a failure reaches the error hook instead. For actions the error hook fires at *every* enclosing level as the failure propagates outwards, each reporting the same throwable: a container whose member threw did fail, and the whole subtree failed with it.
 
-**Transition listeners receive the outcome and the origin.** At the complete and error hooks the payload carries the same `TransitionResult` the caller receives, so a listener sees the executed path, the compensated path, the error, and the timings without the host having to thread them through. The payload also names the trigger that caused the execution, or reports none when the host invoked the transition directly — that is how a listener reacts to one invocation path (`cancellation-cron` but not `manual-cancel`) without listeners being bound to triggers individually.
+**A rejection stands alone.** A transition whose pre-condition - its own, or the firing trigger's - rejects it or throws never reached the start hook, which §2.4 places after the pre-conditions, so it notifies the rejected hook and nothing else. Every execution that returns a result, or rethrows an `Error` short of a `VirtualMachineError`, therefore notifies one of two shapes: a start followed by its outcome, or a rejection. The payload's result carries a `TransfluxConditionException` naming the condition that rejected, or what the pre-condition threw; a listener counting rejections alone checks the error's type. A query (§4.9.1) evaluates the same pre-conditions and notifies nothing, the rejected hook included, and so does an entry point that throws rather than running a pre-condition - an unknown id, a context the transition refuses, a trigger's mapping that fails.
+
+**Transition listeners receive the outcome and the origin.** At every hook but the start the payload carries the same `TransitionResult` the caller receives, so a listener sees the executed path, the compensated path, the error, and the timings without the host having to thread them through. The payload also names the trigger that caused the execution, or reports none when the host invoked the transition directly — that is how a listener reacts to one invocation path (`cancellation-cron` but not `manual-cancel`) without listeners being bound to triggers individually.
 
 **An action listener's outcome carries a duration.** At its complete and error hooks the payload reports how long the action's body ran — measured around the body alone, so the action's own start listeners are not counted in it, and computed before notification, so it is right for an async listener too. The start hook carries none.
 
@@ -321,7 +323,7 @@ There are three authoring channels. An imperative action can return its compensa
 
 **Routing rules.** A route answers when the failure is an instance of its declared exception type, subclasses included. Routes are tried in declaration order and the first match wins — the rule a Java `catch` chain follows. A route declared after one for the same type or a supertype could therefore never match, and declaring it is refused, as javac refuses the unreachable `catch`; so is a fallback beside a route for `Throwable`, which leaves it nothing to answer. Note that the failure a route is matched against is **the one that ended the transition**: the same throwable for every entry on the rollback stack, not necessarily one this action threw, since most of what unwinds never threw anything at all.
 
-**A `java.lang.Error` rolls back too, and is then rethrown.** An `AssertionError` or a `LinkageError` is raised on a perfectly healthy JVM, and leaving the side effects of completed actions in place because of one is a worse outcome than running their compensations. So an `Error` drains the stack and notifies the error hooks exactly as an exception does — routes match it like any other failure — but it is never converted into a `TransitionResult`: once the rollback is done it propagates to the caller. One case is exempt. A `VirtualMachineError` (out of memory, an internal error) propagates at once with no rollback and no notification, because driving rollback handlers through network calls on a JVM that can no longer be trusted is more dangerous than abandoning them; a route declared for one is rejected at definition time, since it could never match. Wherever the framework *contains* a failure rather than acting on it — a listener, a compensation that throws mid-drain, a transition's async action, which runs once nothing is left to rethrow to (§4.5.3.1) — an `Error` is contained exactly as an exception is, with the same warning: an observer's `AssertionError` fails nothing, and one thrown by a compensation does not cost the entries beneath it their rollback. Only a `VirtualMachineError` escapes those seams.
+**A `java.lang.Error` rolls back too, and is then rethrown.** An `AssertionError` or a `LinkageError` is raised on a perfectly healthy JVM, and leaving the side effects of completed actions in place because of one is a worse outcome than running their compensations. So an `Error` drains the stack and notifies the error hooks exactly as an exception does — routes match it like any other failure, and one a pre-condition throws notifies the rejected hooks — but it is never converted into a `TransitionResult`: once the rollback is done it propagates to the caller. One case is exempt. A `VirtualMachineError` (out of memory, an internal error) propagates at once with no rollback and no notification, because driving rollback handlers through network calls on a JVM that can no longer be trusted is more dangerous than abandoning them; a route declared for one is rejected at definition time, since it could never match. Wherever the framework *contains* a failure rather than acting on it — a listener, a compensation that throws mid-drain, a transition's async action, which runs once nothing is left to rethrow to (§4.5.3.1) — an `Error` is contained exactly as an exception is, with the same warning: an observer's `AssertionError` fails nothing, and one thrown by a compensation does not cost the entries beneath it their rollback. Only a `VirtualMachineError` escapes those seams.
 
 **A compensation that throws is reported, not retried.** The drain logs it at WARN and goes on to the entries beneath it. During a transition's drain it is also recorded on `TransitionResult.compensationFailures()` under its action's path, the action staying on `compensatedPath()`, since its compensation was invoked; the result reaches the caller and the error listeners alike, so an `Error`-ended transition's failures still reach the error hook before the `Error` is rethrown. An async action's drain has no result to report to, and the warning is all it leaves.
 
@@ -370,7 +372,7 @@ StateMachine
 │   ├── Async Actions: ordered Actions, run once the transition has committed
 │   ├── Conditions (Pre/Post)
 │   ├── Triggers (Manual, Event, Data)
-│   └── Listeners (onStart, onComplete, onError)
+│   └── Listeners (onStart, onComplete, onError, onRejected)
 ├── Trigger System
 └── Compensation Engine
 ```
@@ -379,7 +381,7 @@ StateMachine
 
 1. **Transition Request** — initiated by a manual API call, an event handed to the machine, or a `processDataChange()` invocation.
 2. **State Resolution** — determine current entity state via the configured `StateResolver<T>`, then draw the execution's id (§2.2.4).
-3. **Pre-condition Evaluation** — validate transition eligibility. On failure, return a `TransitionResult` with `success() == false`; no compensations run because no action has executed, and no listener is notified because the transition never started.
+3. **Pre-condition Evaluation** — validate transition eligibility. On failure, notify registered `onRejected` listeners and return a `TransitionResult` with `success() == false`; no compensations run because no action has executed, and the start hook is not notified because the transition never started.
 4. **Listener Notification (start)** — notify registered `onStart` listeners; an async listener (§2.2.10) is submitted here rather than run.
 5. **Action Execution** — execute the associated business logic. Every action, at every nesting depth, runs through one path in a fixed order:
     1. capture its compensation — the routing table its definition declared, with `getCompensation(entity, context)` folded in as the fallback where the definition left that slot open (§2.2.11) — and push it onto the rollback stack;
@@ -393,7 +395,7 @@ StateMachine
 8. **Listener Notification (complete)** — notify registered `onComplete` listeners, then source-state `onExit` listeners, then target-state `onEntry` listeners; an async listener is submitted here rather than run.
 9. **Async Actions** — submit the transition's async actions, if it declares any, as the last thing before control returns to the host (§4.5.3). Nothing waits for them, and nothing they do changes the result.
 
-A transition that fails at any point from step 5 onwards notifies registered `onError` listeners instead of `onComplete`, after its compensations have run, notifies neither state hook — the entity never left its state — and starts none of its async actions. Steps 4 and 8 pair up: every start notification is followed by exactly one of the two terminal ones (see §2.2.10).
+A transition that fails at any point from step 5 onwards notifies registered `onError` listeners instead of `onComplete`, after its compensations have run, notifies neither state hook — the entity never left its state — and starts none of its async actions. Steps 4 and 8 pair up: every start notification is followed by exactly one of the two terminal ones, and a rejection at step 3 notifies `onRejected` and nothing after it (see §2.2.10).
 
 ### 2.5 Error Handling and Compensation
 
@@ -1500,7 +1502,7 @@ stateMachine:
 
 > **The `async` block sizes this state machine's pool**, mapping to `withAsyncPool(...)` on the Java `StateMachineDef` (§4.10.1); a block that sizes nothing — `async: {}` — keeps the default sizing. The two sizes are given together or not at all, as the Java forms take them, and `async:` or `logging:` written with no value is refused rather than read as absent, since the block's presence is what it says. The default sizing scales with the processors available to the JVM, because async work mostly waits on I/O and a fixed number is wrong for both a two-vCPU container and a large host. The formula in the comments above is the current choice, not a contract: a pool logs the sizes it was built with, and a host that depends on specific numbers states them. It is per state machine rather than process-wide because the pool's lifecycle is the state machine's: `StateMachine.close()` shuts down a pool the framework built. A host that would rather share one executor across several machines supplies it in Java through `withAsyncExecutor(...)`; there is no YAML spelling for that, since a YAML document cannot name a live object. A definition that declares neither async actions nor an async listener builds no pool, whatever this block says: the block sizes the pool, and the definition's async work is what asks for one.
 
-> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given; every line carries the execution's id (§2.2.4), so one run's lines are joined on it. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§5.2); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim eight ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java), each declared in place at its own hook, where no other listener may take it.
+> **The `logging` block attaches the shipped logging listeners; it is not framework logging.** It maps to `withExecutionLogging(...)` in Java, which attaches a state, a transition and an action listener to every owner, writing to the `org.transflux.trace.*` subtree at the level given; every line carries the execution's id (§2.2.4), so one run's lines are joined on it. The framework's own diagnostics never log a payload and are configured through the logging backend alone (§5.2); this block is the host asking for a trace of its own execution, so `includeContext: true` is the host's call to put its own context in its own logs. It stays off by default, and the expected pattern for a flow that wants payloads in only a few places is to leave the global trace context-free and attach a context-logging listener to those owners. Java adds an entity label — `withEntityLabel(Order::getId)` — which YAML has no spelling for, since a document cannot supply a function. The listeners it attaches claim nine ids, `transflux-log-state-entry`, `transflux-log-state-exit`, `transflux-log-transition-start`, `transflux-log-transition-complete`, `transflux-log-transition-error`, `transflux-log-transition-rejected`, `transflux-log-action-start`, `transflux-log-action-complete` and `transflux-log-action-error` (`ExecutionLogging.*_LISTENER_ID` in Java), each declared in place at its own hook, where no other listener may take it.
 
 ### 3.9 Expression Language Support
 
@@ -2311,7 +2313,7 @@ public class SubscriptionActivatedListener
 
 A transition listener is the same shape, but its context is typed — a transition declares exactly
 one context type. The `TransitionExecution` carries the phase, the transition, the trigger that
-fired it, and (at the two terminal hooks) the outcome.
+fired it, and (at every hook but the start) the outcome.
 
 ```java
 @Component
@@ -2333,9 +2335,9 @@ public class TransitionAuditListener
 }
 ```
 
-The same class registered at `onComplete` and at `onError` tells the two apart through
-`execution.phase()`; a listener registered at only one hook does not need to, since complete and
-error partition the outcomes.
+The same class registered at `onComplete`, `onError` and `onRejected` tells them apart through
+`execution.phase()`; a listener registered at only one hook does not need to, since each phase has
+its own hook.
 
 An action listener is the same shape again, over the context the action itself declares. The
 `ActionExecution` carries the phase, the qualified path of this invocation, the form the action was
@@ -2369,7 +2371,8 @@ public class ChargeAuditListener
 .transition("trial-to-active", "trial", "active", ActivationContext.class, t -> t
     .onStart("activation-start", new ActivationStartListener())
     .onComplete("activation-complete", new ActivationCompleteListener())
-    .onError("activation-failure", new ActivationFailureListener()))
+    .onError("activation-failure", new ActivationFailureListener())
+    .onRejected("activation-refused", new ActivationRefusedListener()))
 
 // State entry/exit listeners (attached to the state — see §4.2.2)
 
@@ -2379,7 +2382,8 @@ public class ChargeAuditListener
 stateMachineDef
     .onAnyTransitionStart("audit-any-start", new AnyTransitionAuditListener())
     .onAnyTransitionComplete("audit-any-complete", new AnyTransitionAuditListener())
-    .onAnyTransitionError("audit-any-error", new AnyTransitionAuditListener());
+    .onAnyTransitionError("audit-any-error", new AnyTransitionAuditListener())
+    .onAnyTransitionRejected("audit-any-rejected", new AnyTransitionAuditListener());
 // AnyTransitionAuditListener implements TransitionListener<Subscription, Object>; the
 // TransitionAuditListener of §4.8.1 is typed to ActivationContext and would not compile here.
 
@@ -2451,7 +2455,7 @@ boolean mayActivateTrial = binding.canExecute("trial-to-active", context);
 List<Transition> startable = binding.availableTransitions(context);
 ```
 
-`canTransitionTo`, `canFire` and `canExecute` answer whether the matching `transitionTo`, `fire` or `execute` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `execute(transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo`, `fire` and `execute` throw on, a query throws on too: an unknown state, trigger or transition id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
+`canTransitionTo`, `canFire` and `canExecute` answer whether the matching `transitionTo`, `fire` or `execute` would start: `false` when nothing leaves the current state, the context does not fit, or a pre-condition rejects - the transition's, then for `canFire` the trigger's. `availableTransitions` lists, in declaration order, the transitions leaving the current state which `execute(transitionId)` would start with that context; a trigger's pre-conditions are not consulted, since a transition is directly invocable whatever triggers it carries. A query executes nothing and notifies no listener, a transition's rejected hook included. Its pre-conditions receive the read-only `Transition`, as a data trigger's gate does, and one that throws propagates to the caller. What `transitionTo`, `fire` and `execute` throw on, a query throws on too: an unknown state, trigger or transition id, an event or data trigger passed to `canFire`, and a target two transitions lead to from the current state.
 
 #### 4.9.2 Event and Trigger Processing
 
@@ -2560,19 +2564,20 @@ There is no `@EnableTransflux`, since Transflux has no infrastructure beans to s
 
 #### 4.10.3 Metrics
 
-There is no metrics SPI. Counters and timings come from the listeners: a transition listener receives each execution's `TransitionResult`, with its outcome and duration, and an action listener each action's duration (§2.2.10). A first-party Micrometer module built on them is post-1.0 (§7.2).
+There is no metrics SPI. Counters and timings come from the listeners: a transition listener receives each execution's `TransitionResult`, with its outcome and duration, at the complete, error and rejected hooks, and an action listener each action's duration (§2.2.10). A first-party Micrometer module built on them is post-1.0 (§7.2).
 
 ```java
 TransitionListener<Object, Object> metrics = (entity, context, execution) ->
     meterRegistry.timer("transflux.transition",
             "transition", execution.transition().getId(),
-            "outcome", execution.result().success() ? "success" : "failure")
+            "outcome", execution.phase().name().toLowerCase())   // complete, error or rejected
         .record(execution.result().duration());
 
 Transflux.defineStateMachine(Subscription.class)
     .transitionListener("metrics", metrics)
     .onAnyTransitionComplete("metrics")
     .onAnyTransitionError("metrics")
+    .onAnyTransitionRejected("metrics")
     // ...
 ```
 
@@ -2621,7 +2626,7 @@ The 1.0 release is the **smallest useful core** of Transflux: a programmatic and
 
 In-scope capabilities:
 
-- **Core abstractions** — `StateMachine`, `State`, `Transition`, `Step` (an action's Java body; operations and choices are declared), `Context`, `Condition` (Pre/Post), `Trigger` (Manual, Event, host-driven Data), `Listener` (state entry/exit, transition start/complete/error, action start/complete/error), `Compensation`.
+- **Core abstractions** — `StateMachine`, `State`, `Transition`, `Step` (an action's Java body; operations and choices are declared), `Context`, `Condition` (Pre/Post), `Trigger` (Manual, Event, host-driven Data), `Listener` (state entry/exit, transition start/complete/error/rejected, action start/complete/error), `Compensation`.
 - **State resolver + applier** — host-supplied instances; a lambda is the idiomatic form.
 - **Both DSLs at parity** — programmatic builder and YAML DSL cover the same surface area, including listener types and condition descriptor forms.
 - **Component libraries** — reusable component definitions with imports (YAML) and `include(...)` (Java).

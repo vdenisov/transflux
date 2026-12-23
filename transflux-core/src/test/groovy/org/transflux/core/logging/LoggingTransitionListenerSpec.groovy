@@ -26,6 +26,7 @@ import org.transflux.core.impl.LogCapture
 import spock.lang.Specification
 
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 import static org.transflux.core.logging.TraceFixture.Order
 import static org.transflux.core.logging.TraceFixture.machine
@@ -95,5 +96,38 @@ class LoggingTransitionListenerSpec extends Specification {
         capture.messages() == ['Transition failed, transitionId=t, errorType=java.lang.IllegalArgumentException, '
                                    + 'compensatedPath=[undo-fails], '
                                    + 'compensationFailures=[undo-fails:java.lang.IllegalStateException], executionId=x']
+    }
+
+    def 'a rejected transition writes where it was headed and the condition which rejected it'() {
+        given:
+        def listener = ExecutionLogging.atLevel(Level.INFO).transitionListener()
+        def sm = machine({ smd ->
+            smd.onAnyTransitionRejected('rejected', listener)
+        }, { t -> t.preCondition('never', { o -> false } as Predicate) })
+        capture = LogCapture.start('org.transflux.trace.transition')
+
+        when:
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
+
+        then:
+        capture.messages() == ['Transition rejected, transitionId=t, source=s1, target=s2, firedBy=null, '
+                                   + 'conditionId=never, errorType=org.transflux.core.exception.TransfluxConditionException, '
+                                   + 'executionId=x']
+    }
+
+    def 'a pre-condition which throws is written by its error type, with no condition id'() {
+        given:
+        def listener = ExecutionLogging.atLevel(Level.INFO).transitionListener()
+        def sm = machine({ smd ->
+            smd.onAnyTransitionRejected('rejected', listener)
+        }, { t -> t.preCondition('gate', { o -> throw new IllegalStateException('SECRET-MESSAGE') } as Predicate) })
+        capture = LogCapture.start('org.transflux.trace.transition')
+
+        when:
+        sm.entity(new Order('o-1', 's1')).transitionTo('s2')
+
+        then:
+        capture.messages() == ['Transition rejected, transitionId=t, source=s1, target=s2, firedBy=null, '
+                                   + 'conditionId=null, errorType=java.lang.IllegalStateException, executionId=x']
     }
 }

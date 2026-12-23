@@ -1043,6 +1043,52 @@ public interface StateMachineDef<T> {
                                             Consumer<TransitionListenerDef<T, Object>> configurer);
 
     /**
+     * Attaches a registered listener to the state-machine-wide onAnyTransitionRejected hook.
+     * <p>
+     * The id names a registered listener. A listener declared in place is referenced by nothing,
+     * so one serving several hooks is registered, or declared at each. A registration typed to
+     * anything but {@code Object} is refused here: a hook spanning every owner cannot promise one
+     * context.
+     *
+     * @param listenerId the id of a registered listener
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
+     */
+    StateMachineDef<T> onAnyTransitionRejected(String listenerId);
+
+    /**
+     * Attaches a listener notified when a pre-condition rejects <b>any</b> transition of this
+     * machine, or throws. A rejected transition never started, so it notifies no start or error
+     * hook.
+     *
+     * @param listenerId the listener id, unique among this hook's listeners
+     * @param listener the listener instance; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
+     *         or the hook already holds the id
+     */
+    StateMachineDef<T> onAnyTransitionRejected(String listenerId, TransitionListener<? super T, Object> listener);
+
+    /**
+     * Attaches a global rejection listener declared through a configurer, for the cases where the
+     * listener runs async.
+     *
+     * @param listenerId the listener id, unique among this hook's listeners
+     * @param configurer callback that configures the listener; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
+     *         the hook already holds the id, or the configurer declares no listener
+     */
+    StateMachineDef<T> onAnyTransitionRejected(String listenerId,
+                                               Consumer<TransitionListenerDef<T, Object>> configurer);
+
+    /**
      * Attaches a registered listener to the state-machine-wide onAnyActionStart hook.
      * <p>
      * The id names a registered listener. A listener declared in place is referenced by nothing,

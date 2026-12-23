@@ -132,7 +132,7 @@ final class ListenerNotifier<T> {
      * Notifies one hook of a transition's listeners, in order, isolating each from the others and
      * from the transition. A listener that throws is logged and skipped: listeners observe, and no
      * hook is positioned where failing the transition would be honest — the start hook runs before
-     * any step could be compensated, and the two terminal hooks after the outcome is settled.
+     * any step could be compensated, and the other three after the outcome is settled.
      *
      * @param transition the transition being executed
      * @param view the execution's read-only view, which the payload carries
@@ -140,8 +140,7 @@ final class ListenerNotifier<T> {
      * @param entity the entity under transition
      * @param context the transition's context
      * @param firedBy the trigger that caused the execution, or {@code null} for a direct call
-     * @param result the outcome at {@link TransitionPhase#COMPLETE} and {@link TransitionPhase#ERROR},
-     *               {@code null} at {@link TransitionPhase#START}
+     * @param result the outcome, {@code null} at {@link TransitionPhase#START}
      */
     <C> void notifyTransitionListeners(BoundTransition<T, C> transition, Transition view,
                                        TransitionPhase phase, T entity, C context, Trigger firedBy,

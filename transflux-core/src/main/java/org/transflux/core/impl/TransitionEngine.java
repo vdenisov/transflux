@@ -114,11 +114,6 @@ final class TransitionEngine<T> {
         C context = (C) firingContext;
         Instant startedAt = Instant.now();
         LiveExecution<T, C> execution = new LiveExecution<>(notifier, transition, entity, context, executionId);
-        Transition view = execution.asReadOnly();
-
-        // Gates the terminal hooks: a pre-condition that rejects or throws never reached the start
-        // hook, so it must not produce an unmatched error notification.
-        boolean started = false;
 
         if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
             Loggers.EXECUTION_TRANSITION.debug(
@@ -127,17 +122,89 @@ final class TransitionEngine<T> {
         }
 
         try {
-            // A pre-condition rejection returns straight out rather than unwinding through the
-            // catch below, and that is exact rather than lax: no action has run yet, so the
-            // compensation stack is provably still empty. The post-condition loop further down
-            // throws instead, because by then it is not.
-            BoundCondition<T, C> rejecting = firstRejecting(
-                transition, firingTrigger, entity, context, view);
-            if (rejecting != null) {
-                return preConditionRejected(entity, transition, rejecting, execution, startedAt);
+            TransitionResult<T> rejected = rejectIfPreConditionFails(execution, firingTrigger, startedAt);
+            if (rejected != null) {
+                return rejected;
             }
+            return run(execution, firingTrigger, startedAt);
+        } finally {
+            handle.exitTransition(entity);
+        }
+    }
 
-            started = true;
+    /**
+     * Evaluates the pre-conditions and, when one rejects or throws, builds the failure result and
+     * notifies the rejected hook.
+     * <p>
+     * Nothing is drained: no action has run yet, so the compensation stack is provably empty.
+     *
+     * @param execution the execution, whose executed path is still empty
+     * @param firingTrigger the trigger that caused this execution, or {@code null}
+     * @param startedAt when the execution started
+     *
+     * @return the rejected result, or {@code null} when every pre-condition held
+     *
+     * @throws Error what a pre-condition threw, once the rejected hook was notified; a
+     *         {@link VirtualMachineError} at once
+     */
+    private <C> TransitionResult<T> rejectIfPreConditionFails(LiveExecution<T, C> execution,
+                                                              TriggerImpl firingTrigger, Instant startedAt) {
+        BoundTransition<T, C> transition = execution.getTransition();
+        T entity = execution.getEntity();
+        C context = execution.getContext();
+        Transition view = execution.asReadOnly();
+
+        Throwable failure;
+        try {
+            BoundCondition<T, C> rejecting = firstRejecting(transition, firingTrigger, entity, context, view);
+            if (rejecting == null) {
+                return null;
+            }
+            Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
+                                               transition.id(), rejecting.id());
+            failure = new TransfluxConditionException(rejecting.id(), TransfluxConditionException.Role.PRE_CONDITION,
+                                                      transition.id());
+        } catch (Exception | Error e) {
+            ThrowingUtils.rethrowIfFatal(e);
+            // The condition's id is on the condition logger's line, which reported the throw.
+            Loggers.EXECUTION_TRANSITION.debug("Transition rejected, pre-condition threw, transitionId={}, errorType={}",
+                                               transition.id(), e.getClass().getName());
+            failure = e;
+        }
+
+        TransitionResult<T> rejected = new TransitionResult<>(
+            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
+            view.getExecutionId(), failure, execution.getExecutedPath(), null, null, startedAt, Instant.now());
+        notifier.notifyTransitionListeners(transition, view, TransitionPhase.REJECTED, entity, context,
+                                           firingTrigger, rejected);
+
+        // Reported like any other failure, then rethrown - an Error is never turned into a result.
+        if (failure instanceof Error error) {
+            throw error;
+        }
+        return rejected;
+    }
+
+    /**
+     * Runs a transition whose pre-conditions held, from the start hook to the async actions, and
+     * rolls it back when any of it fails.
+     *
+     * @param execution the execution
+     * @param firingTrigger the trigger that caused this execution, or {@code null}
+     * @param startedAt when the execution started
+     *
+     * @return the outcome, a failed one included; an {@link Error} is rolled back and rethrown
+     */
+    private <C> TransitionResult<T> run(LiveExecution<T, C> execution, TriggerImpl firingTrigger,
+                                        Instant startedAt) {
+        BoundTransition<T, C> transition = execution.getTransition();
+        T entity = execution.getEntity();
+        C context = execution.getContext();
+        Transition view = execution.asReadOnly();
+        String transitionId = transition.id();
+        String targetStateId = transition.targetStateId();
+
+        try {
             notifier.notifyTransitionListeners(transition, view, TransitionPhase.START, entity, context,
                                                firingTrigger, null);
 
@@ -168,7 +235,7 @@ final class TransitionEngine<T> {
             }
 
             TransitionResult<T> succeeded = new TransitionResult<>(
-                true, entity, sourceStateId, targetStateId, transitionId, executionId, null,
+                true, entity, transition.sourceStateId(), targetStateId, transitionId, view.getExecutionId(), null,
                 execution.getExecutedPath(), null, null, startedAt, Instant.now());
 
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
@@ -182,18 +249,16 @@ final class TransitionEngine<T> {
             return succeeded;
 
         } catch (Exception e) {
-            return rollBack(execution, transition, entity, context, firingTrigger, e, started, startedAt);
+            return rollBack(execution, firingTrigger, e, startedAt);
         } catch (Error e) {
             // Rolled back and reported to listeners like any other failure, then rethrown - an
             // Error is never turned into a result. The exception is a JVM that can no longer be
             // trusted to run rollback handlers. Nothing past the applier can land here: observers
             // contain their own failures.
             if (!ThrowingUtils.isFatal(e)) {
-                rollBack(execution, transition, entity, context, firingTrigger, e, started, startedAt);
+                rollBack(execution, firingTrigger, e, startedAt);
             }
             throw e;
-        } finally {
-            handle.exitTransition(entity);
         }
     }
 
@@ -245,22 +310,20 @@ final class TransitionEngine<T> {
 
     /**
      * Drains the failed execution's compensations, builds its failure result, and notifies the
-     * error hook when the start hook was reached.
+     * error hook.
      *
      * @param failure what ended the transition; every compensation routes against it
-     * @param started whether the start hook fired, which gates the error hook
      *
      * @return the failure result
      */
-    private <C> TransitionResult<T> rollBack(LiveExecution<T, C> execution,
-                                             BoundTransition<T, C> transition, T entity, C context,
-                                             TriggerImpl firingTrigger, Throwable failure,
-                                             boolean started, Instant startedAt) {
+    private <C> TransitionResult<T> rollBack(LiveExecution<T, C> execution, TriggerImpl firingTrigger,
+                                             Throwable failure, Instant startedAt) {
+        BoundTransition<T, C> transition = execution.getTransition();
         CompensationDrain.Outcome drained = CompensationDrain.forTransition(execution, failure, transition.id());
 
         Transition view = execution.asReadOnly();
         TransitionResult<T> failed = new TransitionResult<>(
-            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
+            false, execution.getEntity(), transition.sourceStateId(), transition.targetStateId(), transition.id(),
             view.getExecutionId(), failure, execution.getExecutedPath(), drained.compensated(),
             drained.failures(), startedAt, Instant.now());
 
@@ -271,10 +334,8 @@ final class TransitionEngine<T> {
                 drained.failures().size());
         }
 
-        if (started) {
-            notifier.notifyTransitionListeners(transition, view, TransitionPhase.ERROR, entity, context,
-                                               firingTrigger, failed);
-        }
+        notifier.notifyTransitionListeners(transition, view, TransitionPhase.ERROR, execution.getEntity(),
+                                           execution.getContext(), firingTrigger, failed);
 
         return failed;
     }
@@ -308,39 +369,6 @@ final class TransitionEngine<T> {
             }
         }
         return null;
-    }
-
-    /**
-     * Reports a pre-condition rejection and builds the failure result.
-     *
-     * <p>A rejection here is not an error and produces no listener notification — the start hook
-     * runs only after the pre-conditions have passed — so this line is the only trace a rejected
-     * transition leaves behind. The stack is provably empty at this point, hence no drain and no
-     * compensated path.
-     *
-     * @param entity the entity under transition
-     * @param transition the rejected transition
-     * @param rejecting the pre-condition that rejected it
-     * @param execution the execution, whose executed path is still empty
-     * @param startedAt when the execution started
-     *
-     * @return the failure result, carrying a {@link TransfluxConditionException}
-     */
-    private static <T, C> TransitionResult<T> preConditionRejected(T entity,
-                                                                   BoundTransition<T, C> transition,
-                                                                   BoundCondition<T, C> rejecting,
-                                                                   LiveExecution<T, C> execution,
-                                                                   Instant startedAt) {
-        Loggers.EXECUTION_TRANSITION.debug("Transition rejected by pre-condition, transitionId={}, conditionId={}",
-                                           transition.id(), rejecting.id());
-
-        return new TransitionResult<>(
-            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
-            execution.asReadOnly().getExecutionId(),
-            new TransfluxConditionException(rejecting.id(),
-                                            TransfluxConditionException.Role.PRE_CONDITION,
-                                            transition.id()),
-            execution.getExecutedPath(), null, null, startedAt, Instant.now());
     }
 
     /**

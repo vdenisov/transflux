@@ -39,10 +39,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * }</pre>
  *
  * <p>{@link #result()} carries the full outcome — executed path, compensated path, error, and
- * timings — at the two terminal hooks. It is {@code null} at {@link TransitionPhase#START},
- * where nothing has run yet. Because {@link TransitionPhase#COMPLETE} and
- * {@link TransitionPhase#ERROR} partition success from failure, a completion listener never has
- * to check whether the transition actually worked.
+ * timings — at every hook but {@link TransitionPhase#START}, where nothing has run yet and it is
+ * {@code null}. Only {@link TransitionPhase#COMPLETE} carries a successful one, so a completion
+ * listener never has to check whether the transition actually worked.
  *
  * @param phase which point of the execution this notification describes
  * @param transition the transition being executed
@@ -79,9 +78,9 @@ public record TransitionExecution<T>(TransitionPhase phase,
             throw new TransfluxValidationException(
                 "Transition execution at phase COMPLETE requires a successful result");
         }
-        if (phase == TransitionPhase.ERROR && result.success()) {
+        if (phase != TransitionPhase.COMPLETE && result.success()) {
             throw new TransfluxValidationException(
-                "Transition execution at phase ERROR requires a failed result");
+                "Transition execution at phase " + phase + " requires a failed result");
         }
     }
 }

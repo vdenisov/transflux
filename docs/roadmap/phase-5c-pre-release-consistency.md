@@ -171,6 +171,8 @@ Not in scope: defs retained by the snapshot, a visitor, any public type.
 | X3 | `LiveExecution.contextOverrideStack` and `NULL_CONTEXT`. | The stack lets `runAction` re-read a context every executor is handed as an argument. It was the seam for dispatch from a Java body. The context is passed. |
 | X4 | `StateMachineDefImpl.ConditionRegistration`. | It repeats `ConditionDescriptor` and `ConditionResolver`; a registration stores a descriptor. |
 | X5 | The small leftovers of appendix A. | Dead members, branches unreachable by construction, test factories in main, lint. |
+| X7 | A transition's listener hooks keyed by phase. | `TransitionDefImpl` and `GlobalListenerHooks` hold one list per transition hook, and `DefinitionValidator`, `StateMachineDefImpl.visitListenerDefs` and `StateMachineSnapshot` name each, so adding `REJECTED` meant five hand edits and a missed one drops listeners from validation or pool detection silently. A map keyed by `TransitionPhase`, iterated as `ActionDefImpl.getListeners(ActionPhase)` is. |
+| X8 | A transition-side listener sink. | The `onStart` / `onComplete` / `onError` / `onRejected` overload families on `TransitionDefImpl`, and the `onAnyTransition*` ones on `StateMachineDefImpl`, repeat the same guard, validation and declaration per hook. One sink backs them, as `ActionListenerSink` backs every action-listener family. |
 | X6 | Vocabulary in `core.impl` and the spec names. | Last, through IDEA's rename. "composite": `CompositeMember` -> `BoundMember`, `smCompositeOperations` -> `declarativeRegistrations`, `detectCompositeCycles` -> `detectRegistrationCycles`. "executor" for what a bound action runs, which reads as the async pool: `CompositeOperationExecutor` -> `OperationExecutable` and `ChoiceBranchExecutor` -> `ChoiceExecutable`, beside `StepExecutable`; `BuildContext.putExecutor` / `executorOf` -> `putExecutable` / `executableOf`. "inline": `ActionRef.Inline*` -> `InPlace*`, `collectInlineMemberContexts` -> `collectInPlaceMemberContexts`, the two build messages saying "declared inline". "scope": `scopeContext` -> `enclosingContext`. "operation" and "step" where any action is meant: `operationStack` -> `nestingStack`, `localStepId` -> `actionId`, `steps=` in `TransitionResult.toString()`. Specs: appendix B. |
 
 ## 7. Edits owed to documents
@@ -225,7 +227,7 @@ Size: S - under a day, M - one to three days, L - more.
 | --- | --- | --- | --- | --- |
 | 16 | O3 (4.3): the execution id and its factory | M | - | done |
 | 17 | O2 (4.2): compensation failures on the result | S | 16 | done |
-| 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | |
+| 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | core done |
 | 19 | R1 (5.1): the executor follows the definition | M | - | |
 | 20 | R3 (5.3): `bean:` in YAML | M | - | |
 
@@ -233,6 +235,8 @@ Size: S - under a day, M - one to three days, L - more.
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
+| 23 | X7 (6): a transition's listener hooks keyed by phase | S | 18 | |
+| 24 | X8 (6): a transition-side listener sink | S | 23 | |
 | 21 | X6: the vocabulary renames and the spec renames of appendix B | M | everything above | |
 | 22 | The sample's design and roadmap documents, per section 7 | M | 12, 18, 20 | |
 

@@ -84,6 +84,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> startListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> completeListeners = new ArrayList<>();
     private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> errorListeners = new ArrayList<>();
+    private final List<ListenerEntry<TransitionListenerDefImpl<T, C>>> rejectedListeners = new ArrayList<>();
 
     /**
      * Constructs a transition.
@@ -468,6 +469,14 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
+    public TransitionDef<T, C> onRejected(String listenerId) {
+        requireConfigurerActive("onRejected");
+        requireNotBlank(listenerId, "Transition listener ID");
+        ListenerEntry.attach(rejectedListeners, ListenerEntry.reference(listenerId), defLabel(), "onRejected");
+        return this;
+    }
+
+    @Override
     public TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, ? super C> listener) {
         requireConfigurerActive("onStart");
         requireNotBlank(listenerId, "Transition listener ID");
@@ -521,6 +530,24 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
         return this;
     }
 
+    @Override
+    public TransitionDef<T, C> onRejected(String listenerId, TransitionListener<? super T, ? super C> listener) {
+        requireConfigurerActive("onRejected");
+        requireNotBlank(listenerId, "Transition listener ID");
+        requireNotNull(listener, "Transition listener");
+        declare(rejectedListeners, listenerId, "onRejected", l -> l.using(listener));
+        return this;
+    }
+
+    @Override
+    public TransitionDef<T, C> onRejected(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer) {
+        requireConfigurerActive("onRejected");
+        requireNotBlank(listenerId, "Transition listener ID");
+        requireNotNull(configurer, "Transition listener configurer");
+        declare(rejectedListeners, listenerId, "onRejected", configurer);
+        return this;
+    }
+
     /**
      * Returns this transition's start listeners in declaration order.
      *
@@ -546,6 +573,15 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
      */
     List<ListenerEntry<TransitionListenerDefImpl<T, C>>> getErrorListeners() {
         return errorListeners;
+    }
+
+    /**
+     * Returns this transition's rejection listeners in declaration order.
+     *
+     * @return the live rejection-listener list
+     */
+    List<ListenerEntry<TransitionListenerDefImpl<T, C>>> getRejectedListeners() {
+        return rejectedListeners;
     }
 
     /**

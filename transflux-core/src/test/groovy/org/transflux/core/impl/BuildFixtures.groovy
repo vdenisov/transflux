@@ -38,6 +38,6 @@ final class BuildFixtures {
 
     /** Hook lists with no listener on any hook. */
     static <T, C> BoundTransitionListeners<T, C> noTransitionListeners() {
-        return new BoundTransitionListeners<T, C>([], [], [])
+        return new BoundTransitionListeners<T, C>([], [], [], [])
     }
 }

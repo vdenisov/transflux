@@ -23,26 +23,29 @@ import org.transflux.core.transition.TransitionPhase;
 import java.util.List;
 
 /**
- * The three hook lists a transition notifies, each already in notification order: the
+ * The four hook lists a transition notifies, each already in notification order: the
  * transition's own listeners first, then the ones registered against every transition.
  * <p>
  * Merging at build time keeps notification a plain field read, and grouping the three lists here
- * keeps {@link BoundTransition} from growing three parallel components.
+ * keeps {@link BoundTransition} from growing four parallel components.
  *
  * @param onStart listeners notified once the pre-conditions have passed
  * @param onComplete listeners notified after a successful transition is committed
  * @param onError listeners notified after a failed transition has compensated
+ * @param onRejected listeners notified when a pre-condition rejected the transition or threw
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
 record BoundTransitionListeners<T, C>(List<BoundTransitionListener<T, C>> onStart,
                                       List<BoundTransitionListener<T, C>> onComplete,
-                                      List<BoundTransitionListener<T, C>> onError) {
+                                      List<BoundTransitionListener<T, C>> onError,
+                                      List<BoundTransitionListener<T, C>> onRejected) {
 
     BoundTransitionListeners {
         onStart = List.copyOf(onStart);
         onComplete = List.copyOf(onComplete);
         onError = List.copyOf(onError);
+        onRejected = List.copyOf(onRejected);
     }
 
     /**
@@ -57,6 +60,7 @@ record BoundTransitionListeners<T, C>(List<BoundTransitionListener<T, C>> onStar
             case START -> onStart;
             case COMPLETE -> onComplete;
             case ERROR -> onError;
+            case REJECTED -> onRejected;
         };
     }
 }

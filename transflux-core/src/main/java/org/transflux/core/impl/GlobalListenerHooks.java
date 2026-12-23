@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The eight state-machine-wide listener hooks, each in declaration order, behind which the
+ * The nine state-machine-wide listener hooks, each in declaration order, behind which the
  * per-owner listeners of whichever state, transition or action is involved run first. A pass over
  * every hook iterates {@link #all()} rather than naming lists, so none is missed.
  * Transition and action hooks span owners of differing contexts and so are typed against
@@ -37,16 +37,17 @@ final class GlobalListenerHooks<T> {
     final List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> transitionStart = new ArrayList<>();
     final List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> transitionComplete = new ArrayList<>();
     final List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> transitionError = new ArrayList<>();
+    final List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> transitionRejected = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionStart = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionComplete = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionError = new ArrayList<>();
 
     private final List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> all = List.of(
-        stateEntry, stateExit, transitionStart, transitionComplete, transitionError,
+        stateEntry, stateExit, transitionStart, transitionComplete, transitionError, transitionRejected,
         actionStart, actionComplete, actionError);
 
     /**
-     * Returns all eight hooks, for a pass that treats every category alike.
+     * Returns all nine hooks, for a pass that treats every category alike.
      *
      * @return the hook lists, state hooks first, then transition, then action
      */

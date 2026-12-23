@@ -30,6 +30,7 @@ import org.transflux.core.transition.TransitionListener
 import spock.lang.Specification
 
 import java.util.function.Consumer
+import java.util.function.Predicate
 
 /**
  * A listener registered once and attached by id: what a reference resolves against, what the build
@@ -103,6 +104,52 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
 
         then: 'attaching claims nothing, so one id covers both hooks'
         seen == ['START', 'COMPLETE']
+    }
+
+    def 'one registered listener at both rejected hooks is delivered at each'() {
+        given:
+        def seen = []
+        def sm = build({ d -> d
+            .transitionListener('audit', { l -> l.using({ e, c, x -> seen << x.phase().toString() } as TransitionListener) })
+            .onAnyTransitionRejected('audit')
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('never', { e -> false } as Predicate)
+                .onRejected('audit') })
+            .state('s2') })
+
+        when:
+        sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then:
+        seen == ['REJECTED', 'REJECTED']
+    }
+
+    static final Closure REJECTED_UNREGISTERED = { d -> d.transition('t', 's1', 's2', { t -> t.onRejected('ghost') }) }
+    static final Closure REJECTED_OTHER_CATEGORY = { d -> d
+        .actionListener('audit', { l -> l.using({ e, c, x -> } as ActionListener) })
+        .transition('t', 's1', 's2', { t -> t.onRejected('audit') }) }
+    static final Closure REJECTED_OTHER_CONTEXT = { d -> d
+        .transitionListener('audit', Ctx, { l -> l.using({ e, c, x -> } as TransitionListener) })
+        .transition('t', 's1', 's2', OtherCtx, { t -> t.onRejected('audit') }) }
+    static final Closure REJECTED_GLOBAL_TYPED = { d -> d
+        .transitionListener('audit', Ctx, { l -> l.using({ e, c, x -> } as TransitionListener) })
+        .onAnyTransitionRejected('audit') }
+
+    def 'a rejected hook refuses #refusal'() {
+        when:
+        build({ d -> declare.call(d.state('s1').state('s2')) })
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message.startsWith(message)
+
+        where:
+        refusal                          | declare                 || message
+        'an unregistered id'             | REJECTED_UNREGISTERED   || "transition 't' attaches listener 'ghost', which is not a registered transition listener"
+        'another category'               | REJECTED_OTHER_CATEGORY || "transition 't' attaches listener 'audit', which is registered as an action listener"
+        'a context the owner lacks'      | REJECTED_OTHER_CONTEXT  || "Context type mismatch: transition 't'"
+        'a typed registration, globally' | REJECTED_GLOBAL_TYPED   || 'Context type mismatch: the state machine'
     }
 
     def 'a reference to a listener declared in place is not registered, whichever owner declared it: #owner'() {

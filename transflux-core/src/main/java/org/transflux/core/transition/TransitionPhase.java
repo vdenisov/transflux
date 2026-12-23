@@ -18,15 +18,18 @@
 
 package org.transflux.core.transition;
 
+import org.transflux.core.exception.TransfluxConditionException;
+
 /**
  * Identifies which point of a transition's execution a {@link TransitionListener} was notified
  * for.
  * <p>
  * A listener attached through a single hook already knows its own phase; the discriminator
- * matters to listeners registered against every transition, which observe all three.
+ * matters to a listener attached at several.
  *
- * <p>{@link #COMPLETE} and {@link #ERROR} partition the outcomes: exactly one of them follows
- * every {@link #START}, and neither occurs without one.
+ * <p>An execution which returns a result notifies one of two shapes. A transition which started
+ * notifies {@link #START} and then exactly one of {@link #COMPLETE} and {@link #ERROR}; one a
+ * pre-condition stopped notifies {@link #REJECTED} alone.
  */
 public enum TransitionPhase {
 
@@ -42,5 +45,13 @@ public enum TransitionPhase {
      * which compensations ran, and is empty when none did; {@link TransitionResult#compensationFailures()}
      * reports which of them threw.
      */
-    ERROR
+    ERROR,
+
+    /**
+     * A pre-condition - the transition's, or the firing trigger's - rejected the transition or
+     * threw, so it never started and nothing ran. The result's error is a
+     * {@link TransfluxConditionException} naming the condition which rejected, or what the
+     * pre-condition threw; a listener counting rejections alone checks its type.
+     */
+    REJECTED
 }

@@ -69,10 +69,8 @@ record BoundCondition<T, C>(String id, Condition<? super T, ? super C> condition
      * condition one, so a host raising the trigger tree to diagnose a dispatch that fired nothing
      * sees the gate's value next to the {@code gate-rejected} line that summarises it.
      *
-     * <p>A throw is reported too, and by class name only. It is the one outcome nothing else
-     * records: a pre-condition that throws lands in the transition's catch before the start hook
-     * fired, so no listener is notified either, and an unreported throw would be indistinguishable
-     * in the log from a condition that was never reached.
+     * <p>A throw is reported too, and by class name only: unreported, it would be
+     * indistinguishable in the log from a condition that was never reached.
      *
      * @param role where this condition sits in the execution
      * @param entity the entity under transition

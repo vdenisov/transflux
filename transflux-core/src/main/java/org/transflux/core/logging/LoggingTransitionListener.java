@@ -18,6 +18,7 @@
 
 package org.transflux.core.logging;
 
+import org.transflux.core.exception.TransfluxConditionException;
 import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionExecution;
 import org.transflux.core.transition.TransitionListener;
@@ -25,7 +26,8 @@ import org.transflux.core.transition.TransitionResult;
 import org.transflux.core.trigger.Trigger;
 
 /**
- * Writes a transition's start and outcome to {@code org.transflux.trace.transition}.
+ * Writes a transition's start and outcome, or its rejection, to
+ * {@code org.transflux.trace.transition}.
  *
  * @param <T> the entity type
  */
@@ -67,6 +69,20 @@ final class LoggingTransitionListener<T> implements TransitionListener<T, Object
                                           "errorType", result.error().getClass().getName(),
                                           "compensatedPath", result.compensatedPath(),
                                           "compensationFailures", result.compensationFailures());
+            // The start's keys too, since no start line precedes a rejection.
+            case REJECTED -> {
+                Trigger firedBy = execution.firedBy();
+                Throwable error = result.error();
+                TraceLine.write(TraceLine.TRANSITION, typed, "Transition rejected", entity, transition,
+                                result.duration(), context,
+                                "transitionId", transitionId,
+                                "source", transition.getSourceStateId(),
+                                "target", transition.getTargetStateId(),
+                                "firedBy", firedBy == null ? null : firedBy.getId(),
+                                "conditionId", error instanceof TransfluxConditionException condition
+                                    ? condition.getConditionId() : null,
+                                "errorType", error.getClass().getName());
+            }
         }
     }
 }

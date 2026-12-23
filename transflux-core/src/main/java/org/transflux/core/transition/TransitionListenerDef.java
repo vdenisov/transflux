@@ -30,10 +30,11 @@ import org.transflux.core.exception.TransfluxValidationException;
  * is reported when the state machine is built.
  *
  * <p>This def is reached through the configurer overloads of {@code TransitionDef.onStart(...)} /
- * {@code onComplete(...)} / {@code onError(...)} and their state-machine-wide siblings. The
- * configurer grants temporary write access; once it returns the def is inert and any further
- * mutation throws {@link TransfluxValidationException}. The shorter overloads that take a listener
- * instance directly are equivalent to a configurer whose only call is {@link #using}.
+ * {@code onComplete(...)} / {@code onError(...)} / {@code onRejected(...)} and their
+ * state-machine-wide siblings. The configurer grants temporary write access; once it returns the
+ * def is inert and any further mutation throws {@link TransfluxValidationException}. The shorter
+ * overloads that take a listener instance directly are equivalent to a configurer whose only call
+ * is {@link #using}.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution

@@ -118,10 +118,13 @@ class StateMachineImplExecutionIdSpec extends Specification {
         seen*.toString().every { it.endsWith(':ex-1') }
     }
 
-    def 'a rejected result carries the id'() {
+    def 'a rejected result carries the id, and the rejected hook sees it'() {
         given:
-        sm = build({ smd -> smd.withExecutionIdFactory({ 'ex-rejected' } as Supplier<String>) },
-                   { t -> t.preCondition('never', { Entity e -> false } as Predicate) })
+        def rejectedSeen = []
+        sm = build({ smd -> smd
+            .withExecutionIdFactory({ 'ex-rejected' } as Supplier<String>)
+            .onAnyTransitionRejected('rejected', { e, c, x -> rejectedSeen << x.transition().executionId } as TransitionListener)
+        }, { t -> t.preCondition('never', { Entity e -> false } as Predicate) })
 
         when:
         def result = sm.entity(new Entity('s1')).transitionTo('s2')
@@ -129,6 +132,7 @@ class StateMachineImplExecutionIdSpec extends Specification {
         then:
         !result.success
         result.executionId == 'ex-rejected'
+        rejectedSeen == ['ex-rejected']
     }
 
     def 'a failed result carries the id, and the error hook sees it'() {

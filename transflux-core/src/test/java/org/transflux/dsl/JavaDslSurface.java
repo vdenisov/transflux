@@ -1039,6 +1039,9 @@ public final class JavaDslSurface {
             .onAnyTransitionError("g-error", new AnyTransitionAudit())
             .onAnyTransitionError("g-error-cfg", l -> l
                 .using((order, ctx, execution) -> order.trail.add("g-error-cfg")))
+            .onAnyTransitionRejected("g-rejected", new AnyTransitionAudit())
+            .onAnyTransitionRejected("g-rejected-cfg", l -> l
+                .using((order, ctx, execution) -> order.trail.add("g-rejected-cfg")))
             .onAnyActionStart("g-action-start", l -> l
                 .using((order, ctx, execution) -> order.trail.add("g-action-start")))
             .onAnyActionComplete("g-action-complete",
@@ -1070,6 +1073,8 @@ public final class JavaDslSurface {
                 .onError("t-error", new TransitionAudit())
                 .onError("t-error-cfg", l -> l
                     .using(new TransitionAudit()))
+                .onRejected("t-rejected", (order, ctx, execution) -> order.trail.add("t-rejected"))
+                .onRejected("t-rejected-cfg", l -> l.using(new TransitionAudit()))
                 .run("record"))
             .state("s2")
             .build();
@@ -1491,6 +1496,38 @@ public final class JavaDslSurface {
             return order.trail.stream()
                               .map(line -> line.split(":")[0])
                               .collect(Collectors.joining(","));
+        }
+    }
+
+    /**
+     * A transition its pre-condition rejects, observed at both rejected hooks in every form: in
+     * place as an instance and through a configurer, and a registration attached by id.
+     *
+     * @return what the listeners recorded, joined
+     */
+    public static String rejectedListenerShapes() {
+        Order order = new Order();
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .transitionListener("typed-rejected", OrderCtx.class,
+                                (o, ctx, x) -> o.trail.add("typed-rejected:" + x.phase()))
+            .transitionListener("any-rejected", new AnyTransitionAudit())
+            .onAnyTransitionRejected("g-rejected", (o, ctx, x) -> o.trail.add("g-rejected"))
+            .onAnyTransitionRejected("g-rejected-cfg", l -> l.using((o, ctx, x) -> o.trail.add("g-rejected-cfg")))
+            .onAnyTransitionRejected("any-rejected")
+            .state("s1")
+            .transition("t", "s1", "s2", OrderCtx.class, t -> t
+                .preCondition("never", (o, ctx) -> false)
+                .onStart("never-started", (o, ctx, x) -> o.trail.add("started"))
+                .onRejected("t-rejected", (o, ctx, x) -> o.trail.add("t-rejected:" + x.result().success()))
+                .onRejected("t-rejected-cfg", l -> l.using(new TransitionAudit()))
+                .onRejected("typed-rejected"))
+            .state("s2")
+            .build()) {
+
+            sm.entity(order).transitionTo("s2", new OrderCtx());
+            return String.join(",", order.trail);
         }
     }
 

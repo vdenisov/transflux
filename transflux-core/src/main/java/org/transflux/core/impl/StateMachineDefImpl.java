@@ -121,7 +121,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** The listeners attached to every state, transition or action rather than to one. */
     private final GlobalListenerHooks<T> globalHooks = new GlobalListenerHooks<>();
 
-    /** Names the eight state-machine-wide hooks in a rejection. */
+    /** Names the nine state-machine-wide hooks in a rejection. */
     static final String GLOBAL_OWNER = "the state machine";
 
     /**
@@ -652,7 +652,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         return conditionRegistrations;
     }
 
-    /** @return the eight state-machine-wide listener hooks */
+    /** @return the nine state-machine-wide listener hooks */
     GlobalListenerHooks<T> getGlobalHooks() {
         return globalHooks;
     }
@@ -893,6 +893,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                                      logging.transitionListener())
             .onAnyTransitionError(ExecutionLogging.TRANSITION_ERROR_LISTENER_ID,
                                   logging.transitionListener())
+            .onAnyTransitionRejected(ExecutionLogging.TRANSITION_REJECTED_LISTENER_ID,
+                                     logging.transitionListener())
             .onAnyActionStart(ExecutionLogging.ACTION_START_LISTENER_ID,
                               logging.actionListener())
             .onAnyActionComplete(ExecutionLogging.ACTION_COMPLETE_LISTENER_ID,
@@ -1008,6 +1010,29 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
+    public StateMachineDef<T> onAnyTransitionRejected(String listenerId) {
+        requireNotBlank(listenerId, "Transition listener ID");
+        attachGlobal(globalHooks.transitionRejected, ListenerEntry.reference(listenerId), "onAnyTransitionRejected");
+        return this;
+    }
+
+    @Override
+    public StateMachineDef<T> onAnyTransitionRejected(String listenerId,
+                                                      TransitionListener<? super T, Object> listener) {
+        requireNotBlank(listenerId, "Transition listener ID");
+        requireNotNull(listener, "Transition listener");
+        return onAnyTransitionRejected(listenerId, l -> l.using(listener));
+    }
+
+    @Override
+    public StateMachineDef<T> onAnyTransitionRejected(String listenerId,
+                                                      Consumer<TransitionListenerDef<T, Object>> configurer) {
+        attachGlobal(globalHooks.transitionRejected, declareTransitionListener(listenerId, configurer),
+                     "onAnyTransitionRejected");
+        return this;
+    }
+
+    @Override
     public StateMachineDef<T> onAnyActionStart(String listenerId) {
         requireNotBlank(listenerId, "Action listener ID");
         attachGlobal(globalHooks.actionStart, ListenerEntry.reference(listenerId), "onAnyActionStart");
@@ -1106,6 +1131,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             ListenerRegistrations.declaredOf(td.getStartListeners()).forEach(visitor);
             ListenerRegistrations.declaredOf(td.getCompleteListeners()).forEach(visitor);
             ListenerRegistrations.declaredOf(td.getErrorListeners()).forEach(visitor);
+            ListenerRegistrations.declaredOf(td.getRejectedListeners()).forEach(visitor);
         }
         visitActionDefs(def -> {
             for (ActionPhase phase : ActionPhase.values()) {

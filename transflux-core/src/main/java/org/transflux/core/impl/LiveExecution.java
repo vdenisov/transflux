@@ -94,6 +94,10 @@ class LiveExecution<T, C> {
         return boundTransition.id();
     }
 
+    BoundTransition<T, C> getTransition() {
+        return boundTransition;
+    }
+
     T getEntity() {
         return entity;
     }

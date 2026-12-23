@@ -22,6 +22,7 @@ import org.transflux.core.StateMachine
 import org.transflux.core.StateMachineDef
 import org.transflux.core.action.Compensation
 import org.transflux.core.action.Step
+import org.transflux.core.exception.TransfluxConditionException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
@@ -46,7 +47,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
     }
 
 
-    def 'a successful transition notifies start then complete, and never error'() {
+    def 'a successful transition notifies start then complete, and never error or rejected'() {
         given:
         def log = []
         def entity = new Entity('s1')
@@ -55,7 +56,8 @@ class StateMachineImplTransitionListenerSpec extends Specification {
             .transition('t', 's1', 's2', { t -> t
                 .onStart('a', recorder(log, 'start'))
                 .onComplete('b', recorder(log, 'complete'))
-                .onError('c', recorder(log, 'error')) })
+                .onError('c', recorder(log, 'error'))
+                .onRejected('d', recorder(log, 'rejected')) })
             .state('s2') })
 
         when:
@@ -67,7 +69,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
     }
 
     @Unroll
-    def 'a transition failing at #stage notifies start then error, and never complete'() {
+    def 'a transition failing at #stage notifies start then error, and never complete or rejected'() {
         given:
         def log = []
         def entity = new Entity('s1')
@@ -77,6 +79,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
                 .onStart('a', recorder(log, 'start'))
                 .onComplete('b', recorder(log, 'complete'))
                 .onError('c', recorder(log, 'error'))
+                .onRejected('d', recorder(log, 'rejected'))
                 configure.call(t) })
             .state('s2') })
 
@@ -94,7 +97,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
     }
 
     @Unroll
-    def 'a transition rejected by a pre-condition that #outcome notifies nothing'() {
+    def 'a transition rejected by a pre-condition that #outcome notifies the rejected hook alone'() {
         given:
         def log = []
         def entity = new Entity('s1')
@@ -104,6 +107,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
                 .onStart('a', recorder(log, 'start'))
                 .onComplete('b', recorder(log, 'complete'))
                 .onError('c', recorder(log, 'error'))
+                .onRejected('d', recorder(log, 'rejected'))
                 .preCondition('gate', gate) })
             .state('s2') })
 
@@ -112,7 +116,7 @@ class StateMachineImplTransitionListenerSpec extends Specification {
 
         then:
         !result.success
-        log.isEmpty()
+        log == ['rejected']
 
         where:
         outcome            | gate
@@ -250,6 +254,179 @@ class StateMachineImplTransitionListenerSpec extends Specification {
         execution.result().is(result)
         execution.result().error.message == 'boom'
         execution.result().compensatedPath*.toString() == ['op/undoable']
+    }
+
+    def 'the rejected payload carries the very result the caller receives, naming the condition'() {
+        given:
+        def captured = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('never', { e -> false } as Predicate)
+                .onRejected('capture', capturing(captured)) })
+            .state('s2') })
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
+
+        then:
+        captured.size() == 1
+        entity.state == 's1'
+
+        and:
+        TransitionExecution execution = captured.first()
+        execution.phase() == TransitionPhase.REJECTED
+        execution.result().is(result)
+        execution.result().executedPath.isEmpty()
+        execution.firedBy() == null
+        execution.transition().executionId == result.executionId
+
+        and:
+        def error = execution.result().error as TransfluxConditionException
+        error.conditionId == 'never'
+        error.role == TransfluxConditionException.Role.PRE_CONDITION
+    }
+
+    def 'a pre-condition that throws reaches the rejected hook with what it threw'() {
+        given:
+        def captured = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('gate', { e -> throw new IllegalStateException('gate blew up') } as Predicate)
+                .onRejected('capture', capturing(captured)) })
+            .state('s2') })
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
+
+        then:
+        TransitionExecution execution = captured.first()
+        execution.phase() == TransitionPhase.REJECTED
+        execution.result().is(result)
+        result.error instanceof IllegalStateException
+    }
+
+    def 'an Error a pre-condition throws reaches the rejected hook, then propagates'() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('gate', { e -> throw new AssertionError('gate') } as Predicate)
+                .onError('error', recorder(log, 'error'))
+                .onRejected('rejected', recorder(log, 'rejected')) })
+            .state('s2') })
+
+        when:
+        sm.entity(entity).transitionTo('s2')
+
+        then:
+        thrown(AssertionError)
+        log == ['rejected']
+    }
+
+    @Unroll
+    def 'a rejection of a transition fired by the #dispatch trigger names that trigger'() {
+        given:
+        def captured = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t-manual', 's1', 's2', { t -> t
+                .manualTrigger('manual-go', { mt -> mt.preCondition('trigger-never', { e -> false } as Predicate) })
+                .onRejected('capture-manual', capturing(captured)) })
+            .transition('t-event', 's1', 's3', { t -> t
+                .preCondition('never', { e -> false } as Predicate)
+                .eventTrigger('event-go', { it.withEventId('EVT') })
+                .onRejected('capture-event', capturing(captured)) })
+            .state('s2')
+            .state('s3') })
+
+        when:
+        fire.call(sm.entity(entity))
+
+        then:
+        captured.size() == 1
+        TransitionExecution execution = captured.first()
+        execution.firedBy().getId() == expectedTriggerId
+        (execution.result().error as TransfluxConditionException).conditionId == expectedConditionId
+
+        where:
+        dispatch | fire                             || expectedTriggerId | expectedConditionId
+        'manual' | { it.fire('manual-go') }         || 'manual-go'       | 'trigger-never'
+        'event'  | { it.processEvent('EVT', null) } || 'event-go'        | 'never'
+    }
+
+    def "the transition's own rejected listeners run before the global ones"() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('never', { e -> false } as Predicate)
+                .onRejected('own', recorder(log, 'own')) })
+            .state('s2')
+            .onAnyTransitionRejected('any-1', recorder(log, 'any-1'))
+            .onAnyTransitionRejected('any-2', { l -> l.using(recorder(log, 'any-2')) }) })
+
+        when:
+        sm.entity(entity).transitionTo('s2')
+
+        then:
+        log == ['own', 'any-1', 'any-2']
+    }
+
+    def 'a throwing rejected listener leaves the outcome untouched'() {
+        given:
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .preCondition('never', { e -> false } as Predicate)
+                .onRejected('boom', exploding(true)) })
+            .state('s2') })
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
+
+        then:
+        !result.success
+        result.error instanceof TransfluxConditionException
+        entity.state == 's1'
+    }
+
+    @Unroll
+    def '#query notifies no hook, the rejected one included'() {
+        given:
+        def log = []
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t
+                .manualTrigger('go')
+                .preCondition('never', { e -> false } as Predicate)
+                .onRejected('rejected', recorder(log, 'rejected')) })
+            .state('s2')
+            .onAnyTransitionRejected('any', recorder(log, 'any')) })
+
+        when:
+        def answer = ask.call(sm.entity(entity))
+
+        then:
+        answer == false || answer == []
+        log.isEmpty()
+
+        where:
+        query                  | ask
+        'canTransitionTo'      | { it.canTransitionTo('s2') }
+        'canFire'              | { it.canFire('go') }
+        'canExecute'           | { it.canExecute('t') }
+        'availableTransitions' | { it.availableTransitions() }
     }
 
     @Unroll

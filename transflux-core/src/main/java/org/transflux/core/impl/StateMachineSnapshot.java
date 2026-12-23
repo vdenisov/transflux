@@ -445,7 +445,8 @@ class StateMachineSnapshot<T> {
         BoundTransitionListeners<T, C> listeners = new BoundTransitionListeners<>(
             concatListeners(binder.bindTransitions(td.getStartListeners()), (List) globals.onStart()),
             concatListeners(binder.bindTransitions(td.getCompleteListeners()), (List) globals.onComplete()),
-            concatListeners(binder.bindTransitions(td.getErrorListeners()), (List) globals.onError()));
+            concatListeners(binder.bindTransitions(td.getErrorListeners()), (List) globals.onError()),
+            concatListeners(binder.bindTransitions(td.getRejectedListeners()), (List) globals.onRejected()));
 
         return BoundTransition.from(td, listeners, build);
     }
@@ -460,7 +461,8 @@ class StateMachineSnapshot<T> {
         return new BoundTransitionListeners<>(
             binder.bindTransitions(def.getGlobalHooks().transitionStart),
             binder.bindTransitions(def.getGlobalHooks().transitionComplete),
-            binder.bindTransitions(def.getGlobalHooks().transitionError));
+            binder.bindTransitions(def.getGlobalHooks().transitionError),
+            binder.bindTransitions(def.getGlobalHooks().transitionRejected));
     }
 
     private <X> List<X> concatListeners(List<X> own, List<X> global) {

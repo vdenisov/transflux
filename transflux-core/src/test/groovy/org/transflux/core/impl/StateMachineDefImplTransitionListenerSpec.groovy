@@ -55,8 +55,9 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         listeners.call(smd)*.id() == ['l1']
         listeners.call(smd).first().declared().buildBoundListener().listener() != null
 
-        and: 'the other two hooks stay empty'
-        [smd.globalHooks.transitionStart, smd.globalHooks.transitionComplete, smd.globalHooks.transitionError]*.size().sum() == 1
+        and: 'the other hooks stay empty'
+        [smd.globalHooks.transitionStart, smd.globalHooks.transitionComplete, smd.globalHooks.transitionError,
+         smd.globalHooks.transitionRejected]*.size().sum() == 1
 
         where:
         hook                      | form         | declare                                                  | listeners
@@ -66,6 +67,8 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         'onAnyTransitionComplete' | 'configurer' | { it.onAnyTransitionComplete('l1', usingNoop()) }        | { it.globalHooks.transitionComplete }
         'onAnyTransitionError'    | 'instance'   | { it.onAnyTransitionError('l1', new NoopListener()) }    | { it.globalHooks.transitionError }
         'onAnyTransitionError'    | 'configurer' | { it.onAnyTransitionError('l1', usingNoop()) }           | { it.globalHooks.transitionError }
+        'onAnyTransitionRejected' | 'instance'   | { it.onAnyTransitionRejected('l1', new NoopListener()) } | { it.globalHooks.transitionRejected }
+        'onAnyTransitionRejected' | 'configurer' | { it.onAnyTransitionRejected('l1', usingNoop()) }        | { it.globalHooks.transitionRejected }
     }
 
     def 'global listeners are kept in declaration order'() {
@@ -147,6 +150,9 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         'onAnyTransitionComplete-cfg' | { it.onAnyTransitionComplete('  ', usingNoop()) }
         'onAnyTransitionError'        | { it.onAnyTransitionError('  ', new NoopListener()) }
         'onAnyTransitionError-cfg'    | { it.onAnyTransitionError('  ', usingNoop()) }
+        'onAnyTransitionRejected'     | { it.onAnyTransitionRejected('  ', new NoopListener()) }
+        'onAnyTransitionRejected-cfg' | { it.onAnyTransitionRejected('  ', usingNoop()) }
+        'onAnyTransitionRejected-ref' | { it.onAnyTransitionRejected('  ') }
     }
 
     def 'a null configurer is rejected'() {

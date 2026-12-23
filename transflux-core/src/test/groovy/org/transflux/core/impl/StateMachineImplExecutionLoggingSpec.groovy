@@ -89,8 +89,8 @@ class StateMachineImplExecutionLoggingSpec extends Specification {
         capture.messages().contains('Transition succeeded, transitionId=t, actions=1')
     }
 
-    def 'a pre-condition rejection is the only trace a rejected transition leaves'() {
-        given: 'no listener fires - the start hook sits after the pre-conditions'
+    def 'a pre-condition rejection reports the condition and stops before the applier'() {
+        given:
         capture = LogCapture.start('org.transflux.execution.transition')
         def sm = build({ t -> t
             .preCondition('never', { Entity e -> false } as Predicate)

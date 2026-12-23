@@ -20,6 +20,7 @@ package org.transflux.core.transition;
 
 import org.transflux.core.condition.Condition;
 import org.transflux.core.condition.Expression;
+import org.transflux.core.exception.TransfluxConditionException;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.action.ActionSequence;
 import org.transflux.core.trigger.DataTriggerDef;
@@ -82,11 +83,12 @@ import java.util.function.Predicate;
  * failure aborts the remainder of the corresponding list.
  *
  * <p><b>Attaching listeners.</b> {@code onStart(...)} / {@code onComplete(...)} /
- * {@code onError(...)} attach observers of this transition's execution, each accepting a
- * {@link TransitionListener} instance or a configurer, which may also declare it async.
- * Complete and error partition the outcomes: exactly one of them follows every start
- * notification, and neither occurs without one. Listeners observe only — an exception thrown by
- * one is logged and swallowed, and never affects the {@link TransitionResult}.
+ * {@code onError(...)} / {@code onRejected(...)} attach observers of this transition's execution,
+ * each accepting a {@link TransitionListener} instance or a configurer, which may also declare it
+ * async. Complete and error partition the outcomes: exactly one of them follows every start
+ * notification, and neither occurs without one; a rejection by a pre-condition notifies the
+ * rejected hook alone. Listeners observe only — an exception thrown by one is logged and
+ * swallowed, and never affects the {@link TransitionResult}.
  *
  * @param <T> the entity type managed by the enclosing state machine
  * @param <C> the host-supplied context type carried through transition execution
@@ -465,8 +467,8 @@ public interface TransitionDef<T, C>
      * Attaches a listener notified after this transition fails, once any compensations it
      * registered have run.
      *
-     * <p>The hook fires only for transitions that started: a rejection by a pre-condition notifies
-     * nothing, because the transition never reached {@link #onStart}.
+     * <p>The hook fires only for transitions that started: a rejection by a pre-condition reaches
+     * {@link #onRejected} instead, because the transition never reached {@link #onStart}.
      *
      * @param listenerId the listener id, unique among this hook's listeners
      * @param listener the listener instance; never {@code null}
@@ -491,5 +493,52 @@ public interface TransitionDef<T, C>
      *         the hook already holds the id, or the configurer declares no listener
      */
     TransitionDef<T, C> onError(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer);
+
+    /**
+     * Attaches a registered listener to this transition's onRejected hook.
+     * <p>
+     * The id names a listener registered on the state machine. A listener declared in place is
+     * referenced by nothing, so one serving several hooks is registered, or declared at each.
+     *
+     * @param listenerId the id of a registered transition listener
+     *
+     * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if the id is blank, or the hook already holds it
+     */
+    TransitionDef<T, C> onRejected(String listenerId);
+
+    /**
+     * Attaches a listener notified when a pre-condition - this transition's, or the firing
+     * trigger's - rejects it or throws. Nothing ran, so the payload's result carries no executed
+     * path, and its error is the {@link TransfluxConditionException}
+     * naming the condition, or what the pre-condition threw.
+     *
+     * <p>A rejection stands alone: neither {@link #onStart} nor {@link #onError} is notified for
+     * it. A query such as {@code canExecute} notifies nothing.
+     *
+     * @param listenerId the listener id, unique among this hook's listeners
+     * @param listener the listener instance; never {@code null}
+     *
+     * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
+     *         or the hook already holds the id
+     */
+    TransitionDef<T, C> onRejected(String listenerId, TransitionListener<? super T, ? super C> listener);
+
+    /**
+     * Attaches a rejection listener declared through a configurer, for the cases where the
+     * listener runs async.
+     *
+     * @param listenerId the listener id, unique among this hook's listeners
+     * @param configurer callback that configures the listener; never {@code null}
+     *
+     * @return this transition def for chaining
+     *
+     * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
+     *         the hook already holds the id, or the configurer declares no listener
+     */
+    TransitionDef<T, C> onRejected(String listenerId, Consumer<TransitionListenerDef<T, C>> configurer);
 
 }
