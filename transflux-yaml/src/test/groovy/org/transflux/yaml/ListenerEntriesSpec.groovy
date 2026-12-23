@@ -98,6 +98,26 @@ class ListenerEntriesSpec extends Specification {
         sm?.close()
     }
 
+    def 'a listener written against a supertype of its registered context is accepted'() {
+        given:
+        def definition = load("""\
+            listeners:
+              - id: wide
+                class: ${TransitionAudit.name}
+                context: ${Ctx.name}
+            """)
+        def sm = machine(definition, Ctx) { it.onStart('wide') }
+
+        when:
+        sm.entity(new Order()).transitionTo('b', new Ctx())
+
+        then:
+        TRAIL == ['transition:START']
+
+        cleanup:
+        sm?.close()
+    }
+
     def 'an async listener is notified off the transition thread'() {
         given:
         def definition = load("""\
@@ -140,7 +160,7 @@ class ListenerEntriesSpec extends Specification {
         'an unknown type'                   | "listeners:\n  - id: l\n    class: ${EveryAudit.name}\n    type: trigger\n"               || "root.yml:7:11: listener 'l': 'type' must be one of state, transition, action, not 'trigger'"
         'a type the class does not have'    | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    type: action\n"                || "root.yml:7:11: listener 'l': class ${StateAudit.name} is not a org.transflux.core.action.ActionListener"
         'a state listener with a context'   | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    context: ${Ctx.name}\n"        || "root.yml:7:14: listener 'l': a state listener takes no context: it is handed whichever context the transition carries"
-        'another context argument'          | "listeners:\n  - id: l\n    class: ${CtxTransitionAudit.name}\n    context: ${ChildCtx.name}\n" || "root.yml:6:12: listener 'l': class ${CtxTransitionAudit.name} declares TransitionListener's C as ${Ctx.name}, where this position needs ${ChildCtx.name}"
+        'another context argument'          | "listeners:\n  - id: l\n    class: ${CtxTransitionAudit.name}\n    context: ${ChildCtx.name}\n" || "root.yml:6:12: listener 'l': class ${CtxTransitionAudit.name} declares TransitionListener's C as ${Ctx.name}, where this position needs ${ChildCtx.name} or a supertype of it"
         'a typed listener with no context'  | "listeners:\n  - id: l\n    class: ${CtxTransitionAudit.name}\n"                          ||"root.yml:6:12: listener 'l': class ${CtxTransitionAudit.name} declares TransitionListener's C as ${Ctx.name}, where this position needs java.lang.Object"
         'a rejection policy'                | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    async: true\n    onRejection: DROP\n" || "root.yml:8:5: listener 'l': unknown key 'onRejection'; expected one of id, class, type, context, async"
         'an async that is not a boolean'    | "listeners:\n  - id: l\n    class: ${StateAudit.name}\n    async: yes\n"                 || "root.yml:7:12: listener 'l': 'async' must be true or false, not 'yes'"

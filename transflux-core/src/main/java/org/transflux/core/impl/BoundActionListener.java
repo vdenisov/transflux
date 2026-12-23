@@ -34,7 +34,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the context type the observed action runs against
  */
 record BoundActionListener<T, C>(String id, boolean async,
-                                 ActionListener<? super T, C> listener) {
+                                 ActionListener<? super T, ? super C> listener) {
 
     BoundActionListener {
         requireNotBlank(id, "Bound action listener ID");

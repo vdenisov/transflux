@@ -212,7 +212,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 10 | N1-N3 (3.1): the six renames, and the rules into CLAUDE.md | M | - | done |
 | 11 | T1: `eventTrigger(id, eventId)` removed, bare `manualTrigger(id)` on `StateMachineDef` | S | 10 | done |
 | 12 | Section 2: triggers assemble the context. Three commits: the event side with the filter's new shape, the data side with the gate against no context, then YAML (`input:` / `mapper:` on a trigger, schema, corpus) | L | 10, 11 | done |
-| 13 | V1: `? super C` on conditions, predicates and listeners; the bound records and YAML's type check widen | M | 12 | |
+| 13 | V1: `? super C` on conditions, predicates and listeners; the bound records and YAML's type check widen | M | 12 | done |
 | 14 | V2: the untyped `step` and `condition` registrations take `Object` | S | 13 | |
 | 15 | Q1: `canExecute` | S | - | |
 

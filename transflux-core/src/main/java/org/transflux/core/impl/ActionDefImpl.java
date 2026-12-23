@@ -136,12 +136,12 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF repeatWhile(String id, Condition<? super T, C> condition) {
+    public SELF repeatWhile(String id, Condition<? super T, ? super C> condition) {
         return loopCondition.instanceBased(id, condition);
     }
 
     @Override
-    public SELF repeatWhile(String id, BiPredicate<? super T, C> predicate) {
+    public SELF repeatWhile(String id, BiPredicate<? super T, ? super C> predicate) {
         return loopCondition.predicate(id, predicate);
     }
 
@@ -211,7 +211,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF onStart(String listenerId, ActionListener<? super T, C> listener) {
+    public SELF onStart(String listenerId, ActionListener<? super T, ? super C> listener) {
         return listeners.instanceBased(ActionPhase.START, listenerId, listener);
     }
 
@@ -226,7 +226,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF onComplete(String listenerId, ActionListener<? super T, C> listener) {
+    public SELF onComplete(String listenerId, ActionListener<? super T, ? super C> listener) {
         return listeners.instanceBased(ActionPhase.COMPLETE, listenerId, listener);
     }
 
@@ -241,7 +241,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     @Override
-    public SELF onError(String listenerId, ActionListener<? super T, C> listener) {
+    public SELF onError(String listenerId, ActionListener<? super T, ? super C> listener) {
         return listeners.instanceBased(ActionPhase.ERROR, listenerId, listener);
     }
 

@@ -34,7 +34,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 record BoundTransitionListener<T, C>(String id, boolean async,
-                                     TransitionListener<? super T, C> listener) {
+                                     TransitionListener<? super T, ? super C> listener) {
 
     BoundTransitionListener {
         requireNotBlank(id, "Bound transition listener ID");

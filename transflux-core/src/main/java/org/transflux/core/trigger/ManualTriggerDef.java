@@ -83,7 +83,7 @@ public interface ManualTriggerDef<T, C> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code condition} is {@code null}
      */
-    ManualTriggerDef<T, C> preCondition(String id, Condition<? super T, C> condition);
+    ManualTriggerDef<T, C> preCondition(String id, Condition<? super T, ? super C> condition);
 
     /**
      * Appends a pre-condition built from a {@link BiPredicate} over {@code (entity, context)}
@@ -98,7 +98,7 @@ public interface ManualTriggerDef<T, C> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code predicate} is {@code null}
      */
-    ManualTriggerDef<T, C> preCondition(String id, BiPredicate<? super T, C> predicate);
+    ManualTriggerDef<T, C> preCondition(String id, BiPredicate<? super T, ? super C> predicate);
 
     /**
      * Convenience overload of {@link #preCondition(String, BiPredicate)} accepting an entity-only

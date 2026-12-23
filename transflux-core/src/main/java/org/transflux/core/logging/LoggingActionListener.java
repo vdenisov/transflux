@@ -25,9 +25,8 @@ import org.transflux.core.action.ActionListener;
  * Writes an action's start and outcome to {@code org.transflux.trace.action}.
  *
  * @param <T> the entity type
- * @param <C> the context type
  */
-final class LoggingActionListener<T, C> implements ActionListener<T, C> {
+final class LoggingActionListener<T> implements ActionListener<T, Object> {
 
     private final ExecutionLogging<? super T> options;
 
@@ -37,7 +36,7 @@ final class LoggingActionListener<T, C> implements ActionListener<T, C> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public void onAction(T entity, C context, ActionExecution execution) {
+    public void onAction(T entity, Object context, ActionExecution execution) {
         if (!TraceLine.enabled(TraceLine.ACTION, options)) {
             return;
         }

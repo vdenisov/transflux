@@ -147,7 +147,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code condition} is {@code null}
      */
-    TransitionDef<T, C> preCondition(String id, Condition<? super T, C> condition);
+    TransitionDef<T, C> preCondition(String id, Condition<? super T, ? super C> condition);
 
     /**
      * Appends a pre-condition built from a {@link BiPredicate} over {@code (entity, context)}
@@ -162,7 +162,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code predicate} is {@code null}
      */
-    TransitionDef<T, C> preCondition(String id, BiPredicate<? super T, C> predicate);
+    TransitionDef<T, C> preCondition(String id, BiPredicate<? super T, ? super C> predicate);
 
     /**
      * Convenience overload of {@link #preCondition(String, BiPredicate)} accepting an
@@ -223,7 +223,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code condition} is {@code null}
      */
-    TransitionDef<T, C> postCondition(String id, Condition<? super T, C> condition);
+    TransitionDef<T, C> postCondition(String id, Condition<? super T, ? super C> condition);
 
     /**
      * Appends a post-condition built from a {@link BiPredicate} over {@code (entity, context)}
@@ -238,7 +238,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank or
      *         {@code predicate} is {@code null}
      */
-    TransitionDef<T, C> postCondition(String id, BiPredicate<? super T, C> predicate);
+    TransitionDef<T, C> postCondition(String id, BiPredicate<? super T, ? super C> predicate);
 
     /**
      * Convenience overload of {@link #postCondition(String, BiPredicate)} accepting an
@@ -386,7 +386,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
      *         or the hook already holds the id
      */
-    TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, C> listener);
+    TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, ? super C> listener);
 
     /**
      * Attaches a start listener declared through a configurer, for the cases where the listener
@@ -431,7 +431,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
      *         or the hook already holds the id
      */
-    TransitionDef<T, C> onComplete(String listenerId, TransitionListener<? super T, C> listener);
+    TransitionDef<T, C> onComplete(String listenerId, TransitionListener<? super T, ? super C> listener);
 
     /**
      * Attaches a completion listener declared through a configurer, for the cases where the
@@ -476,7 +476,7 @@ public interface TransitionDef<T, C>
      * @throws TransfluxValidationException if either argument is {@code null}, the id is blank,
      *         or the hook already holds the id
      */
-    TransitionDef<T, C> onError(String listenerId, TransitionListener<? super T, C> listener);
+    TransitionDef<T, C> onError(String listenerId, TransitionListener<? super T, ? super C> listener);
 
     /**
      * Attaches an error listener declared through a configurer, for the cases where the listener

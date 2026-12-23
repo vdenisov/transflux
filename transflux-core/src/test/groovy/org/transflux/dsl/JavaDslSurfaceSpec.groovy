@@ -75,6 +75,36 @@ class JavaDslSurfaceSpec extends Specification {
         sm.close()
     }
 
+    def 'conditions and listeners written against a supertype of the context are passed as they are, fired by #trigger'() {
+        given:
+        def sm = JavaDslSurface.widerConditionAndListenerShapes()
+        def order = new JavaDslSurface.Order()
+
+        when:
+        def result = sm.entity(order).fire(trigger, new JavaDslSurface.OrderCtx())
+
+        then: 'every condition position handed the transition context to the wider condition'
+        result.success
+        order.trail.count { it == 'condition:o-1' } == conditions
+        order.trail.count { it == 'looped' } == 1
+        order.trail.contains('taken')
+        !order.trail.contains('skipped')
+        !order.trail.contains('never')
+
+        and: 'every listener hook did too'
+        order.trail.count { it == 'transition:START:o-1' } == 1
+        order.trail.count { it == 'transition:COMPLETE:o-1' } == 2
+        order.trail.count { it == 'action:loop' } == 3
+
+        cleanup:
+        sm.close()
+
+        where:
+        trigger || conditions
+        'go'    || 5
+        'here'  || 5
+    }
+
     def 'every condition registration form resolves under the one condition name'() {
         given:
         def sm = JavaDslSurface.typedConditions()

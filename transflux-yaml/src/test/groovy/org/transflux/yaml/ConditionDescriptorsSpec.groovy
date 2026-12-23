@@ -63,6 +63,19 @@ class ConditionDescriptorsSpec extends Specification {
         e.message == "root.yml:8:25: trigger 't' > condition 'c': class ${CtxBi.name} declares BiPredicate's U as ${Ctx.name}, where this position needs java.lang.Object"
     }
 
+    def 'accepts #form written against a supertype of the context'() {
+        when:
+        load("triggers:\n  - id: t\n    type: manual\n    context: ${Ctx.name}\n    preConditions:\n      - ${descriptor}\n")
+
+        then:
+        noExceptionThrown()
+
+        where:
+        form          | descriptor
+        'a condition' | "{ id: c, class: ${PriorityCondition.name} }"
+        'a predicate' | "{ id: c, class: ${PriorityBi.name} }"
+    }
+
     def 'refuses #what'() {
         when:
         load("triggers:\n  - id: t\n    type: manual\n    context: ${Ctx.name}\n    preConditions:\n      - ${descriptor}\n")
@@ -82,7 +95,7 @@ class ConditionDescriptorsSpec extends Specification {
         'a class of no condition form'   | "{ id: c, class: ${RecordingStep.name} }"     || "root.yml:9:25: trigger 't' > condition 'c': class ${RecordingStep.name} is not a Condition, a BiPredicate or a Predicate"
         'a class of two condition forms' | "{ id: c, class: ${ConditionAndBi.name} }"    || "root.yml:9:25: trigger 't' > condition 'c': class ${ConditionAndBi.name} implements both Condition and BiPredicate; implement one"
         'a class of both predicates'     | "{ id: c, class: ${BothPredicates.name} }"    || "root.yml:9:25: trigger 't' > condition 'c': class ${BothPredicates.name} implements both BiPredicate and Predicate; implement one"
-        'another context'                | "{ id: c, class: ${PriorityCondition.name} }" || "root.yml:9:25: trigger 't' > condition 'c': class ${PriorityCondition.name} declares Condition's C as java.lang.Object, where this position needs ${Ctx.name}"
-        'a predicate of another context' | "{ id: c, class: ${PriorityBi.name} }"        || "root.yml:9:25: trigger 't' > condition 'c': class ${PriorityBi.name} declares BiPredicate's U as java.lang.Object, where this position needs ${Ctx.name}"
+        'another context'                | "{ id: c, class: ${ChildCondition.name} }"    || "root.yml:9:25: trigger 't' > condition 'c': class ${ChildCondition.name} declares Condition's C as ${ChildCtx.name}, where this position needs ${Ctx.name} or a supertype of it"
+        'a predicate of another context' | "{ id: c, class: ${ChildBi.name} }"           || "root.yml:9:25: trigger 't' > condition 'c': class ${ChildBi.name} declares BiPredicate's U as ${ChildCtx.name}, where this position needs ${Ctx.name} or a supertype of it"
     }
 }

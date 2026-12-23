@@ -107,14 +107,14 @@ final class ConditionDescriptorSink<T, C, D> {
         return store(new ConditionDescriptor.ExpressionBased(null, expression.text()));
     }
 
-    D instanceBased(String id, Condition<? super T, C> condition) {
+    D instanceBased(String id, Condition<? super T, ? super C> condition) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
         requireNotNull(condition, "Condition");
         return store(new ConditionDescriptor.InstanceBased(id, condition));
     }
 
-    D predicate(String id, BiPredicate<? super T, C> predicate) {
+    D predicate(String id, BiPredicate<? super T, ? super C> predicate) {
         owner.requireConfigurerActive(dslMethod);
         requireNotBlank(id, "Condition ID");
         requireNotNull(predicate, "Predicate");

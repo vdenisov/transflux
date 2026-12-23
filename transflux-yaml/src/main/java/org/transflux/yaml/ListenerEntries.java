@@ -164,7 +164,7 @@ final class ListenerEntries {
         Object instance = category == Category.STATE
             ? classes.instantiate(map, "class", type, category.type, Expected.superOf(entityType))
             : classes.instantiate(map, "class", type, category.type,
-                Expected.superOf(entityType), Expected.exactly(context == null ? Object.class : context));
+                Expected.superOf(entityType), Expected.superOf(context == null ? Object.class : context));
         map.at(map.requiredNode("class"), () -> listener.using(instance));
 
         if (Boolean.TRUE.equals(map.optionalBoolean("async"))) {

@@ -345,12 +345,12 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> preCondition(String id, Condition<? super T, C> condition) {
+    public TransitionDef<T, C> preCondition(String id, Condition<? super T, ? super C> condition) {
         return preConditions.instanceBased(id, condition);
     }
 
     @Override
-    public TransitionDef<T, C> preCondition(String id, BiPredicate<? super T, C> predicate) {
+    public TransitionDef<T, C> preCondition(String id, BiPredicate<? super T, ? super C> predicate) {
         return preConditions.predicate(id, predicate);
     }
 
@@ -375,12 +375,12 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> postCondition(String id, Condition<? super T, C> condition) {
+    public TransitionDef<T, C> postCondition(String id, Condition<? super T, ? super C> condition) {
         return postConditions.instanceBased(id, condition);
     }
 
     @Override
-    public TransitionDef<T, C> postCondition(String id, BiPredicate<? super T, C> predicate) {
+    public TransitionDef<T, C> postCondition(String id, BiPredicate<? super T, ? super C> predicate) {
         return postConditions.predicate(id, predicate);
     }
 
@@ -468,7 +468,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, C> listener) {
+    public TransitionDef<T, C> onStart(String listenerId, TransitionListener<? super T, ? super C> listener) {
         requireConfigurerActive("onStart");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");
@@ -486,7 +486,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> onComplete(String listenerId, TransitionListener<? super T, C> listener) {
+    public TransitionDef<T, C> onComplete(String listenerId, TransitionListener<? super T, ? super C> listener) {
         requireConfigurerActive("onComplete");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");
@@ -504,7 +504,7 @@ class TransitionDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public TransitionDef<T, C> onError(String listenerId, TransitionListener<? super T, C> listener) {
+    public TransitionDef<T, C> onError(String listenerId, TransitionListener<? super T, ? super C> listener) {
         requireConfigurerActive("onError");
         requireNotBlank(listenerId, "Transition listener ID");
         requireNotNull(listener, "Transition listener");

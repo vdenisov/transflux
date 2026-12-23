@@ -203,7 +203,7 @@ final class TriggerEntries {
         if (mapper != null) {
             Class<?> type = classes.requiredClass(within, "mapper", ContextMapper.class);
             mapping = classes.instantiate(within, "mapper", type, ContextMapper.class, Expected.superOf(entityType),
-                Expected.exactly(Object.class), Expected.subOf(context));
+                Expected.superOf(Object.class), Expected.subOf(context));
             at = mapper;
         } else if (input != null) {
             if (context == Object.class) {
@@ -234,10 +234,10 @@ final class TriggerEntries {
             Runnable declare = conditions.oneForm(filter, "class",
                 ConditionDescriptors.Form.of(BiPredicate.class,
                     instance -> def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(instance)),
-                    Expected.superOf(entityType), Expected.exactly(Object.class)),
+                    Expected.superOf(entityType), Expected.superOf(Object.class)),
                 ConditionDescriptors.Form.of(Predicate.class,
                     instance -> def.filter(TypeArguments.<Predicate<Object>>overObjects(instance)),
-                    Expected.exactly(Object.class)));
+                    Expected.superOf(Object.class)));
             filter.at(at, () -> {
                 declare.run();
                 return null;

@@ -311,7 +311,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, Condition<? super T, C> condition) {
+    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, Condition<? super T, ? super C> condition) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(condition, "Condition");
@@ -321,7 +321,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, BiPredicate<? super T, C> predicate) {
+    public <C> StateMachineDef<T> condition(String id, Class<C> contextType, BiPredicate<? super T, ? super C> predicate) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(contextType, "Context type");
         requireNotNull(predicate, "Predicate");
@@ -331,10 +331,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public <C> StateMachineDef<T> condition(String id, Class<C> contextType, Predicate<? super T> predicate) {
         requireNotNull(predicate, "Predicate");
-        BiPredicate<? super T, C> adapted = (BiPredicate<? super T, C>) adaptEntityPredicate(predicate);
+        BiPredicate<? super T, ? super C> adapted = adaptEntityPredicate(predicate);
         return condition(id, contextType, adapted);
     }
 
@@ -667,7 +666,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public <C> StateMachineDef<T> transitionListener(String id, Class<C> contextType,
-                                                     TransitionListener<? super T, C> listener) {
+                                                     TransitionListener<? super T, ? super C> listener) {
         requireNotNull(listener, "Transition listener");
         return transitionListener(id, contextType, l -> l.using(listener));
     }
@@ -695,7 +694,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public <C> StateMachineDef<T> actionListener(String id, Class<C> contextType,
-                                                 ActionListener<? super T, C> listener) {
+                                                 ActionListener<? super T, ? super C> listener) {
         requireNotNull(listener, "Action listener");
         return actionListener(id, contextType, l -> l.using(listener));
     }

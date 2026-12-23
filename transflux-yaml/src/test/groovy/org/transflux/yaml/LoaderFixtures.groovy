@@ -297,6 +297,20 @@ class LoaderFixtures {
         }
     }
 
+    static class ChildCondition implements Condition<Order, ChildCtx> {
+        @Override
+        boolean test(Order entity, ChildCtx context, Transition transition) {
+            return true
+        }
+    }
+
+    static class ChildBi implements BiPredicate<Order, ChildCtx> {
+        @Override
+        boolean test(Order entity, ChildCtx context) {
+            return true
+        }
+    }
+
     static class CtxBi implements BiPredicate<Order, Ctx> {
         @Override
         boolean test(Order entity, Ctx context) {

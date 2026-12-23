@@ -186,7 +186,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
      *         {@code null} or the id is blank, or if the configurer has already returned
      */
-    SELF repeatWhile(String id, Condition<? super T, C> condition);
+    SELF repeatWhile(String id, Condition<? super T, ? super C> condition);
 
     /**
      * Makes this action a loop over a {@link BiPredicate} on {@code (entity, context)}. See
@@ -200,7 +200,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      * @throws org.transflux.core.exception.TransfluxValidationException if an argument is
      *         {@code null} or the id is blank, or if the configurer has already returned
      */
-    SELF repeatWhile(String id, BiPredicate<? super T, C> predicate);
+    SELF repeatWhile(String id, BiPredicate<? super T, ? super C> predicate);
 
     /**
      * Makes this action a loop over a {@link Predicate} on the entity alone. See
@@ -287,7 +287,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      *         {@code null}, the id is blank or the hook already holds it, or if the configurer has
      *         already returned
      */
-    SELF onStart(String listenerId, ActionListener<? super T, C> listener);
+    SELF onStart(String listenerId, ActionListener<? super T, ? super C> listener);
 
     /**
      * Configurer form of {@link #onStart(String, ActionListener)}, for a listener that also runs
@@ -329,7 +329,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      *
      * @return this def for chaining
      */
-    SELF onComplete(String listenerId, ActionListener<? super T, C> listener);
+    SELF onComplete(String listenerId, ActionListener<? super T, ? super C> listener);
 
     /**
      * Configurer form of {@link #onComplete(String, ActionListener)}.
@@ -369,7 +369,7 @@ public interface ActionDef<T, C, SELF extends ActionDef<T, C, SELF>> {
      *
      * @return this def for chaining
      */
-    SELF onError(String listenerId, ActionListener<? super T, C> listener);
+    SELF onError(String listenerId, ActionListener<? super T, ? super C> listener);
 
     /**
      * Configurer form of {@link #onError(String, ActionListener)}.

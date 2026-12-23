@@ -137,12 +137,12 @@ class ClassesSpec extends Specification {
 
         when:
         classes.instantiate(map("\nclass: ${PlainStep.name}\n"), 'class', Step,
-                            TypeArguments.Expected.superOf(Object), TypeArguments.Expected.exactly(String))
+                            TypeArguments.Expected.superOf(Object), TypeArguments.Expected.subOf(String))
 
         then:
         def e = thrown(DefinitionLoadException)
         e.getLine() == 2
-        e.getProblem() == "class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String"
+        e.getProblem() == "class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String or a subtype of it"
         created == 0
     }
 
@@ -170,7 +170,7 @@ class ClassesSpec extends Specification {
 
         where:
         where             | name          | expected                                 || problem
-        'a type argument' | 'Typed'       | [TypeArguments.Expected.exactly(Object)] || 'class pkg.Typed refers to a class that cannot be loaded (java.lang.TypeNotPresentException: Type pkg.Missing not present)'
+        'a type argument' | 'Typed'       | [TypeArguments.Expected.superOf(Object)] || 'class pkg.Typed refers to a class that cannot be loaded (java.lang.TypeNotPresentException: Type pkg.Missing not present)'
         'a constructor'   | 'Constructed' | []                                       || 'Cannot instantiate pkg.Constructed: a constructor mentions a class that cannot be loaded (pkg/Missing)'
     }
 

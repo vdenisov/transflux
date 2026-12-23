@@ -143,11 +143,10 @@ public final class ExecutionLogging<T> {
      * Returns a transition listener writing to {@code org.transflux.trace.transition}.
      *
      * @param <E> the entity type of the state machine it is attached to
-     * @param <C> the context type of the transition it is attached to
      *
      * @return the listener
      */
-    public <E extends T, C> TransitionListener<E, C> transitionListener() {
+    public <E extends T> TransitionListener<E, Object> transitionListener() {
         return new LoggingTransitionListener<>(this);
     }
 
@@ -155,11 +154,10 @@ public final class ExecutionLogging<T> {
      * Returns an action listener writing to {@code org.transflux.trace.action}.
      *
      * @param <E> the entity type of the state machine it is attached to
-     * @param <C> the context type of the action it is attached to
      *
      * @return the listener
      */
-    public <E extends T, C> ActionListener<E, C> actionListener() {
+    public <E extends T> ActionListener<E, Object> actionListener() {
         return new LoggingActionListener<>(this);
     }
 

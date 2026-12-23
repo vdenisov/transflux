@@ -25,7 +25,6 @@ import spock.lang.Specification
 
 import java.util.function.Predicate
 
-import static org.transflux.yaml.TypeArguments.Expected.exactly
 import static org.transflux.yaml.TypeArguments.Expected.subOf
 import static org.transflux.yaml.TypeArguments.Expected.superOf
 
@@ -33,7 +32,7 @@ class TypeArgumentsSpec extends Specification {
 
     def '#type.simpleName is #verdict'() {
         expect:
-        TypeArguments.mismatch(type, Step, superOf(Order), exactly(Billing)) == problem
+        TypeArguments.mismatch(type, Step, superOf(Order), superOf(Billing)) == problem
 
         where:
         type               | verdict                                 || problem
@@ -44,16 +43,16 @@ class TypeArgumentsSpec extends Specification {
         DeepStep           | 'accepted through two generic levels'   || null
         RawGenericStep     | 'left to the runtime check'             || null
         SubtypeStep        | 'refused: its entity is a subtype'      || "class ${SubtypeStep.name} declares Step's T as ${SpecialOrder.name}, where this position needs ${Order.name} or a supertype of it"
-        WrongContextStep   | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
-        ObjectContextStep  | 'refused: a context is invariant'       || "class ${ObjectContextStep.name} declares Step's C as java.lang.Object, where this position needs ${Billing.name}"
-        WrongInterfaceStep | 'refused through an interface'          || "class ${WrongInterfaceStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
-        DeepWrongStep      | 'refused through two generic levels'    || "class ${DeepWrongStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name}"
+        WrongContextStep   | 'refused: its context is another class' || "class ${WrongContextStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name} or a supertype of it"
+        ObjectContextStep  | 'accepted: its context is a supertype'  || null
+        WrongInterfaceStep | 'refused through an interface'          || "class ${WrongInterfaceStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name} or a supertype of it"
+        DeepWrongStep      | 'refused through two generic levels'    || "class ${DeepWrongStep.name} declares Step's C as ${Shipping.name}, where this position needs ${Billing.name} or a supertype of it"
     }
 
     def 'a parameterized argument is checked by its raw class'() {
         expect:
-        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), exactly(List)) == null
-        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), exactly(Collection)) != null
+        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), superOf(List)) == null
+        TypeArguments.mismatch(ParameterizedStep, Step, superOf(Order), superOf(Collection)) != null
     }
 
     def 'a parameter the position leaves open is not checked'() {
@@ -61,10 +60,10 @@ class TypeArgumentsSpec extends Specification {
         TypeArguments.mismatch(WrongContextStep, Step, superOf(Order), null) == null
     }
 
-    def 'both context parameters of a mapper are invariant'() {
+    def "a mapper's caller parameter takes the caller's context or a supertype of it"() {
         expect:
-        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Shipping), exactly(Billing)) == null
-        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, exactly(Billing), exactly(Billing)) != null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, superOf(Shipping), null) == null
+        TypeArguments.mismatch(BillingFromShipping, ContextMapper, null, superOf(Billing), null) != null
     }
 
     def "a mapper's callee parameter takes the callee's context or a subtype of it"() {

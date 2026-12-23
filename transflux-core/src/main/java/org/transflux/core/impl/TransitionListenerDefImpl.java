@@ -36,7 +36,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
 final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionListenerDefImpl<T, C>>
         implements TransitionListenerDef<T, C> {
 
-    private final InstanceSource<TransitionListener<? super T, C>> source;
+    private final InstanceSource<TransitionListener<? super T, ? super C>> source;
 
     TransitionListenerDefImpl(String id) {
         this(id, Object.class, null);
@@ -77,7 +77,7 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
     }
 
     @Override
-    public TransitionListenerDefImpl<T, C> using(TransitionListener<? super T, C> listener) {
+    public TransitionListenerDefImpl<T, C> using(TransitionListener<? super T, ? super C> listener) {
         requireConfigurerActive("using");
         requireNotNull(listener, "Transition listener");
         source.setInstance(listener);

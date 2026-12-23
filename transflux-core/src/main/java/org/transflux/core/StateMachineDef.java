@@ -325,7 +325,7 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      */
-    <C> StateMachineDef<T> condition(String id, Class<C> contextType, Condition<? super T, C> condition);
+    <C> StateMachineDef<T> condition(String id, Class<C> contextType, Condition<? super T, ? super C> condition);
 
     /**
      * Registers an {@code (entity, context)} predicate as a condition under the given id,
@@ -338,7 +338,7 @@ public interface StateMachineDef<T> {
      *
      * @return this state machine def for chaining
      */
-    <C> StateMachineDef<T> condition(String id, Class<C> contextType, BiPredicate<? super T, C> predicate);
+    <C> StateMachineDef<T> condition(String id, Class<C> contextType, BiPredicate<? super T, ? super C> predicate);
 
     /**
      * Convenience overload of {@link #condition(String, Class, BiPredicate)}
@@ -419,7 +419,7 @@ public interface StateMachineDef<T> {
      * @return this state machine def for chaining
      */
     <C> StateMachineDef<T> transitionListener(String id, Class<C> contextType,
-                                              TransitionListener<? super T, C> listener);
+                                              TransitionListener<? super T, ? super C> listener);
 
     /**
      * Registers a transition listener declared through a configurer, against {@code Object}.
@@ -472,7 +472,7 @@ public interface StateMachineDef<T> {
      * @return this state machine def for chaining
      */
     <C> StateMachineDef<T> actionListener(String id, Class<C> contextType,
-                                          ActionListener<? super T, C> listener);
+                                          ActionListener<? super T, ? super C> listener);
 
     /**
      * Registers an action listener declared through a configurer, against {@code Object}.

@@ -83,12 +83,12 @@ final class BranchDefImpl<T, C> extends IdentifiedDefImpl
     }
 
     @Override
-    public BranchDef<T, C> condition(String id, Condition<? super T, C> condition) {
+    public BranchDef<T, C> condition(String id, Condition<? super T, ? super C> condition) {
         return branchCondition.instanceBased(id, condition);
     }
 
     @Override
-    public BranchDef<T, C> condition(String id, BiPredicate<? super T, C> predicate) {
+    public BranchDef<T, C> condition(String id, BiPredicate<? super T, ? super C> predicate) {
         return branchCondition.predicate(id, predicate);
     }
 

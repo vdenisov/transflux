@@ -41,14 +41,9 @@ final class TypeArguments {
      */
     record Expected(Class<?> type, Variance variance) {
 
-        /** A supertype of {@code type} is accepted too: an entity argument, a step's or a compensation's context. */
+        /** A supertype of {@code type} is accepted too: an entity argument, a context. */
         static Expected superOf(Class<?> type) {
             return new Expected(type, Variance.SUPER);
-        }
-
-        /** {@code type} alone: any other context. */
-        static Expected exactly(Class<?> type) {
-            return new Expected(type, Variance.EXACT);
         }
 
         /** A subtype of {@code type} is accepted too: what a mapping produces for a callee. */
@@ -58,7 +53,7 @@ final class TypeArguments {
     }
 
     /** Which classes besides the expected one a type parameter may resolve to. */
-    enum Variance { EXACT, SUPER, SUB }
+    enum Variance { SUPER, SUB }
 
     private TypeArguments() {
     }
@@ -92,7 +87,6 @@ final class TypeArguments {
             }
             Expected want = expected[i];
             boolean fits = switch (want.variance()) {
-                case EXACT -> declared == want.type();
                 case SUPER -> declared.isAssignableFrom(want.type());
                 case SUB -> want.type().isAssignableFrom(declared);
             };
@@ -100,8 +94,8 @@ final class TypeArguments {
                 return "class " + type.getName() + " declares " + position.getSimpleName() + "'s "
                     + parameters[i].getName() + " as " + declared.getName() + ", where this position needs "
                     + want.type().getName() + switch (want.variance()) {
-                        case EXACT -> "";
-                        case SUPER -> " or a supertype of it";
+                        // Nothing is a supertype of Object, so saying so would only add noise.
+                        case SUPER -> want.type() == Object.class ? "" : " or a supertype of it";
                         case SUB -> " or a subtype of it";
                     };
             }

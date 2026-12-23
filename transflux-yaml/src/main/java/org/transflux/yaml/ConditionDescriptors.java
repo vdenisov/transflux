@@ -207,11 +207,11 @@ final class ConditionDescriptors {
             case "class" -> {
                 List<Form> forms = new ArrayList<>();
                 forms.add(Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
-                    Expected.superOf(entityType), exactly(context)));
+                    Expected.superOf(entityType), superOfOrUnchecked(context)));
                 if (target.takesBiPredicate()) {
                     forms.add(Form.of(BiPredicate.class,
                         instance -> target.predicate(id, (BiPredicate<?, ?>) instance),
-                        Expected.superOf(entityType), exactly(context)));
+                        Expected.superOf(entityType), superOfOrUnchecked(context)));
                 }
                 forms.add(Form.of(Predicate.class, instance -> target.predicate(id, (Predicate<?>) instance),
                     Expected.superOf(entityType)));
@@ -282,7 +282,7 @@ final class ConditionDescriptors {
         return end == 0 ? items.get(0) : String.join(", ", items.subList(0, end)) + last + items.get(end);
     }
 
-    private static Expected exactly(Class<?> context) {
-        return context == null ? null : Expected.exactly(context);
+    private static Expected superOfOrUnchecked(Class<?> context) {
+        return context == null ? null : Expected.superOf(context);
     }
 }

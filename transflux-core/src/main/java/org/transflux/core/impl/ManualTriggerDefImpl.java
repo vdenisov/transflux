@@ -66,12 +66,12 @@ final class ManualTriggerDefImpl<T, C> extends TriggerDefImpl<T, C>
     }
 
     @Override
-    public ManualTriggerDef<T, C> preCondition(String id, Condition<? super T, C> condition) {
+    public ManualTriggerDef<T, C> preCondition(String id, Condition<? super T, ? super C> condition) {
         return preConditions.instanceBased(id, condition);
     }
 
     @Override
-    public ManualTriggerDef<T, C> preCondition(String id, BiPredicate<? super T, C> predicate) {
+    public ManualTriggerDef<T, C> preCondition(String id, BiPredicate<? super T, ? super C> predicate) {
         return preConditions.predicate(id, predicate);
     }
 

@@ -50,6 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -192,6 +193,23 @@ public final class JavaDslSurface {
         @Override
         public void execute(Order order, HasOrderId ctx, Transition t) {
             order.trail.add("widened:" + ctx.orderId());
+        }
+    }
+
+    /** A condition written against an interface the context implements, so it is passed as it is. */
+    public static final class HasOrderIdCondition implements Condition<Order, HasOrderId> {
+        @Override
+        public boolean test(Order order, HasOrderId ctx, Transition t) {
+            order.trail.add("condition:" + ctx.orderId());
+            return true;
+        }
+    }
+
+    /** A transition listener written against an interface the context implements. */
+    public static final class HasOrderIdAudit implements TransitionListener<Order, HasOrderId> {
+        @Override
+        public void onTransition(Order order, HasOrderId ctx, TransitionExecution<Order> execution) {
+            order.trail.add("transition:" + execution.phase() + ":" + ctx.orderId());
         }
     }
 
@@ -512,6 +530,65 @@ public final class JavaDslSurface {
                         .condition("never", (order, ctx) -> false)
                         .step("in-skipped", new IgnoresContext()))
                     .defaultBranch(d -> d.step("in-default", new IgnoresContext()))))
+            .state("s2")
+            .build();
+    }
+
+    /**
+     * Conditions, predicates and listeners written against a supertype of the context, passed as
+     * they are: at every condition position, every listener hook and {@code using(...)}, and the
+     * typed registrations.
+     *
+     * @return the built state machine
+     */
+    public static StateMachine<Order> widerConditionAndListenerShapes() {
+        BiPredicate<Object, HasOrderId> hasId = (entity, ctx) -> ctx.orderId() != null;
+        Condition<Object, HasOrderId> firstPass = (entity, ctx, view) -> !((Order) entity).trail.contains("looped");
+        ActionListener<Object, Object> anyAction = (entity, ctx, execution) ->
+            ((Order) entity).trail.add("action:" + execution.actionId());
+        return Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, s) -> o.state = s)
+            .condition("registered", OrderCtx.class, new HasOrderIdCondition())
+            .condition("registered-predicate", OrderCtx.class, hasId)
+            .transitionListener("audit", OrderCtx.class, new HasOrderIdAudit())
+            .actionListener("actions", OrderCtx.class, anyAction)
+            .manualTrigger("go", OrderCtx.class, m -> m
+                .preCondition("trigger-condition", new HasOrderIdCondition())
+                .preCondition("trigger-predicate", hasId))
+            .state("s1")
+            .transition("t", "s1", "s2", OrderCtx.class, t -> t
+                .trigger("go")
+                .manualTrigger("here", m -> m
+                    .preCondition("in-place-condition", new HasOrderIdCondition())
+                    .preCondition("in-place-predicate", hasId))
+                .preCondition("pre", new HasOrderIdCondition())
+                .preCondition("pre-predicate", hasId)
+                .preCondition("registered")
+                .preCondition("registered-predicate")
+                .postCondition("post", new HasOrderIdCondition())
+                .postCondition("post-predicate", hasId)
+                .onStart("start", new HasOrderIdAudit())
+                .onComplete("complete", l -> l.using(new HasOrderIdAudit()))
+                .onComplete("audit")
+                .onError("error", new HasOrderIdAudit())
+                .step("loop", st -> st
+                    .using((order, ctx, view) -> order.trail.add("looped"))
+                    .repeatWhile("first-pass", firstPass)
+                    .onStart("each", anyAction)
+                    .onComplete("each-configured", l -> l.using(anyAction))
+                    .onComplete("actions")
+                    .onError("each-error", anyAction))
+                .step("never", st -> st
+                    .using((order, ctx, view) -> order.trail.add("never"))
+                    .repeatWhile("has-no-id", hasId.negate()))
+                .choice("route", c -> c
+                    .branch("by-condition", b -> b
+                        .condition("branch", new HasOrderIdCondition())
+                        .step("taken", (order, ctx, view) -> order.trail.add("taken")))
+                    .branch("by-predicate", b -> b
+                        .condition("branch-predicate", hasId)
+                        .step("skipped", (order, ctx, view) -> order.trail.add("skipped")))))
             .state("s2")
             .build();
     }

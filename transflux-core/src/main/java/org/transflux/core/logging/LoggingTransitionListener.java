@@ -27,9 +27,8 @@ import org.transflux.core.trigger.Trigger;
  * Writes a transition's start and outcome to {@code org.transflux.trace.transition}.
  *
  * @param <T> the entity type
- * @param <C> the context type
  */
-final class LoggingTransitionListener<T, C> implements TransitionListener<T, C> {
+final class LoggingTransitionListener<T> implements TransitionListener<T, Object> {
 
     private final ExecutionLogging<? super T> options;
 
@@ -39,7 +38,7 @@ final class LoggingTransitionListener<T, C> implements TransitionListener<T, C> 
 
     @Override
     @SuppressWarnings("unchecked")
-    public void onTransition(T entity, C context, TransitionExecution<T> execution) {
+    public void onTransition(T entity, Object context, TransitionExecution<T> execution) {
         if (!TraceLine.enabled(TraceLine.TRANSITION, options)) {
             return;
         }
