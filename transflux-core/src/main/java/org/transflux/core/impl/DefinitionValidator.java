@@ -442,7 +442,7 @@ final class DefinitionValidator<T> {
      * declared context type cannot accept the referencing site's context. Only the reference form is
      * checkable — the inline forms are typed against the referencing def's own context by the
      * compiler, and expressions are dynamic. Conditions registered through the untyped overloads
-     * carry no declared type, so their context is not checked.
+     * are registered against {@code Object}, which fits every site.
      * <p>
      * A choice's branch calls this too, which is not merely for symmetry: a choice may
      * declare a context of its own, so a branch's gate can sit on the far side of a boundary its

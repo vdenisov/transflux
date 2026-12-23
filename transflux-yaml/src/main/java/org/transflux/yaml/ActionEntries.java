@@ -82,13 +82,14 @@ final class ActionEntries {
     void registerStep(NodeMap entry, StateMachineDef<?> def) {
         String id = entry.requiredId("step");
         NodeMap within = entry.within("step '" + id + "'");
-        Class<?> context = classes.optionalClass(within, "context", null);
+        Class<?> declared = classes.optionalClass(within, "context", null);
+        Class<Object> context = TypeArguments.overObjects(registeredContext(declared));
+        Expected argument = declared == null ? Expected.unnamedContext() : Expected.superOf(declared);
         StateMachineDef<Object> machine = TypeArguments.overObjects(def);
-        Consumer<StepDef<Object, Object>> configurer = step -> step(within, step, context);
-        sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id, () -> context == null
-            ? machine.step(id, configurer)
-            : machine.step(id, TypeArguments.<Class<Object>>overObjects(context), configurer));
-        declaredContexts.put(id, context);
+        Consumer<StepDef<Object, Object>> configurer = step -> step(within, step, context, argument);
+        sites.declare(within, within.requiredNode("id"), Namespace.COMPONENT, id,
+            () -> machine.step(id, context, configurer));
+        declaredContexts.put(id, declared);
         within.rejectUnknownKeys();
         Loggers.YAML_BINDING.debug("Step registered, id={}, context={}", id, name(context));
     }
@@ -270,7 +271,7 @@ final class ActionEntries {
                              Class<?> context) {
         within.at(within.requiredNode(verb), () -> {
             switch (verb) {
-                case "step" -> sequence.step(id, step -> step(within, step, context));
+                case "step" -> sequence.step(id, step -> step(within, step, context, Expected.superOf(context)));
                 case "operation" -> sequence.operation(id, operation -> operation(within, operation, context));
                 default -> sequence.choice(id, choice -> choice(within, id, choice, context));
             }
@@ -281,9 +282,9 @@ final class ActionEntries {
         }
     }
 
-    private void step(NodeMap within, StepDef<Object, Object> step, Class<?> context) {
+    private void step(NodeMap within, StepDef<Object, Object> step, Class<?> context, Expected argument) {
         Step<Object, Object> instance = TypeArguments.overObjects(classes.instantiate(within, "class", Step.class,
-            Expected.superOf(entityType), context == null ? null : Expected.superOf(context)));
+            Expected.superOf(entityType), argument));
         within.at(within.requiredNode("class"), () -> step.using(instance));
         actionKeys.apply(within, step, context);
     }

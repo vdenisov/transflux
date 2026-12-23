@@ -21,6 +21,7 @@ package org.transflux.yaml;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.condition.Condition;
 import org.transflux.yaml.DeclarationSites.Namespace;
+import org.transflux.yaml.TypeArguments.Expected;
 import org.yaml.snakeyaml.nodes.Node;
 
 import java.util.List;
@@ -87,8 +88,10 @@ final class ComponentSections {
     }
 
     private void condition(NodeMap entry, StateMachineDef<?> def) {
-        Class<Object> context = TypeArguments.overObjects(classes.optionalClass(entry, "context", null));
-        conditions.declaration(entry, context, true, new ConditionDescriptors.Target() {
+        Class<?> declared = classes.optionalClass(entry, "context", null);
+        Class<Object> context = TypeArguments.overObjects(declared == null ? Object.class : declared);
+        Expected argument = declared == null ? Expected.unnamedContext() : Expected.superOf(declared);
+        conditions.declaration(entry, argument, true, new ConditionDescriptors.Target() {
             @Override
             public void reference(String id) {
                 throw new IllegalStateException("A registration is never a reference");
@@ -97,33 +100,25 @@ final class ComponentSections {
             // One call per form, so each reaches the overload its static type selects.
             @Override
             public void expression(String id, String expression) {
-                declare(id, () -> context == null
-                    ? machine.condition(id, spel(expression))
-                    : machine.condition(id, context, spel(expression)));
+                declare(id, () -> machine.condition(id, context, spel(expression)));
             }
 
             @Override
             public void condition(String id, Condition<?, ?> condition) {
                 Condition<Object, Object> typed = TypeArguments.overObjects(condition);
-                declare(id, () -> context == null
-                    ? machine.condition(id, typed)
-                    : machine.condition(id, context, typed));
+                declare(id, () -> machine.condition(id, context, typed));
             }
 
             @Override
             public void predicate(String id, BiPredicate<?, ?> predicate) {
                 BiPredicate<Object, Object> typed = TypeArguments.overObjects(predicate);
-                declare(id, () -> context == null
-                    ? machine.condition(id, typed)
-                    : machine.condition(id, context, typed));
+                declare(id, () -> machine.condition(id, context, typed));
             }
 
             @Override
             public void predicate(String id, Predicate<?> predicate) {
                 Predicate<Object> typed = TypeArguments.overObjects(predicate);
-                declare(id, () -> context == null
-                    ? machine.condition(id, typed)
-                    : machine.condition(id, context, typed));
+                declare(id, () -> machine.condition(id, context, typed));
             }
 
             // The descriptor reader attributes a rejection to the condition's form, so only claim here.

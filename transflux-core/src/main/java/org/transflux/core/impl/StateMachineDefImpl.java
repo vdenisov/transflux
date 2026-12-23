@@ -213,7 +213,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> step(String id, Step<? super T, ?> step) {
+    public StateMachineDef<T> step(String id, Step<? super T, Object> step) {
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
         registerStepInstance(id, step);
@@ -278,7 +278,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> condition(String id, Condition<? super T, ?> condition) {
+    public StateMachineDef<T> condition(String id, Condition<? super T, Object> condition) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(condition, "Condition");
         registerCondition(new ConditionDescriptor.InstanceBased(id, condition));
@@ -287,7 +287,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     @Override
-    public StateMachineDef<T> condition(String id, BiPredicate<? super T, ?> predicate) {
+    public StateMachineDef<T> condition(String id, BiPredicate<? super T, Object> predicate) {
         requireNotBlank(id, "Condition ID");
         requireNotNull(predicate, "Predicate");
         registerCondition(new ConditionDescriptor.PredicateBased(id, predicate));

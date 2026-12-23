@@ -211,10 +211,9 @@ public interface StateMachineDef<T> {
     StateMachineDef<T> include(Consumer<? super StateMachineDef<T>> library);
 
     /**
-     * Registers a step instance against this state machine under the given id, without a
-     * declared context type. The step's context parameter is treated as {@link Object} at
-     * the registry level; the actual context value is whatever the referencing transition
-     * supplies at fire time.
+     * Registers a step instance against this state machine under the given id, against
+     * {@link Object}: it is handed whatever context the referencing site has, {@code null}
+     * included. A step written against a context class registers through the typed form.
      *
      * @param id the step id
      * @param step the step instance; never {@code null}
@@ -224,14 +223,13 @@ public interface StateMachineDef<T> {
      * @throws TransfluxValidationException if {@code id} is {@code null}/blank, {@code step}
      *         is {@code null}, or another step is already registered under {@code id}
      */
-    StateMachineDef<T> step(String id, Step<? super T, ?> step);
+    StateMachineDef<T> step(String id, Step<? super T, Object> step);
 
     /**
-     * Registers a step against this state machine via a lambda configurer, without a declared
-     * context type. Inside the configurer the caller wires the step source with {@code using(...)}
-     * and may attach action listeners. The def is typed against {@link Object}, matching the
-     * treatment the other untyped registrations receive at the registry level. The configurer is
-     * the only place the {@link StepDef} may be mutated; once it returns the reference is inert.
+     * Registers a step against this state machine via a lambda configurer, against
+     * {@link Object}, as the instance form does. Inside the configurer the caller wires the step
+     * source with {@code using(...)} and may attach action listeners. The configurer is the only
+     * place the {@link StepDef} may be mutated; once it returns the reference is inert.
      *
      * @param id the step id
      * @param configurer the configurer that wires the step def; never {@code null}
@@ -273,25 +271,27 @@ public interface StateMachineDef<T> {
     <C> StateMachineDef<T> step(String id, Class<C> contextType, Consumer<StepDef<T, C>> configurer);
 
     /**
-     * Registers a condition instance against this state machine under the given id, without
-     * a declared context type.
+     * Registers a condition instance against this state machine under the given id, against
+     * {@link Object}, so any site may reference it. A condition written against a context class
+     * registers through the typed form.
      *
      * @param id the condition id
      * @param condition the condition instance; never {@code null}
      *
      * @return this state machine def for chaining
      */
-    StateMachineDef<T> condition(String id, Condition<? super T, ?> condition);
+    StateMachineDef<T> condition(String id, Condition<? super T, Object> condition);
 
     /**
-     * Registers an {@code (entity, context)} predicate as a condition under the given id.
+     * Registers an {@code (entity, context)} predicate as a condition under the given id, against
+     * {@link Object}.
      *
      * @param id the condition id
      * @param predicate the predicate; never {@code null}
      *
      * @return this state machine def for chaining
      */
-    StateMachineDef<T> condition(String id, BiPredicate<? super T, ?> predicate);
+    StateMachineDef<T> condition(String id, BiPredicate<? super T, Object> predicate);
 
     /**
      * Convenience overload of {@link #condition(String, BiPredicate)} accepting an entity-only

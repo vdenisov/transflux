@@ -101,7 +101,7 @@ Three rules, which go into CLAUDE.md's conventions. Each is the rule most of the
 | --- | --- | --- |
 | T1 | The shorthand `TransitionDef.eventTrigger(id, eventId)` is removed; `StateMachineDef` gains the bare `manualTrigger(id)`. | Two strings which swap silently: the swapped trigger compiles, builds and matches no event. An event trigger is always written with its configurer. The bare manual form is what a shared `cancel` trigger needs, where today it takes `t -> { }`. |
 | V1 | Every host executable is `? super C`, as a `Step` and a `Compensation` already are. | Conditions and both predicate forms at every condition position, transition and action listeners at their hooks, `using(...)` and the typed registrations. A condition or an audit listener written against an interface the context implements, or against `Object`, is passed in place as it is. The def still declares the context it runs against, which is what the build checks read. Globals keep `Object`. YAML's type check widens with it: a class may declare the owner's context or a supertype at every position. |
-| V2 | The untyped `step(id, step)`, `condition(id, condition)` and `condition(id, biPredicate)` registrations take `Object` for the context, not a wildcard. | A `Step<Offer, FundingContext>` registered untyped builds today, is run from any transition, and fails with a bare `ClassCastException`. It registers through the typed form, as a listener already has to. A lambda infers as before. |
+| V2 | The untyped `step(id, step)`, `condition(id, condition)` and `condition(id, biPredicate)` registrations take `Object` for the context, not a wildcard. | A `Step<Offer, FundingContext>` registered untyped builds today, is run from any transition, and fails with a bare `ClassCastException`. It registers through the typed form, as a listener already has to. A lambda infers as before. YAML follows: a step or condition class registered without `context:` declares `Object`, and a refusal says to name its context. |
 | Q1 | `canExecute(transitionId[, ctx])` on `EntityBinding`. | `fire` and `transitionTo` have a query and `execute` has none. `false` when the transition does not leave the current state, the context does not fit or a pre-condition rejects; an unknown id throws. |
 | G1 | The getters leave the public def interfaces. | `getId()`, `getContextType()`, `getSourceStateIds()`, `getTargetStateId()` on `ActionDef`, `StateDef`, `TransitionDef`, the three trigger defs and `ListenerDef`. A def is reachable only inside its own configurer, and `StateMachineDef` offers no way to its transitions or actions, so they are a third of a read model. Reading a definition is the self-description theme (`todo.md`), designed as a whole. They stay on the impl classes. |
 
@@ -213,7 +213,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 11 | T1: `eventTrigger(id, eventId)` removed, bare `manualTrigger(id)` on `StateMachineDef` | S | 10 | done |
 | 12 | Section 2: triggers assemble the context. Three commits: the event side with the filter's new shape, the data side with the gate against no context, then YAML (`input:` / `mapper:` on a trigger, schema, corpus) | L | 10, 11 | done |
 | 13 | V1: `? super C` on conditions, predicates and listeners; the bound records and YAML's type check widen | M | 12 | done |
-| 14 | V2: the untyped `step` and `condition` registrations take `Object` | S | 13 | |
+| 14 | V2: the untyped `step` and `condition` registrations take `Object` | S | 13 | done |
 | 15 | Q1: `canExecute` | S | - | |
 
 ### 8.3 Observability and runtime

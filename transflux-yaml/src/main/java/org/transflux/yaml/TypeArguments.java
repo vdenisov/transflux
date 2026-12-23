@@ -38,17 +38,24 @@ final class TypeArguments {
      *
      * @param type the expected class
      * @param variance which classes besides {@code type} are accepted
+     * @param hint what a refusal appends, naming the fix; {@code null} for nothing
      */
-    record Expected(Class<?> type, Variance variance) {
+    record Expected(Class<?> type, Variance variance, String hint) {
 
         /** A supertype of {@code type} is accepted too: an entity argument, a context. */
         static Expected superOf(Class<?> type) {
-            return new Expected(type, Variance.SUPER);
+            return new Expected(type, Variance.SUPER, null);
         }
 
         /** A subtype of {@code type} is accepted too: what a mapping produces for a callee. */
         static Expected subOf(Class<?> type) {
-            return new Expected(type, Variance.SUB);
+            return new Expected(type, Variance.SUB, null);
+        }
+
+        /** {@code Object}, the context of a registration naming none; a refusal says to name it. */
+        static Expected unnamedContext() {
+            return new Expected(Object.class, Variance.SUPER,
+                "; a class written against a context is registered with 'context:' naming it");
         }
     }
 
@@ -97,7 +104,7 @@ final class TypeArguments {
                         // Nothing is a supertype of Object, so saying so would only add noise.
                         case SUPER -> want.type() == Object.class ? "" : " or a supertype of it";
                         case SUB -> " or a subtype of it";
-                    };
+                    } + (want.hint() == null ? "" : want.hint());
             }
         }
         return null;

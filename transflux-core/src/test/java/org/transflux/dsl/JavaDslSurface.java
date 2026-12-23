@@ -292,7 +292,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
@@ -320,7 +320,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
@@ -361,7 +361,8 @@ public final class JavaDslSurface {
 
     /**
      * Every condition registration form under one {@code condition} name, at a context-typed
-     * registration. The four bodies are separated by what they take - three parameters for a
+     * registration, beside the untyped condition and step registrations written as lambdas. The
+     * four bodies are separated by what they take - three parameters for a
      * {@link org.transflux.core.condition.Condition}, two for a {@code BiPredicate}, one for a
      * {@code Predicate}, and an {@code Expression} rather than a lambda - which is what lets an
      * implicitly-typed lambda pick one of them.
@@ -376,13 +377,19 @@ public final class JavaDslSurface {
             .condition("as-bipredicate", OrderCtx.class, (order, ctx) -> true)
             .condition("as-predicate", OrderCtx.class, order -> true)
             .condition("as-expression", OrderCtx.class, spel("true"))
+            .condition("untyped-condition", (order, ctx, view) -> ctx != null)
+            .condition("untyped-bipredicate", (order, ctx) -> ctx != null)
+            .step("untyped-step", (order, ctx, view) -> order.trail.add("untyped"))
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .preCondition("as-condition")
                 .preCondition("as-bipredicate")
                 .preCondition("as-predicate")
                 .preCondition("as-expression")
-                .step("record", new RecordingStep()))
+                .preCondition("untyped-condition")
+                .preCondition("untyped-bipredicate")
+                .step("record", new RecordingStep())
+                .run("untyped-step"))
             .state("s2")
             .build();
     }
@@ -398,7 +405,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .choice("flat", OrderCtx.class, choice -> choice
                 .branch("always", b -> b
                     .condition("yes", (order, ctx) -> true)
@@ -439,7 +446,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .choice("route", choice -> choice
@@ -466,7 +473,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .operation("op", c -> c
@@ -757,7 +764,7 @@ public final class JavaDslSurface {
                 thread.setDaemon(true);
                 return thread;
             })
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
                 .asyncActions(tail -> tail
@@ -779,7 +786,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
@@ -814,7 +821,7 @@ public final class JavaDslSurface {
         return Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, s) -> o.state = s)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             .step("notify", NotifyCtx.class, new NotifyStep())
             .state("s1")
             .transition("t", "s1", "s2", OrderCtx.class, t -> t
@@ -1399,7 +1406,7 @@ public final class JavaDslSurface {
         try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
             .withStateResolver(o -> o.state)
             .withStateApplier((o, next) -> o.state = next)
-            .step("record", new RecordingStep())
+            .step("record", OrderCtx.class, new RecordingStep())
             // instance and configurer forms, untyped and typed
             .stateListener("state-audit", new StateAudit())
             .stateListener("state-configured", l -> l.using(new StateAudit()))

@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> condition-registration-without-context-typed-class.transflux.yml:5:12: condition 'c': class org.transflux.yaml.LoaderFixtures$CtxBi declares BiPredicate's U as org.transflux.yaml.LoaderFixtures$Ctx, where this position needs java.lang.Object; a class written against a context is registered with 'context:' naming it
+apiVersion: transflux/v1
+conditions:
+  - id: c
+    class: org.transflux.yaml.LoaderFixtures$CtxBi

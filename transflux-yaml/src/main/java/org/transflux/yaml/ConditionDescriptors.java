@@ -142,7 +142,7 @@ final class ConditionDescriptors {
      *
      * @param owner the mapping holding the list
      * @param key the list's key
-     * @param context the context the conditions run against; {@code null} leaves it unchecked
+     * @param context the context the conditions run against
      * @param target where the conditions go
      *
      * @throws DefinitionLoadException when an entry is not a descriptor
@@ -159,7 +159,7 @@ final class ConditionDescriptors {
      *
      * @param owner the mapping the descriptor sits in
      * @param node the descriptor
-     * @param context the context the condition runs against; {@code null} leaves it unchecked
+     * @param context the context the condition runs against
      * @param target where the condition goes
      *
      * @throws DefinitionLoadException when the node is not a descriptor
@@ -174,20 +174,21 @@ final class ConditionDescriptors {
             });
             return;
         }
-        declaration(NodeMap.of(owner.document(), node, owner.declarationPath(), "a condition"), context, false, target);
+        declaration(NodeMap.of(owner.document(), node, owner.declarationPath(), "a condition"),
+            Expected.superOf(context), false, target);
     }
 
     /**
      * Reads a condition declared as a block, inline or registered.
      *
      * @param block the block
-     * @param context the context the condition runs against; {@code null} leaves it unchecked
+     * @param contextArgument what a class must declare as its context argument
      * @param idRequired whether an expression needs an id too, as a registration does
      * @param target where the condition goes
      *
      * @throws DefinitionLoadException when the block does not declare a condition
      */
-    void declaration(NodeMap block, Class<?> context, boolean idRequired, Target target) {
+    void declaration(NodeMap block, Expected contextArgument, boolean idRequired, Target target) {
         // Asked here too, so the labelled copy below allows the key; read under the label, so a bad id is reported there.
         block.optionalNode("id");
         String id = block.within("condition").optionalString("id");
@@ -207,11 +208,11 @@ final class ConditionDescriptors {
             case "class" -> {
                 List<Form> forms = new ArrayList<>();
                 forms.add(Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
-                    Expected.superOf(entityType), superOfOrUnchecked(context)));
+                    Expected.superOf(entityType), contextArgument));
                 if (target.takesBiPredicate()) {
                     forms.add(Form.of(BiPredicate.class,
                         instance -> target.predicate(id, (BiPredicate<?, ?>) instance),
-                        Expected.superOf(entityType), superOfOrUnchecked(context)));
+                        Expected.superOf(entityType), contextArgument));
                 }
                 forms.add(Form.of(Predicate.class, instance -> target.predicate(id, (Predicate<?>) instance),
                     Expected.superOf(entityType)));
@@ -280,9 +281,5 @@ final class ConditionDescriptors {
     private static String list(List<String> items, String last) {
         int end = items.size() - 1;
         return end == 0 ? items.get(0) : String.join(", ", items.subList(0, end)) + last + items.get(end);
-    }
-
-    private static Expected superOfOrUnchecked(Class<?> context) {
-        return context == null ? null : Expected.superOf(context);
     }
 }

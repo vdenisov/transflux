@@ -51,14 +51,12 @@ final class ActionKeys {
      *
      * @param map the declaration
      * @param def the action's def, inside its configurer
-     * @param runsAgainst the context the action runs against - its registration's, or the enclosing
-     *                    list's for a declaration in place; {@code null} for a registration naming none
+     * @param context the context the action runs against - its registration's, {@code Object} for
+     *                one naming none, or the enclosing list's for a declaration in place
      *
      * @throws DefinitionLoadException when a key is not valid
      */
-    void apply(NodeMap map, ActionDef<Object, Object, ?> def, Class<?> runsAgainst) {
-        // A registration naming no context runs against Object, as the untyped Java registration does.
-        Class<?> context = runsAgainst == null ? Object.class : runsAgainst;
+    void apply(NodeMap map, ActionDef<Object, Object, ?> def, Class<?> context) {
         if (map.optionalNode("compensation") != null) {
             Compensation<Object, Object> compensation = compensation(map, context);
             map.at(map.requiredNode("compensation"), () -> def.withCompensation(compensation));

@@ -113,9 +113,9 @@ class JavaDslSurfaceSpec extends Specification {
         when:
         def result = sm.entity(order).transitionTo('s2', new JavaDslSurface.OrderCtx())
 
-        then: 'all four pre-conditions held, so the step ran'
+        then: 'all six pre-conditions held, so the steps ran'
         result.success
-        order.trail == ['recording']
+        order.trail == ['recording', 'untyped']
     }
 
     def 'a choice registered at SM level builds and runs, in both registration forms'() {
