@@ -50,8 +50,8 @@ class LoggingActionListenerSpec extends Specification {
         sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
-        capture.messages()[0] == 'Action started, path=work, kind=STEP'
-        capture.messages()[1] =~ /^Action completed, path=work, durationMs=\d+$/
+        capture.messages()[0] == 'Action started, path=work, kind=STEP, executionId=x'
+        capture.messages()[1] =~ /^Action completed, path=work, executionId=x, durationMs=\d+$/
     }
 
     def 'a nested action is written under its qualified path'() {
@@ -68,7 +68,8 @@ class LoggingActionListenerSpec extends Specification {
         sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
-        capture.messages() == ['Action completed, path=outer/inner', 'Action completed, path=outer']
+        capture.messages() == ['Action completed, path=outer/inner, executionId=x',
+                               'Action completed, path=outer, executionId=x']
     }
 
     def 'a failed action writes the error type, never its message'() {
@@ -84,6 +85,6 @@ class LoggingActionListenerSpec extends Specification {
         sm.entity(new Order('o-1', 's1')).transitionTo('s2')
 
         then:
-        capture.messages() == ['Action failed, path=work, errorType=java.lang.IllegalStateException']
+        capture.messages() == ['Action failed, path=work, errorType=java.lang.IllegalStateException, executionId=x']
     }
 }

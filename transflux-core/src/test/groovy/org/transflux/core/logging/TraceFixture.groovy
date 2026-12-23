@@ -25,6 +25,7 @@ import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 
 import java.util.function.Consumer
+import java.util.function.Supplier
 
 /**
  * The entity and the one-transition machine the logging listener specs drive.
@@ -61,6 +62,7 @@ class TraceFixture {
         def smd = new StateMachineDefImpl<Order>(Order)
         StateMachineDef<Order> builder = smd.withStateResolver({ o -> o.state } as StateResolver<Order>)
             .withStateApplier({ o, s -> o.state = s } as StateApplier<Order>)
+            .withExecutionIdFactory({ 'x' } as Supplier<String>)
         smConfig.call(builder)
         builder.state('s1')
             .transition('t', 's1', 's2', { t -> body.call(t) } as Consumer)

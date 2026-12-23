@@ -110,7 +110,7 @@ class ExecutionLoggingSpec extends Specification {
         !line.contains('durationMs=')
     }
 
-    def 'the options append the entity label, the duration and the context, in that order'() {
+    def 'the options append the entity label, the duration and the context after the execution id, in that order'() {
         given:
         def logging = ExecutionLogging.atLevel(Level.INFO)
             .withEntityLabel({ Order o -> o.id })
@@ -124,7 +124,7 @@ class ExecutionLoggingSpec extends Specification {
 
         then:
         def line = capture.messages().find { it.startsWith('Transition completed') }
-        line =~ /, entity=o-1, durationMs=\d+, context=CONTEXT-PAYLOAD$/
+        line =~ /, executionId=x, entity=o-1, durationMs=\d+, context=CONTEXT-PAYLOAD$/
         !line.contains('ORDER-PAYLOAD')
     }
 

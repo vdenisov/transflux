@@ -55,6 +55,7 @@ import org.transflux.core.trigger.ManualTriggerDef;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static org.transflux.core.Preconditions.requireNotBlank;
 import static org.transflux.core.Preconditions.requireNotNull;
@@ -115,6 +116,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private ClassLoader classLoader;
     private Function<? super String, ?> beanResolver;
+    private Supplier<String> executionIdFactory;
 
     /** The listeners attached to every state, transition or action rather than to one. */
     private final GlobalListenerHooks<T> globalHooks = new GlobalListenerHooks<>();
@@ -202,6 +204,16 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                                   Loggers.BUILD_VALIDATION);
 
         this.beanResolver = beanResolver;
+        return this;
+    }
+
+    @Override
+    public StateMachineDef<T> withExecutionIdFactory(Supplier<String> executionIdFactory) {
+        requireNotNull(executionIdFactory, "Execution id factory");
+        ValidationUtils.warnIfSet(this.executionIdFactory != null, "Execution id factory", "StateMachineDef",
+                                  Loggers.BUILD_VALIDATION);
+
+        this.executionIdFactory = executionIdFactory;
         return this;
     }
 
@@ -1334,6 +1346,11 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     /** @return the state applier, or {@code null} if unset */
     StateApplier<? super T> getStateApplier() {
         return stateApplier;
+    }
+
+    /** @return the execution id factory, or {@code null} if unset */
+    Supplier<String> getExecutionIdFactory() {
+        return executionIdFactory;
     }
 
     Map<String, StateDefImpl<T>> getStates() {

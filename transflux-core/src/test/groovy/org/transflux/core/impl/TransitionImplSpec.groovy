@@ -30,6 +30,7 @@ import org.transflux.core.transition.Transition
 import spock.lang.Specification
 
 import java.util.function.Consumer
+import java.util.function.Supplier
 
 import static org.transflux.core.condition.Expression.spel
 
@@ -60,7 +61,7 @@ class TransitionImplSpec extends Specification {
             .every { it.type == String }
     }
 
-    def 'a data-trigger gate reading topology is allowed'() {
+    def 'a data-trigger gate reading topology is allowed, and sees no execution id'() {
         given:
         def seen = []
         def entity = new Entity('s1')
@@ -68,7 +69,7 @@ class TransitionImplSpec extends Specification {
             .state('s1')
             .transition('t', 's1', 's2', { t -> t.dataTrigger('gated', { dt -> dt
                 .condition('reads', { e, c, tr ->
-                    seen << "${tr.id}:${tr.sourceStateId}->${tr.targetStateId}".toString()
+                    seen << "${tr.id}:${tr.sourceStateId}->${tr.targetStateId}:${tr.executionId}".toString()
                     true
                 } as Condition) }) })
             .state('s2') })
@@ -76,10 +77,27 @@ class TransitionImplSpec extends Specification {
         when:
         def result = sm.entity(entity).processDataChange()
 
-        then:
+        then: 'the gate runs before the trigger is selected, so no execution exists yet'
         result.fired()
-        seen == ['t:s1->s2']
+        seen == ['t:s1->s2:null']
         entity.state == 's2'
+    }
+
+    def 'an expression condition can read the execution id'() {
+        given:
+        def entity = new Entity('s1')
+        def sm = build({ d -> d
+            .withExecutionIdFactory({ 'ex-7' } as Supplier<String>)
+            .state('s1')
+            .transition('t', 's1', 's2', { t -> t.preCondition(spel("#transition.executionId == 'ex-7'")) })
+            .state('s2') })
+
+        when:
+        def result = sm.entity(entity).transitionTo('s2')
+
+        then:
+        result.success
+        result.executionId == 'ex-7'
     }
 
     def 'an expression condition can read the transition it is evaluated against'() {

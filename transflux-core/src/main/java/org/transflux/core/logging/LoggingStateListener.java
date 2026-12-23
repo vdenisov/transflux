@@ -43,7 +43,7 @@ final class LoggingStateListener<T> implements StateListener<T> {
         }
         TraceLine.write(TraceLine.STATE, (ExecutionLogging<T>) options,
                         change.phase() == StatePhase.ENTRY ? "State entered" : "State exited",
-                        entity, null, context,
+                        entity, change.transition(), null, context,
                         "stateId", change.state().getId(),
                         "transitionId", change.transition().getId());
     }

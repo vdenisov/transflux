@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.exception.TransfluxConditionException;
 import org.transflux.core.exception.TransfluxReentrancyException;
+import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.StateApplier;
 import org.transflux.core.transition.ActionPath;
 import org.transflux.core.transition.Transition;
@@ -29,6 +30,8 @@ import org.transflux.core.transition.TransitionResult;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Runs one snapshot's transitions end to end: the pre-conditions, the body, the post-conditions, the
@@ -40,12 +43,20 @@ final class TransitionEngine<T> {
     private final StateMachineImpl<T> handle;
     private final StateApplier<? super T> stateApplier;
     private final ListenerNotifier<T> notifier;
+    private final Supplier<String> executionIdFactory;
 
+    /**
+     * @param executionIdFactory the definition's execution id factory, or {@code null} for
+     *                           {@link UUID#randomUUID()}
+     */
     TransitionEngine(StateMachineImpl<T> handle, StateApplier<? super T> stateApplier,
-                     ListenerNotifier<T> notifier) {
+                     ListenerNotifier<T> notifier, Supplier<String> executionIdFactory) {
         this.handle = handle;
         this.stateApplier = stateApplier;
         this.notifier = notifier;
+        this.executionIdFactory = executionIdFactory == null
+            ? () -> UUID.randomUUID().toString()
+            : executionIdFactory;
     }
 
     /**
@@ -77,6 +88,7 @@ final class TransitionEngine<T> {
      *
      * @throws TransfluxReentrancyException if the calling thread is running this machine's async
      *         work, or already has a transition in flight for the entity
+     * @throws TransfluxValidationException if the execution id factory throws or produces no id
      */
     @SuppressWarnings("unchecked")
     <C> TransitionResult<T> execute(T entity, Object firingContext,
@@ -90,10 +102,20 @@ final class TransitionEngine<T> {
         // work, which would otherwise have passed the check at entity(...) before the submission.
         handle.rejectIfInsideAsyncWork();
         handle.enterTransition(entity, transitionId, targetStateId);
+        // After the guard, so a reentrant call is refused before host code runs; outside the try
+        // below, so a failing factory throws rather than becoming a result.
+        String executionId;
+        try {
+            executionId = nextExecutionId(transitionId);
+        } catch (RuntimeException | Error e) {
+            handle.exitTransition(entity);
+            throw e;
+        }
 
         C context = (C) firingContext;
         Instant startedAt = Instant.now();
-        LiveExecution<T, C> execution = new LiveExecution<>(notifier, transition, entity, context);
+        LiveExecution<T, C> execution = new LiveExecution<>(notifier, transition, entity, context, executionId);
+        Transition view = execution.asReadOnly();
 
         // Gates the terminal hooks: a pre-condition that rejects or throws never reached the start
         // hook, so it must not produce an unmatched error notification.
@@ -111,13 +133,14 @@ final class TransitionEngine<T> {
             // compensation stack is provably still empty. The post-condition loop further down
             // throws instead, because by then it is not.
             BoundCondition<T, C> rejecting = firstRejecting(
-                transition, firingTrigger, entity, context, execution.asReadOnly());
+                transition, firingTrigger, entity, context, view);
             if (rejecting != null) {
                 return preConditionRejected(entity, transition, rejecting, execution, startedAt);
             }
 
             started = true;
-            notifier.notifyTransitionListeners(transition, TransitionPhase.START, entity, context, firingTrigger, null);
+            notifier.notifyTransitionListeners(transition, view, TransitionPhase.START, entity, context,
+                                               firingTrigger, null);
 
             BoundAction<T, C> body = transition.boundAction();
             if (body != null) {
@@ -129,7 +152,7 @@ final class TransitionEngine<T> {
             // path a post-condition that *throws* already takes, and it leaves the state applier
             // below unreached, so the entity's state is not committed.
             for (BoundCondition<T, C> pc : transition.boundPostConditions()) {
-                if (!pc.evaluate(BoundCondition.Role.POST_CONDITION, entity, context, execution.asReadOnly())) {
+                if (!pc.evaluate(BoundCondition.Role.POST_CONDITION, entity, context, view)) {
                     throw new TransfluxConditionException(
                         pc.id(), TransfluxConditionException.Role.POST_CONDITION, transitionId);
                 }
@@ -146,15 +169,15 @@ final class TransitionEngine<T> {
             }
 
             TransitionResult<T> succeeded = new TransitionResult<>(
-                true, entity, sourceStateId, targetStateId, transitionId, null,
+                true, entity, sourceStateId, targetStateId, transitionId, executionId, null,
                 execution.getExecutedPath(), null, startedAt, Instant.now());
 
             Loggers.EXECUTION_TRANSITION.debug("Transition succeeded, transitionId={}, actions={}",
                                                transitionId, succeeded.executedPath().size());
 
-            notifier.notifyTransitionListeners(transition, TransitionPhase.COMPLETE, entity, context,
-                                      firingTrigger, succeeded);
-            notifier.notifyStateChange(transition, entity, context);
+            notifier.notifyTransitionListeners(transition, view, TransitionPhase.COMPLETE, entity, context,
+                                               firingTrigger, succeeded);
+            notifier.notifyStateChange(view, entity, context);
             submitAsyncActions(execution, transition);
 
             return succeeded;
@@ -237,9 +260,11 @@ final class TransitionEngine<T> {
         List<ActionPath> compensatedPath =
             CompensationDrain.forTransition(execution, failure, transition.id());
 
+        Transition view = execution.asReadOnly();
         TransitionResult<T> failed = new TransitionResult<>(
-            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(), failure,
-            execution.getExecutedPath(), compensatedPath, startedAt, Instant.now());
+            false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
+            view.getExecutionId(), failure, execution.getExecutedPath(), compensatedPath, startedAt,
+            Instant.now());
 
         if (Loggers.EXECUTION_TRANSITION.isDebugEnabled()) {
             Loggers.EXECUTION_TRANSITION.debug(
@@ -248,8 +273,8 @@ final class TransitionEngine<T> {
         }
 
         if (started) {
-            notifier.notifyTransitionListeners(transition, TransitionPhase.ERROR, entity, context,
-                                      firingTrigger, failed);
+            notifier.notifyTransitionListeners(transition, view, TransitionPhase.ERROR, entity, context,
+                                               firingTrigger, failed);
         }
 
         return failed;
@@ -312,6 +337,7 @@ final class TransitionEngine<T> {
 
         return new TransitionResult<>(
             false, entity, transition.sourceStateId(), transition.targetStateId(), transition.id(),
+            execution.asReadOnly().getExecutionId(),
             new TransfluxConditionException(rejecting.id(),
                                             TransfluxConditionException.Role.PRE_CONDITION,
                                             transition.id()),
@@ -331,5 +357,29 @@ final class TransitionEngine<T> {
      */
     private static <T, C> void runBody(LiveExecution<T, C> execution, BoundAction<T, C> body) {
         body.action().execute(execution.getEntity(), execution.getContext(), execution);
+    }
+
+    /**
+     * Draws one execution's id from the factory, on the calling thread.
+     *
+     * @param transitionId the transition about to run, for the failure message
+     *
+     * @return the id; never {@code null} or blank
+     *
+     * @throws TransfluxValidationException if the factory throws, or returns {@code null} or blank
+     */
+    private String nextExecutionId(String transitionId) {
+        String executionId;
+        try {
+            executionId = executionIdFactory.get();
+        } catch (Exception e) {
+            throw new TransfluxValidationException("Execution id factory failed for transition '"
+                + transitionId + "': " + e.getClass().getName(), e);
+        }
+        if (executionId == null || executionId.isBlank()) {
+            throw new TransfluxValidationException("Execution id factory returned "
+                + (executionId == null ? "null" : "a blank id") + " for transition '" + transitionId + "'");
+        }
+        return executionId;
     }
 }

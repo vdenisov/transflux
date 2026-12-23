@@ -49,8 +49,8 @@ class LoggingTransitionListenerSpec extends Specification {
 
         then:
         capture.messages() == [
-            'Transition started, transitionId=t, source=s1, target=s2, firedBy=null',
-            'Transition completed, transitionId=t, executedPath=[work]'
+            'Transition started, transitionId=t, source=s1, target=s2, firedBy=null, executionId=x',
+            'Transition completed, transitionId=t, executedPath=[work], executionId=x'
         ]
     }
 
@@ -68,7 +68,7 @@ class LoggingTransitionListenerSpec extends Specification {
 
         then:
         def line = capture.messages().first()
-        line =~ /^Transition failed, transitionId=t, errorType=java\.lang\.IllegalStateException, compensatedPath=\[\], durationMs=\d+$/
+        line =~ /^Transition failed, transitionId=t, errorType=java\.lang\.IllegalStateException, compensatedPath=\[\], executionId=x, durationMs=\d+$/
         !line.contains('SECRET-MESSAGE')
     }
 }

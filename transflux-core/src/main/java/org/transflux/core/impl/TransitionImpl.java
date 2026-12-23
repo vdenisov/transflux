@@ -36,20 +36,34 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param id the transition id
  * @param sourceStateId the source state id
  * @param targetStateId the target state id
+ * @param executionId the execution's id, or {@code null} for a view belonging to no execution
  */
-record TransitionImpl(String id, String sourceStateId, String targetStateId)
+record TransitionImpl(String id, String sourceStateId, String targetStateId, String executionId)
     implements Transition {
 
     /**
-     * Snapshots the topology of a bound transition.
+     * Snapshots the topology of a bound transition, for a view belonging to no execution - a query's
+     * or a data trigger's gate.
      *
      * @param bound the bound transition to snapshot; never {@code null}
      *
-     * @return the read-only view
+     * @return the read-only view, its execution id {@code null}
      */
     static Transition of(BoundTransition<?, ?> bound) {
+        return of(bound, null);
+    }
+
+    /**
+     * Snapshots the topology of a bound transition for one execution.
+     *
+     * @param bound the bound transition to snapshot; never {@code null}
+     * @param executionId the execution's id, or {@code null} for none
+     *
+     * @return the read-only view
+     */
+    static Transition of(BoundTransition<?, ?> bound, String executionId) {
         requireNotNull(bound, "Bound transition");
-        return new TransitionImpl(bound.id(), bound.sourceStateId(), bound.targetStateId());
+        return new TransitionImpl(bound.id(), bound.sourceStateId(), bound.targetStateId(), executionId);
     }
 
     @Override
@@ -65,5 +79,10 @@ record TransitionImpl(String id, String sourceStateId, String targetStateId)
     @Override
     public String getTargetStateId() {
         return targetStateId;
+    }
+
+    @Override
+    public String getExecutionId() {
+        return executionId;
     }
 }

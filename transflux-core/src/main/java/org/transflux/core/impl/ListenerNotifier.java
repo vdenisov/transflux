@@ -79,13 +79,13 @@ final class ListenerNotifier<T> {
      * Notifies a committed transition's source state's exit listeners, then its target state's entry
      * listeners.
      *
-     * @param transition the committed transition
+     * @param transition the committed transition's view - the execution's own
      * @param entity the entity, as the state applier left it
      * @param context the transition's context
      */
-    <C> void notifyStateChange(BoundTransition<T, C> transition, T entity, C context) {
-        notifyStateListeners(transition.sourceStateId(), StatePhase.EXIT, transition, entity, context);
-        notifyStateListeners(transition.targetStateId(), StatePhase.ENTRY, transition, entity, context);
+    <C> void notifyStateChange(Transition transition, T entity, C context) {
+        notifyStateListeners(transition.getSourceStateId(), StatePhase.EXIT, transition, entity, context);
+        notifyStateListeners(transition.getTargetStateId(), StatePhase.ENTRY, transition, entity, context);
     }
 
     /**
@@ -95,12 +95,12 @@ final class ListenerNotifier<T> {
      *
      * @param stateId the state whose listeners are notified
      * @param phase which of its hooks fires
-     * @param transition the committed transition
+     * @param transition the committed transition's view
      * @param entity the entity, as the state applier left it
      * @param context the transition's context
      */
     private <C> void notifyStateListeners(String stateId, StatePhase phase,
-                                          BoundTransition<T, C> transition, T entity, C context) {
+                                          Transition transition, T entity, C context) {
         List<BoundStateListener<T>> listeners = phase == StatePhase.ENTRY
             ? entryListenersByState.get(stateId)
             : exitListenersByState.get(stateId);
@@ -110,7 +110,7 @@ final class ListenerNotifier<T> {
         }
 
         StateChange change =
-            new StateChange(phase, states.get(stateId), TransitionImpl.of(transition));
+            new StateChange(phase, states.get(stateId), transition);
 
         for (BoundStateListener<T> listener : listeners) {
             deliver(listener.id(), listener.async(), context, ctx -> {
@@ -135,6 +135,7 @@ final class ListenerNotifier<T> {
      * any step could be compensated, and the two terminal hooks after the outcome is settled.
      *
      * @param transition the transition being executed
+     * @param view the execution's read-only view, which the payload carries
      * @param phase which hook fires
      * @param entity the entity under transition
      * @param context the transition's context
@@ -142,16 +143,15 @@ final class ListenerNotifier<T> {
      * @param result the outcome at {@link TransitionPhase#COMPLETE} and {@link TransitionPhase#ERROR},
      *               {@code null} at {@link TransitionPhase#START}
      */
-    <C> void notifyTransitionListeners(BoundTransition<T, C> transition, TransitionPhase phase,
-                                       T entity, C context, Trigger firedBy,
+    <C> void notifyTransitionListeners(BoundTransition<T, C> transition, Transition view,
+                                       TransitionPhase phase, T entity, C context, Trigger firedBy,
                                        TransitionResult<T> result) {
         List<BoundTransitionListener<T, C>> listeners = transition.boundListeners().forPhase(phase);
         if (listeners.isEmpty()) {
             return;
         }
 
-        TransitionExecution<T> execution = new TransitionExecution<>(
-            phase, TransitionImpl.of(transition), firedBy, result);
+        TransitionExecution<T> execution = new TransitionExecution<>(phase, view, firedBy, result);
 
         for (BoundTransitionListener<T, C> listener : listeners) {
             // The payload record is invariant, so a listener written against a supertype cannot be

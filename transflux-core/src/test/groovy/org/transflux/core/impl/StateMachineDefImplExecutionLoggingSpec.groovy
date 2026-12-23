@@ -29,6 +29,7 @@ import org.transflux.core.state.StateResolver
 import spock.lang.Specification
 
 import java.util.function.Consumer
+import java.util.function.Supplier
 
 /**
  * The one-call registration: what it attaches, under which ids, and the trace a transition leaves.
@@ -49,7 +50,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         capture?.stop()
     }
 
-    def 'a transition leaves the whole trace, in execution order, on the trace subtree'() {
+    def 'a transition leaves the whole trace, in execution order and under one execution id, on the trace subtree'() {
         given:
         def smd = definition()
         smd.withExecutionLogging(ExecutionLogging.atLevel(Level.INFO))
@@ -61,12 +62,12 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
 
         then:
         capture.messages() == [
-            'Transition started, transitionId=t, source=s1, target=s2, firedBy=null',
-            'Action started, path=work, kind=STEP',
-            'Action completed, path=work',
-            'Transition completed, transitionId=t, executedPath=[work]',
-            'State exited, stateId=s1, transitionId=t',
-            'State entered, stateId=s2, transitionId=t'
+            'Transition started, transitionId=t, source=s1, target=s2, firedBy=null, executionId=x',
+            'Action started, path=work, kind=STEP, executionId=x',
+            'Action completed, path=work, executionId=x',
+            'Transition completed, transitionId=t, executedPath=[work], executionId=x',
+            'State exited, stateId=s1, transitionId=t, executionId=x',
+            'State entered, stateId=s2, transitionId=t, executionId=x'
         ]
     }
 
@@ -139,6 +140,7 @@ class StateMachineDefImplExecutionLoggingSpec extends Specification {
         def smd = new StateMachineDefImpl<Entity>(Entity)
         StateMachineDef<Entity> builder = smd.withStateResolver({ e -> e.state } as StateResolver<Entity>)
             .withStateApplier({ e, s -> e.state = s } as StateApplier<Entity>)
+            .withExecutionIdFactory({ 'x' } as Supplier<String>)
             .step('work', { e, c, t -> } as Step)
         builder.state('s1')
             .transition('t', 's1', 's2', { t -> t.run('work') } as Consumer)

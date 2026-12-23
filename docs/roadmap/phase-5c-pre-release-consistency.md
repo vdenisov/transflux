@@ -130,7 +130,8 @@ A compensation which throws during a drain is logged at WARN and nothing else: i
 
 - `Transition.getExecutionId()` and `TransitionResult.executionId()`. Every listener payload carries the `Transition`, so no payload record changes.
 - One id per execution, taken before the pre-conditions run; a transition's async actions carry its id. A view which belongs to no execution - what a `canFire` probe or a data trigger's gate receives - reports `null`.
-- `StateMachineDef.withExecutionIdFactory(Supplier<String>)`, optional, called on the calling thread - so a host returns its own request or trace id from there. The default is a random UUID drawn from `ThreadLocalRandom`. A factory which throws, or returns `null` or blank, fails the call before anything runs. No YAML key, as for `withAsyncExecutor`.
+- `StateMachineDef.withExecutionIdFactory(Supplier<String>)`, optional, called on the calling thread - so a host returns its own request or trace id from there. The default is `UUID.randomUUID()`: a `ThreadLocalRandom` draw holds 64 bits of state for 122 bits of UUID, and the secure generator's cost is negligible beside a transition's. A factory which throws, or returns `null` or blank, fails the call before anything runs. No YAML key, as for `withAsyncExecutor`. The factory is the definition's, as the class loader and the bean resolver are: a replacement which declares none draws random ids.
+- The shipped trace (`withExecutionLogging`) appends `executionId=` to every line. The framework's own lines do not carry it: a listener can observe the id, so it is not the framework's to log.
 
 | Alternative | Verdict | Reason |
 | --- | --- | --- |
@@ -222,7 +223,7 @@ Size: S - under a day, M - one to three days, L - more.
 
 | # | Item | Size | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 16 | O3 (4.3): the execution id and its factory | M | - | |
+| 16 | O3 (4.3): the execution id and its factory | M | - | done |
 | 17 | O2 (4.2): compensation failures on the result | S | 16 | |
 | 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | |
 | 19 | R1 (5.1): the executor follows the definition | M | - | |

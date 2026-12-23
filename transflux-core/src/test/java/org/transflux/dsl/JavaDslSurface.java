@@ -50,6 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -1313,6 +1314,29 @@ public final class JavaDslSurface {
             .build()) {
 
             return sm.entity(new Order()).transitionTo("s2").success();
+        }
+    }
+
+    /**
+     * An execution id factory written as a lambda, read back off a step's view and off the result.
+     *
+     * @return the id the step saw and the id the result carries, joined
+     */
+    public static String executionIdShape() {
+        AtomicInteger counter = new AtomicInteger();
+        try (StateMachine<Order> sm = Transflux.defineStateMachine(Order.class)
+            .withStateResolver(o -> o.state)
+            .withStateApplier((o, next) -> o.state = next)
+            .withExecutionIdFactory(() -> "req-" + counter.incrementAndGet())
+            .state("s1")
+            .transition("t", "s1", "s2", t -> t
+                .step("seen", (o, c, transition) -> o.trail.add(transition.getExecutionId())))
+            .state("s2")
+            .build()) {
+
+            Order order = new Order();
+            TransitionResult<Order> result = sm.entity(order).transitionTo("s2");
+            return order.trail.get(0) + "|" + result.executionId();
         }
     }
 

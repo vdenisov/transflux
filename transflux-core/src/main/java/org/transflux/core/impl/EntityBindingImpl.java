@@ -274,7 +274,8 @@ final class EntityBindingImpl<T> implements StateMachine.EntityBinding<T> {
     /**
      * Evaluates a data trigger's gate ahead of any transition being entered, so the gate never
      * touches the reentrancy guard. The gate is a condition and therefore sees topology only, and
-     * it runs before any context exists, so it is handed none; a held gate fires a fresh execution.
+     * it runs before any context or execution exists, so it is handed neither a context nor an
+     * execution id; a held gate fires a fresh execution.
      *
      * @param trigger the data trigger whose gate is evaluated
      * @param transition the transition it would fire, for the read-only view the gate receives

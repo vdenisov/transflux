@@ -473,6 +473,11 @@ class JavaDslSurfaceSpec extends Specification {
         JavaDslSurface.beanResolverShape()
     }
 
+    def 'an execution id factory is a lambda, and its id reaches the step and the result'() {
+        expect:
+        JavaDslSurface.executionIdShape() == 'req-1|req-1'
+    }
+
     def 'a transition leaving several states is declared in both context shapes'() {
         expect:
         JavaDslSurface.severalSourceShapes() == 's1:s3:s2'

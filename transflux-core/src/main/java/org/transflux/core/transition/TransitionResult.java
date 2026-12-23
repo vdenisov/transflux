@@ -24,9 +24,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import static org.transflux.core.Preconditions.requireNotBlank;
+
 /**
  * The outcome of one transition execution: whether it succeeded, the transition and the state it
- * left, the failure if any, the actions that ran and were rolled back, and the timings.
+ * left, the execution's id, the failure if any, the actions that ran and were rolled back, and the
+ * timings.
  *
  * <p>Only business outcomes (failed conditions, failed actions, post-condition violations,
  * exceptions thrown by host code) are reported through this type. Configuration and lookup errors
@@ -45,6 +48,8 @@ import java.util.List;
  * @param sourceStateId the state the entity left, or was in when the transition failed
  * @param targetStateId the transition's declared target, whatever the outcome
  * @param transitionId the id of the transition that ran
+ * @param executionId the id of this execution, as {@link Transition#getExecutionId()} reported it
+ *                    to everything the execution reached; never {@code null} or blank
  * @param error the failure cause on a failed result, {@code null} on success
  * @param executedPath the actions that ran, in invocation order; never {@code null}, a
  *                     {@code null} argument becoming an empty list
@@ -59,6 +64,7 @@ public record TransitionResult<T>(boolean success,
                                   String sourceStateId,
                                   String targetStateId,
                                   String transitionId,
+                                  String executionId,
                                   Throwable error,
                                   List<ActionPath> executedPath,
                                   List<ActionPath> compensatedPath,
@@ -69,9 +75,10 @@ public record TransitionResult<T>(boolean success,
      * Copies both paths, so a result never changes after it is returned.
      *
      * @throws TransfluxValidationException if a successful result carries an error, or a failed
-     *         one carries none
+     *         one carries none, or the execution id is {@code null} or blank
      */
     public TransitionResult {
+        requireNotBlank(executionId, "Execution ID");
         if (success == (error != null)) {
             throw new TransfluxValidationException(success
                 ? "A successful transition result carries no error"
@@ -102,12 +109,12 @@ public record TransitionResult<T>(boolean success,
     @Override
     public String toString() {
         if (success) {
-            return String.format("TransitionResult{success=true, transition=%s, %s -> %s, steps=%d, duration=%s}",
-                               transitionId, sourceStateId, targetStateId,
+            return String.format("TransitionResult{success=true, transition=%s, executionId=%s, %s -> %s, steps=%d, duration=%s}",
+                               transitionId, executionId, sourceStateId, targetStateId,
                                executedPath.size(), duration());
         } else {
-            return String.format("TransitionResult{success=false, transition=%s, %s -> %s, steps=%d, compensated=%d, error=%s}",
-                               transitionId, sourceStateId, targetStateId,
+            return String.format("TransitionResult{success=false, transition=%s, executionId=%s, %s -> %s, steps=%d, compensated=%d, error=%s}",
+                               transitionId, executionId, sourceStateId, targetStateId,
                                executedPath.size(), compensatedPath.size(),
                                // The type, never the message: a host's exception can carry anything.
                                error != null ? error.getClass().getName() : "unknown");

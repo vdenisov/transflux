@@ -22,9 +22,10 @@ package org.transflux.core.transition;
  * A transition between two states — the path an entity may take out of one state and into
  * another, together with the operation, conditions, triggers and listeners declared on it.
  * <p>
- * This is the read-only runtime view: it answers what the transition <em>is</em>, and nothing
- * it exposes can run work or change anything. Its accessors are stable for the lifetime of the
- * enclosing state machine, so a view handed out once stays valid.
+ * This is the read-only runtime view: it answers what the transition <em>is</em> and which execution
+ * of it is running, and nothing it exposes can run work or change anything. One view is handed out
+ * per execution, so everything an execution reaches sees the same execution id. Views of one
+ * transition from two executions are not equal: tell transitions apart by {@link #getId()}.
  *
  * <p>Transitions are the core mechanism through which entities move through their lifecycle,
  * coordinating business logic, error handling, and compensation patterns similar to the Saga
@@ -63,4 +64,13 @@ public interface Transition {
      * @return the target state identifier; never {@code null} or blank
      */
     String getTargetStateId();
+
+    /**
+     * Returns the id of the execution this view belongs to - the one {@link TransitionResult#executionId()}
+     * reports, and a transition's async actions carry. A view belonging to no execution, which a query
+     * such as {@code canFire} or a data trigger's gate receives, has none.
+     *
+     * @return the execution id, or {@code null} outside an execution
+     */
+    String getExecutionId();
 }

@@ -100,7 +100,8 @@ class StateMachineSnapshot<T> {
         ListenerNotifier<T> notifier = new ListenerNotifier<>(handle, states, entryListenersByState,
                                                               exitListenersByState,
                                                               bindGlobalActionListeners(def, build));
-        this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier);
+        this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier,
+                                             def.getExecutionIdFactory());
 
         for (BoundCondition<T, ?> bc : build.conditions().values()) {
             logBound(bc.id(), "condition", def.getComponentContextType(bc.id()));

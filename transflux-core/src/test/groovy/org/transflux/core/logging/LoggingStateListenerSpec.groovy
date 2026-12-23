@@ -33,7 +33,7 @@ class LoggingStateListenerSpec extends Specification {
         capture?.stop()
     }
 
-    def 'exit and entry each write one line naming the state and the transition'() {
+    def 'exit and entry each write one line naming the state, the transition and the execution'() {
         given:
         def listener = ExecutionLogging.atLevel(Level.INFO).stateListener()
         def sm = machine({ smd -> smd.onAnyStateExit('out', listener).onAnyStateEntry('in', listener) })
@@ -44,8 +44,8 @@ class LoggingStateListenerSpec extends Specification {
 
         then:
         capture.messages() == [
-            'State exited, stateId=s1, transitionId=t',
-            'State entered, stateId=s2, transitionId=t'
+            'State exited, stateId=s1, transitionId=t, executionId=x',
+            'State entered, stateId=s2, transitionId=t, executionId=x'
         ]
     }
 }

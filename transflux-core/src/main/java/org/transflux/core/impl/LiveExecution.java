@@ -62,20 +62,27 @@ class LiveExecution<T, C> {
     private final Transition readOnly;
 
     LiveExecution(ListenerNotifier<T> notifier, BoundTransition<T, C> boundTransition,
-                  T entity, C context) {
+                  T entity, C context, String executionId) {
+        this(notifier, boundTransition, entity, context, TransitionImpl.of(boundTransition, executionId));
+    }
+
+    /**
+     * @param readOnly the view to hand out - an async action's is the transition's own
+     */
+    private LiveExecution(ListenerNotifier<T> notifier, BoundTransition<T, C> boundTransition,
+                          T entity, C context, Transition readOnly) {
         requireNotNull(notifier, "Listener notifier");
-        requireNotNull(boundTransition, "Bound transition");
 
         this.notifier = notifier;
         this.boundTransition = boundTransition;
         this.entity = entity;
         this.context = context;
-        this.readOnly = TransitionImpl.of(boundTransition);
+        this.readOnly = readOnly;
     }
 
     /**
      * Returns the read-only view of this transition, for handing to host code - a step, a
-     * condition, a listener. Built once per execution.
+     * condition, a listener. Built once per execution, so all of them see one execution id.
      *
      * @return the read-only view; never {@code null}
      */
@@ -289,9 +296,9 @@ class LiveExecution<T, C> {
 
     /**
      * Prepares one member of the transition's async actions to run detached: the context it runs
-     * against, and an execution of its own whose rollback and nesting stacks start empty. Called on
-     * the submitting thread once the transition has committed, so every write here happens-before
-     * the member starts and nothing is shared afterwards.
+     * against, and an execution of its own whose rollback and nesting stacks start empty and whose
+     * view is the transition's. Called on the submitting thread once the transition has committed,
+     * so every write here happens-before the member starts and nothing is shared afterwards.
      *
      * <p>What a mapper produced is checked here, against the context type the callee declared.
      * Unchecked, a mapper that produces the wrong type surfaces as a {@code ClassCastException} on
@@ -314,7 +321,7 @@ class LiveExecution<T, C> {
         }
 
         LiveExecution<T, Object> execution = new LiveExecution<>(
-            notifier, (BoundTransition<T, Object>) boundTransition, entity, memberContext);
+            notifier, (BoundTransition<T, Object>) boundTransition, entity, memberContext, readOnly);
         if (Loggers.EXECUTION_ASYNC.isTraceEnabled()) {
             Loggers.EXECUTION_ASYNC.trace("Async action prepared, path={}, context={}",
                                           id, describeAcquisition(active, memberContext, member.mapper()));

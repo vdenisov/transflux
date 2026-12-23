@@ -42,15 +42,15 @@ final class LoggingActionListener<T> implements ActionListener<T, Object> {
         }
         ExecutionLogging<T> typed = (ExecutionLogging<T>) options;
         switch (execution.phase()) {
-            case START -> TraceLine.write(TraceLine.ACTION, typed, "Action started", entity, null,
-                                          context,
+            case START -> TraceLine.write(TraceLine.ACTION, typed, "Action started", entity,
+                                          execution.transition(), null, context,
                                           "path", execution.path(),
                                           "kind", execution.kind());
             case COMPLETE -> TraceLine.write(TraceLine.ACTION, typed, "Action completed", entity,
-                                             execution.duration(), context,
+                                             execution.transition(), execution.duration(), context,
                                              "path", execution.path());
             case ERROR -> TraceLine.write(TraceLine.ACTION, typed, "Action failed", entity,
-                                          execution.duration(), context,
+                                          execution.transition(), execution.duration(), context,
                                           "path", execution.path(),
                                           "errorType", execution.error().getClass().getName());
         }

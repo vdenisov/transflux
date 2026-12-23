@@ -33,7 +33,7 @@ class TransitionResultSpec extends Specification {
         def end = Instant.parse("2026-01-01T00:00:05Z")
 
         when:
-        def result = new TransitionResult(true, entity, "S", "T", "tx", null,
+        def result = new TransitionResult(true, entity, "S", "T", "tx", "ex-1", null,
                 [ActionPath.of("step-a"), ActionPath.of("step-b")], null, start, end)
 
         then:
@@ -43,6 +43,7 @@ class TransitionResultSpec extends Specification {
         result.sourceStateId() == "S"
         result.targetStateId() == "T"
         result.transitionId() == "tx"
+        result.executionId() == "ex-1"
         result.error() == null
         result.executedPath() == [ActionPath.of("step-a"), ActionPath.of("step-b")]
         result.compensatedPath() == []
@@ -56,7 +57,7 @@ class TransitionResultSpec extends Specification {
         def error = new RuntimeException("kaboom")
 
         when:
-        def result = new TransitionResult(false, "entity", "S", "T", "tx", error,
+        def result = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", error,
                 [ActionPath.of("s1")], [ActionPath.of("s1")], Instant.now(), Instant.now())
 
         then:
@@ -69,7 +70,7 @@ class TransitionResultSpec extends Specification {
 
     def "a result whose outcome and error disagree is refused: #outcome"() {
         when:
-        new TransitionResult(success, "entity", "S", "T", "tx", error, null, null, null, null)
+        new TransitionResult(success, "entity", "S", "T", "tx", "ex-1", error, null, null, null, null)
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -81,10 +82,22 @@ class TransitionResultSpec extends Specification {
         'failure without one'    | false   | null                   || 'A failed transition result requires an error'
     }
 
+    def "a result without an execution id is refused: #executionId"() {
+        when:
+        new TransitionResult(true, "entity", "S", "T", "tx", executionId, null, null, null, null, null)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == 'Execution ID cannot be null or blank'
+
+        where:
+        executionId << [null, '', '  ']
+    }
+
     def "both paths are copied and unmodifiable"() {
         given:
         def steps = [ActionPath.of("s1")] as ArrayList
-        def result = new TransitionResult(false, "entity", "S", "T", "tx", new RuntimeException(),
+        def result = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", new RuntimeException(),
                 steps, steps, Instant.now(), Instant.now())
 
         when:
@@ -109,7 +122,7 @@ class TransitionResultSpec extends Specification {
 
     def "duration is null when either timestamp is missing"() {
         expect:
-        new TransitionResult(true, "entity", "S", "T", "tx", null, null, null, null, null).duration() == null
+        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, null, null).duration() == null
     }
 
     def "toString of a successful result mentions the key fields"() {
@@ -119,12 +132,13 @@ class TransitionResultSpec extends Specification {
         then:
         s.contains("success=true")
         s.contains("tx")
+        s.contains("executionId=ex-1")
         s.contains("S -> T")
     }
 
     def "toString of a failed result names the error type, never its message"() {
         when:
-        def s = new TransitionResult(false, "entity", "S", "T", "tx", new RuntimeException("boom"),
+        def s = new TransitionResult(false, "entity", "S", "T", "tx", "ex-1", new RuntimeException("boom"),
                 null, null, Instant.now(), Instant.now()).toString()
 
         then:
@@ -135,6 +149,6 @@ class TransitionResultSpec extends Specification {
 
     private static TransitionResult<String> success() {
         def now = Instant.now()
-        new TransitionResult(true, "entity", "S", "T", "tx", null, null, null, now, now)
+        new TransitionResult(true, "entity", "S", "T", "tx", "ex-1", null, null, null, now, now)
     }
 }

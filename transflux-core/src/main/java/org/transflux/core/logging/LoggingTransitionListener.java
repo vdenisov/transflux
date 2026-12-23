@@ -18,6 +18,7 @@
 
 package org.transflux.core.logging;
 
+import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionExecution;
 import org.transflux.core.transition.TransitionListener;
 import org.transflux.core.transition.TransitionResult;
@@ -43,24 +44,25 @@ final class LoggingTransitionListener<T> implements TransitionListener<T, Object
             return;
         }
         ExecutionLogging<T> typed = (ExecutionLogging<T>) options;
-        String transitionId = execution.transition().getId();
+        Transition transition = execution.transition();
+        String transitionId = transition.getId();
         TransitionResult<T> result = execution.result();
         switch (execution.phase()) {
             case START -> {
                 Trigger firedBy = execution.firedBy();
-                TraceLine.write(TraceLine.TRANSITION, typed, "Transition started", entity, null,
-                                context,
+                TraceLine.write(TraceLine.TRANSITION, typed, "Transition started", entity, transition,
+                                null, context,
                                 "transitionId", transitionId,
-                                "source", execution.transition().getSourceStateId(),
-                                "target", execution.transition().getTargetStateId(),
+                                "source", transition.getSourceStateId(),
+                                "target", transition.getTargetStateId(),
                                 "firedBy", firedBy == null ? null : firedBy.getId());
             }
             case COMPLETE -> TraceLine.write(TraceLine.TRANSITION, typed, "Transition completed",
-                                             entity, result.duration(), context,
+                                             entity, transition, result.duration(), context,
                                              "transitionId", transitionId,
                                              "executedPath", result.executedPath());
             case ERROR -> TraceLine.write(TraceLine.TRANSITION, typed, "Transition failed", entity,
-                                          result.duration(), context,
+                                          transition, result.duration(), context,
                                           "transitionId", transitionId,
                                           "errorType", result.error().getClass().getName(),
                                           "compensatedPath", result.compensatedPath());

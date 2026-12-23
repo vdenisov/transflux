@@ -33,20 +33,24 @@ import org.transflux.core.state.StateDef;
 import org.transflux.core.state.StateListener;
 import org.transflux.core.state.StateListenerDef;
 import org.transflux.core.state.StateResolver;
+import org.transflux.core.transition.Transition;
 import org.transflux.core.transition.TransitionDef;
 import org.transflux.core.transition.TransitionListener;
 import org.transflux.core.transition.TransitionListenerDef;
+import org.transflux.core.transition.TransitionResult;
 import org.transflux.core.trigger.DataTriggerDef;
 import org.transflux.core.trigger.EventTriggerDef;
 import org.transflux.core.trigger.ManualTriggerDef;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Builder interface for defining and constructing state machines.
@@ -193,6 +197,24 @@ public interface StateMachineDef<T> {
      * @throws TransfluxValidationException if {@code beanResolver} is {@code null}
      */
     StateMachineDef<T> withBeanResolver(Function<? super String, ?> beanResolver);
+
+    /**
+     * Sets what each execution's id - {@link Transition#getExecutionId()},
+     * {@link TransitionResult#executionId()} - is drawn from. It is called once per execution, on the
+     * calling thread, before the pre-conditions run, so a host can return its own request or trace
+     * id from there. When it is not set, each execution gets {@link UUID#randomUUID()}. It
+     * belongs to this definition: a replacement which sets none uses the random UUIDs.
+     *
+     * <p>A factory which throws an exception, or returns {@code null} or a blank id, fails the call
+     * with a {@link TransfluxValidationException} before anything runs; an {@code Error} propagates.
+     *
+     * @param executionIdFactory the factory; never {@code null}
+     *
+     * @return this state machine def for chaining
+     *
+     * @throws TransfluxValidationException if {@code executionIdFactory} is {@code null}
+     */
+    StateMachineDef<T> withExecutionIdFactory(Supplier<String> executionIdFactory);
 
     /**
      * Applies a component library: {@code library} registers into this definition through the DSL

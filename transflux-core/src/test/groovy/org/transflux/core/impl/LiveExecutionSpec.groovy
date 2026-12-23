@@ -40,7 +40,7 @@ class LiveExecutionSpec extends Specification {
         def probe = BoundAction.of('probe', { e, c, tr -> handed << tr } as Step)
         def sm = ((StateMachineImpl) viewHostStateMachine()).snapshot()
         def execution = new LiveExecution<TestEntity, TestContext>(
-            sm.engine.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext())
+            sm.engine.notifier, sm.transitions['t1'], new TestEntity(state: 'TRIAL'), new TestContext(), 'ex-1')
 
         when:
         execution.runAction(probe, execution.context, null, null)
@@ -49,6 +49,7 @@ class LiveExecutionSpec extends Specification {
         handed.size() == 1
         handed[0].is(execution.asReadOnly())
         handed[0] instanceof TransitionImpl
+        handed[0].executionId == 'ex-1'
         execution.executedPath*.toString() == ['probe']
     }
 
