@@ -21,45 +21,20 @@ package org.transflux.core.impl;
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.transition.TransitionDef;
 import org.transflux.core.transition.TransitionListener;
-import org.transflux.core.transition.TransitionListenerDef;
 import org.transflux.core.transition.TransitionPhase;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Consumer;
-
-import static org.transflux.core.Preconditions.requireNotBlank;
-import static org.transflux.core.Preconditions.requireNotNull;
-
 /**
- * Storage and the declaring overloads behind one owner's transition-listener hooks: a transition's
- * {@code on*} family, or the state machine's {@code onAnyTransition*} one. Every owner delegates its
- * twelve overloads here, so validation order, argument labels and the configurer guard are written
- * once.
+ * The hooks of a transition's {@code on*} family, or of the state machine's
+ * {@code onAnyTransition*} one.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context the owner's listeners receive; {@code Object} state-machine-wide
  * @param <D> the def interface every overload returns, for fluent chaining
  */
-final class TransitionListenerSink<T, C, D> {
-
-    /** The transition whose configurer guards every call, or {@code null} for the state machine, which has none. */
-    private final ConfigurableDefImpl owner;
-    private final D self;
-    private final String hookPrefix;
-    private final Map<TransitionPhase, List<ListenerEntry<TransitionListenerDefImpl<T, C>>>> hooks =
-        new EnumMap<>(TransitionPhase.class);
+final class TransitionListenerSink<T, C, D> extends ListenerSink<TransitionPhase, TransitionListenerDefImpl<T, C>, D> {
 
     private TransitionListenerSink(ConfigurableDefImpl owner, D self, String hookPrefix) {
-        this.owner = owner;
-        this.self = self;
-        this.hookPrefix = hookPrefix;
-        for (TransitionPhase phase : TransitionPhase.values()) {
-            hooks.put(phase, new ArrayList<>());
-        }
+        super(owner, self, hookPrefix, TransitionPhase.class, "Transition listener");
     }
 
     /**
@@ -87,58 +62,18 @@ final class TransitionListenerSink<T, C, D> {
         return new TransitionListenerSink<>(null, stateMachine, "onAnyTransition");
     }
 
-    D reference(TransitionPhase phase, String listenerId) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Transition listener ID");
-        ListenerEntry.attach(hooks.get(phase), ListenerEntry.reference(listenerId), ownerLabel(), hook(phase));
-        return self;
-    }
-
     D instanceBased(TransitionPhase phase, String listenerId, TransitionListener<? super T, ? super C> listener) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Transition listener ID");
-        requireNotNull(listener, "Transition listener");
-        return declare(phase, listenerId, l -> l.using(listener));
+        return instanceBased(phase, listenerId, listener, l -> l.using(listener));
     }
 
-    D configured(TransitionPhase phase, String listenerId, Consumer<TransitionListenerDef<T, C>> configurer) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Transition listener ID");
-        requireNotNull(configurer, "Transition listener configurer");
-        return declare(phase, listenerId, configurer);
+    @Override
+    TransitionListenerDefImpl<T, C> inPlace(String listenerId, ConfigurableDefImpl owner) {
+        return TransitionListenerDefImpl.inPlace(listenerId, owner);
     }
 
-    /**
-     * Returns one hook's entries, in declaration order.
-     *
-     * @param phase the hook to read
-     *
-     * @return an unmodifiable view of that hook's entries
-     */
-    List<ListenerEntry<TransitionListenerDefImpl<T, C>>> forPhase(TransitionPhase phase) {
-        return Collections.unmodifiableList(hooks.get(phase));
-    }
-
-    private D declare(TransitionPhase phase, String listenerId, Consumer<TransitionListenerDef<T, C>> configurer) {
-        TransitionListenerDefImpl<T, C> listenerDef = TransitionListenerDefImpl.inPlace(listenerId, owner);
-        ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        ListenerEntry.attach(hooks.get(phase), ListenerEntry.declared(listenerId, listenerDef), ownerLabel(),
-                             hook(phase));
-        return self;
-    }
-
-    private void requireActive(TransitionPhase phase) {
-        if (owner != null) {
-            owner.requireConfigurerActive(hook(phase));
-        }
-    }
-
-    private String ownerLabel() {
-        return owner == null ? StateMachineDefImpl.GLOBAL_OWNER : owner.positionLabel();
-    }
-
-    private String hook(TransitionPhase phase) {
-        return hookPrefix + switch (phase) {
+    @Override
+    String hookSuffix(TransitionPhase phase) {
+        return switch (phase) {
             case START -> "Start";
             case COMPLETE -> "Complete";
             case ERROR -> "Error";

@@ -20,47 +20,21 @@ package org.transflux.core.impl;
 
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionDef;
-import org.transflux.core.action.ActionListenerDef;
 import org.transflux.core.action.ActionListener;
 import org.transflux.core.action.ActionPhase;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Consumer;
-
-import static org.transflux.core.Preconditions.requireNotBlank;
-import static org.transflux.core.Preconditions.requireNotNull;
-
 /**
- * Storage and the declaring overloads behind one owner's action-listener hooks: an action def's
- * {@code on*} family, or the state machine's {@code onAnyAction*} one. Every owner delegates its
- * nine overloads here, so validation order, argument labels and the configurer guard are written
- * once.
+ * The hooks of an action def's {@code on*} family, or of the state machine's {@code onAnyAction*}
+ * one.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context the owner's listeners receive; {@code Object} state-machine-wide
  * @param <D> the def interface every overload returns, for fluent chaining
  */
-final class ActionListenerSink<T, C, D> {
-
-    /** The action whose configurer guards every call, or {@code null} for the state machine, which has none. */
-    private final ConfigurableDefImpl owner;
-    private final D self;
-    private final String hookPrefix;
-
-    private final Map<ActionPhase, List<ListenerEntry<ActionListenerDefImpl<T, C>>>> hooks =
-        new EnumMap<>(ActionPhase.class);
+final class ActionListenerSink<T, C, D> extends ListenerSink<ActionPhase, ActionListenerDefImpl<T, C>, D> {
 
     private ActionListenerSink(ConfigurableDefImpl owner, D self, String hookPrefix) {
-        this.owner = owner;
-        this.self = self;
-        this.hookPrefix = hookPrefix;
-        for (ActionPhase phase : ActionPhase.values()) {
-            hooks.put(phase, new ArrayList<>());
-        }
+        super(owner, self, hookPrefix, ActionPhase.class, "Action listener");
     }
 
     /**
@@ -89,38 +63,6 @@ final class ActionListenerSink<T, C, D> {
         return new ActionListenerSink<>(null, stateMachine, "onAnyAction");
     }
 
-    D instanceBased(ActionPhase phase, String listenerId, ActionListener<? super T, ? super C> listener) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(listener, "Action listener");
-        return store(phase, listenerId, l -> l.using(listener));
-    }
-
-    D reference(ActionPhase phase, String listenerId) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Action listener ID");
-        ListenerEntry.attach(listFor(phase), ListenerEntry.reference(listenerId), ownerLabel(), hook(phase));
-        return self;
-    }
-
-    D configured(ActionPhase phase, String listenerId, Consumer<ActionListenerDef<T, C>> configurer) {
-        requireActive(phase);
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(configurer, "Action listener configurer");
-        return store(phase, listenerId, configurer);
-    }
-
-    /**
-     * Returns one hook's entries, in declaration order.
-     *
-     * @param phase the hook to read
-     *
-     * @return an unmodifiable view of that hook's entries
-     */
-    List<ListenerEntry<ActionListenerDefImpl<T, C>>> forPhase(ActionPhase phase) {
-        return Collections.unmodifiableList(listFor(phase));
-    }
-
     /**
      * Resolves every collected def into its bound form.
      *
@@ -129,35 +71,23 @@ final class ActionListenerSink<T, C, D> {
      * @return the three hook lists, in declaration order
      */
     BoundActionListeners<T, C> buildBound(ListenerRegistrations<T> binder) {
-        return new BoundActionListeners<>(binder.bindActions(listFor(ActionPhase.START)),
-                                          binder.bindActions(listFor(ActionPhase.COMPLETE)),
-                                          binder.bindActions(listFor(ActionPhase.ERROR)));
+        return new BoundActionListeners<>(binder.bindActions(forPhase(ActionPhase.START)),
+                                          binder.bindActions(forPhase(ActionPhase.COMPLETE)),
+                                          binder.bindActions(forPhase(ActionPhase.ERROR)));
     }
 
-    private D store(ActionPhase phase, String listenerId, Consumer<ActionListenerDef<T, C>> configurer) {
-        ActionListenerDefImpl<T, C> listenerDef = ActionListenerDefImpl.inPlace(listenerId, owner);
-        ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        ListenerEntry.attach(listFor(phase), ListenerEntry.declared(listenerId, listenerDef), ownerLabel(),
-                             hook(phase));
-        return self;
+    D instanceBased(ActionPhase phase, String listenerId, ActionListener<? super T, ? super C> listener) {
+        return instanceBased(phase, listenerId, listener, l -> l.using(listener));
     }
 
-    private List<ListenerEntry<ActionListenerDefImpl<T, C>>> listFor(ActionPhase phase) {
-        return hooks.get(phase);
+    @Override
+    ActionListenerDefImpl<T, C> inPlace(String listenerId, ConfigurableDefImpl owner) {
+        return ActionListenerDefImpl.inPlace(listenerId, owner);
     }
 
-    private void requireActive(ActionPhase phase) {
-        if (owner != null) {
-            owner.requireConfigurerActive(hook(phase));
-        }
-    }
-
-    private String ownerLabel() {
-        return owner == null ? StateMachineDefImpl.GLOBAL_OWNER : owner.positionLabel();
-    }
-
-    private String hook(ActionPhase phase) {
-        return hookPrefix + switch (phase) {
+    @Override
+    String hookSuffix(ActionPhase phase) {
+        return switch (phase) {
             case START -> "Start";
             case COMPLETE -> "Complete";
             case ERROR -> "Error";
