@@ -68,6 +68,23 @@ class TransitionDefImplListenerSpec extends Specification {
         'onRejected' | 'configurer' | { it.onRejected('l1', usingNoop()) }        | { it.getListeners(REJECTED) }
     }
 
+    def '#hook by id attaches a reference on that hook alone'() {
+        given:
+        def td = transition()
+
+        when:
+        td."$hook"('audit')
+
+        then:
+        TransitionPhase.values().collectEntries { [it, td.getListeners(it)*.id()] } ==
+            TransitionPhase.values().collectEntries { [it, it == phase ? ['audit'] : []] }
+        td.getListeners(phase).first().isReference()
+
+        where:
+        phase << TransitionPhase.values()
+        hook = 'on' + phase.name().toLowerCase().capitalize()
+    }
+
     def 'listeners are kept in declaration order'() {
         given:
         def td = transition()

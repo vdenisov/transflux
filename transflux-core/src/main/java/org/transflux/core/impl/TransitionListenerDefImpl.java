@@ -53,12 +53,13 @@ final class TransitionListenerDefImpl<T, C> extends ListenerDefImpl<TransitionLi
     }
 
     /**
-     * Declares a listener in place on a transition, which names it by the transition's position.
+     * Declares a listener in place at a transition's hook, which names it by the transition's
+     * position, or at a state-machine-wide hook when there is no owner.
      *
      * @param id the listener id
-     * @param owner the transition whose hook declares it
+     * @param owner the transition whose hook declares it, or {@code null} for a state-machine-wide hook
      * @param <T> the entity type
-     * @param <C> the transition's context type
+     * @param <C> the transition's context type, {@code Object} state-machine-wide
      *
      * @return the def
      */

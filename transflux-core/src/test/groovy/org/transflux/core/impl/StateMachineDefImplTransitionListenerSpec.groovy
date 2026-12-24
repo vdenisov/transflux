@@ -62,18 +62,18 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         listeners.call(smd).first().declared().buildBoundListener().listener() != null
 
         and: 'the other hooks stay empty'
-        TransitionPhase.values().collect { smd.globalHooks.transition(it).size() }.sum() == 1
+        TransitionPhase.values().collect { smd.globalHooks.transitionSink.forPhase(it).size() }.sum() == 1
 
         where:
         hook                      | form         | declare                                                  | listeners
-        'onAnyTransitionStart'    | 'instance'   | { it.onAnyTransitionStart('l1', new NoopListener()) }    | { it.globalHooks.transition(START) }
-        'onAnyTransitionStart'    | 'configurer' | { it.onAnyTransitionStart('l1', usingNoop()) }           | { it.globalHooks.transition(START) }
-        'onAnyTransitionComplete' | 'instance'   | { it.onAnyTransitionComplete('l1', new NoopListener()) } | { it.globalHooks.transition(COMPLETE) }
-        'onAnyTransitionComplete' | 'configurer' | { it.onAnyTransitionComplete('l1', usingNoop()) }        | { it.globalHooks.transition(COMPLETE) }
-        'onAnyTransitionError'    | 'instance'   | { it.onAnyTransitionError('l1', new NoopListener()) }    | { it.globalHooks.transition(ERROR) }
-        'onAnyTransitionError'    | 'configurer' | { it.onAnyTransitionError('l1', usingNoop()) }           | { it.globalHooks.transition(ERROR) }
-        'onAnyTransitionRejected' | 'instance'   | { it.onAnyTransitionRejected('l1', new NoopListener()) } | { it.globalHooks.transition(REJECTED) }
-        'onAnyTransitionRejected' | 'configurer' | { it.onAnyTransitionRejected('l1', usingNoop()) }        | { it.globalHooks.transition(REJECTED) }
+        'onAnyTransitionStart'    | 'instance'   | { it.onAnyTransitionStart('l1', new NoopListener()) }    | { it.globalHooks.transitionSink.forPhase(START) }
+        'onAnyTransitionStart'    | 'configurer' | { it.onAnyTransitionStart('l1', usingNoop()) }           | { it.globalHooks.transitionSink.forPhase(START) }
+        'onAnyTransitionComplete' | 'instance'   | { it.onAnyTransitionComplete('l1', new NoopListener()) } | { it.globalHooks.transitionSink.forPhase(COMPLETE) }
+        'onAnyTransitionComplete' | 'configurer' | { it.onAnyTransitionComplete('l1', usingNoop()) }        | { it.globalHooks.transitionSink.forPhase(COMPLETE) }
+        'onAnyTransitionError'    | 'instance'   | { it.onAnyTransitionError('l1', new NoopListener()) }    | { it.globalHooks.transitionSink.forPhase(ERROR) }
+        'onAnyTransitionError'    | 'configurer' | { it.onAnyTransitionError('l1', usingNoop()) }           | { it.globalHooks.transitionSink.forPhase(ERROR) }
+        'onAnyTransitionRejected' | 'instance'   | { it.onAnyTransitionRejected('l1', new NoopListener()) } | { it.globalHooks.transitionSink.forPhase(REJECTED) }
+        'onAnyTransitionRejected' | 'configurer' | { it.onAnyTransitionRejected('l1', usingNoop()) }        | { it.globalHooks.transitionSink.forPhase(REJECTED) }
     }
 
     def 'an async listener declared only at #hook, on a transition or state-machine-wide, asks for a pool'() {
@@ -93,6 +93,23 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
         globalHook = 'onAnyTransition' + phase.name().toLowerCase().capitalize()
     }
 
+    def '#hook by id attaches a reference on that hook alone'() {
+        given:
+        def smd = new StateMachineDefImpl<Object>(Object)
+
+        when:
+        smd."$hook"('audit')
+
+        then:
+        TransitionPhase.values().collectEntries { [it, smd.globalHooks.transitionSink.forPhase(it)*.id()] } ==
+            TransitionPhase.values().collectEntries { [it, it == phase ? ['audit'] : []] }
+        smd.globalHooks.transitionSink.forPhase(phase).first().isReference()
+
+        where:
+        phase << TransitionPhase.values()
+        hook = 'onAnyTransition' + phase.name().toLowerCase().capitalize()
+    }
+
     def 'global listeners are kept in declaration order'() {
         given:
         def smd = new StateMachineDefImpl<Object>(Object)
@@ -103,8 +120,8 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
            .onAnyTransitionError('third', new NoopListener())
 
         then:
-        smd.globalHooks.transition(START)*.id() == ['first', 'second']
-        smd.globalHooks.transition(ERROR)*.id() == ['third']
+        smd.globalHooks.transitionSink.forPhase(START)*.id() == ['first', 'second']
+        smd.globalHooks.transitionSink.forPhase(ERROR)*.id() == ['third']
     }
 
     def 'a global transition-listener id reused on one hook is rejected'() {
@@ -135,7 +152,7 @@ class StateMachineDefImplTransitionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.globalHooks.transition(START)*.id() == ['audit']
+        smd.globalHooks.transitionSink.forPhase(START)*.id() == ['audit']
     }
 
     def 'an id declared at a global hook claims nothing beyond it'() {

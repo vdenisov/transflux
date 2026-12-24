@@ -457,7 +457,7 @@ class StateMachineSnapshot<T> {
                                                                               BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
         return BoundTransitionListeners.perPhase(
-            phase -> binder.bindTransitions(def.getGlobalHooks().transition(phase)));
+            phase -> binder.bindTransitions(def.getGlobalHooks().transitionSink.forPhase(phase)));
     }
 
     private <X> List<X> concatListeners(List<X> own, List<X> global) {

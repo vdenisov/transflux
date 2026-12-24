@@ -18,12 +18,11 @@
 
 package org.transflux.core.impl;
 
+import org.transflux.core.StateMachineDef;
 import org.transflux.core.transition.TransitionPhase;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The state-machine-wide listener hooks, each in declaration order, behind which the
@@ -38,38 +37,28 @@ final class GlobalListenerHooks<T> {
 
     final List<ListenerEntry<StateListenerDefImpl<T>>> stateEntry = new ArrayList<>();
     final List<ListenerEntry<StateListenerDefImpl<T>>> stateExit = new ArrayList<>();
-    private final Map<TransitionPhase, List<ListenerEntry<TransitionListenerDefImpl<T, Object>>>> transition =
-        new EnumMap<>(TransitionPhase.class);
+    final TransitionListenerSink<T, Object, StateMachineDef<T>> transitionSink;
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionStart = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionComplete = new ArrayList<>();
     final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionError = new ArrayList<>();
 
     private final List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> all;
 
-    GlobalListenerHooks() {
+    /**
+     * @param stateMachine the definition the transition hooks' overloads return
+     */
+    GlobalListenerHooks(StateMachineDef<T> stateMachine) {
+        this.transitionSink = TransitionListenerSink.global(stateMachine);
         List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> hooks = new ArrayList<>();
         hooks.add(stateEntry);
         hooks.add(stateExit);
         for (TransitionPhase phase : TransitionPhase.values()) {
-            List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> hook = new ArrayList<>();
-            transition.put(phase, hook);
-            hooks.add(hook);
+            hooks.add(transitionSink.forPhase(phase));
         }
         hooks.add(actionStart);
         hooks.add(actionComplete);
         hooks.add(actionError);
         this.all = List.copyOf(hooks);
-    }
-
-    /**
-     * Returns the state-machine-wide transition hook for one phase.
-     *
-     * @param phase the hook
-     *
-     * @return the live list of that hook's entries
-     */
-    List<ListenerEntry<TransitionListenerDefImpl<T, Object>>> transition(TransitionPhase phase) {
-        return transition.get(phase);
     }
 
     /**

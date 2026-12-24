@@ -266,7 +266,7 @@ final class DefinitionValidator<T> {
                         globalHooks.stateEntry, globalHooks.stateExit);
         for (TransitionPhase phase : TransitionPhase.values()) {
             checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
-                            globalHooks.transition(phase));
+                            globalHooks.transitionSink.forPhase(phase));
         }
         checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
                         globalHooks.actionStart, globalHooks.actionComplete, globalHooks.actionError);
