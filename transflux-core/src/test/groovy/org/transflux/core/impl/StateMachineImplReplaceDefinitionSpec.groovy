@@ -28,12 +28,16 @@ import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
 
+import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 
@@ -61,6 +65,45 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
 
     static class Unrelated {
         String state
+    }
+
+    /** Runs {@code onExecute} when asked to run a task, then refuses it as a shut-down executor would. */
+    static class SwappingExecutor extends AbstractExecutorService {
+        Closure onExecute = {}
+        volatile boolean shut
+
+        @Override
+        void execute(Runnable command) {
+            shut = true
+            onExecute.call()
+            throw new RejectedExecutionException('shut down')
+        }
+
+        @Override
+        void shutdown() {
+            shut = true
+        }
+
+        @Override
+        List<Runnable> shutdownNow() {
+            shut = true
+            return []
+        }
+
+        @Override
+        boolean isShutdown() {
+            return shut
+        }
+
+        @Override
+        boolean isTerminated() {
+            return shut
+        }
+
+        @Override
+        boolean awaitTermination(long timeout, TimeUnit unit) {
+            return true
+        }
     }
 
     /** A definition whose build parks until released, holding the swap lock while it does. */
@@ -342,63 +385,239 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
         capture.messages().any { it.contains('Async pool created') }
     }
 
-    def 'a later definition does not re-configure the executor, and says so'() {
+    def 'a later definition sizing another pool installs it, and the earlier pool finishes its queue'() {
+        given: 'a pool of one, its thread held by a task, a second task queued behind it'
+        def release = new CountDownLatch(1)
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        sm = asyncWork({ entity -> release.await(WAIT_SECONDS, TimeUnit.SECONDS); ranOn << Thread.currentThread().name },
+                       { builder -> builder.withAsyncPool(1, 4, named('old')) }).build()
+        sm.entity(new Entity('s1')).transitionTo('s2')
+        sm.entity(new Entity('s1')).transitionTo('s2')
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> ranOn << Thread.currentThread().name },
+                                       { builder -> builder.withAsyncPool(2, 8, named('new')) }))
+        sm.entity(new Entity('s1')).transitionTo('s2')
+        release.countDown()
+
+        then: 'the new generation runs on the new pool, and the old one ran what it had queued'
+        waitUntil { ranOn.size() == 3 }
+        ranOn.count { it.startsWith('new') } == 1
+        ranOn.count { it.startsWith('old') } == 2
+
+        and:
+        capture.messages().contains('Async pool created, threads=2, queueCapacity=8')
+        capture.messages().contains('Async pool retired, threads=1, queueCapacity=4')
+        capture.messagesAtOrAbove(Level.WARN).isEmpty()
+    }
+
+    def 'a later definition declaring #declared keeps the pool in force'() {
+        given:
+        def factory = named('kept')
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4, factory) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(replacement.call(factory))
+
+        then:
+        capture.messages().isEmpty()
+
+        where:
+        declared                         | replacement
+        'an equal pool'                  | { f -> asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4, f) }) }
+        'a pool, but no async work'      | { f -> definition('v2', []).withAsyncPool(8, 64) }
+        'no async work at all'           | { f -> definition('v2', []) }
+    }
+
+    def 'a later definition naming no size returns to the default pool'() {
+        given:
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+        def defaults = AsyncPoolSpec.defaults()
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> }))
+
+        then:
+        capture.messages() == ["Async pool created, threads=${defaults.threads()}, queueCapacity=${defaults.queueCapacity()}".toString(),
+                               'Async pool retired, threads=1, queueCapacity=4']
+    }
+
+    def 'a later definition naming no size keeps a default pool in force'() {
+        given:
+        sm = asyncWork({ entity -> }, { builder -> }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> }))
+
+        then:
+        capture.messages().isEmpty()
+    }
+
+    def 'a later definition naming no executor runs on the default pool, as it would built fresh'() {
+        given:
+        hostExecutor = Executors.newSingleThreadExecutor({ r -> new Thread(r, 'host') })
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> ranOn << Thread.currentThread().name }, { builder -> }))
+        sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then: 'the host executor is let go of, and left running'
+        waitUntil { !ranOn.isEmpty() }
+        ranOn.peek().startsWith('transflux-async-')
+        capture.messages().any { it.startsWith('Async pool created') }
+        !hostExecutor.isShutdown()
+    }
+
+    def 'a submission refused by an executor a swap just let go of reaches the executor installed'() {
+        given: 'an executor that, asked to run the work, is replaced and shut down, and refuses it'
+        hostExecutor = Executors.newSingleThreadExecutor({ r -> new Thread(r, 'installed') })
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        def swapping = new SwappingExecutor()
+        sm = asyncWork({ entity -> ranOn << Thread.currentThread().name },
+                       { builder -> builder.withAsyncExecutor(swapping) }).build()
+        swapping.onExecute = {
+            sm.replaceDefinition(asyncWork({ entity -> }, { builder -> builder.withAsyncExecutor(hostExecutor) }))
+        }
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then: 'not run on the caller, and the one warning about saturation is not spent on it'
+        waitUntil { !ranOn.isEmpty() }
+        ranOn.peek() == 'installed'
+        capture.messagesAtOrAbove(Level.WARN).isEmpty()
+    }
+
+    def 'the same sizes with another thread factory build a new pool'() {
+        given:
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4, named('a')) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4, named('a')) }))
+
+        then: 'two factories alike are two instances, and a factory is compared by equals'
+        capture.messages().contains('Async pool created, threads=1, queueCapacity=4')
+        capture.messages().contains('Async pool retired, threads=1, queueCapacity=4')
+    }
+
+    def 'a host executor taking a pool\'s place runs the work, and close leaves it running'() {
+        given:
+        hostExecutor = Executors.newSingleThreadExecutor({ r -> new Thread(r, 'host') })
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncPool(1, 4) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> ranOn << Thread.currentThread().name },
+                                       { builder -> builder.withAsyncExecutor(hostExecutor) }))
+        sm.entity(new Entity('s1')).transitionTo('s2')
+
+        then:
+        waitUntil { !ranOn.isEmpty() }
+        ranOn.peek() == 'host'
+        capture.messages().any { it.startsWith('Async pool retired') }
+
+        when:
+        sm.close()
+
+        then:
+        !hostExecutor.isShutdown()
+    }
+
+    def 'a pool taking a host executor\'s place leaves the host\'s running'() {
+        given:
+        hostExecutor = Executors.newSingleThreadExecutor()
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> builder.withAsyncPool(2, 8) }))
+        sm.close()
+
+        then:
+        capture.messages().contains('Async pool created, threads=2, queueCapacity=8')
+        !hostExecutor.isShutdown()
+    }
+
+    def 'another host executor replaces the first and shuts neither down; the same one changes nothing'() {
+        given:
+        hostExecutor = Executors.newSingleThreadExecutor()
+        def second = Executors.newSingleThreadExecutor({ r -> new Thread(r, 'second') })
+        def ranOn = new ConcurrentLinkedQueue<String>()
+        sm = asyncWork({ entity -> }, { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> builder.withAsyncExecutor(hostExecutor) }))
+
+        then:
+        capture.messages().isEmpty()
+
+        when:
+        sm.replaceDefinition(asyncWork({ entity -> ranOn << Thread.currentThread().name },
+                                       { builder -> builder.withAsyncExecutor(second) }))
+        sm.entity(new Entity('s1')).transitionTo('s2')
+        waitUntil { !ranOn.isEmpty() }
+        sm.close()
+
+        then:
+        ranOn.peek() == 'second'
+        capture.messages().count { it.startsWith('Async executor supplied by host') } == 1
+        !hostExecutor.isShutdown()
+        !second.isShutdown()
+
+        cleanup:
+        second.shutdownNow()
+    }
+
+    def 'a rejected replacement builds no pool and leaves the one in force running'() {
         given:
         def ran = new CountDownLatch(1)
         sm = withAsyncActions(ran, { builder -> builder.withAsyncPool(1, 4) }).build()
         capture = LogCapture.start('org.transflux.execution.async')
+        def broken = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(2, 8) })
+        broken.transition('dangling', 's1', 'nowhere', { t -> } as Consumer)
 
         when:
-        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(8, 64) }))
+        sm.replaceDefinition(broken)
 
         then:
-        def warnings = capture.messagesAtOrAbove(Level.WARN)
-        warnings.size() == 1
-        warnings[0].contains('declaredThreads=8')
-        warnings[0].contains('threads=1')
-    }
-
-    def 'a later definition that sizes a pool but has no async work says nothing'() {
-        given: 'built fresh, the same definition would build no pool, so there is nothing to ignore'
-        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
-        capture = LogCapture.start('org.transflux.execution.async')
-        def sized = definition('v2', [])
-        sized.withAsyncPool(8, 64)
+        thrown(TransfluxValidationException)
+        capture.messages().isEmpty()
 
         when:
-        sm.replaceDefinition(sized)
+        sm.entity(new Entity('s1')).transitionTo('s2')
 
         then:
-        capture.messagesAtOrAbove(Level.WARN).isEmpty()
+        ran.await(WAIT_SECONDS, TimeUnit.SECONDS)
     }
 
-    def 'a later definition declaring the same pool size says nothing'() {
+    def 'close waits for work still running on a pool a replacement retired'() {
         given:
-        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }).build()
+        def started = new CountDownLatch(1)
+        def finished = new CountDownLatch(1)
+        sm = asyncWork({ entity -> started.countDown(); Thread.sleep(200); finished.countDown() },
+                       { builder -> builder.withAsyncPool(1, 4) }).build()
+        sm.entity(new Entity('s1')).transitionTo('s2')
+        started.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        sm.replaceDefinition(asyncWork({ entity -> }, { builder -> builder.withAsyncPool(2, 8) }))
         capture = LogCapture.start('org.transflux.execution.async')
 
         when:
-        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(1, 4) }))
-
-        then:
-        capture.messagesAtOrAbove(Level.WARN).isEmpty()
-    }
-
-    def 'a host executor in force is not replaced, and is not closed'() {
-        given:
-        hostExecutor = Executors.newSingleThreadExecutor()
-        sm = withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncExecutor(hostExecutor) }).build()
-        capture = LogCapture.start('org.transflux.execution.async')
-
-        when:
-        sm.replaceDefinition(withAsyncActions(new CountDownLatch(1), { builder -> builder.withAsyncPool(2, 8) }))
         sm.close()
 
         then:
-        def warnings = capture.messagesAtOrAbove(Level.WARN)
-        warnings.size() == 1
-        warnings[0].contains('host-supplied')
-        !hostExecutor.isShutdown()
+        finished.count == 0
+        capture.messages().contains('Async pool shut down, terminated=true, pools=2')
     }
 
     def 'a closed state machine refuses a replacement'() {
@@ -482,6 +701,27 @@ class StateMachineImplReplaceDefinitionSpec extends Specification {
             } as Consumer)
         builder.state('s2')
         return smd
+    }
+
+    private static StateMachineDefImpl<Entity> asyncWork(Closure asyncBody, Closure asyncConfig) {
+        def smd = new StateMachineDefImpl<Entity>(Entity)
+        StateMachineDef<Entity> builder = accessors(smd)
+        asyncConfig.call(builder)
+        builder.state('s1')
+            .transition('t', 's1', 's2', { t ->
+                t.asyncActions({ tail -> tail.step('async', { e, c, tr -> asyncBody.call(e) } as Step) } as Consumer)
+            } as Consumer)
+        builder.state('s2')
+        return smd
+    }
+
+    private static ThreadFactory named(String prefix) {
+        def counter = new AtomicInteger()
+        return { Runnable r ->
+            def thread = new Thread(r, prefix + '-' + counter.incrementAndGet())
+            thread.daemon = true
+            thread
+        } as ThreadFactory
     }
 
     private static void waitUntil(Closure<Boolean> condition) {

@@ -29,13 +29,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The pool a state machine builds for itself when the host did not supply an executor: how many
- * threads, how deep a queue, and how the threads are made.
+ * threads, how deep a queue, and how the threads are made. Two specs are equal when a pool built
+ * from either would be the other's equal - the sizes, and the factory by {@code equals}, the
+ * default one being {@code null} - which is what decides whether a replacement keeps the pool.
  *
  * @param threads the pool size; must be positive
  * @param queueCapacity how many submissions may wait for a thread; must be positive
  * @param threadFactory how worker threads are created, or {@code null} for the default
  */
 record AsyncPoolSpec(int threads, int queueCapacity, ThreadFactory threadFactory) {
+
+    private static final AtomicInteger THREAD_COUNT = new AtomicInteger();
 
     /**
      * The pool a host gets without sizing one, scaled to the processors this JVM may use.
@@ -100,9 +104,10 @@ record AsyncPoolSpec(int threads, int queueCapacity, ThreadFactory threadFactory
      * @return the default factory
      */
     private static ThreadFactory defaultThreadFactory() {
-        AtomicInteger counter = new AtomicInteger();
         return runnable -> {
-            Thread thread = new Thread(runnable, "transflux-async-" + counter.incrementAndGet());
+            // One count for every pool, so a retired pool draining beside its successor names no
+            // thread twice.
+            Thread thread = new Thread(runnable, "transflux-async-" + THREAD_COUNT.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         };

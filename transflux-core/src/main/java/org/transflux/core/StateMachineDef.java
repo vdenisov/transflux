@@ -115,7 +115,9 @@ public interface StateMachineDef<T> {
      * pool shared with the rest of an application is not the state machine's to shut down.
      *
      * <p>This and the {@code withAsyncPool} forms configure the same thing, so the later call
-     * replaces the earlier one and logs a warning.
+     * replaces the earlier one and logs a warning. A definition installed by
+     * {@link StateMachine#replaceDefinition} brings its executor with it, unless it is the one in
+     * force already.
      *
      * @param executor the executor to submit async work to; never {@code null}
      *
@@ -136,7 +138,10 @@ public interface StateMachineDef<T> {
      * logged when it is created.
      * <p>
      * Its threads are daemons, and it is shut down by {@link StateMachine#close()} - see the
-     * overload below to change the first of those.
+     * overload below to change the first of those. A definition installed by
+     * {@link StateMachine#replaceDefinition} sizing another pool has it built at the swap, and the
+     * earlier one shut down; the same sizes keep the pool in force when it was built without a
+     * thread factory too.
      *
      * @param threads the number of worker threads; must be positive
      * @param queueCapacity how many submissions may wait for a thread; must be positive
@@ -157,6 +162,10 @@ public interface StateMachineDef<T> {
      * them instead, at the cost of an exit that waits on an idle pool. The third option needs no
      * factory at all - register {@code close()} as a shutdown hook and it drains within its own
      * bounded window.
+     * <p>
+     * A replacement definition keeps the pool in force only when its sizes match and its factory
+     * {@code equals} the one in force - the same instance, unless the factory's class defines
+     * equality - so a host reloading definitions passes one factory instance to each of them.
      *
      * @param threads the number of worker threads; must be positive
      * @param queueCapacity how many submissions may wait for a thread; must be positive

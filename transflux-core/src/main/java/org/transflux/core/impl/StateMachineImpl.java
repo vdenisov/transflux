@@ -24,8 +24,10 @@ import org.transflux.core.exception.TransfluxReentrancyException;
 import org.transflux.core.exception.TransfluxValidationException;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
@@ -41,8 +43,9 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * The handle is what a host holds for the lifetime of the JVM; what is behind it can change. Every
  * entry point captures the current snapshot once and runs against it, so a replacement never splits
  * an execution between two versions. Three things are the handle's rather than a snapshot's, because
- * they outlive any one definition: the executor async actions and async listeners run on, the
- * reentrancy guard, and the ban on driving this state machine from async work it submitted.
+ * they outlive any one definition: the executor async actions and async listeners run on - which a
+ * replacement may swap for another, as it swaps the snapshot - the reentrancy guard, and the ban on
+ * driving this state machine from async work it submitted.
  *
  * @param <T> the type of entity managed by this state machine
  */
@@ -83,15 +86,20 @@ class StateMachineImpl<T> implements StateMachine<T> {
 
     /**
      * Where async work runs, and whether shutting it down is this state machine's business;
-     * {@code null} until a definition needs an executor, which may be the one built at
-     * {@code build()} or a later one installed by a replacement. Set once, never replaced.
+     * {@code null} until a definition needs an executor. Written under {@link #swapLock} by the build
+     * and by a replacement that declares another.
      *
-     * <p>The executor belongs to the handle rather than to a snapshot, and the first definition that
-     * needs one configures it for the handle's lifetime. A snapshot is never explicitly retired, so
-     * a per-snapshot pool would either be shut down while an in-flight pre-swap transition could
-     * still submit to it - losing that work - or be retained per generation forever.
+     * <p>The executor belongs to the handle rather than to a snapshot: every submission reads this
+     * field, so work of an earlier generation still in flight moves to the new executor at the swap,
+     * and a replaced pool is shut down rather than kept per generation.
      */
     private volatile AsyncExecution async;
+
+    /**
+     * Pools this state machine built and a replacement shut down, which {@link #close()} still waits
+     * for. Guarded by {@link #swapLock}; a terminated pool is dropped at the next replacement.
+     */
+    private final List<ExecutorService> retiredPools = new ArrayList<>();
 
     private final AtomicBoolean closed = new AtomicBoolean();
 
@@ -103,14 +111,18 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Installs the first snapshot. Called once, by the build that created this handle, before the
-     * handle is returned to the host.
+     * Installs the first snapshot and the executor its definition asks for. Called once, by the build
+     * that created this handle, before the handle is returned to the host.
      *
      * @param initial the snapshot generation 1 runs against; never {@code null}
+     * @param def the definition it was built from
      */
-    void install(StateMachineSnapshot<T> initial) {
-        this.snapshot = initial;
-        this.generation = 1L;
+    void install(StateMachineSnapshot<T> initial, StateMachineDefImpl<T> def) {
+        synchronized (swapLock) {
+            this.async = executorFor(def, null);
+            this.snapshot = initial;
+            this.generation = 1L;
+        }
     }
 
     /**
@@ -139,19 +151,30 @@ class StateMachineImpl<T> implements StateMachine<T> {
             requireSameEntityType(def);
 
             long next = generation + 1;
-            // Full validation happens here: a throw leaves the snapshot and the generation exactly
-            // as they were.
+            // Full validation happens here: a throw leaves the snapshot, the generation and the
+            // executor exactly as they were.
             StateMachineSnapshot<T> built = def.buildSnapshot(this, next);
 
-            // ponytail: two volatile writes, so a concurrent reader can see the new snapshot's
-            // metadata beside the old generation; hold both in one immutable record if a host ever
-            // reads them together and cares.
+            // After the build, so a rejected definition never leaves a pool behind; nothing past it
+            // throws. The executor before the snapshot, so the new generation's first submission
+            // already reaches it.
+            AsyncExecution previous = async;
+            this.async = executorFor(def, previous);
+            retiredPools.removeIf(ExecutorService::isTerminated);
+
+            // ponytail: the snapshot and the generation are two volatile writes, so a concurrent
+            // reader can see the new snapshot's metadata beside the old generation; hold both in one
+            // immutable record if a host ever reads them together and cares.
             this.snapshot = built;
             this.generation = next;
 
             Loggers.BUILD_LIFECYCLE.info(
                 "State machine definition replaced, id={}, version={}, generation={}",
                 def.getId(), def.getVersion(), next);
+
+            if (async != previous) {
+                release(previous);
+            }
             return next;
         }
     }
@@ -159,44 +182,40 @@ class StateMachineImpl<T> implements StateMachine<T> {
     @Override
     public void close() {
         AsyncExecution current;
-        // Under the swap lock, so a replacement in progress finishes first: otherwise it could adopt
-        // an executor after this read. The lock is released before the drain, so a swap never waits
-        // out the shutdown timeout.
+        List<ExecutorService> pools;
+        // Under the swap lock, so a replacement in progress finishes first: otherwise it could
+        // install an executor after this read. The lock is released before the drain, so a swap never
+        // waits out the shutdown timeout.
         synchronized (swapLock) {
             if (!closed.compareAndSet(false, true)) {
                 return;
             }
             current = async;
+            retiredPools.removeIf(ExecutorService::isTerminated);
+            pools = new ArrayList<>(retiredPools);
         }
 
-        if (current == null) {
+        if (current != null && current.owned()) {
+            current.executor().shutdown();
+            pools.add(current.executor());
+        } else if (current != null) {
+            Loggers.EXECUTION_ASYNC.debug("Async executor in force is host-supplied, left running");
+        }
+        if (pools.isEmpty()) {
             return;
         }
-        if (!current.owned()) {
-            Loggers.EXECUTION_ASYNC.debug("Async close ignored, executor is host-supplied");
-            return;
-        }
 
-        ExecutorService executor = current.executor();
-        executor.shutdown();
-        boolean terminated;
-        try {
-            terminated = executor.awaitTermination(ASYNC_SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            terminated = false;
-        }
-
+        boolean terminated = awaitTermination(pools);
         if (terminated) {
-            Loggers.EXECUTION_ASYNC.info("Async pool shut down, terminated={}", true);
+            Loggers.EXECUTION_ASYNC.info("Async pool shut down, terminated={}, pools={}", true, pools.size());
         } else {
             // Never shutdownNow(): async work interrupted mid-compensation leaves exactly the
             // half-rolled-back state the compensation existed to prevent. That promise is this
             // method's alone - daemon workers still die where they stand at JVM exit, which is why
             // a host that cares registers this as a shutdown hook or supplies its own factory.
             Loggers.EXECUTION_ASYNC.warn(
-                "Async pool did not terminate within the shutdown timeout, timeoutMs={}",
-                ASYNC_SHUTDOWN_TIMEOUT_MS);
+                "Async pool did not terminate within the shutdown timeout, timeoutMs={}, pools={}",
+                ASYNC_SHUTDOWN_TIMEOUT_MS, pools.size());
         }
     }
 
@@ -223,33 +242,92 @@ class StateMachineImpl<T> implements StateMachine<T> {
     }
 
     /**
-     * Gives this handle the executor a definition asks for, if it does not have one already.
+     * Decides the executor a definition runs on, given the one in force.
      * <p>
-     * The first definition that needs an executor configures it; a later one that declares a
-     * different configuration is told, once, that what it declared is not in force. Replacing the
-     * executor instead would leave an in-flight transition of the previous generation submitting to
-     * a pool nobody drains.
+     * The definition alone decides, as {@code build()} would: a host executor it supplies, else for
+     * async work it declares the pool it sizes, the default sizing when it names none. What is in
+     * force is kept when it is that already - the same host executor, an equal pool, or a pool built
+     * at the default sizing for a definition naming none, whatever the processor count is now. A
+     * definition without async work keeps the executor in force, a pool size alone building nothing.
      *
      * @param def the definition being built or installed; never {@code null}
+     * @param current the executor in force, or {@code null}
+     *
+     * @return the executor to install: {@code current} when nothing changes, possibly {@code null}
      */
-    void adoptExecutorIfNeeded(StateMachineDefImpl<T> def) {
-        AsyncExecution current = async;
-        if (current != null) {
-            warnIfAsyncConfigDiffers(def, current);
+    private AsyncExecution executorFor(StateMachineDefImpl<T> def, AsyncExecution current) {
+        ExecutorService supplied = def.getAsyncExecutor();
+        if (supplied != null) {
+            if (current != null && current.executor() == supplied) {
+                return current;
+            }
+            Loggers.EXECUTION_ASYNC.info("Async executor supplied by host, executorType={}",
+                                         supplied.getClass().getName());
+            return new AsyncExecution(supplied, null, false);
+        }
+
+        if (!def.declaresAsyncWork()) {
+            return current;
+        }
+        boolean defaultSized = !def.declaresAsyncPool();
+        AsyncPoolSpec wanted = def.getAsyncPoolSpec();
+        if (current != null && current.owned()
+            && (defaultSized ? current.defaultSized() : current.poolSpec().equals(wanted))) {
+            return current;
+        }
+        return newPool(wanted, defaultSized);
+    }
+
+    private static AsyncExecution newPool(AsyncPoolSpec spec, boolean defaultSized) {
+        AsyncExecution created = new AsyncExecution(spec.newPool(), spec, defaultSized);
+        Loggers.EXECUTION_ASYNC.info("Async pool created, threads={}, queueCapacity={}",
+                                     spec.threads(), spec.queueCapacity());
+        return created;
+    }
+
+    /**
+     * Lets go of an executor a replacement took the place of. A pool this state machine built is
+     * shut down without waiting - its queued work still runs, and a submission that reaches it now
+     * is refused and runs on the submitting thread - and kept for {@link #close()} to wait for. A
+     * host's executor is left running.
+     *
+     * @param previous the executor that was in force, or {@code null}
+     */
+    private void release(AsyncExecution previous) {
+        if (previous == null) {
+            return;
+        }
+        if (!previous.owned()) {
+            Loggers.EXECUTION_ASYNC.debug("Host executor released, left running, executorType={}",
+                                          previous.executor().getClass().getName());
             return;
         }
 
-        ExecutorService supplied = def.getAsyncExecutor();
-        if (supplied != null) {
-            this.async = new AsyncExecution(supplied, null);
-            Loggers.EXECUTION_ASYNC.info("Async executor supplied by host, executorType={}",
-                                         supplied.getClass().getName());
-        } else if (def.declaresAsyncWork()) {
-            AsyncPoolSpec spec = def.getAsyncPoolSpec();
-            this.async = new AsyncExecution(spec.newPool(), spec);
-            Loggers.EXECUTION_ASYNC.info("Async pool created, threads={}, queueCapacity={}",
-                                         spec.threads(), spec.queueCapacity());
+        previous.executor().shutdown();
+        retiredPools.add(previous.executor());
+        Loggers.EXECUTION_ASYNC.info("Async pool retired, threads={}, queueCapacity={}",
+                                     previous.poolSpec().threads(), previous.poolSpec().queueCapacity());
+    }
+
+    /**
+     * Waits for every pool to terminate, within one shutdown window shared between them.
+     *
+     * @param pools the pools, each already shut down
+     *
+     * @return whether all of them terminated in time
+     */
+    private static boolean awaitTermination(List<ExecutorService> pools) {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ASYNC_SHUTDOWN_TIMEOUT_MS);
+        boolean terminated = true;
+        for (ExecutorService pool : pools) {
+            try {
+                terminated &= pool.awaitTermination(Math.max(0L, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
         }
+        return terminated;
     }
 
     /**
@@ -273,6 +351,13 @@ class StateMachineImpl<T> implements StateMachine<T> {
         try {
             executor.execute(task);
         } catch (RejectedExecutionException e) {
+            AsyncExecution installed = async;
+            if (installed != null && installed != current && executor.isShutdown()) {
+                // A swap retired the pool between the read and the submission; the one installed
+                // takes the work rather than the caller. Once: a second refusal runs inline.
+                retry(task, subject, installed.executor());
+                return;
+            }
             runInline(task, subject, executor.isShutdown());
         }
     }
@@ -362,8 +447,8 @@ class StateMachineImpl<T> implements StateMachine<T> {
      * Refuses a replacement on a closed state machine.
      * <p>
      * Installing a definition here would either leave it without an executor it declares it needs,
-     * or build a pool that nothing would ever shut down. Closing is
-     * the end of a handle's life; a host that needs another definition builds another handle.
+     * or build a pool that nothing would ever shut down. Closing is the end of a handle's life; a
+     * host that needs another definition builds another handle.
      */
     private void requireNotClosed() {
         if (closed.get()) {
@@ -387,44 +472,11 @@ class StateMachineImpl<T> implements StateMachine<T> {
         }
     }
 
-    /**
-     * Says once, where a host will see it, that a definition's async configuration is not the one
-     * running. Sizes rather than record equality: {@link AsyncPoolSpec} carries a
-     * {@link java.util.concurrent.ThreadFactory}, so two default specs are never equal.
-     */
-    private void warnIfAsyncConfigDiffers(StateMachineDefImpl<T> def, AsyncExecution current) {
-        AsyncPoolSpec poolSpec = current.poolSpec();
-        ExecutorService supplied = def.getAsyncExecutor();
-        if (supplied != null) {
-            if (supplied != current.executor()) {
-                Loggers.EXECUTION_ASYNC.warn(
-                    "Async executor declared by the new definition is ignored, the one in force was"
-                        + " configured by an earlier definition, executorType={}",
-                    supplied.getClass().getName());
-            }
-            return;
-        }
-
-        // Sizing alone builds nothing, so a definition with no async work has no pool to ignore.
-        if (!def.declaresAsyncPool() || !def.declaresAsyncWork()) {
-            return;
-        }
-
-        AsyncPoolSpec declared = def.getAsyncPoolSpec();
-        if (poolSpec == null) {
-            Loggers.EXECUTION_ASYNC.warn(
-                "Async pool declared by the new definition is ignored, the executor in force is"
-                    + " host-supplied, declaredThreads={}, declaredQueueCapacity={}",
-                declared.threads(), declared.queueCapacity());
-            return;
-        }
-
-        if (declared.threads() != poolSpec.threads()
-            || declared.queueCapacity() != poolSpec.queueCapacity()) {
-            Loggers.EXECUTION_ASYNC.warn(
-                "Async pool declared by the new definition is ignored, declaredThreads={},"
-                    + " declaredQueueCapacity={}, threads={}, queueCapacity={}",
-                declared.threads(), declared.queueCapacity(), poolSpec.threads(), poolSpec.queueCapacity());
+    private void retry(Runnable task, Object subject, ExecutorService executor) {
+        try {
+            executor.execute(task);
+        } catch (RejectedExecutionException e) {
+            runInline(task, subject, executor.isShutdown());
         }
     }
 
@@ -485,8 +537,9 @@ class StateMachineImpl<T> implements StateMachine<T> {
      *
      * @param executor the executor async actions and async listeners run on
      * @param poolSpec what built it, or {@code null} when the host supplied it
+     * @param defaultSized whether it was built at the default sizing, for a definition naming none
      */
-    private record AsyncExecution(ExecutorService executor, AsyncPoolSpec poolSpec) {
+    private record AsyncExecution(ExecutorService executor, AsyncPoolSpec poolSpec, boolean defaultSized) {
 
         /**
          * Reports whether the framework built the executor, and so owns its shutdown.

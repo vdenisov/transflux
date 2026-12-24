@@ -18,6 +18,7 @@
 
 package org.transflux.yaml
 
+import ch.qos.logback.classic.Level
 import org.transflux.core.StateMachine
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.yaml.source.FileSystemDefinitionSource
@@ -105,6 +106,50 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
         TRAIL == ['step']
     }
 
+    def 'a reloaded config.async resizes the pool at the swap, and an unchanged one keeps it'() {
+        given:
+        sm.close()
+        write(asyncRoot(1, 4), library(RecordingStep))
+        sm = loader.load('root.transflux.yml', Order).build()
+        Map captured = capture('org.transflux.execution.async')
+        // The pool's lines are INFO; at TRACE an async action's own lines would race the clears below.
+        captured.logger.level = Level.INFO
+
+        when: 'the operator resizes the pool'
+        write(asyncRoot(2, 8), library(RecordingStep))
+        sm.replaceDefinition(loader.load('root.transflux.yml', Order))
+
+        then:
+        messages(captured) == ['Async pool created, threads=2, queueCapacity=8',
+                               'Async pool retired, threads=1, queueCapacity=4']
+
+        when: 'the document is reloaded as it is'
+        captured.appender.list.clear()
+        sm.replaceDefinition(loader.load('root.transflux.yml', Order))
+
+        then: 'no factory in a document, so an equal size is an equal pool'
+        messages(captured).isEmpty()
+
+        and: 'the async action runs on the pool kept'
+        TRAIL.clear()
+        sm.entity(new Order()).transitionTo('b').success
+        waitFor { TRAIL.size() == 2 }
+        TRAIL == ['step', 'step']
+
+        when: 'the sizes are dropped'
+        captured.appender.list.clear()
+        Files.writeString(dir.resolve('root.transflux.yml'), asyncRoot(2, 8).replaceAll(/(?s)  config:.*/, ''))
+        sm.replaceDefinition(loader.load('root.transflux.yml', Order))
+
+        then: 'the definition asks for the default sizing again'
+        messages(captured).size() == 2
+        messages(captured)[0].startsWith('Async pool created')
+        messages(captured)[1] == 'Async pool retired, threads=2, queueCapacity=8'
+
+        cleanup:
+        release(captured)
+    }
+
     private void write(String root, String library) {
         Files.writeString(dir.resolve('root.transflux.yml'), root)
         Files.writeString(dir.resolve('lib.transflux.yml'), library)
@@ -136,6 +181,29 @@ class YamlDefinitionLoaderHotSwapSpec extends Specification {
                   actions:
                     - run: mark
             """.stripIndent()
+    }
+
+    /**
+     * @param threads the pool's thread count
+     * @param queueCapacity the pool's queue capacity
+     *
+     * @return a root document sizing its pool and running the library's step as an async action
+     */
+    private static String asyncRoot(int threads, int queueCapacity) {
+        return root('b').replace('        - run: mark\n', '        - run: mark\n      asyncActions:\n        - run: mark\n') +
+            "  config:\n    async:\n      threadPoolSize: ${threads}\n      queueCapacity: ${queueCapacity}\n"
+    }
+
+    private static boolean waitFor(Closure<Boolean> condition) {
+        long deadline = System.currentTimeMillis() + 5000
+        while (!condition.call() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        return condition.call()
+    }
+
+    private static List<String> messages(Map captured) {
+        return captured.appender.list*.formattedMessage
     }
 
     /**

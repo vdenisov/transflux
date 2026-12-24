@@ -145,7 +145,7 @@ A compensation which throws during a drain is logged at WARN and nothing else: i
 
 ### 5.1 The executor follows the definition (R1)
 
-A replacement definition's executor settings are logged as ignored today, so a hot-swapped `config.async` changes nothing. After: a replacement which declares an executor or a pool installs it with the snapshot. A pool the framework built for the earlier definition gets `shutdown()` without waiting - its queued work finishes, and a submission which still reaches it is refused and runs on the submitting thread, the path a full queue already takes. A host's executor is never shut down by the framework. A replacement which declares nothing keeps the executor in force. `close()` and its timeout do not change. `requirements.md` §2.7.6 is rewritten.
+A replacement definition's executor settings are logged as ignored today, so a hot-swapped `config.async` changes nothing. After: a replacement which declares an executor or a pool installs it with the snapshot. A pool the framework built for the earlier definition gets `shutdown()` without waiting - its queued work finishes, and a submission which still reaches it is refused and runs on the submitting thread, the path a full queue already takes. A host's executor is never shut down by the framework. A replacement which declares no async work keeps the executor in force; one with async work naming neither an executor nor a size runs on the default pool, as at build - a host applies its executor or factory to a loaded YAML definition to keep it - and a default-sized pool in force stays; one sizing a pool equal to the one in force - same sizes, a thread factory `equals` the one in force - keeps it. `close()` keeps its timeout, and waits within it for the pools a swap shut down as well as the one in force. `requirements.md` §2.7.6 is rewritten.
 
 ### 5.2 A bound tree which can be walked (R2)
 
@@ -228,7 +228,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 16 | O3 (4.3): the execution id and its factory | M | - | done |
 | 17 | O2 (4.2): compensation failures on the result | S | 16 | done |
 | 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | done |
-| 19 | R1 (5.1): the executor follows the definition | M | - | |
+| 19 | R1 (5.1): the executor follows the definition | M | - | done |
 | 20 | R3 (5.3): `bean:` in YAML | M | - | |
 
 ### 8.4 Last

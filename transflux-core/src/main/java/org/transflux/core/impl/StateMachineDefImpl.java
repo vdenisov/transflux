@@ -1257,7 +1257,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     @Override
     public StateMachine<T> build() {
         StateMachineImpl<T> handle = new StateMachineImpl<>(entityType);
-        handle.install(buildSnapshot(handle, 1L));
+        handle.install(buildSnapshot(handle, 1L), this);
         return handle;
     }
 
@@ -1309,9 +1309,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         BuildContext<T> build = new BuildContext<>(new ListenerRegistrations<>(this), evaluator,
                                                    buildBoundConditions(evaluator));
         StateMachineSnapshot<T> snapshot = new StateMachineSnapshot<>(this, handle, build);
-
-        // The executor comes last, so a definition that fails validation never leaves a pool behind.
-        handle.adoptExecutorIfNeeded(this);
 
         // The one build-time INFO: rare, and the only report a host gets that its definition
         // resolved into the shape it expected. The component count is the registered actions and

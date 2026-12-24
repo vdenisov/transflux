@@ -74,7 +74,8 @@ public interface StateMachine<T> extends AutoCloseable {
      * does nothing. One running against a host-supplied executor leaves that executor running: it
      * was never this state machine's to shut down. Only a pool the framework built is shut down
      * here, and then gracefully - already-submitted work is given a bounded chance to finish rather
-     * than being interrupted mid-flight.
+     * than being interrupted mid-flight. A pool an earlier definition's replacement shut down is
+     * waited for too, within the same window.
      *
      * <p>Closing more than once is harmless, and the state machine keeps running transitions. Async
      * work submitted after a close is refused like any other refused submission, and runs on the
@@ -119,11 +120,15 @@ public interface StateMachine<T> extends AutoCloseable {
      * <p><b>What a replacement does not do.</b> It does not migrate entities sitting in states the
      * new definition removed or renamed - that is a host concern, exactly as it would be without
      * this library. It does not wait for or interrupt anything in flight, and it notifies no
-     * listener. It also does not re-configure the executor: the first definition that needed one
-     * configured it for this state machine's lifetime, and a later definition's
-     * {@link StateMachineDef#withAsyncPool(int, int)} or
-     * {@link StateMachineDef#withAsyncExecutor(java.util.concurrent.ExecutorService)} is reported
-     * and ignored. A definition that needs an executor where none is running does get one.
+     * listener.
+     *
+     * <p><b>The executor follows the definition.</b> A new definition supplying another executor
+     * through {@link StateMachineDef#withAsyncExecutor(java.util.concurrent.ExecutorService)}, or
+     * sizing another pool through {@link StateMachineDef#withAsyncPool(int, int)} for async work it
+     * declares, has it installed with the definition; one with async work naming neither runs on the
+     * default pool, as it would built fresh. A pool this state machine
+     * built for an earlier definition is shut down without waiting - its queued work still runs - and
+     * a host's executor is left running.
      *
      * <p>A state machine that has been {@link #close() closed} refuses a replacement outright:
      * closing ends a handle's life, and a definition installed afterwards would have no executor to
