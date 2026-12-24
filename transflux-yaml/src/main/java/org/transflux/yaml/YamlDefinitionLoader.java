@@ -55,14 +55,11 @@ public final class YamlDefinitionLoader {
     private final DefinitionSource source;
     private final Classes classes;
     private final int codePointLimit;
-    private final Function<? super String, ?> beanResolver;
 
-    private YamlDefinitionLoader(DefinitionSource source, Classes classes, int codePointLimit,
-                                 Function<? super String, ?> beanResolver) {
+    private YamlDefinitionLoader(DefinitionSource source, Classes classes, int codePointLimit) {
         this.source = source;
         this.classes = classes;
         this.codePointLimit = codePointLimit;
-        this.beanResolver = beanResolver;
     }
 
     /**
@@ -145,13 +142,13 @@ public final class YamlDefinitionLoader {
         StateMachineDef<T> def = Transflux.defineStateMachine(entityType);
         // A document's expressions resolve T(...) as its class: keys do, whichever thread evaluates them.
         def.withClassLoader(classes.classLoader());
-        if (beanResolver != null) {
-            def.withBeanResolver(beanResolver);
+        if (classes.beanResolver() != null) {
+            def.withBeanResolver(classes.beanResolver());
         }
         Loggers.YAML_BINDING.debug("State machine definition created, identifier={}, entityType={}",
             root.document().identifier(), entityType.getName());
         // A library names no entity type, so its classes can only be checked once the root's is known.
-        Readers readers = Readers.of(classes, entityType, new DeclarationSites(), beanResolver);
+        Readers readers = Readers.of(classes, entityType, new DeclarationSites());
         imports(root, List.of(identifier), new HashSet<>(Set.of(identifier)), def, readers);
         ComponentSections.read(root, def, readers);
         StateMachineSection.read(stateMachine, def, readers);
@@ -292,9 +289,11 @@ public final class YamlDefinitionLoader {
         }
 
         /**
-         * Sets what a bean reference - {@code @name} - in a document's expressions resolves
-         * through, the loader's own (a state resolver or applier, an {@code input:} or {@code output:} value) and those it hands the
-         * definition alike. A Spring host passes {@code applicationContext::getBean}. Without one,
+         * Sets what a bean name resolves through: a component a document names under {@code bean:},
+         * resolved while the document is loaded, and a bean reference - {@code @name} - in its
+         * expressions, the loader's own (a state resolver or applier, an {@code input:} or
+         * {@code output:} value) and those it hands the definition alike. A Spring host passes
+         * {@code applicationContext::getBean}. Without one, a {@code bean:} key is a load error and
          * an expression naming a bean fails when it is first evaluated.
          *
          * @param beanResolver the resolver
@@ -338,8 +337,7 @@ public final class YamlDefinitionLoader {
             if (loader == null) {
                 loader = YamlDefinitionLoader.class.getClassLoader();
             }
-            return new YamlDefinitionLoader(source, new Classes(loader, componentFactory), codePointLimit,
-                beanResolver);
+            return new YamlDefinitionLoader(source, new Classes(loader, componentFactory, beanResolver), codePointLimit);
         }
     }
 }

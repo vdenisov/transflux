@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> condition-two-forms.transflux.yml:7:5: condition 'c': exactly one of 'class', 'spel' is allowed; found both 'class' and 'spel'
+# error: root.transflux.yml -> condition-two-forms.transflux.yml:7:5: condition 'c': exactly one of 'class', 'bean', 'spel' is allowed; found both 'class' and 'spel'
 # schema: /conditions/0/spel
 apiVersion: transflux/v1
 conditions:

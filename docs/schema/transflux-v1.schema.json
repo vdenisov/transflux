@@ -55,16 +55,30 @@
       "minimum": 1,
       "maximum": 2147483647
     },
-    "classOrSpel": {
-      "description": "A class, or a SpEL expression under spel.",
+    "beanName": {"description": "The name of a bean, resolved through the loader's bean resolver while the document is loaded.", "type": ["string", "number", "null"], "pattern": "\\S"},
+    "classOrBean": {
+      "description": "A component named by exactly one of class or bean.",
+      "properties": {
+        "class": {"$ref": "#/$defs/optionalClassName"},
+        "bean": {"$ref": "#/$defs/beanName"}
+      },
+      "oneOf": [
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "bean": {"type": "null"}}},
+        {"required": ["bean"], "properties": {"bean": {"not": {"type": "null"}}, "class": {"type": "null"}}}
+      ]
+    },
+    "componentOrSpel": {
+      "description": "A class or a bean, or a SpEL expression under spel.",
       "type": "object",
       "properties": {
         "class": {"$ref": "#/$defs/optionalClassName"},
+        "bean": {"$ref": "#/$defs/beanName"},
         "spel": {"description": "The SpEL expression.", "$ref": "#/$defs/optionalText"}
       },
       "oneOf": [
-        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "spel": {"type": "null"}}},
-        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}}}
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "bean": {"type": "null"}, "spel": {"type": "null"}}},
+        {"required": ["bean"], "properties": {"bean": {"not": {"type": "null"}}, "class": {"type": "null"}, "spel": {"type": "null"}}},
+        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}, "bean": {"type": "null"}}}
       ],
       "additionalProperties": false
     },
@@ -141,11 +155,12 @@
       "type": "object",
       "properties": {
         "id": {"description": "The step's id.", "$ref": "#/$defs/text"},
-        "class": {"description": "The Step class.", "$ref": "#/$defs/className"},
+        "class": {"description": "The Step class.", "$ref": "#/$defs/optionalClassName"},
+        "bean": {"description": "The Step bean.", "$ref": "#/$defs/beanName"},
         "context": {"description": "The context class this runs against.", "$ref": "#/$defs/optionalClassName"}
       },
-      "required": ["id", "class"],
-      "$ref": "#/$defs/actionKeys",
+      "required": ["id"],
+      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/classOrBean"}],
       "unevaluatedProperties": false
     },
     "operationRegistration": {
@@ -226,13 +241,14 @@
       "type": "object",
       "properties": {
         "step": {"description": "This step's id: a segment of its path, unique among the actions under its parent.", "$ref": "#/$defs/text"},
-        "class": {"description": "The Step class.", "$ref": "#/$defs/className"},
+        "class": {"description": "The Step class.", "$ref": "#/$defs/optionalClassName"},
+        "bean": {"description": "The Step bean.", "$ref": "#/$defs/beanName"},
         "run": {"type": "null"},
         "operation": {"type": "null"},
         "choice": {"type": "null"}
       },
-      "required": ["step", "class"],
-      "$ref": "#/$defs/actionKeys",
+      "required": ["step"],
+      "allOf": [{"$ref": "#/$defs/actionKeys"}, {"$ref": "#/$defs/classOrBean"}],
       "unevaluatedProperties": false
     },
     "operationEntry": {
@@ -269,17 +285,22 @@
       "anyOf": [{"$ref": "#/$defs/reference"}, {"$ref": "#/$defs/conditionBlock"}]
     },
     "conditionForms": {
-      "description": "Exactly one of class or spel.",
+      "description": "Exactly one of class, bean or spel.",
       "properties": {
         "class": {
           "description": "A Condition, a BiPredicate over (entity, context) or a Predicate over the entity, implementing one of the three.",
           "$ref": "#/$defs/optionalClassName"
         },
+        "bean": {
+          "description": "A bean that is a Condition, a BiPredicate over (entity, context) or a Predicate over the entity, implementing one of the three.",
+          "$ref": "#/$defs/beanName"
+        },
         "spel": {"description": "A SpEL expression with the entity as root.", "$ref": "#/$defs/optionalText"}
       },
       "oneOf": [
-        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "spel": {"type": "null"}}},
-        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}}}
+        {"required": ["class"], "properties": {"class": {"not": {"type": "null"}}, "bean": {"type": "null"}, "spel": {"type": "null"}}},
+        {"required": ["bean"], "properties": {"bean": {"not": {"type": "null"}}, "class": {"type": "null"}, "spel": {"type": "null"}}},
+        {"required": ["spel"], "properties": {"spel": {"not": {"type": "null"}}, "class": {"type": "null"}, "bean": {"type": "null"}}}
       ]
     },
     "conditionBlock": {
@@ -311,10 +332,10 @@
         "preConditions": {"description": "Manual: conditions the trigger requires.", "$ref": "#/$defs/conditions"},
         "event": {"description": "Event: the event id it fires on.", "$ref": "#/$defs/optionalText"},
         "filter": {
-          "description": "Event: judges the event - a BiPredicate<T, Object> or Predicate<Object> class, or an expression with the event as #event.",
-          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
+          "description": "Event: judges the event - a BiPredicate<T, Object> or Predicate<Object> class or bean, or an expression with the event as #event.",
+          "anyOf": [{"$ref": "#/$defs/componentOrSpel"}, {"type": "null"}]
         },
-        "condition": {"description": "Data: the gate that fires it, a condition against no context - a Condition<T, Object> or Predicate<T> class, a condition registered without a context, or an expression.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]},
+        "condition": {"description": "Data: the gate that fires it, a condition against no context - a Condition<T, Object> or Predicate<T> class or bean, a condition registered without a context, or an expression.", "anyOf": [{"$ref": "#/$defs/conditionDescriptor"}, {"type": "null"}]},
         "mapper": {"description": "Event or data: a ContextMapper class building the context of the transition the trigger fires, from the entity and, for an event trigger, the event.", "$ref": "#/$defs/optionalClassName"},
         "input": {
           "description": "Event or data: the context of the transition the trigger fires, built from named values: a record's components, or another class's writable properties. The entity is the root; #entity is bound, and #event for an event trigger.",
@@ -369,13 +390,15 @@
     },
 
     "listenerBody": {
-      "description": "A listener: its class, and whether it is delivered asynchronously.",
+      "description": "A listener: its class or bean, and whether it is delivered asynchronously.",
       "properties": {
         "id": {"description": "The listener's id.", "$ref": "#/$defs/text"},
-        "class": {"description": "The listener class.", "$ref": "#/$defs/className"},
+        "class": {"description": "The listener class.", "$ref": "#/$defs/optionalClassName"},
+        "bean": {"description": "The listener bean.", "$ref": "#/$defs/beanName"},
         "async": {"description": "Deliver on the state machine's executor rather than in line; one the executor refuses runs in line.", "$ref": "#/$defs/flag"}
       },
-      "required": ["id", "class"]
+      "required": ["id"],
+      "$ref": "#/$defs/classOrBean"
     },
     "listenerRegistration": {
       "description": "A listener registered once and attached by id; its category is read off its class.",
@@ -456,12 +479,12 @@
         "version": {"description": "An opaque version reported by the built StateMachine.", "$ref": "#/$defs/optionalText"},
         "entityType": {"description": "The entity class; must be the class the host loads the document for.", "$ref": "#/$defs/className"},
         "stateResolver": {
-          "description": "Reads the entity's state: a StateResolver class, or an expression over the entity.",
-          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
+          "description": "Reads the entity's state: a StateResolver class or bean, or an expression over the entity.",
+          "anyOf": [{"$ref": "#/$defs/componentOrSpel"}, {"type": "null"}]
         },
         "stateApplier": {
-          "description": "Writes the entity's state: a StateApplier class, or an assignable property path.",
-          "anyOf": [{"$ref": "#/$defs/classOrSpel"}, {"type": "null"}]
+          "description": "Writes the entity's state: a StateApplier class or bean, or an assignable property path.",
+          "anyOf": [{"$ref": "#/$defs/componentOrSpel"}, {"type": "null"}]
         },
         "listeners": {"description": "State-machine-wide listeners, by hook.", "anyOf": [{"$ref": "#/$defs/globalHooks"}, {"type": "null"}]},
         "config": {"description": "Executor and trace logging.", "anyOf": [{"$ref": "#/$defs/config"}, {"type": "null"}]},

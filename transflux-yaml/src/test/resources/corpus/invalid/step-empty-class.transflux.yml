@@ -1,0 +1,6 @@
+# error: root.transflux.yml -> step-empty-class.transflux.yml:6:5: step 's': 'class' requires a value
+# schema: /steps/0/class
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class:

@@ -36,8 +36,8 @@ import static org.transflux.core.condition.Expression.spel;
 
 /**
  * The condition descriptor grammar, at every position that takes a condition: a string references
- * a registered condition, a block declares one with exactly one of {@code class} - a
- * {@code Condition}, a {@code BiPredicate} or a {@code Predicate} - or {@code spel}.
+ * a registered condition, a block declares one with exactly one of {@code class} or {@code bean} -
+ * a {@code Condition}, a {@code BiPredicate} or a {@code Predicate} - or {@code spel}.
  */
 final class ConditionDescriptors {
 
@@ -193,7 +193,7 @@ final class ConditionDescriptors {
         block.optionalNode("id");
         String id = block.within("condition").optionalString("id");
         NodeMap within = block.within(id == null ? "condition" : "condition '" + id + "'");
-        String form = within.exactlyOneOf("class", "spel");
+        String form = within.exactlyOneOf("class", "bean", "spel");
         if (id == null && (idRequired || !form.equals("spel"))) {
             if (within.holds("id")) {
                 throw within.error(within.keyNode("id"), "'id' requires a value");
@@ -205,7 +205,7 @@ final class ConditionDescriptors {
         Node at = within.requiredNode(form);
 
         switch (form) {
-            case "class" -> {
+            case "class", "bean" -> {
                 List<Form> forms = new ArrayList<>();
                 forms.add(Form.of(Condition.class, instance -> target.condition(id, (Condition<?, ?>) instance),
                     Expected.superOf(entityType), contextArgument));
@@ -250,31 +250,32 @@ final class ConditionDescriptors {
     }
 
     /**
-     * Instantiates the class a key names as the one of {@code forms} it implements. A class
-     * implementing several could be passed to no single Java overload, so it is refused.
+     * Instantiates the class or resolves the bean a key names, as the one of {@code forms} it
+     * implements. One implementing several could be passed to no single Java overload, so it is
+     * refused.
      *
      * @param map the mapping holding the key
-     * @param key the key naming the class
-     * @param forms the shapes the class may have
+     * @param key {@code class} or {@code bean}
+     * @param forms the shapes the component may have
      *
      * @return what applies the instance as its form, to run where a def call's rejection is
      *         attributed to the document
      *
-     * @throws DefinitionLoadException when the class implements none or several of the forms, or
-     *         cannot be instantiated
+     * @throws DefinitionLoadException when the component implements none or several of the forms,
+     *         or cannot be instantiated or resolved
      */
     Runnable oneForm(NodeMap map, String key, Form... forms) {
-        Class<?> type = classes.requiredClass(map, key, null);
-        List<Form> matching = Stream.of(forms).filter(form -> form.type().isAssignableFrom(type)).toList();
+        Classes.Named named = classes.named(map, key, null);
+        List<Form> matching = Stream.of(forms).filter(form -> form.type().isAssignableFrom(named.type())).toList();
         if (matching.size() != 1) {
-            throw map.error(map.requiredNode(key), "class " + type.getName() + (matching.isEmpty()
+            throw map.error(named.at(), named.label() + (matching.isEmpty()
                 ? " is not " + list(Stream.of(forms).map(form -> "a " + form.type().getSimpleName()).toList(), " or ")
                 : " implements " + (matching.size() == 2 ? "both " : "")
                     + list(matching.stream().map(form -> form.type().getSimpleName()).toList(), " and ")
                     + "; implement one"));
         }
         Form form = matching.get(0);
-        Object instance = classes.instantiate(map, key, type, form.type(), form.expected());
+        Object instance = classes.instantiate(map, named, form.type(), form.expected());
         return () -> form.apply().accept(instance);
     }
 

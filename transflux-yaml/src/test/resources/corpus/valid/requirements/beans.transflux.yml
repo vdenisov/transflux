@@ -1,0 +1,10 @@
+apiVersion: transflux/v1
+steps:
+  - id: charge-primary
+    bean: stripeCharge        # two beans of one class, which class: could not tell apart
+  - id: charge-fallback
+    bean: adyenCharge
+
+conditions:
+  - id: within-credit-limit
+    bean: creditPolicy

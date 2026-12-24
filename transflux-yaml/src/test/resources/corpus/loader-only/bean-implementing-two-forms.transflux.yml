@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> bean-implementing-two-forms.transflux.yml:5:11: condition 'c': bean 'condition-and-bi' of class org.transflux.yaml.LoaderFixtures$ConditionAndBi implements both Condition and BiPredicate; implement one
+apiVersion: transflux/v1
+conditions:
+  - id: c
+    bean: condition-and-bi

@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> bean-wrong-type.transflux.yml:5:11: step 's': bean 'priority' of class org.transflux.yaml.LoaderFixtures$PriorityCondition is not a subtype of org.transflux.core.action.Step
+apiVersion: transflux/v1
+steps:
+  - id: s
+    bean: priority

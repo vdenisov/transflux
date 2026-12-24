@@ -107,8 +107,8 @@ final class StateMachineSection {
     }
 
     /**
-     * Reads {@code stateResolver:} or {@code stateApplier:}: a class, or the expression a Java host
-     * writes as a lambda.
+     * Reads {@code stateResolver:} or {@code stateApplier:}: a class or a bean, or the expression a
+     * Java host writes as a lambda.
      *
      * @param section the {@code stateMachine:} mapping
      * @param key {@code stateResolver} or {@code stateApplier}
@@ -121,12 +121,12 @@ final class StateMachineSection {
         if (block == null) {
             return;
         }
-        String form = block.exactlyOneOf("class", "spel");
+        String form = block.exactlyOneOf("class", "bean", "spel");
         Object accessor;
-        if (form.equals("class")) {
+        if (!form.equals("spel")) {
             accessor = resolver
-                ? classes.instantiate(block, "class", StateResolver.class, Expected.superOf(entityType))
-                : classes.instantiate(block, "class", StateApplier.class, Expected.superOf(entityType));
+                ? classes.component(block, form, StateResolver.class, Expected.superOf(entityType))
+                : classes.component(block, form, StateApplier.class, Expected.superOf(entityType));
         } else {
             accessor = resolver ? expressions.resolver(block) : expressions.applier(block);
         }

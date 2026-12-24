@@ -62,6 +62,7 @@ class NodeMapSpec extends Specification {
         'a string for a map'  | 'b: x\n'       | { NodeMap m -> m.requiredMap('b') }                        || "doc.yml:1:4: 'b' must be a mapping"
         'none of a choice'    | 'a: 1\n'       | { NodeMap m -> m.exactlyOneOf('x', 'y') }                  || "doc.yml:1:1: exactly one of 'x', 'y' is required"
         'two of a choice'     | 'x: 1\ny: 2\n' | { NodeMap m -> m.exactlyOneOf('x', 'y') }                  || "doc.yml:2:1: exactly one of 'x', 'y' is allowed; found both 'x' and 'y'"
+        'an empty choice'     | 'a: 1\ny:\n'   | { NodeMap m -> m.exactlyOneOf('x', 'y') }                  || "doc.yml:2:1: 'y' requires a value"
     }
 
     def 'exactly one of several alternatives is named back'() {

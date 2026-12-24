@@ -54,7 +54,7 @@ A `StateMachine<T>` handle (see §2.7) is safe for concurrent use across threads
 
 Concurrent transitions on the **same entity** are the host's responsibility to serialize; the framework does not lock or queue per-entity work. Hosts that need single-writer semantics must enforce them externally (database row locks, application-level mutexes, single-threaded executors, etc.).
 
-**Components are shared, so host-implemented contracts must tolerate concurrent invocation.** A `Step`, `Condition`, `ContextMapper`, `Compensation` or listener reaches the runtime as an instance — supplied directly in the Java DSL, or produced by the factory from a YAML `class:` reference — and one object normally serves every call site that reaches it; a host-supplied instance may be shared more widely than the framework can see. The framework makes no promise that a given invocation gets an object to itself.
+**Components are shared, so host-implemented contracts must tolerate concurrent invocation.** A `Step`, `Condition`, `ContextMapper`, `Compensation` or listener reaches the runtime as an instance — supplied directly in the Java DSL, or produced by the factory from a YAML `class:` reference, or resolved from a `bean:` one — and one object normally serves every call site that reaches it; a host-supplied instance may be shared more widely than the framework can see. The framework makes no promise that a given invocation gets an object to itself.
 
 Invocations can overlap in time for two independent reasons: a host driving two transitions concurrently (which this section already permits), and a transition's async actions (§4.5.3), which run on another thread while the host goes on. Implementations must therefore be stateless, or thread-safe about whatever state they keep.
 
@@ -120,7 +120,7 @@ states:
   - id: active
 ```
 
-There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. One that omits it is named by its text, which is what a log line and a failed condition report. It takes part in no id check, so the same expression may appear twice in one list: the two are one condition written twice. Every other form — a reference, an instance, a predicate, and YAML's `class:` — must declare an `id` explicitly.
+There is one narrow exception: **expression conditions declared in place** are not required to specify an `id`. One that omits it is named by its text, which is what a log line and a failed condition report. It takes part in no id check, so the same expression may appear twice in one list: the two are one condition written twice. Every other form — a reference, an instance, a predicate, and YAML's `class:` and `bean:` — must declare an `id` explicitly.
 
 #### 2.2.2 StateMachine
 
@@ -259,7 +259,7 @@ Provides validation and gating mechanisms for transitions. `Condition<T, C>` is 
 - **PostCondition** — validates successful transition completion. If a post-condition is not met, the transition is rolled back and registered compensation actions are executed.
 - **Loop condition** — decides, before each iteration, whether a looping action runs again (§2.2.5.2).
 
-A condition's authoring shape — a reference, a condition object (a `Condition`, a `BiPredicate` or a `Predicate`), or an expression — is defined uniformly by the **Condition Descriptor** grammar (see §3.6.1 and §4.7). The Java DSL takes the object directly; YAML names its class under `class:`, which the factory resolves into the object.
+A condition's authoring shape — a reference, a condition object (a `Condition`, a `BiPredicate` or a `Predicate`), or an expression — is defined uniformly by the **Condition Descriptor** grammar (see §3.6.1 and §4.7). The Java DSL takes the object directly; YAML names its class under `class:`, which the factory resolves into the object, or a bean under `bean:`, which the bean resolver hands out (§3.1.5).
 
 #### 2.2.10 Listener System
 
@@ -728,12 +728,12 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 
 A reference that reaches for a trigger declared inline from outside is an error that says so - *declared inline on transition 't'* - rather than an unknown id. What is shared is registered.
 
-**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and a `run:` entry's `mapper:`. `class:` appears as a key in two roles only — as the defining key of a component entry, and as one alternative among several (`class` / `spel` on a state resolver, a filter or a condition). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
+**Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and the `mapper:` of a `run:` entry or a trigger. `class:` and `bean:` appear as keys in two roles only — as the defining key of a component entry, one excluding the other, and as alternatives among several (`class` / `bean` / `spel` on a state resolver, a filter or a condition) (§3.1.5). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 
 **Rules:**
 - Ids are unique within their namespace across the root document and everything it imports, and every namespace is state-machine-wide (§2.2.1): states, transitions, triggers and registered listeners have one each; registered actions and registered conditions share one. An action, a condition or a listener declared inline is unique only under its parent or within its list (§4.5.2.5).
 - A declaration's `id` is **required**, except on an inline expression-based condition, which is named by its text (§2.2.1).
-- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `spel`.
+- An entry in an `actions:` list carries **exactly one** of `run`, `step`, `operation` or `choice` — the same "exactly one of" rule a condition block obeys for `class` / `bean` / `spel`.
 - Actions carry no `type:` discriminator; the declaring verb names the form. `type:` survives on triggers, where `manual` / `event` / `data` are genuinely different kinds of one component, and on a listener whose class leaves its category ambiguous.
 - Listeners belong to an action's *declaration*. On a `run:` entry they are an error: a reference carries the callee's listeners with it (§3.7).
 
@@ -808,16 +808,31 @@ stateMachine:
 
 A library may import libraries. Imports are read depth first, each before the document importing it. Each resource is read once per load, keyed by the identifier the `imports:` entry wrote, so two import paths arriving at the same library are legal and declare its components once; two identifiers a source resolves to one document are two documents to the loader, since identifiers are opaque. A missing import, one the source refuses, a circular import, and an imported document that carries `stateMachine:` are errors at the line that wrote them, naming the import chain (§2.6.4).
 
-#### 3.1.5 Classes Named by a Document
+#### 3.1.5 Classes and Beans Named by a Document
 
 A class name in a document is loaded through the class loader the host gives the loader — the thread context class loader current when the loader was built, by default — and a class whose instance the definition needs is created through a `ComponentFactory` (§6.2): its accessible no-argument constructor, by default, or whatever the host's factory hands out, which need only be usable at the position, so a container's proxy for the class will do. A class is named by its binary name, a nested class with `$` (`com.example.Listeners$AuditListener`); the dotted form Java source writes is accepted too, its dots read as `$` from the right until a class loads. A class that cannot be loaded, mentions one that cannot (an absent optional dependency), is not of the type its position takes, or cannot be instantiated is an error at the line that named it. The one class a document has built that is not a component is the callee's context an `input:` block fills (§3.5.2): it is data, so it is instantiated directly rather than through the factory.
 
-The loader then checks what javac would have checked for a Java host, as far as the class itself declares it:
+Wherever `class:` names a component — a step, a listener, a condition, a state resolver or applier, an event trigger's filter — `bean:` may name one instead, the two excluding each other. The name goes to the loader's bean resolver (§3.9), not to the factory, so a document can tell apart two beans of one class, which a factory handed the class cannot. It is resolved while the document is loaded, once per key: a singleton bean named at several positions is one instance at all of them. A loader without a resolver refuses the key at its line, as it does a name the resolver throws on or answers with `null`, and a bean that is not of the type its position takes. A class-valued key (§3.1.2) takes a class only.
+
+<!-- corpus: beans -->
+```yaml
+steps:
+  - id: charge-primary
+    bean: stripeCharge        # two beans of one class, which class: could not tell apart
+  - id: charge-fallback
+    bean: adyenCharge
+
+conditions:
+  - id: within-credit-limit
+    bean: creditPolicy
+```
+
+The loader then checks what javac would have checked for a Java host, as far as the class itself declares it — a bean's own class included:
 
 | The class declares | Checked |
 | --- | --- |
 | concrete type arguments on the position's interface, directly or through a superclass | at load: the entity argument is `entityType` or a supertype of it (§4.1); a context argument is the context the position runs against or a supertype of it, a `mapper:` class's caller-context argument included; a `mapper:` class's callee-context argument is the callee's registered context or a subtype of it, where a document registers the callee |
-| a type variable there — a generic class named raw | at runtime: the framework's context checks at dispatch; an entity mismatch surfaces as a `ClassCastException` from inside the component |
+| a type variable there, or nothing at all — a generic class named raw, a bean that is a lambda or a proxy | at runtime: the framework's context checks at dispatch; an entity mismatch surfaces as a `ClassCastException` from inside the component |
 
 A component registered without `context:` is registered against `Object`, as the untyped Java registration is, and its class is checked against `Object`: a step or condition written against a context class declares it with `context:`. What is declared on it — its compensation, its listeners, a trigger's conditions — runs against `Object` and is checked against it, as the Java configurer it maps to would check it; so is a transition or action listener registered without `context:`, since the untyped Java registration takes one typed against `Object`.
 
@@ -1363,7 +1378,7 @@ log.info("Activated subscription {} at {} with result {}",
 
 #### 3.6.1 Condition Descriptor
 
-A condition appears at six positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, an action's loop, and a data trigger's gate, the one position that runs before any context exists (§3.3.4). They share a single grammar — the **Condition Descriptor** — with three forms: a reference to a registered condition, a condition object, and an expression. A condition object is one of three shapes: a `Condition<T, C>`, which also sees the transition it is evaluated for; a `BiPredicate<T, C>` over `(entity, context)`; or a `Predicate<T>` over the entity alone. The Java DSL takes the object, or a lambda, directly. A document names its class under `class:`, the factory (§6.2) turns the name into the object, and the loader picks the shape by the one of the three interfaces the class implements.
+A condition appears at six positions: a transition's pre- and post-conditions, a manual trigger's pre-conditions, a choice's branch, an action's loop, and a data trigger's gate, the one position that runs before any context exists (§3.3.4). They share a single grammar — the **Condition Descriptor** — with three forms: a reference to a registered condition, a condition object, and an expression. A condition object is one of three shapes: a `Condition<T, C>`, which also sees the transition it is evaluated for; a `BiPredicate<T, C>` over `(entity, context)`; or a `Predicate<T>` over the entity alone. The Java DSL takes the object, or a lambda, directly. A document names its class under `class:`, the factory (§6.2) turning the name into the object, or a bean under `bean:` (§3.1.5), and the loader picks the shape by the one of the three interfaces the class, or the bean's, implements.
 
 <!-- corpus: condition-descriptor -->
 ```yaml
@@ -1386,7 +1401,7 @@ preConditions:
 ```
 
 **Resolution rules:**
-- A **string** is a reference. A **block** is an inline declaration and carries exactly one of `class` or `spel`.
+- A **string** is a reference. A **block** is an inline declaration and carries exactly one of `class`, `bean` or `spel`.
 - An inline declaration carries an `id`, unique only within its own list and claiming nothing in the namespace registrations share (§4.5.2.5); only the expression form may omit it, and is then named by its text (§2.2.1).
 - In a list position (`preConditions:`, `postConditions:`) each element is a descriptor. In a single position (`condition:` on a branch or a data trigger, `while:` on an action) the key's value is one.
 
@@ -1396,7 +1411,7 @@ preConditions:
 - An **expression** is for one-off inline logic that doesn't justify a Java class.
 - A **reference** shares a single definition across many positions.
 
-One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class` or `spel`, no id, and cannot reference a registered condition.
+One key looks like a condition and is not, because it does not judge `(entity, context)`: an event trigger's `filter:` judges the event (§3.3.3). It takes `class`, `bean` or `spel`, no id, and cannot reference a registered condition.
 
 #### 3.6.2 Registered Conditions
 
@@ -1487,7 +1502,7 @@ stateMachine:
         - run: charge-card                # charge-audit fires here, and at every other call site
 ```
 
-**A listener entry** declared in place carries `id`, `class`, and `async: true` to deliver it on the executor (§2.2.10). Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
+**A listener entry** declared in place carries `id`, `class` or `bean`, and `async: true` to deliver it on the executor (§2.2.10). Its category is fixed by the hook it sits under, its class must implement that category's interface, and its context is its owner's — there is no `context:` key, as there is no context parameter on the Java configurer it maps to. A registered listener has no hook to read a category from, so it is read off the interface its class implements; a class implementing more than one names the category it is registered under with `type: state | transition | action`. A registered transition or action listener may carry `context:`; a state listener may not, since it is handed whichever context the transition carries (§2.2.10).
 
 **The id names the listener, not the attachment** (§2.2.10). A registered listener may sit under any number of hooks on any number of owners, the state machine's own included, and whatever it declares — `async:` too — holds at each. `activation-audit` above is one listener at four hooks. A listener declared in place is referenced by nothing, and its id is unique only among its hook's entries: `transition-audit` above is two listeners, one per hook, which is what writing the declaration under each hook means. One class serving several hooks tells them apart by the phase in its payload.
 
@@ -1537,7 +1552,7 @@ Transflux uses SpEL (Spring Expression Language) wherever a document says `spel:
 
 **A definition is code.** Expressions are evaluated with SpEL's full feature set — type references such as `T(java.time.LocalTime)` included, which the examples below depend on — and every `class:` key instantiates a class by name. Loading a definition from an external source is therefore loading code, and the `DefinitionSource` (§2.6) is a trust boundary the host owns. A type reference resolves through the definition's class loader, whichever thread evaluates it — an async action's or an async listener's pool worker included: in a document, the class loader the YAML loader was given, which `class:` keys load through too (§3.1.5); in Java, the one `withClassLoader(...)` names on `StateMachineDef`, else the thread context class loader current when the definition is built.
 
-**`@name` resolves through a bean resolver.** A bean reference such as `@checkoutService` resolves through the function `withBeanResolver(...)` names on `StateMachineDef` - a Spring host passes `applicationContext::getBean`, any other a `Map::get`. The YAML loader takes one through its builder's `withBeanResolver(...)`, uses it for its own expressions (§3.2.1, §3.5.2) and hands it to the definition it loads, as it does its class loader. Without one, the expression still parses, and fails when it is first evaluated; a name is not checked at build.
+**`@name` resolves through a bean resolver.** A bean reference such as `@checkoutService` resolves through the function `withBeanResolver(...)` names on `StateMachineDef` - a Spring host passes `applicationContext::getBean`, any other a `Map::get`. The YAML loader takes one through its builder's `withBeanResolver(...)`, uses it for its own expressions (§3.2.1, §3.5.2) and for a component a document names by `bean:` (§3.1.5), and hands it to the definition it loads, as it does its class loader. Without one, the expression still parses, and fails when it is first evaluated; a name is not checked at build. A `bean:` key is resolved at load instead, so there a missing resolver is an error at its line.
 
 <!-- corpus: expressions -->
 ```yaml
@@ -2527,7 +2542,7 @@ There is no process-wide configuration. What a definition needs is declared on t
 The optional `transflux-spring` starter auto-configures two beans:
 
 - a `ComponentFactory` (§6.2) backed by the application context, so a class a YAML document names is a bean, or a class Spring creates and injects;
-- a `YamlDefinitionLoader` preconfigured with that factory, a bean resolver over the context for `@name` (§3.9), and a classpath definition source.
+- a `YamlDefinitionLoader` preconfigured with that factory, a bean resolver over the context for `@name` (§3.9) and `bean:` (§3.1.5), and a classpath definition source. A `bean:` key resolves when the document is loaded — inside the machine's `@Bean` method — so a component bean a document names must not depend on the machine it serves.
 
 The Java DSL needs nothing from it. A machine is a `@Bean` method which passes the host's beans to the DSL, and a component library is a bean whose `register` method is attached with `include(...)` (§4.1.3). `StateMachine` is `AutoCloseable`, so Spring closes a machine bean, and with it a pool the framework built, at shutdown.
 
@@ -2621,11 +2636,11 @@ For 1.0, Transflux supports:
 - **Spring** — the optional `transflux-spring` starter: a context-backed `ComponentFactory` and a preconfigured YAML loader (§4.10.2).
 - **Manual wiring** — the host passes its components to the DSL, and attaches a library with `include(...)` (§4.1.3) — for environments without a DI framework, or for embedding Transflux in non-Spring applications.
 
-Additional DI frameworks (Guice, CDI / Weld, Dagger 2) are deferred to a Post-1.0 theme (see §7.2). The framework-agnostic abstraction proposed in earlier drafts is part of that same Post-1.0 theme; in 1.0 there is no multi-framework layer: a container plugs in through `ComponentFactory` (§6.2), which only YAML `class:` references go through, since the Java DSL takes instances.
+Additional DI frameworks (Guice, CDI / Weld, Dagger 2) are deferred to a Post-1.0 theme (see §7.2). The framework-agnostic abstraction proposed in earlier drafts is part of that same Post-1.0 theme; in 1.0 there is no multi-framework layer: a container plugs in through `ComponentFactory` (§6.2), which only YAML `class:` references go through, since the Java DSL takes instances, and through the bean resolver a YAML `bean:` key goes through (§3.1.5).
 
 ### 6.2 Component Factory
 
-`ComponentFactory` (`org.transflux.core`) is the one path through which a class a definition names becomes an instance (§3.1.5). It receives a class and returns an instance usable at the position the class was named at; nothing is registered with it. `ComponentFactory.reflective()`, the default, invokes the class's accessible no-argument constructor. A host hands its own to the YAML loader to give out instances its container manages, which is all the Spring starter's factory is (§4.10.2). A class with collaborators is created by such a factory: there are no named registrations, no constructor parameters in YAML, and no dependency graph of the framework's own.
+`ComponentFactory` (`org.transflux.core`) is the one path through which a class a definition names becomes an instance (§3.1.5). It receives a class and returns an instance usable at the position the class was named at; nothing is registered with it. `ComponentFactory.reflective()`, the default, invokes the class's accessible no-argument constructor. A host hands its own to the YAML loader to give out instances its container manages, which is all the Spring starter's factory is (§4.10.2). A class with collaborators is created by such a factory: there are no named registrations, no constructor parameters in YAML, and no dependency graph of the framework's own. Since the factory is handed a class, a document that has to pick one of two beans of a class names it with `bean:`, which the bean resolver answers and the factory never sees (§3.1.5).
 
 The richer multi-framework abstraction (Guice / CDI / Dagger integration, framework-agnostic adapter pattern) is part of the Post-1.0 DI Expansion theme.
 
@@ -2643,7 +2658,7 @@ In-scope capabilities:
 - **State resolver + applier** — host-supplied instances; a lambda is the idiomatic form.
 - **Both DSLs at parity** — programmatic builder and YAML DSL cover the same surface area, including listener types and condition descriptor forms.
 - **Component libraries** — reusable component definitions with imports (YAML) and `include(...)` (Java).
-- **Condition descriptor grammar** — instance, predicate, expression, reference, plus YAML's `class:`.
+- **Condition descriptor grammar** — instance, predicate, expression, reference, plus YAML's `class:` and `bean:`.
 - **Choices** — sequential branch evaluation with default fallback.
 - **Compensation engine** — LIFO stack, unified `Compensation<T, C>` interface, exception-specific compensation strategies.
 - **Optional Spring starter** — a context-backed `ComponentFactory` and a preconfigured YAML loader (§4.10.2).

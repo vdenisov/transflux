@@ -45,6 +45,7 @@ import org.transflux.yaml.source.DefinitionSource
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.BiPredicate
 import java.util.function.Consumer
+import java.util.function.Function
 import java.util.function.Predicate
 
 /**
@@ -54,6 +55,29 @@ import java.util.function.Predicate
 class LoaderFixtures {
 
     static final List<String> TRAIL = new CopyOnWriteArrayList<>()
+
+    /** What every load here resolves a {@code bean:} key through; two beans of one step class among them. */
+    static final Map<String, Object> BEANS = [
+        'charge-step'     : new NamedStep('charge'),
+        'refund-step'     : new NamedStep('refund'),
+        'child-step'      : new ChildStep(),
+        'priority'        : new PriorityCondition(),
+        'priority-test'   : new PriorityPredicate(),
+        'condition-and-bi': new ConditionAndBi(),
+        'confirmed'       : new ConfirmedEvent(),
+        'audit'           : new TransitionAudit(),
+        'state-audit'     : new StateAudit(),
+        'action-audit'    : new ActionAudit(),
+        'every'           : new EveryAudit(),
+        'resolver'        : new OrderResolver(),
+        'applier'         : new OrderApplier(),
+        'text'            : 'not a component',
+        // The beans requirements.md's examples name.
+        'stripeCharge'    : new NamedStep('stripe'),
+        'adyenCharge'     : new NamedStep('adyen'),
+        'creditPolicy'    : new PriorityCondition()].asImmutable()
+
+    static final Function<String, Object> BEAN_RESOLVER = { String name -> BEANS[name] } as Function
 
     /**
      * @param sections the component sections, as YAML at the top level of a root document
@@ -74,7 +98,8 @@ class LoaderFixtures {
     static <T> StateMachineDef<T> loadDocument(String document, Class<T> entityType = Order) {
         String text = document.stripIndent()
         def source = { String id -> Optional.of(new DefinitionResource(id, new ByteArrayInputStream(text.bytes))) }
-        return YamlDefinitionLoader.builder(source as DefinitionSource).build().load('root.yml', entityType)
+        return YamlDefinitionLoader.builder(source as DefinitionSource).withBeanResolver(BEAN_RESOLVER).build()
+            .load('root.yml', entityType)
     }
 
     /** Captures everything on {@code name} until {@link #release}, which restores the level it had. */
@@ -200,6 +225,20 @@ class LoaderFixtures {
         @Override
         void execute(Order entity, Object context, Transition transition) {
             TRAIL << 'step'
+        }
+    }
+
+    /** One class behind several beans, each recording its own name. */
+    static class NamedStep implements Step<Order, Object> {
+        final String name
+
+        NamedStep(String name) {
+            this.name = name
+        }
+
+        @Override
+        void execute(Order entity, Object context, Transition transition) {
+            TRAIL << "named-step:${name}".toString()
         }
     }
 

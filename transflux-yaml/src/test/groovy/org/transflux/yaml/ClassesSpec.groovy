@@ -30,6 +30,7 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.function.Function
 import java.util.function.Predicate
 
 class ClassesSpec extends Specification {
@@ -39,17 +40,17 @@ class ClassesSpec extends Specification {
 
     def 'loads and instantiates a class named at a position'() {
         given:
-        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), null)
         def map = map("class: ${PlainStep.name}\n")
 
         expect:
         classes.requiredClass(map, 'class', Step) == PlainStep
-        classes.instantiate(map, 'class', Step) instanceof PlainStep
+        classes.component(map, 'class', Step) instanceof PlainStep
     }
 
     def 'a nested class may be named as Java source spells it: #name'() {
         given:
-        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), null)
 
         expect:
         classes.requiredClass(map("class: ${name}\n"), 'class', Step) == type
@@ -62,7 +63,7 @@ class ClassesSpec extends Specification {
 
     def 'a nested class named with dots that cannot be loaded is reported with what failed it'() {
         given:
-        def classes = new Classes(loaderWithoutMissing(), ComponentFactory.reflective())
+        def classes = new Classes(loaderWithoutMissing(), ComponentFactory.reflective(), null)
 
         when:
         classes.requiredClass(map("class: pkg.Outer.Broken\n"), 'class', null)
@@ -75,10 +76,10 @@ class ClassesSpec extends Specification {
 
     def 'refuses #what at the line naming the class'() {
         given:
-        def classes = new Classes(getClass().classLoader, factory)
+        def classes = new Classes(getClass().classLoader, factory, null)
 
         when:
-        classes.instantiate(map("\nclass: ${name}\n"), 'class', Step)
+        classes.component(map("\nclass: ${name}\n"), 'class', Step)
 
         then:
         def e = thrown(DefinitionLoadException)
@@ -94,13 +95,14 @@ class ClassesSpec extends Specification {
         'a factory failure'       | PlainStep.name   | { throw new TransfluxValidationException('no bean') } as ComponentFactory || 'no bean'
         'a null from the factory' | PlainStep.name   | { null } as ComponentFactory                                              || "the component factory returned null for class ${PlainStep.name}"
         'the wrong instance'      | PlainStep.name   | { 'text' } as ComponentFactory                                            || "the component factory returned a java.lang.String for class ${PlainStep.name}"
-        'a host factory failure'  | PlainStep.name   | { throw new IllegalStateException('no bean') } as ComponentFactory        || "the component factory failed for class ${PlainStep.name}: java.lang.IllegalStateException"
+        'a host factory failure'  | PlainStep.name   | { throw new IllegalStateException('no bean') } as ComponentFactory        || "the component factory failed for class ${PlainStep.name}: java.lang.IllegalStateException: no bean"
+        'a host linkage error'    | PlainStep.name   | { throw new NoClassDefFoundError('pkg/Missing') } as ComponentFactory     || "the component factory failed for class ${PlainStep.name}: java.lang.NoClassDefFoundError: pkg/Missing"
         'a failing initialiser'   | FailingStep.name | ComponentFactory.reflective()                                             || "Cannot instantiate ${FailingStep.name}: its static initialisation failed with java.lang.IllegalStateException"
     }
 
     def 'classes are loaded through the class loader given'() {
         given: 'a loader that sees only the JDK'
-        def classes = new Classes(new URLClassLoader(new URL[0], (ClassLoader) null), ComponentFactory.reflective())
+        def classes = new Classes(new URLClassLoader(new URL[0], (ClassLoader) null), ComponentFactory.reflective(), null)
 
         when:
         classes.requiredClass(map("class: ${PlainStep.name}\n"), 'class', null)
@@ -111,7 +113,7 @@ class ClassesSpec extends Specification {
 
     def 'a class is loaded without being initialised'() {
         given:
-        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), null)
 
         when:
         classes.requiredClass(map("class: ${ExplodingInitializer.name}\n"), 'class', null)
@@ -122,7 +124,7 @@ class ClassesSpec extends Specification {
 
     def 'an absent optional class is null, a present one is loaded'() {
         given:
-        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective())
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), null)
         def map = map("class: ${PlainStep.name}\n")
 
         expect:
@@ -133,10 +135,10 @@ class ClassesSpec extends Specification {
     def 'type arguments the position refuses are reported at the line naming the class, before instantiating'() {
         given:
         def created = 0
-        def classes = new Classes(getClass().classLoader, { created++; new PlainStep() } as ComponentFactory)
+        def classes = new Classes(getClass().classLoader, { created++; new PlainStep() } as ComponentFactory, null)
 
         when:
-        classes.instantiate(map("\nclass: ${PlainStep.name}\n"), 'class', Step,
+        classes.component(map("\nclass: ${PlainStep.name}\n"), 'class', Step,
                             TypeArguments.Expected.superOf(Object), TypeArguments.Expected.subOf(String))
 
         then:
@@ -150,18 +152,72 @@ class ClassesSpec extends Specification {
         given:
         def proxy = Proxy.newProxyInstance(getClass().classLoader, [Step] as Class[],
                                            { p, method, args -> null } as InvocationHandler)
-        def classes = new Classes(getClass().classLoader, { proxy } as ComponentFactory)
+        def classes = new Classes(getClass().classLoader, { proxy } as ComponentFactory, null)
 
         expect:
-        classes.instantiate(map("class: ${PlainStep.name}\n"), 'class', Step).is(proxy)
+        classes.component(map("class: ${PlainStep.name}\n"), 'class', Step).is(proxy)
+    }
+
+    def 'a bean is resolved once, by its name, and handed back without the component factory'() {
+        given:
+        def bean = new PlainStep()
+        def asked = []
+        def classes = new Classes(getClass().classLoader, { throw new IllegalStateException('factory') } as ComponentFactory,
+                                  { name -> asked << name; bean } as Function)
+        def map = map("bean: charge\n")
+
+        when:
+        def named = classes.named(map, 'bean', Step)
+
+        then:
+        named.type() == PlainStep
+        classes.instantiate(map, named, Step, TypeArguments.Expected.superOf(Object), TypeArguments.Expected.superOf(Object)).is(bean)
+        asked == ['charge']
+    }
+
+    def 'refuses a bean when #what, at the line naming it'() {
+        given:
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), resolver)
+        def map = map("\nbean: ${bean}\n")
+
+        when:
+        classes.component(map, 'bean', Step, expected as TypeArguments.Expected[])
+
+        then:
+        def e = thrown(DefinitionLoadException)
+        e.getLine() == 2
+        e.getColumn() == 7
+        e.getProblem() == problem
+
+        where:
+        what                             | bean     | resolver                                                      | expected                                                                       || problem
+        'the name is blank'              | "' '"    | { throw new AssertionError('asked') } as Function             | []                                                                             || "'bean' names a bean by its name; this one names none"
+        'the loader has no resolver'     | 'charge' | null                                                          | []                                                                             || "'bean' names a bean, and the loader has no bean resolver; give it one with withBeanResolver(...)"
+        'the resolver finds nothing'     | 'charge' | { null } as Function                                          | []                                                                             || "no bean named 'charge'"
+        'the resolver throws'            | 'charge' | { throw new IllegalStateException('down') } as Function       | []                                                                             || "bean 'charge' could not be resolved: java.lang.IllegalStateException: down"
+        'the bean fails to link'         | 'charge' | { throw new NoClassDefFoundError('pkg/Missing') } as Function | []                                                                             || "bean 'charge' could not be resolved: java.lang.NoClassDefFoundError: pkg/Missing"
+        'it is of the wrong type'        | 'charge' | { 'text' } as Function                                        | []                                                                             || "bean 'charge' of class java.lang.String is not a subtype of ${Step.name}"
+        'its type arguments are refused' | 'charge' | { new PlainStep() } as Function                               | [TypeArguments.Expected.superOf(Object), TypeArguments.Expected.subOf(String)] || "bean 'charge': class ${PlainStep.name} declares Step's C as java.lang.Object, where this position needs java.lang.String or a subtype of it"
+    }
+
+    def 'a bean whose class declares no type arguments is left to the runtime checks'() {
+        given:
+        def proxy = Proxy.newProxyInstance(getClass().classLoader, [Step] as Class[],
+                                           { p, method, args -> null } as InvocationHandler)
+        def classes = new Classes(getClass().classLoader, ComponentFactory.reflective(), { proxy } as Function)
+        def map = map("bean: charge\n")
+
+        expect:
+        classes.component(map, 'bean', Step, TypeArguments.Expected.superOf(Object), TypeArguments.Expected.subOf(String))
+            .is(proxy)
     }
 
     def 'a class referring to an absent class through #where is reported at the line naming it'() {
         given:
-        def classes = new Classes(loaderWithoutMissing(), ComponentFactory.reflective())
+        def classes = new Classes(loaderWithoutMissing(), ComponentFactory.reflective(), null)
 
         when:
-        classes.instantiate(map("\nclass: pkg.${name}\n"), 'class', Predicate, expected as TypeArguments.Expected[])
+        classes.component(map("\nclass: pkg.${name}\n"), 'class', Predicate, expected as TypeArguments.Expected[])
 
         then:
         def e = thrown(DefinitionLoadException)

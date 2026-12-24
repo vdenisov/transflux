@@ -87,7 +87,7 @@ class ConditionDescriptorsSpec extends Specification {
         where:
         what                             | descriptor                                    || message
         'a list for a descriptor'        | '[a]'                                         || "root.yml:9:9: trigger 't': a condition must be a mapping"
-        'no form'                        | '{ id: c }'                                   || "root.yml:9:9: trigger 't' > condition 'c': exactly one of 'class', 'spel' is required"
+        'no form'                        | '{ id: c }'                                   || "root.yml:9:9: trigger 't' > condition 'c': exactly one of 'class', 'bean', 'spel' is required"
         'a class without an id'          | "{ class: ${PriorityCondition.name} }"        || "root.yml:9:9: trigger 't' > condition: 'id' is required; only a condition written as 'spel' may omit it"
         'an id that is not a string'     | "{ id: [x], spel: 'true' }"                   || "root.yml:9:15: trigger 't' > condition: 'id' must be a string"
         'a null id on a class'           | "{ id: ~, class: ${PriorityCondition.name} }" || "root.yml:9:11: trigger 't' > condition: 'id' requires a value"

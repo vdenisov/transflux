@@ -1,0 +1,7 @@
+# error: root.transflux.yml -> condition-class-and-bean.transflux.yml:7:5: condition 'c': exactly one of 'class', 'bean', 'spel' is allowed; found both 'class' and 'bean'
+# schema: /conditions/0/bean
+apiVersion: transflux/v1
+conditions:
+  - id: c
+    class: org.transflux.yaml.LoaderFixtures$PriorityCondition
+    bean: priority

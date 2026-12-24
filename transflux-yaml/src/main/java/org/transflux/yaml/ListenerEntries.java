@@ -89,8 +89,8 @@ final class ListenerEntries {
     void register(NodeMap entry, StateMachineDef<?> def) {
         String id = entry.requiredId("listener");
         NodeMap within = entry.within("listener '" + id + "'");
-        Class<?> type = classes.requiredClass(within, "class", null);
-        Category category = category(within, type);
+        Classes.Named named = classes.named(within, Classes.componentKey(within), null);
+        Category category = category(within, named);
         Class<?> context = classes.optionalClass(within, "context", null);
         if (category == Category.STATE && context != null) {
             throw within.error(within.requiredNode("context"),
@@ -99,7 +99,7 @@ final class ListenerEntries {
 
         StateMachineDef<Object> machine = TypeArguments.overObjects(def);
         Class<Object> typed = TypeArguments.overObjects(context);
-        Consumer<ListenerDef<?, ?>> configurer = listener -> configure(within, listener, type, category, context);
+        Consumer<ListenerDef<?, ?>> configurer = listener -> configure(within, listener, named, category, context);
         sites.declare(within, within.requiredNode("id"), DeclarationSites.Namespace.LISTENER, id, () ->
             switch (category) {
                 case STATE -> machine.stateListener(id, configurer::accept);
@@ -150,9 +150,9 @@ final class ListenerEntries {
         NodeMap declaration = NodeMap.of(block.document(), entry, block.declarationPath(), "a listener");
         String id = declaration.requiredId("listener");
         NodeMap within = declaration.within("listener '" + id + "'");
-        Class<?> type = classes.requiredClass(within, "class", category.type);
+        Classes.Named named = classes.named(within, Classes.componentKey(within), category.type);
         within.at(within.requiredNode("id"), () -> {
-            hook.declaration().accept(id, listener -> configure(within, listener, type, category, context));
+            hook.declaration().accept(id, listener -> configure(within, listener, named, category, context));
             return null;
         });
         within.rejectUnknownKeys();
@@ -160,21 +160,22 @@ final class ListenerEntries {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private void configure(NodeMap map, ListenerDef listener, Class<?> type, Category category, Class<?> context) {
+    private void configure(NodeMap map, ListenerDef listener, Classes.Named named, Category category,
+                           Class<?> context) {
         Object instance = category == Category.STATE
-            ? classes.instantiate(map, "class", type, category.type, Expected.superOf(entityType))
-            : classes.instantiate(map, "class", type, category.type,
+            ? classes.instantiate(map, named, category.type, Expected.superOf(entityType))
+            : classes.instantiate(map, named, category.type,
                 Expected.superOf(entityType), Expected.superOf(context == null ? Object.class : context));
-        map.at(map.requiredNode("class"), () -> listener.using(instance));
+        map.at(named.at(), () -> listener.using(instance));
 
         if (Boolean.TRUE.equals(map.optionalBoolean("async"))) {
             map.at(map.requiredNode("async"), listener::withAsync);
         }
     }
 
-    private static Category category(NodeMap map, Class<?> type) {
+    private static Category category(NodeMap map, Classes.Named named) {
         List<Category> implemented = Arrays.stream(Category.values())
-            .filter(category -> category.type.isAssignableFrom(type))
+            .filter(category -> category.type.isAssignableFrom(named.type()))
             .toList();
         String declared = map.optionalString("type");
         if (declared != null) {
@@ -184,8 +185,7 @@ final class ListenerEntries {
                 .orElseThrow(() -> map.error(map.requiredNode("type"),
                     "'type' must be one of state, transition, action, not '" + declared + "'"));
             if (!implemented.contains(category)) {
-                throw map.error(map.requiredNode("type"), "class " + type.getName() + " is not a "
-                    + category.type.getName());
+                throw map.error(map.requiredNode("type"), named.label() + " is not a " + category.type.getName());
             }
             return category;
         }
@@ -193,11 +193,10 @@ final class ListenerEntries {
             return implemented.get(0);
         }
         if (implemented.isEmpty()) {
-            throw map.error(map.requiredNode("class"), "class " + type.getName()
-                + " is not a StateListener, TransitionListener or ActionListener");
+            throw map.error(named.at(), named.label() + " is not a StateListener, TransitionListener or ActionListener");
         }
         List<String> labels = implemented.stream().map(Category::label).toList();
-        throw map.error(map.requiredNode("class"), "class " + type.getName() + " implements the "
+        throw map.error(named.at(), named.label() + " implements the "
             + String.join(", ", labels.subList(0, labels.size() - 1)) + " and " + labels.get(labels.size() - 1)
             + " listener interfaces; say which this registration is with 'type'");
     }

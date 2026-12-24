@@ -201,8 +201,7 @@ final class TriggerEntries {
         ContextMapper<?, ?, ?> mapping;
         Node at;
         if (mapper != null) {
-            Class<?> type = classes.requiredClass(within, "mapper", ContextMapper.class);
-            mapping = classes.instantiate(within, "mapper", type, ContextMapper.class, Expected.superOf(entityType),
+            mapping = classes.component(within, "mapper", ContextMapper.class, Expected.superOf(entityType),
                 Expected.superOf(Object.class), Expected.subOf(context));
             at = mapper;
         } else if (input != null) {
@@ -229,9 +228,9 @@ final class TriggerEntries {
             return;
         }
         Node at = trigger.requiredNode("filter");
-        String form = filter.exactlyOneOf("class", "spel");
-        if (form.equals("class")) {
-            Runnable declare = conditions.oneForm(filter, "class",
+        String form = filter.exactlyOneOf("class", "bean", "spel");
+        if (!form.equals("spel")) {
+            Runnable declare = conditions.oneForm(filter, form,
                 ConditionDescriptors.Form.of(BiPredicate.class,
                     instance -> def.filter(TypeArguments.<BiPredicate<Object, Object>>overObjects(instance)),
                     Expected.superOf(entityType), Expected.superOf(Object.class)),

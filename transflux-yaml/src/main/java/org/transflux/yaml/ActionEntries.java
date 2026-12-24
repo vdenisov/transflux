@@ -239,8 +239,9 @@ final class ActionEntries {
         String label = "none";
         if (mapper != null) {
             // The class the document named, not the instance: a host's factory may hand out a proxy.
-            Class<?> type = classes.requiredClass(within, "mapper", ContextMapper.class);
-            mapping = classes.instantiate(within, "mapper", type, ContextMapper.class, Expected.superOf(entityType),
+            Classes.Named named = classes.named(within, "mapper", ContextMapper.class);
+            Class<?> type = named.type();
+            mapping = classes.instantiate(within, named, ContextMapper.class, Expected.superOf(entityType),
                 Expected.superOf(context), null);
             deferred.add(registered -> {
                 Class<?> callee = registered.get(id);
@@ -283,9 +284,10 @@ final class ActionEntries {
     }
 
     private void step(NodeMap within, StepDef<Object, Object> step, Class<?> context, Expected argument) {
-        Step<Object, Object> instance = TypeArguments.overObjects(classes.instantiate(within, "class", Step.class,
+        String key = Classes.componentKey(within);
+        Step<Object, Object> instance = TypeArguments.overObjects(classes.component(within, key, Step.class,
             Expected.superOf(entityType), argument));
-        within.at(within.requiredNode("class"), () -> step.using(instance));
+        within.at(within.requiredNode(key), () -> step.using(instance));
         actionKeys.apply(within, step, context);
     }
 

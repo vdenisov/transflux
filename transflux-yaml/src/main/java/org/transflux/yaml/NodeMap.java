@@ -330,7 +330,8 @@ final class NodeMap {
      *
      * @return the one alternative present
      *
-     * @throws DefinitionLoadException when none or several are present
+     * @throws DefinitionLoadException when none or several are present, naming one written without
+     *         a value when none is present
      */
     String exactlyOneOf(String... keys) {
         List<String> present = Arrays.stream(keys).filter(key -> optionalNode(key) != null).toList();
@@ -341,7 +342,11 @@ final class NodeMap {
         }
         String alternatives = Arrays.stream(keys).map(key -> "'" + key + "'").collect(Collectors.joining(", "));
         if (present.isEmpty()) {
-            throw error(node, "exactly one of " + alternatives + " is required");
+            // A key written without its value is the author's choice of alternative, so name it.
+            String written = Arrays.stream(keys).filter(entries::containsKey).findFirst().orElse(null);
+            throw written != null
+                ? error(entries.get(written).getKeyNode(), "'" + written + "' requires a value")
+                : error(node, "exactly one of " + alternatives + " is required");
         }
         throw error(entries.get(present.get(1)).getKeyNode(),
             "exactly one of " + alternatives + " is allowed; found both '" + present.get(0)

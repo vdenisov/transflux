@@ -1,4 +1,4 @@
-# error: root.transflux.yml -> condition-predicate-key.transflux.yml:5:5: condition 'c': exactly one of 'class', 'spel' is required
+# error: root.transflux.yml -> condition-predicate-key.transflux.yml:5:5: condition 'c': exactly one of 'class', 'bean', 'spel' is required
 # schema: /conditions/0/predicate
 apiVersion: transflux/v1
 conditions:

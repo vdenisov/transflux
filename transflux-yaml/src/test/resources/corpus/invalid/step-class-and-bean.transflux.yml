@@ -1,0 +1,7 @@
+# error: root.transflux.yml -> step-class-and-bean.transflux.yml:7:5: step 's': exactly one of 'class', 'bean' is allowed; found both 'class' and 'bean'
+# schema: /steps/0/bean
+apiVersion: transflux/v1
+steps:
+  - id: s
+    class: org.transflux.yaml.LoaderFixtures$RecordingStep
+    bean: charge-step

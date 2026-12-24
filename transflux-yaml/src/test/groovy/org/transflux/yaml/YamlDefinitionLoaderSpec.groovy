@@ -284,6 +284,45 @@ class YamlDefinitionLoaderSpec extends Specification {
         sm?.close()
     }
 
+    def 'a component named by bean runs as that bean, two beans of one class apart, when the #kind trigger fires'() {
+        given:
+        LoaderFixtures.TRAIL.clear()
+        def sm = LoaderFixtures.loadResource('loader/bean-components.transflux.yml').build()
+        def order = new LoaderFixtures.Order(priority: 7)
+
+        when:
+        def processed = dispatch(sm.entity(order))
+
+        then:
+        processed.firedTriggerId().get() == trigger
+        processed.result().get().success
+        order.state == 'b'
+        LoaderFixtures.TRAIL == ['named-step:charge', 'named-step:refund', 'action:COMPLETE:refund', 'transition:COMPLETE',
+                                 'state:ENTRY:b']
+
+        cleanup:
+        sm?.close()
+
+        where:
+        kind    | dispatch                                      || trigger
+        'event' | { it.processEvent('CONFIRMED', 'CONFIRMED') } || 'confirmed'
+        'data'  | { it.processDataChange() }                    || 'high-priority'
+    }
+
+    def 'a bean key is refused at its line when the loader has no bean resolver'() {
+        given:
+        def text = "apiVersion: transflux/v1\nsteps:\n  - id: s\n    bean: charge-step\n" +
+            "stateMachine:\n  entityType: ${Order.name}\n"
+
+        when:
+        loader(text).load('root.yml', Order)
+
+        then:
+        def e = thrown(DefinitionLoadException)
+        e.message == "root.yml:4:11: step 's': 'bean' names a bean, and the loader has no bean resolver; give it one" +
+            ' with withBeanResolver(...)'
+    }
+
     def 'a loaded definition includes a Java library whose ids the document references'() {
         given:
         def text = """\

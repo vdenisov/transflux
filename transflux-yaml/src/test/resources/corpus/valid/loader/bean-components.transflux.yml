@@ -1,0 +1,55 @@
+# Components named by bean - steps, conditions, a data trigger's gate, an event filter, listeners of a
+# state, a transition and an action, the state accessors; two beans of one class run apart.
+apiVersion: transflux/v1
+steps:
+  - id: charge
+    bean: charge-step
+conditions:
+  - id: priority-high
+    bean: priority
+listeners:
+  - id: audit
+    bean: audit
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    bean: resolver
+  stateApplier:
+    bean: applier
+  states:
+    - id: a
+    - id: b
+      listeners:
+        onEntry:
+          - id: entered
+            bean: state-audit
+  transitions:
+    - id: t
+      from: a
+      to: b
+      actions:
+        - run: charge
+        - step: refund
+          bean: refund-step
+          listeners:
+            onComplete:
+              - id: refund-audit
+                bean: action-audit
+      preConditions:
+        - priority-high
+        - id: priority-test
+          bean: priority-test
+      triggers:
+        - id: confirmed
+          type: event
+          event: CONFIRMED
+          filter:
+            bean: confirmed
+        - id: high-priority
+          type: data
+          condition:
+            id: gate
+            bean: priority-test
+      listeners:
+        onComplete:
+          - audit

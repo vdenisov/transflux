@@ -1,4 +1,4 @@
-# error: sm-resolver-both-forms.transflux.yml:8:5: state machine > state resolver: exactly one of 'class', 'spel' is allowed; found both 'class' and 'spel'
+# error: sm-resolver-both-forms.transflux.yml:8:5: state machine > state resolver: exactly one of 'class', 'bean', 'spel' is allowed; found both 'class' and 'spel'
 # schema: /stateMachine/stateResolver/spel
 apiVersion: transflux/v1
 stateMachine:

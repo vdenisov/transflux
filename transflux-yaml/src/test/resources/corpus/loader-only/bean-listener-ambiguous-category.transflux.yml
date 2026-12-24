@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> bean-listener-ambiguous-category.transflux.yml:5:11: listener 'l': bean 'every' of class org.transflux.yaml.LoaderFixtures$EveryAudit implements the state, transition and action listener interfaces; say which this registration is with 'type'
+apiVersion: transflux/v1
+listeners:
+  - id: l
+    bean: every

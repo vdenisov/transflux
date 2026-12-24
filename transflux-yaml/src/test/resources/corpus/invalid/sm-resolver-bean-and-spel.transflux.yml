@@ -1,0 +1,8 @@
+# error: sm-resolver-bean-and-spel.transflux.yml:8:5: state machine > state resolver: exactly one of 'class', 'bean', 'spel' is allowed; found both 'bean' and 'spel'
+# schema: /stateMachine/stateResolver/spel
+apiVersion: transflux/v1
+stateMachine:
+  entityType: org.transflux.yaml.LoaderFixtures$Order
+  stateResolver:
+    bean: resolver
+    spel: 'state'

@@ -106,7 +106,7 @@ final class ActionKeys {
     }
 
     private Compensation<Object, Object> compensation(NodeMap map, Class<?> context) {
-        return TypeArguments.overObjects(classes.instantiate(map, "compensation", Compensation.class,
+        return TypeArguments.overObjects(classes.component(map, "compensation", Compensation.class,
             Expected.superOf(entityType), Expected.superOf(context)));
     }
 }

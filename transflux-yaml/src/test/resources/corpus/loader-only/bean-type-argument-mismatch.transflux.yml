@@ -1,0 +1,5 @@
+# error: root.transflux.yml -> bean-type-argument-mismatch.transflux.yml:5:11: step 's': bean 'child-step': class org.transflux.yaml.LoaderFixtures$ChildStep declares Step's C as org.transflux.yaml.LoaderFixtures$ChildCtx, where this position needs java.lang.Object; a class written against a context is registered with 'context:' naming it
+apiVersion: transflux/v1
+steps:
+  - id: s
+    bean: child-step

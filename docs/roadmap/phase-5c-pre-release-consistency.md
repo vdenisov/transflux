@@ -229,7 +229,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 17 | O2 (4.2): compensation failures on the result | S | 16 | done |
 | 18 | O1 (4.1): the rejection hook in both DSLs, the logging listener's new phase | M | 16 | done |
 | 19 | R1 (5.1): the executor follows the definition | M | - | done |
-| 20 | R3 (5.3): `bean:` in YAML | M | - | |
+| 20 | R3 (5.3): `bean:` in YAML | M | - | done |
 
 ### 8.4 Last
 

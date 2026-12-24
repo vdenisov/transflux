@@ -267,7 +267,8 @@ class YamlDefinitionLoaderSchemaSpec extends Specification {
                 ? Optional.of(new DefinitionResource(id, new ByteArrayInputStream(synthetic.bytes)))
                 : Files.exists(path) ? Optional.of(new DefinitionResource(id, Files.newInputStream(path))) : Optional.empty()
         }
-        return YamlDefinitionLoader.builder(source as DefinitionSource).build().load(identifier, entity(entityType))
+        return YamlDefinitionLoader.builder(source as DefinitionSource).withBeanResolver(LoaderFixtures.BEAN_RESOLVER)
+            .build().load(identifier, entity(entityType))
     }
 
     /**
