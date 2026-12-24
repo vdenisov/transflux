@@ -99,7 +99,8 @@ class StateMachineSnapshot<T> {
         buildStateListenerIndexes(def, build, entryListenersByState, exitListenersByState);
         ListenerNotifier<T> notifier = new ListenerNotifier<>(handle, states, entryListenersByState,
                                                               exitListenersByState,
-                                                              bindGlobalActionListeners(def, build));
+                                                              def.getGlobalHooks().actionSink.buildBound(
+                                                                  build.listeners()));
         this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier,
                                              def.getExecutionIdFactory());
 
@@ -422,19 +423,6 @@ class StateMachineSnapshot<T> {
             exitListenersByState.put(sd.getId(),
                 concatListeners(binder.bindStates(sd.getExitListeners()), globalExit));
         }
-    }
-
-    /**
-     * Resolves the state machine's global action listeners once, so every action shares one bound
-     * record rather than rebinding them per action.
-     */
-    private BoundActionListeners<T, Object> bindGlobalActionListeners(StateMachineDefImpl<T> def,
-                                                                      BuildContext<T> build) {
-        ListenerRegistrations<T> binder = build.listeners();
-        return new BoundActionListeners<>(
-            binder.bindActions(def.getGlobalHooks().actionStart),
-            binder.bindActions(def.getGlobalHooks().actionComplete),
-            binder.bindActions(def.getGlobalHooks().actionError));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

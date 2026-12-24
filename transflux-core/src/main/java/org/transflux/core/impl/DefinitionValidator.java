@@ -144,10 +144,13 @@ final class DefinitionValidator<T> {
                                 td.getListeners(phase));
             }
         }
-        def.visitActionDefs(ad -> checkReferences(ad.positionLabel(), actionContext(ad), actionListenerRegistrations,
-                                                  "action", ad.getListeners(ActionPhase.START),
-                                                  ad.getListeners(ActionPhase.COMPLETE),
-                                                  ad.getListeners(ActionPhase.ERROR)));
+        def.visitActionDefs(ad -> {
+            String label = ad.positionLabel();
+            Class<?> context = actionContext(ad);
+            for (ActionPhase phase : ActionPhase.values()) {
+                checkReferences(label, context, actionListenerRegistrations, "action", ad.getListeners(phase));
+            }
+        });
 
         checkGlobalReferences();
     }
@@ -268,8 +271,10 @@ final class DefinitionValidator<T> {
             checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
                             globalHooks.transitionSink.forPhase(phase));
         }
-        checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
-                        globalHooks.actionStart, globalHooks.actionComplete, globalHooks.actionError);
+        for (ActionPhase phase : ActionPhase.values()) {
+            checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
+                            globalHooks.actionSink.forPhase(phase));
+        }
     }
 
     /**

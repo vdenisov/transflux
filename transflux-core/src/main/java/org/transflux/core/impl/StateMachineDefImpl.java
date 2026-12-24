@@ -1014,65 +1014,53 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public StateMachineDef<T> onAnyActionStart(String listenerId) {
-        requireNotBlank(listenerId, "Action listener ID");
-        attachGlobal(globalHooks.actionStart, ListenerEntry.reference(listenerId), "onAnyActionStart");
-        return this;
+        return globalHooks.actionSink.reference(ActionPhase.START, listenerId);
     }
 
     @Override
-    public StateMachineDef<T> onAnyActionStart(String listenerId, ActionListener<? super T, Object> listener) {
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(listener, "Action listener");
-        return onAnyActionStart(listenerId, l -> l.using(listener));
+    public StateMachineDef<T> onAnyActionStart(String listenerId,
+                                               ActionListener<? super T, Object> listener) {
+        return globalHooks.actionSink.instanceBased(ActionPhase.START, listenerId, listener);
     }
 
     @Override
     public StateMachineDef<T> onAnyActionStart(String listenerId,
                                                Consumer<ActionListenerDef<T, Object>> configurer) {
-        attachGlobal(globalHooks.actionStart, declareActionListener(listenerId, configurer), "onAnyActionStart");
-        return this;
+        return globalHooks.actionSink.configured(ActionPhase.START, listenerId, configurer);
     }
 
     @Override
     public StateMachineDef<T> onAnyActionComplete(String listenerId) {
-        requireNotBlank(listenerId, "Action listener ID");
-        attachGlobal(globalHooks.actionComplete, ListenerEntry.reference(listenerId), "onAnyActionComplete");
-        return this;
+        return globalHooks.actionSink.reference(ActionPhase.COMPLETE, listenerId);
     }
 
     @Override
-    public StateMachineDef<T> onAnyActionComplete(String listenerId, ActionListener<? super T, Object> listener) {
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(listener, "Action listener");
-        return onAnyActionComplete(listenerId, l -> l.using(listener));
+    public StateMachineDef<T> onAnyActionComplete(String listenerId,
+                                                  ActionListener<? super T, Object> listener) {
+        return globalHooks.actionSink.instanceBased(ActionPhase.COMPLETE, listenerId, listener);
     }
 
     @Override
     public StateMachineDef<T> onAnyActionComplete(String listenerId,
                                                   Consumer<ActionListenerDef<T, Object>> configurer) {
-        attachGlobal(globalHooks.actionComplete, declareActionListener(listenerId, configurer), "onAnyActionComplete");
-        return this;
+        return globalHooks.actionSink.configured(ActionPhase.COMPLETE, listenerId, configurer);
     }
 
     @Override
     public StateMachineDef<T> onAnyActionError(String listenerId) {
-        requireNotBlank(listenerId, "Action listener ID");
-        attachGlobal(globalHooks.actionError, ListenerEntry.reference(listenerId), "onAnyActionError");
-        return this;
+        return globalHooks.actionSink.reference(ActionPhase.ERROR, listenerId);
     }
 
     @Override
-    public StateMachineDef<T> onAnyActionError(String listenerId, ActionListener<? super T, Object> listener) {
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(listener, "Action listener");
-        return onAnyActionError(listenerId, l -> l.using(listener));
+    public StateMachineDef<T> onAnyActionError(String listenerId,
+                                               ActionListener<? super T, Object> listener) {
+        return globalHooks.actionSink.instanceBased(ActionPhase.ERROR, listenerId, listener);
     }
 
     @Override
     public StateMachineDef<T> onAnyActionError(String listenerId,
                                                Consumer<ActionListenerDef<T, Object>> configurer) {
-        attachGlobal(globalHooks.actionError, declareActionListener(listenerId, configurer), "onAnyActionError");
-        return this;
+        return globalHooks.actionSink.configured(ActionPhase.ERROR, listenerId, configurer);
     }
 
     /**
@@ -1156,15 +1144,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotBlank(listenerId, "State listener ID");
         requireNotNull(configurer, "State listener configurer");
         StateListenerDefImpl<T> listenerDef = new StateListenerDefImpl<>(listenerId);
-        ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        return ListenerEntry.declared(listenerId, listenerDef);
-    }
-
-    private ListenerEntry<ActionListenerDefImpl<T, Object>> declareActionListener(
-            String listenerId, Consumer<ActionListenerDef<T, Object>> configurer) {
-        requireNotBlank(listenerId, "Action listener ID");
-        requireNotNull(configurer, "Action listener configurer");
-        ActionListenerDefImpl<T, Object> listenerDef = new ActionListenerDefImpl<>(listenerId);
         ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
         return ListenerEntry.declared(listenerId, listenerDef);
     }

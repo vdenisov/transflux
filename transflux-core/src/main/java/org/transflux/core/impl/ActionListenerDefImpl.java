@@ -52,12 +52,13 @@ final class ActionListenerDefImpl<T, C> extends ListenerDefImpl<ActionListenerDe
     }
 
     /**
-     * Declares a listener in place on an owner, which names it by the owner's position.
+     * Declares a listener in place on an owner, which names it by the owner's position, or at a
+     * state-machine-wide hook when there is no owner.
      *
      * @param id the listener id
-     * @param owner the def whose hook declares it
+     * @param owner the def whose hook declares it, or {@code null} for a state-machine-wide hook
      * @param <T> the entity type
-     * @param <C> the owner's context type
+     * @param <C> the owner's context type, {@code Object} state-machine-wide
      *
      * @return the def
      */

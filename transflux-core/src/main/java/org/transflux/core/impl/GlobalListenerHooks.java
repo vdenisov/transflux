@@ -19,6 +19,7 @@
 package org.transflux.core.impl;
 
 import org.transflux.core.StateMachineDef;
+import org.transflux.core.action.ActionPhase;
 import org.transflux.core.transition.TransitionPhase;
 
 import java.util.ArrayList;
@@ -38,26 +39,25 @@ final class GlobalListenerHooks<T> {
     final List<ListenerEntry<StateListenerDefImpl<T>>> stateEntry = new ArrayList<>();
     final List<ListenerEntry<StateListenerDefImpl<T>>> stateExit = new ArrayList<>();
     final TransitionListenerSink<T, Object, StateMachineDef<T>> transitionSink;
-    final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionStart = new ArrayList<>();
-    final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionComplete = new ArrayList<>();
-    final List<ListenerEntry<ActionListenerDefImpl<T, Object>>> actionError = new ArrayList<>();
+    final ActionListenerSink<T, Object, StateMachineDef<T>> actionSink;
 
     private final List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> all;
 
     /**
-     * @param stateMachine the definition the transition hooks' overloads return
+     * @param stateMachine the definition the sinks' overloads return
      */
     GlobalListenerHooks(StateMachineDef<T> stateMachine) {
         this.transitionSink = TransitionListenerSink.global(stateMachine);
+        this.actionSink = ActionListenerSink.global(stateMachine);
         List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> hooks = new ArrayList<>();
         hooks.add(stateEntry);
         hooks.add(stateExit);
         for (TransitionPhase phase : TransitionPhase.values()) {
             hooks.add(transitionSink.forPhase(phase));
         }
-        hooks.add(actionStart);
-        hooks.add(actionComplete);
-        hooks.add(actionError);
+        for (ActionPhase phase : ActionPhase.values()) {
+            hooks.add(actionSink.forPhase(phase));
+        }
         this.all = List.copyOf(hooks);
     }
 

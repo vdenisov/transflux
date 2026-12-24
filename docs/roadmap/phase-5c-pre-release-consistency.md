@@ -252,7 +252,7 @@ None.
 
 One commit or a few. A row is struck by deleting it; every row is struck.
 
-Kept, and why: `ActionListenerSink` and `CompensationSink` have one owner each but keep `ActionDefImpl` readable. `StateMachineDefImpl.getTransition`, `TransitionDefImpl.getActionDef` and `OperationDefImpl.getMembers` are test seams several specs read. The "has no executor" and "unsupported condition descriptor" throws stay: a pattern `switch` over the sealed type is not available on Java 17.
+Kept, and why: `CompensationSink` has one owner but keeps `ActionDefImpl` readable. `StateMachineDefImpl.getTransition`, `TransitionDefImpl.getActionDef` and `OperationDefImpl.getMembers` are test seams several specs read. The "has no executor" and "unsupported condition descriptor" throws stay: a pattern `switch` over the sealed type is not available on Java 17.
 
 ## Appendix B. Spec names (item 21)
 

@@ -21,11 +21,17 @@ package org.transflux.core.impl
 import org.transflux.core.action.ActionExecution
 import org.transflux.core.action.ActionListener
 import org.transflux.core.action.ActionListenerDef
+import org.transflux.core.action.ActionPhase
+import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Consumer
+
+import static org.transflux.core.action.ActionPhase.COMPLETE
+import static org.transflux.core.action.ActionPhase.ERROR
+import static org.transflux.core.action.ActionPhase.START
 
 class StateMachineDefImplActionListenerSpec extends Specification {
 
@@ -44,10 +50,10 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.globalHooks.actionStart*.id() == ['l1']
-        smd.globalHooks.actionComplete.isEmpty()
-        smd.globalHooks.actionError.isEmpty()
-        smd.globalHooks.actionStart.first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.actionSink.forPhase(START)*.id() == ['l1']
+        smd.globalHooks.actionSink.forPhase(COMPLETE).isEmpty()
+        smd.globalHooks.actionSink.forPhase(ERROR).isEmpty()
+        smd.globalHooks.actionSink.forPhase(START).first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -64,9 +70,9 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.globalHooks.actionComplete*.id() == ['l1']
-        smd.globalHooks.actionStart.isEmpty()
-        smd.globalHooks.actionError.isEmpty()
+        smd.globalHooks.actionSink.forPhase(COMPLETE)*.id() == ['l1']
+        smd.globalHooks.actionSink.forPhase(START).isEmpty()
+        smd.globalHooks.actionSink.forPhase(ERROR).isEmpty()
 
         where:
         form         | declare
@@ -83,14 +89,49 @@ class StateMachineDefImplActionListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.globalHooks.actionError*.id() == ['l1']
-        smd.globalHooks.actionStart.isEmpty()
-        smd.globalHooks.actionComplete.isEmpty()
+        smd.globalHooks.actionSink.forPhase(ERROR)*.id() == ['l1']
+        smd.globalHooks.actionSink.forPhase(START).isEmpty()
+        smd.globalHooks.actionSink.forPhase(COMPLETE).isEmpty()
 
         where:
         form         | declare
         'instance'   | { it.onAnyActionError('l1', new NoopListener()) }
         'configurer' | { it.onAnyActionError('l1', usingNoop()) }
+    }
+
+    def '#hook by id attaches a reference on that hook alone'() {
+        given:
+        def smd = new StateMachineDefImpl<Object>(Object)
+
+        when:
+        smd."$hook"('audit')
+
+        then:
+        ActionPhase.values().collectEntries { [it, smd.globalHooks.actionSink.forPhase(it)*.id()] } ==
+            ActionPhase.values().collectEntries { [it, it == phase ? ['audit'] : []] }
+        smd.globalHooks.actionSink.forPhase(phase).first().isReference()
+
+        where:
+        phase << ActionPhase.values()
+        hook = 'onAnyAction' + phase.name().toLowerCase().capitalize()
+    }
+
+    def 'an async listener declared only at #hook, on an action or state-machine-wide, asks for a pool'() {
+        given:
+        def own = new StateMachineDefImpl<Object>(Object)
+        own.state('s1').state('s2').transition('t', 's1', 's2', { t ->
+            t.step('a', { a -> a.using({ e, c, x -> } as Step)."$ownHook"('l', usingNoopAsync()) }) })
+        def global = new StateMachineDefImpl<Object>(Object)
+        global."$hook"('l', usingNoopAsync())
+
+        expect:
+        own.declaresAsyncListener()
+        global.declaresAsyncListener()
+
+        where:
+        phase << ActionPhase.values()
+        ownHook = 'on' + phase.name().toLowerCase().capitalize()
+        hook = 'onAnyAction' + phase.name().toLowerCase().capitalize()
     }
 
     def 'global action listeners are kept in declaration order'() {
@@ -103,8 +144,8 @@ class StateMachineDefImplActionListenerSpec extends Specification {
            .onAnyActionError('third', new NoopListener())
 
         then:
-        smd.globalHooks.actionStart*.id() == ['first', 'second']
-        smd.globalHooks.actionError*.id() == ['third']
+        smd.globalHooks.actionSink.forPhase(START)*.id() == ['first', 'second']
+        smd.globalHooks.actionSink.forPhase(ERROR)*.id() == ['third']
     }
 
     def 'an action listener id reused on one hook is rejected'() {
@@ -132,8 +173,8 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.globalHooks.actionStart*.id() == ['dup']
-        smd.globalHooks.actionError*.id() == ['dup']
+        smd.globalHooks.actionSink.forPhase(START)*.id() == ['dup']
+        smd.globalHooks.actionSink.forPhase(ERROR)*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
@@ -151,7 +192,7 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.globalHooks.actionStart*.id() == ['audit']
+        smd.globalHooks.actionSink.forPhase(START)*.id() == ['audit']
     }
 
     @Unroll
@@ -190,5 +231,9 @@ class StateMachineDefImplActionListenerSpec extends Specification {
 
     private static Consumer<ActionListenerDef<Object, Object>> usingNoop() {
         return { ActionListenerDef l -> l.using(new NoopListener()) } as Consumer
+    }
+
+    private static Consumer<ActionListenerDef<Object, Object>> usingNoopAsync() {
+        return { ActionListenerDef l -> l.using(new NoopListener()).withAsync() } as Consumer
     }
 }

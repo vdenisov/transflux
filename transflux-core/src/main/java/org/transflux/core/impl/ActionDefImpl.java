@@ -51,7 +51,7 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     extends IdentifiedDefImpl implements ActionDef<T, C, SELF>
     permits StepDefImpl, OperationDefImpl, ChoiceDefImpl {
 
-    private final ActionListenerSink<T, C, SELF> listeners = new ActionListenerSink<>(this, self());
+    private final ActionListenerSink<T, C, SELF> listeners = ActionListenerSink.of(this);
 
     private final CompensationSink<T, C, SELF> compensation = new CompensationSink<>(this, self());
 
