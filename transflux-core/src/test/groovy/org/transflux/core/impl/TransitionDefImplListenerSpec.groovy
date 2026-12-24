@@ -22,10 +22,16 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.transition.TransitionExecution
 import org.transflux.core.transition.TransitionListener
 import org.transflux.core.transition.TransitionListenerDef
+import org.transflux.core.transition.TransitionPhase
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Consumer
+
+import static org.transflux.core.transition.TransitionPhase.COMPLETE
+import static org.transflux.core.transition.TransitionPhase.ERROR
+import static org.transflux.core.transition.TransitionPhase.REJECTED
+import static org.transflux.core.transition.TransitionPhase.START
 
 class TransitionDefImplListenerSpec extends Specification {
 
@@ -48,18 +54,18 @@ class TransitionDefImplListenerSpec extends Specification {
         listeners.call(td).first().declared().buildBoundListener().listener() != null
 
         and: 'the other hooks stay empty'
-        [td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners(), td.getRejectedListeners()]*.size().sum() == 1
+        TransitionPhase.values().collect { td.getListeners(it).size() }.sum() == 1
 
         where:
         hook         | form         | declare                                     | listeners
-        'onStart'    | 'instance'   | { it.onStart('l1', new NoopListener()) }    | { it.getStartListeners() }
-        'onStart'    | 'configurer' | { it.onStart('l1', usingNoop()) }           | { it.getStartListeners() }
-        'onComplete' | 'instance'   | { it.onComplete('l1', new NoopListener()) } | { it.getCompleteListeners() }
-        'onComplete' | 'configurer' | { it.onComplete('l1', usingNoop()) }        | { it.getCompleteListeners() }
-        'onError'    | 'instance'   | { it.onError('l1', new NoopListener()) }    | { it.getErrorListeners() }
-        'onError'    | 'configurer' | { it.onError('l1', usingNoop()) }           | { it.getErrorListeners() }
-        'onRejected' | 'instance'   | { it.onRejected('l1', new NoopListener()) } | { it.getRejectedListeners() }
-        'onRejected' | 'configurer' | { it.onRejected('l1', usingNoop()) }        | { it.getRejectedListeners() }
+        'onStart'    | 'instance'   | { it.onStart('l1', new NoopListener()) }    | { it.getListeners(START) }
+        'onStart'    | 'configurer' | { it.onStart('l1', usingNoop()) }           | { it.getListeners(START) }
+        'onComplete' | 'instance'   | { it.onComplete('l1', new NoopListener()) } | { it.getListeners(COMPLETE) }
+        'onComplete' | 'configurer' | { it.onComplete('l1', usingNoop()) }        | { it.getListeners(COMPLETE) }
+        'onError'    | 'instance'   | { it.onError('l1', new NoopListener()) }    | { it.getListeners(ERROR) }
+        'onError'    | 'configurer' | { it.onError('l1', usingNoop()) }           | { it.getListeners(ERROR) }
+        'onRejected' | 'instance'   | { it.onRejected('l1', new NoopListener()) } | { it.getListeners(REJECTED) }
+        'onRejected' | 'configurer' | { it.onRejected('l1', usingNoop()) }        | { it.getListeners(REJECTED) }
     }
 
     def 'listeners are kept in declaration order'() {
@@ -72,7 +78,7 @@ class TransitionDefImplListenerSpec extends Specification {
           .onStart('third', new NoopListener())
 
         then:
-        td.getStartListeners()*.id() == ['first', 'second', 'third']
+        td.getListeners(START)*.id() == ['first', 'second', 'third']
     }
 
     @Unroll

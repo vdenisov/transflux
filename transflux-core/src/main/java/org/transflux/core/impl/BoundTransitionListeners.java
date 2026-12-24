@@ -21,12 +21,13 @@ package org.transflux.core.impl;
 import org.transflux.core.transition.TransitionPhase;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * The four hook lists a transition notifies, each already in notification order: the
  * transition's own listeners first, then the ones registered against every transition.
  * <p>
- * Merging at build time keeps notification a plain field read, and grouping the three lists here
+ * Merging at build time keeps notification a plain field read, and grouping the four lists here
  * keeps {@link BoundTransition} from growing four parallel components.
  *
  * @param onStart listeners notified once the pre-conditions have passed
@@ -46,6 +47,23 @@ record BoundTransitionListeners<T, C>(List<BoundTransitionListener<T, C>> onStar
         onComplete = List.copyOf(onComplete);
         onError = List.copyOf(onError);
         onRejected = List.copyOf(onRejected);
+    }
+
+    /**
+     * Assembles the four lists from one function of the phase, so a caller names no hook.
+     *
+     * @param forPhase produces the listeners of one hook, in notification order
+     * @param <T> the entity type
+     * @param <C> the context type
+     *
+     * @return the hook lists
+     */
+    static <T, C> BoundTransitionListeners<T, C> perPhase(
+            Function<TransitionPhase, List<BoundTransitionListener<T, C>>> forPhase) {
+        return new BoundTransitionListeners<>(forPhase.apply(TransitionPhase.START),
+                                              forPhase.apply(TransitionPhase.COMPLETE),
+                                              forPhase.apply(TransitionPhase.ERROR),
+                                              forPhase.apply(TransitionPhase.REJECTED));
     }
 
     /**

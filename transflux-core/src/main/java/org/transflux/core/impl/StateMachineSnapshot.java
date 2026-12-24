@@ -442,11 +442,9 @@ class StateMachineSnapshot<T> {
                                                       BoundTransitionListeners<T, Object> globals,
                                                       BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
-        BoundTransitionListeners<T, C> listeners = new BoundTransitionListeners<>(
-            concatListeners(binder.bindTransitions(td.getStartListeners()), (List) globals.onStart()),
-            concatListeners(binder.bindTransitions(td.getCompleteListeners()), (List) globals.onComplete()),
-            concatListeners(binder.bindTransitions(td.getErrorListeners()), (List) globals.onError()),
-            concatListeners(binder.bindTransitions(td.getRejectedListeners()), (List) globals.onRejected()));
+        BoundTransitionListeners<T, C> listeners = BoundTransitionListeners.perPhase(
+            phase -> concatListeners(binder.bindTransitions(td.getListeners(phase)),
+                                     (List) globals.forPhase(phase)));
 
         return BoundTransition.from(td, listeners, build);
     }
@@ -458,11 +456,8 @@ class StateMachineSnapshot<T> {
     private BoundTransitionListeners<T, Object> bindGlobalTransitionListeners(StateMachineDefImpl<T> def,
                                                                               BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
-        return new BoundTransitionListeners<>(
-            binder.bindTransitions(def.getGlobalHooks().transitionStart),
-            binder.bindTransitions(def.getGlobalHooks().transitionComplete),
-            binder.bindTransitions(def.getGlobalHooks().transitionError),
-            binder.bindTransitions(def.getGlobalHooks().transitionRejected));
+        return BoundTransitionListeners.perPhase(
+            phase -> binder.bindTransitions(def.getGlobalHooks().transition(phase)));
     }
 
     private <X> List<X> concatListeners(List<X> own, List<X> global) {

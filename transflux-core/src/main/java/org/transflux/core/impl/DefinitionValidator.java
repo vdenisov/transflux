@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.exception.TransfluxValidationException;
+import org.transflux.core.transition.TransitionPhase;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -138,9 +139,10 @@ final class DefinitionValidator<T> {
                             sd.getEntryListeners(), sd.getExitListeners());
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            checkReferences(td.defLabel(), td.getContextType(), transitionListenerRegistrations, "transition",
-                            td.getStartListeners(), td.getCompleteListeners(), td.getErrorListeners(),
-                            td.getRejectedListeners());
+            for (TransitionPhase phase : TransitionPhase.values()) {
+                checkReferences(td.defLabel(), td.getContextType(), transitionListenerRegistrations, "transition",
+                                td.getListeners(phase));
+            }
         }
         def.visitActionDefs(ad -> checkReferences(ad.positionLabel(), actionContext(ad), actionListenerRegistrations,
                                                   "action", ad.getListeners(ActionPhase.START),
@@ -262,9 +264,10 @@ final class DefinitionValidator<T> {
     private void checkGlobalReferences() {
         checkReferences(GLOBAL_OWNER, Object.class, stateListenerRegistrations, "state",
                         globalHooks.stateEntry, globalHooks.stateExit);
-        checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
-                        globalHooks.transitionStart, globalHooks.transitionComplete, globalHooks.transitionError,
-                        globalHooks.transitionRejected);
+        for (TransitionPhase phase : TransitionPhase.values()) {
+            checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
+                            globalHooks.transition(phase));
+        }
         checkReferences(GLOBAL_OWNER, Object.class, actionListenerRegistrations, "action",
                         globalHooks.actionStart, globalHooks.actionComplete, globalHooks.actionError);
     }

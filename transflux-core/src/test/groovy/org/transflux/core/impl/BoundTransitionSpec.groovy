@@ -47,6 +47,7 @@ class BoundTransitionSpec extends Specification {
         transition.boundListeners().onStart().isEmpty()
         transition.boundListeners().onComplete().isEmpty()
         transition.boundListeners().onError().isEmpty()
+        transition.boundListeners().onRejected().isEmpty()
     }
 
     def 'from() rejects null listeners'() {

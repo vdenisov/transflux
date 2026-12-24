@@ -27,6 +27,7 @@ import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.TransitionListener
+import org.transflux.core.transition.TransitionPhase
 import spock.lang.Specification
 
 import java.util.function.Consumer
@@ -150,6 +151,27 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         'another category'               | REJECTED_OTHER_CATEGORY || "transition 't' attaches listener 'audit', which is registered as an action listener"
         'a context the owner lacks'      | REJECTED_OTHER_CONTEXT  || "Context type mismatch: transition 't'"
         'a typed registration, globally' | REJECTED_GLOBAL_TYPED   || 'Context type mismatch: the state machine'
+    }
+
+    def 'an unregistered id is refused at #hook, on a transition and state-machine-wide'() {
+        when:
+        build({ d -> d.state('s1').state('s2').transition('t', 's1', 's2', { t -> t."$hook"('ghost') }) })
+
+        then:
+        def own = thrown(TransfluxValidationException)
+        own.message == "transition 't' attaches listener 'ghost', which is not a registered transition listener"
+
+        when:
+        build({ d -> d.state('s1').state('s2')."$globalHook"('ghost') })
+
+        then:
+        def global = thrown(TransfluxValidationException)
+        global.message == "the state machine attaches listener 'ghost', which is not a registered transition listener"
+
+        where:
+        phase << TransitionPhase.values()
+        hook = 'on' + phase.name().toLowerCase().capitalize()
+        globalHook = 'onAnyTransition' + phase.name().toLowerCase().capitalize()
     }
 
     def 'a reference to a listener declared in place is not registered, whichever owner declared it: #owner'() {
