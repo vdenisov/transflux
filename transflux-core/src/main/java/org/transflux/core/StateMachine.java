@@ -126,9 +126,9 @@ public interface StateMachine<T> extends AutoCloseable {
      * through {@link StateMachineDef#withAsyncExecutor(java.util.concurrent.ExecutorService)}, or
      * sizing another pool through {@link StateMachineDef#withAsyncPool(int, int)} for async work it
      * declares, has it installed with the definition; one with async work naming neither runs on the
-     * default pool, as it would built fresh. A pool this state machine
-     * built for an earlier definition is shut down without waiting - its queued work still runs - and
-     * a host's executor is left running.
+     * default pool, as it would built fresh. A pool this state machine built for an earlier definition
+     * is shut down without waiting - its queued work still runs - and a host's executor is left
+     * running.
      *
      * <p>A state machine that has been {@link #close() closed} refuses a replacement outright:
      * closing ends a handle's life, and a definition installed afterwards would have no executor to
