@@ -20,6 +20,7 @@ package org.transflux.core.impl;
 
 import org.transflux.core.action.ActionPhase;
 import org.transflux.core.exception.TransfluxValidationException;
+import org.transflux.core.state.StatePhase;
 import org.transflux.core.transition.TransitionPhase;
 
 import java.util.ArrayDeque;
@@ -135,8 +136,10 @@ final class DefinitionValidator<T> {
      */
     private void checkListenerAttachments() {
         for (StateDefImpl<T> sd : states.values()) {
-            checkReferences(sd.defLabel(), Object.class, stateListenerRegistrations, "state",
-                            sd.getEntryListeners(), sd.getExitListeners());
+            for (StatePhase phase : StatePhase.values()) {
+                checkReferences(sd.defLabel(), Object.class, stateListenerRegistrations, "state",
+                                sd.getListeners(phase));
+            }
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (TransitionPhase phase : TransitionPhase.values()) {
@@ -176,31 +179,28 @@ final class DefinitionValidator<T> {
     }
 
     /**
-     * Checks one owner's references against the registrations of its hooks' category.
+     * Checks the references at one of an owner's hooks against the registrations of its category.
      *
      * @param ownerLabel names the owner in a rejection
      * @param ownerContext the context the owner runs against
      * @param registrations the registrations of this hook's category
      * @param category the category name, for the rejection
-     * @param hooks the owner's hooks
+     * @param hook the hook's entries
      */
-    @SafeVarargs
     private void checkReferences(String ownerLabel, Class<?> ownerContext,
                                  Map<String, ? extends ListenerDefImpl<?>> registrations, String category,
-                                 List<? extends ListenerEntry<?>>... hooks) {
-        for (List<? extends ListenerEntry<?>> hook : hooks) {
-            for (ListenerEntry<?> entry : hook) {
-                if (!entry.isReference()) {
-                    continue;
-                }
-
-                ListenerDefImpl<?> registered = registrations.get(entry.id());
-                if (registered == null) {
-                    throw new TransfluxValidationException(unresolvedListener(ownerLabel, entry.id(), category));
-                }
-
-                checkListenerContext(ownerLabel, ownerContext, registered);
+                                 List<? extends ListenerEntry<?>> hook) {
+        for (ListenerEntry<?> entry : hook) {
+            if (!entry.isReference()) {
+                continue;
             }
+
+            ListenerDefImpl<?> registered = registrations.get(entry.id());
+            if (registered == null) {
+                throw new TransfluxValidationException(unresolvedListener(ownerLabel, entry.id(), category));
+            }
+
+            checkListenerContext(ownerLabel, ownerContext, registered);
         }
     }
 
@@ -265,8 +265,10 @@ final class DefinitionValidator<T> {
      * @throws TransfluxValidationException on the first reference at a global hook that breaks a rule
      */
     private void checkGlobalReferences() {
-        checkReferences(GLOBAL_OWNER, Object.class, stateListenerRegistrations, "state",
-                        globalHooks.stateEntry, globalHooks.stateExit);
+        for (StatePhase phase : StatePhase.values()) {
+            checkReferences(GLOBAL_OWNER, Object.class, stateListenerRegistrations, "state",
+                            globalHooks.stateSink.forPhase(phase));
+        }
         for (TransitionPhase phase : TransitionPhase.values()) {
             checkReferences(GLOBAL_OWNER, Object.class, transitionListenerRegistrations, "transition",
                             globalHooks.transitionSink.forPhase(phase));

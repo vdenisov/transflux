@@ -20,15 +20,16 @@ package org.transflux.core.impl;
 
 import org.transflux.core.StateMachineDef;
 import org.transflux.core.action.ActionPhase;
+import org.transflux.core.state.StatePhase;
 import org.transflux.core.transition.TransitionPhase;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The state-machine-wide listener hooks, each in declaration order, behind which the
- * per-owner listeners of whichever state, transition or action is involved run first. A pass over
- * every hook iterates {@link #all()} rather than naming lists, so none is missed.
+ * The state-machine-wide listener hooks, one sink per category, each hook in declaration order,
+ * behind which the per-owner listeners of whichever state, transition or action is involved run
+ * first. A pass over every hook iterates {@link #all()} rather than naming lists, so none is missed.
  * Transition and action hooks span owners of differing contexts and so are typed against
  * {@link Object}.
  *
@@ -36,8 +37,7 @@ import java.util.List;
  */
 final class GlobalListenerHooks<T> {
 
-    final List<ListenerEntry<StateListenerDefImpl<T>>> stateEntry = new ArrayList<>();
-    final List<ListenerEntry<StateListenerDefImpl<T>>> stateExit = new ArrayList<>();
+    final StateListenerSink<T, StateMachineDef<T>> stateSink;
     final TransitionListenerSink<T, Object, StateMachineDef<T>> transitionSink;
     final ActionListenerSink<T, Object, StateMachineDef<T>> actionSink;
 
@@ -47,11 +47,13 @@ final class GlobalListenerHooks<T> {
      * @param stateMachine the definition the sinks' overloads return
      */
     GlobalListenerHooks(StateMachineDef<T> stateMachine) {
+        this.stateSink = StateListenerSink.global(stateMachine);
         this.transitionSink = TransitionListenerSink.global(stateMachine);
         this.actionSink = ActionListenerSink.global(stateMachine);
         List<List<? extends ListenerEntry<? extends ListenerDefImpl<?>>>> hooks = new ArrayList<>();
-        hooks.add(stateEntry);
-        hooks.add(stateExit);
+        for (StatePhase phase : StatePhase.values()) {
+            hooks.add(stateSink.forPhase(phase));
+        }
         for (TransitionPhase phase : TransitionPhase.values()) {
             hooks.add(transitionSink.forPhase(phase));
         }

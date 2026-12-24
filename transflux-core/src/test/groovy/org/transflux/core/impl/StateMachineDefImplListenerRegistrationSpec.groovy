@@ -26,6 +26,7 @@ import org.transflux.core.action.Step
 import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateApplier
 import org.transflux.core.state.StateListener
+import org.transflux.core.state.StatePhase
 import org.transflux.core.state.StateResolver
 import org.transflux.core.transition.TransitionListener
 import org.transflux.core.transition.TransitionPhase
@@ -195,6 +196,27 @@ class StateMachineDefImplListenerRegistrationSpec extends Specification {
         phase << ActionPhase.values()
         hook = 'on' + phase.name().toLowerCase().capitalize()
         globalHook = 'onAnyAction' + phase.name().toLowerCase().capitalize()
+    }
+
+    def 'an unregistered id is refused at #hook, on a state and state-machine-wide'() {
+        when:
+        build({ d -> d.state('s1').state('s2').state('s3', { st -> st."$hook"('ghost') }) })
+
+        then:
+        def own = thrown(TransfluxValidationException)
+        own.message == "state 's3' attaches listener 'ghost', which is not a registered state listener"
+
+        when:
+        build({ d -> d.state('s1').state('s2')."$globalHook"('ghost') })
+
+        then:
+        def global = thrown(TransfluxValidationException)
+        global.message == "the state machine attaches listener 'ghost', which is not a registered state listener"
+
+        where:
+        phase << StatePhase.values()
+        hook = 'on' + phase.name().toLowerCase().capitalize()
+        globalHook = 'onAnyState' + phase.name().toLowerCase().capitalize()
     }
 
     def 'a reference to a listener declared in place is not registered, whichever owner declared it: #owner'() {

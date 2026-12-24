@@ -23,10 +23,14 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateChange
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateListenerDef
+import org.transflux.core.state.StatePhase
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Consumer
+
+import static org.transflux.core.state.StatePhase.ENTRY
+import static org.transflux.core.state.StatePhase.EXIT
 
 class StateDefImplListenerSpec extends Specification {
 
@@ -45,9 +49,9 @@ class StateDefImplListenerSpec extends Specification {
         declare.call(s)
 
         then:
-        s.getEntryListeners()*.id() == ['l1']
-        s.getExitListeners().isEmpty()
-        s.getEntryListeners().first().declared().buildBoundListener().listener() != null
+        s.getListeners(ENTRY)*.id() == ['l1']
+        s.getListeners(EXIT).isEmpty()
+        s.getListeners(ENTRY).first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -64,14 +68,31 @@ class StateDefImplListenerSpec extends Specification {
         declare.call(s)
 
         then:
-        s.getExitListeners()*.id() == ['l1']
-        s.getEntryListeners().isEmpty()
-        s.getExitListeners().first().declared().buildBoundListener().listener() != null
+        s.getListeners(EXIT)*.id() == ['l1']
+        s.getListeners(ENTRY).isEmpty()
+        s.getListeners(EXIT).first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
         'instance'   | { it.onExit('l1', new NoopListener()) }
         'configurer' | { it.onExit('l1', usingNoop()) }
+    }
+
+    def '#hook by id attaches a reference on that hook alone'() {
+        given:
+        def s = activeState()
+
+        when:
+        s."$hook"('audit')
+
+        then:
+        StatePhase.values().collectEntries { [it, s.getListeners(it)*.id()] } ==
+            StatePhase.values().collectEntries { [it, it == phase ? ['audit'] : []] }
+        s.getListeners(phase).first().isReference()
+
+        where:
+        phase << StatePhase.values()
+        hook = 'on' + phase.name().toLowerCase().capitalize()
     }
 
     def 'listeners are kept in declaration order'() {
@@ -84,7 +105,7 @@ class StateDefImplListenerSpec extends Specification {
          .onEntry('third', new NoopListener())
 
         then:
-        s.getEntryListeners()*.id() == ['first', 'second', 'third']
+        s.getListeners(ENTRY)*.id() == ['first', 'second', 'third']
     }
 
     def 'a listener id reused on the same hook is rejected'() {
@@ -128,7 +149,7 @@ class StateDefImplListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        s.getEntryListeners()*.id() == ['audit']
+        s.getListeners(ENTRY)*.id() == ['audit']
     }
 
     def 'a listener id declared in place claims nothing beyond its hook: both hooks, two states and a global hook may reuse it'() {
@@ -146,8 +167,8 @@ class StateDefImplListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.getStates()['active'].getEntryListeners()*.id() == ['dup']
-        smd.getStates()['active'].getExitListeners()*.id() == ['dup']
+        smd.getStates()['active'].getListeners(ENTRY)*.id() == ['dup']
+        smd.getStates()['active'].getListeners(EXIT)*.id() == ['dup']
     }
 
     @Unroll

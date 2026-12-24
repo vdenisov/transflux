@@ -35,6 +35,7 @@ import org.transflux.core.state.StateApplier;
 import org.transflux.core.state.StateDef;
 import org.transflux.core.state.StateListener;
 import org.transflux.core.state.StateListenerDef;
+import org.transflux.core.state.StatePhase;
 import org.transflux.core.state.StateResolver;
 import org.transflux.core.transition.TransitionDef;
 import org.transflux.core.transition.TransitionListener;
@@ -906,42 +907,32 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     @Override
     public StateMachineDef<T> onAnyStateEntry(String listenerId) {
-        requireNotBlank(listenerId, "State listener ID");
-        attachGlobal(globalHooks.stateEntry, ListenerEntry.reference(listenerId), "onAnyStateEntry");
-        return this;
+        return globalHooks.stateSink.reference(StatePhase.ENTRY, listenerId);
     }
 
     @Override
     public StateMachineDef<T> onAnyStateEntry(String listenerId, StateListener<? super T> listener) {
-        requireNotBlank(listenerId, "State listener ID");
-        requireNotNull(listener, "State listener");
-        return onAnyStateEntry(listenerId, l -> l.using(listener));
+        return globalHooks.stateSink.instanceBased(StatePhase.ENTRY, listenerId, listener);
     }
 
     @Override
     public StateMachineDef<T> onAnyStateEntry(String listenerId, Consumer<StateListenerDef<T>> configurer) {
-        attachGlobal(globalHooks.stateEntry, declareStateListener(listenerId, configurer), "onAnyStateEntry");
-        return this;
+        return globalHooks.stateSink.configured(StatePhase.ENTRY, listenerId, configurer);
     }
 
     @Override
     public StateMachineDef<T> onAnyStateExit(String listenerId) {
-        requireNotBlank(listenerId, "State listener ID");
-        attachGlobal(globalHooks.stateExit, ListenerEntry.reference(listenerId), "onAnyStateExit");
-        return this;
+        return globalHooks.stateSink.reference(StatePhase.EXIT, listenerId);
     }
 
     @Override
     public StateMachineDef<T> onAnyStateExit(String listenerId, StateListener<? super T> listener) {
-        requireNotBlank(listenerId, "State listener ID");
-        requireNotNull(listener, "State listener");
-        return onAnyStateExit(listenerId, l -> l.using(listener));
+        return globalHooks.stateSink.instanceBased(StatePhase.EXIT, listenerId, listener);
     }
 
     @Override
     public StateMachineDef<T> onAnyStateExit(String listenerId, Consumer<StateListenerDef<T>> configurer) {
-        attachGlobal(globalHooks.stateExit, declareStateListener(listenerId, configurer), "onAnyStateExit");
-        return this;
+        return globalHooks.stateSink.configured(StatePhase.EXIT, listenerId, configurer);
     }
 
     @Override
@@ -1092,8 +1083,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         transitionListenerRegistrations.values().forEach(visitor);
         actionListenerRegistrations.values().forEach(visitor);
         for (StateDefImpl<T> sd : states.values()) {
-            ListenerRegistrations.declaredOf(sd.getEntryListeners()).forEach(visitor);
-            ListenerRegistrations.declaredOf(sd.getExitListeners()).forEach(visitor);
+            for (StatePhase phase : StatePhase.values()) {
+                ListenerRegistrations.declaredOf(sd.getListeners(phase)).forEach(visitor);
+            }
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (TransitionPhase phase : TransitionPhase.values()) {
@@ -1133,19 +1125,6 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                 sequence.visitDefs(visitor);
             }
         }
-    }
-
-    private static <D> void attachGlobal(List<ListenerEntry<D>> hook, ListenerEntry<D> entry, String hookName) {
-        ListenerEntry.attach(hook, entry, GLOBAL_OWNER, hookName);
-    }
-
-    private ListenerEntry<StateListenerDefImpl<T>> declareStateListener(String listenerId,
-                                                         Consumer<StateListenerDef<T>> configurer) {
-        requireNotBlank(listenerId, "State listener ID");
-        requireNotNull(configurer, "State listener configurer");
-        StateListenerDefImpl<T> listenerDef = new StateListenerDefImpl<>(listenerId);
-        ConfigurableDefImpl.runConfigurer(listenerDef, configurer);
-        return ListenerEntry.declared(listenerId, listenerDef);
     }
 
     private void requireStateIdFree(String stateId) {

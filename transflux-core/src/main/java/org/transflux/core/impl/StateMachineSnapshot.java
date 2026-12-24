@@ -21,10 +21,12 @@ package org.transflux.core.impl;
 import org.transflux.core.StateMachine;
 import org.transflux.core.exception.TransfluxValidationException;
 import org.transflux.core.state.State;
+import org.transflux.core.state.StatePhase;
 import org.transflux.core.state.StateResolver;
 import org.transflux.core.trigger.Trigger;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -94,13 +96,10 @@ class StateMachineSnapshot<T> {
         this.states.putAll(def.getStates().values().stream()
                               .collect(Collectors.toMap(StateDefImpl::getId, StateImpl::new)));
 
-        Map<String, List<BoundStateListener<T>>> entryListenersByState = new LinkedHashMap<>();
-        Map<String, List<BoundStateListener<T>>> exitListenersByState = new LinkedHashMap<>();
-        buildStateListenerIndexes(def, build, entryListenersByState, exitListenersByState);
-        ListenerNotifier<T> notifier = new ListenerNotifier<>(handle, states, entryListenersByState,
-                                                              exitListenersByState,
-                                                              def.getGlobalHooks().actionSink.buildBound(
-                                                                  build.listeners()));
+        BoundActionListeners<T, Object> globalActionListeners =
+            def.getGlobalHooks().actionSink.buildBound(build.listeners());
+        ListenerNotifier<T> notifier = new ListenerNotifier<>(handle, states, buildStateListenerIndex(def, build),
+                                                              globalActionListeners);
         this.engine = new TransitionEngine<>(handle, def.getStateApplier(), notifier,
                                              def.getExecutionIdFactory());
 
@@ -407,22 +406,28 @@ class StateMachineSnapshot<T> {
     }
 
     /**
-     * Resolves every declared state's entry and exit listeners into notification order. The
-     * globals are bound once and shared across states rather than rebound per state.
+     * Resolves every declared state's listeners into notification order, per hook. The globals are
+     * bound once and shared across states rather than rebound per state.
+     *
+     * @param def the definition being built
+     * @param build the build in progress, whose resolver the listener references bind through
+     *
+     * @return per hook, each state's listeners
      */
-    private void buildStateListenerIndexes(StateMachineDefImpl<T> def, BuildContext<T> build,
-                                           Map<String, List<BoundStateListener<T>>> entryListenersByState,
-                                           Map<String, List<BoundStateListener<T>>> exitListenersByState) {
+    private Map<StatePhase, Map<String, List<BoundStateListener<T>>>> buildStateListenerIndex(
+            StateMachineDefImpl<T> def, BuildContext<T> build) {
         ListenerRegistrations<T> binder = build.listeners();
-        List<BoundStateListener<T>> globalEntry = binder.bindStates(def.getGlobalHooks().stateEntry);
-        List<BoundStateListener<T>> globalExit = binder.bindStates(def.getGlobalHooks().stateExit);
-
-        for (StateDefImpl<T> sd : def.getStates().values()) {
-            entryListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getEntryListeners()), globalEntry));
-            exitListenersByState.put(sd.getId(),
-                concatListeners(binder.bindStates(sd.getExitListeners()), globalExit));
+        Map<StatePhase, Map<String, List<BoundStateListener<T>>>> index = new EnumMap<>(StatePhase.class);
+        for (StatePhase phase : StatePhase.values()) {
+            List<BoundStateListener<T>> global = binder.bindStates(def.getGlobalHooks().stateSink.forPhase(phase));
+            Map<String, List<BoundStateListener<T>>> byState = new LinkedHashMap<>();
+            for (StateDefImpl<T> sd : def.getStates().values()) {
+                byState.put(sd.getId(), concatListeners(binder.bindStates(sd.getListeners(phase)), global));
+            }
+            index.put(phase, byState);
         }
+
+        return index;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

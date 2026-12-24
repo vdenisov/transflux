@@ -47,10 +47,11 @@ final class StateListenerDefImpl<T> extends ListenerDefImpl<StateListenerDefImpl
     }
 
     /**
-     * Declares a listener in place on a state, which names it by the state's position.
+     * Declares a listener in place on a state, which names it by the state's position, or at a
+     * state-machine-wide hook when there is no owner.
      *
      * @param id the listener id
-     * @param owner the state whose hook declares it
+     * @param owner the state whose hook declares it, or {@code null} for a state-machine-wide hook
      * @param <T> the entity type
      *
      * @return the def

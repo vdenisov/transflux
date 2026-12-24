@@ -22,10 +22,14 @@ import org.transflux.core.exception.TransfluxValidationException
 import org.transflux.core.state.StateChange
 import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateListenerDef
+import org.transflux.core.state.StatePhase
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.util.function.Consumer
+
+import static org.transflux.core.state.StatePhase.ENTRY
+import static org.transflux.core.state.StatePhase.EXIT
 
 class StateMachineDefImplStateListenerSpec extends Specification {
 
@@ -44,9 +48,9 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.globalHooks.stateEntry*.id() == ['l1']
-        smd.globalHooks.stateExit.isEmpty()
-        smd.globalHooks.stateEntry.first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.stateSink.forPhase(ENTRY)*.id() == ['l1']
+        smd.globalHooks.stateSink.forPhase(EXIT).isEmpty()
+        smd.globalHooks.stateSink.forPhase(ENTRY).first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -63,9 +67,9 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         declare.call(smd)
 
         then:
-        smd.globalHooks.stateExit*.id() == ['l1']
-        smd.globalHooks.stateEntry.isEmpty()
-        smd.globalHooks.stateExit.first().declared().buildBoundListener().listener() != null
+        smd.globalHooks.stateSink.forPhase(EXIT)*.id() == ['l1']
+        smd.globalHooks.stateSink.forPhase(ENTRY).isEmpty()
+        smd.globalHooks.stateSink.forPhase(EXIT).first().declared().buildBoundListener().listener() != null
 
         where:
         form         | declare
@@ -83,8 +87,42 @@ class StateMachineDefImplStateListenerSpec extends Specification {
            .onAnyStateExit('third', new NoopListener())
 
         then:
-        smd.globalHooks.stateEntry*.id() == ['first', 'second']
-        smd.globalHooks.stateExit*.id() == ['third']
+        smd.globalHooks.stateSink.forPhase(ENTRY)*.id() == ['first', 'second']
+        smd.globalHooks.stateSink.forPhase(EXIT)*.id() == ['third']
+    }
+
+    def '#hook by id attaches a reference on that hook alone'() {
+        given:
+        def smd = new StateMachineDefImpl<Object>(Object)
+
+        when:
+        smd."$hook"('audit')
+
+        then:
+        StatePhase.values().collectEntries { [it, smd.globalHooks.stateSink.forPhase(it)*.id()] } ==
+            StatePhase.values().collectEntries { [it, it == phase ? ['audit'] : []] }
+        smd.globalHooks.stateSink.forPhase(phase).first().isReference()
+
+        where:
+        phase << StatePhase.values()
+        hook = 'onAnyState' + phase.name().toLowerCase().capitalize()
+    }
+
+    def 'an async listener declared only at #hook, on a state or state-machine-wide, asks for a pool'() {
+        given:
+        def own = new StateMachineDefImpl<Object>(Object)
+        own.state('s1', { st -> st."$ownHook"('l', usingNoopAsync()) })
+        def global = new StateMachineDefImpl<Object>(Object)
+        global."$hook"('l', usingNoopAsync())
+
+        expect:
+        own.declaresAsyncListener()
+        global.declaresAsyncListener()
+
+        where:
+        phase << StatePhase.values()
+        ownHook = 'on' + phase.name().toLowerCase().capitalize()
+        hook = 'onAnyState' + phase.name().toLowerCase().capitalize()
     }
 
     def 'a global listener id reused on one hook is rejected'() {
@@ -109,8 +147,8 @@ class StateMachineDefImplStateListenerSpec extends Specification {
         smd.onAnyStateExit('dup', new NoopListener())
 
         then:
-        smd.globalHooks.stateEntry*.id() == ['dup']
-        smd.globalHooks.stateExit*.id() == ['dup']
+        smd.globalHooks.stateSink.forPhase(ENTRY)*.id() == ['dup']
+        smd.globalHooks.stateSink.forPhase(EXIT)*.id() == ['dup']
     }
 
     def 'a configurer that throws leaves the listener id free for a retry'() {
@@ -128,7 +166,7 @@ class StateMachineDefImplStateListenerSpec extends Specification {
 
         then:
         noExceptionThrown()
-        smd.globalHooks.stateEntry*.id() == ['audit']
+        smd.globalHooks.stateSink.forPhase(ENTRY)*.id() == ['audit']
     }
 
     @Unroll
@@ -165,5 +203,9 @@ class StateMachineDefImplStateListenerSpec extends Specification {
 
     private static Consumer<StateListenerDef<Object>> usingNoop() {
         return { StateListenerDef l -> l.using(new NoopListener()) } as Consumer
+    }
+
+    private static Consumer<StateListenerDef<Object>> usingNoopAsync() {
+        return { StateListenerDef l -> l.using(new NoopListener()).withAsync() } as Consumer
     }
 }

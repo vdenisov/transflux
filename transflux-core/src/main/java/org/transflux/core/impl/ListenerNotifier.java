@@ -49,12 +49,11 @@ final class ListenerNotifier<T> {
     private final Map<String, State> states;
 
     /**
-     * State listeners indexed by the state they observe, in notification order: the state's own
-     * listeners first, then the ones registered against every state. Merging at build time keeps
-     * notification a single map lookup.
+     * State listeners indexed by hook, then by the state they observe, in notification order: the
+     * state's own listeners first, then the ones registered against every state. Merging at build
+     * time keeps notification two map lookups.
      */
-    private final Map<String, List<BoundStateListener<T>>> entryListenersByState;
-    private final Map<String, List<BoundStateListener<T>>> exitListenersByState;
+    private final Map<StatePhase, Map<String, List<BoundStateListener<T>>>> stateListeners;
 
     /**
      * Listeners registered against every action, bound once. They are notified after the running
@@ -65,13 +64,11 @@ final class ListenerNotifier<T> {
     private final BoundActionListeners<T, Object> globalActionListeners;
 
     ListenerNotifier(StateMachineImpl<T> handle, Map<String, State> states,
-                     Map<String, List<BoundStateListener<T>>> entryListenersByState,
-                     Map<String, List<BoundStateListener<T>>> exitListenersByState,
+                     Map<StatePhase, Map<String, List<BoundStateListener<T>>>> stateListeners,
                      BoundActionListeners<T, Object> globalActionListeners) {
         this.handle = handle;
         this.states = states;
-        this.entryListenersByState = entryListenersByState;
-        this.exitListenersByState = exitListenersByState;
+        this.stateListeners = stateListeners;
         this.globalActionListeners = globalActionListeners;
     }
 
@@ -101,9 +98,7 @@ final class ListenerNotifier<T> {
      */
     private <C> void notifyStateListeners(String stateId, StatePhase phase,
                                           Transition transition, T entity, C context) {
-        List<BoundStateListener<T>> listeners = phase == StatePhase.ENTRY
-            ? entryListenersByState.get(stateId)
-            : exitListenersByState.get(stateId);
+        List<BoundStateListener<T>> listeners = stateListeners.get(phase).get(stateId);
 
         if (listeners == null || listeners.isEmpty()) {
             return;
