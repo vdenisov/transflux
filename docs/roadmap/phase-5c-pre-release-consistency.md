@@ -242,7 +242,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 25 | X9 (6): every listener hook behind a sink keyed by phase | M | 24 | done |
 | 26 | X10 (6): one listener sink base | S | 25 | done |
 | 21 | X6: the vocabulary renames and the spec renames of appendix B | M | everything above | done |
-| 22 | The sample's design and roadmap documents, per section 7 | M | 12, 18, 20 | |
+| 22 | The sample's design and roadmap documents, per section 7 | M | 12, 18, 20 | done |
 
 ## 9. Open questions
 

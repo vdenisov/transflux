@@ -38,7 +38,7 @@ Phase 1.1 captured the dependency versions present in the repo when bootstrappin
 - [ ] Update `pom.xml` and re-run the full Spock specification suite after each bump to catch behavioral regressions.
 
 ### 6.5 CI/CD and Quality Infrastructure
-- [x] Basic GitHub Actions workflow (build + test).
+- [ ] Basic GitHub Actions workflow (build + test).
 - [ ] Code-quality gates: SpotBugs, Checkstyle, PMD.
 - [ ] Security vulnerability scanning.
 - [ ] API-diff gate (japicmp or revapi) against the last release, active from 1.0: a binary- or source-incompatible change to the public packages fails a 1.x build.
