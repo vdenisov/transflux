@@ -30,7 +30,7 @@ import spock.lang.Specification
 
 import java.util.function.Predicate
 
-class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
+class DefinitionValidatorCycleSpec extends Specification {
 
     static class Entity {
         String state
@@ -47,7 +47,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         void execute(Entity entity, Ctx context, Transition transition) { }
     }
 
-    def 'composite referring to itself by id is rejected with a clear cycle message'() {
+    def 'an operation referring to itself by id is rejected with a clear cycle message'() {
         given:
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -63,7 +63,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.contains('a')
     }
 
-    def 'two composites referring to each other (A -> B -> A) are rejected, naming both'() {
+    def 'two operations referring to each other (A -> B -> A) are rejected, naming both'() {
         given:
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -80,7 +80,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.endsWith('cycle detected: a -> b -> a')
     }
 
-    def 'three composites forming A -> B -> C -> A are rejected, naming the whole path'() {
+    def 'three operations forming A -> B -> C -> A are rejected, naming the whole path'() {
         given:
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -99,7 +99,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.endsWith('cycle detected: a -> b -> c -> a')
     }
 
-    def 'acyclic composite chain A -> B is accepted'() {
+    def 'an acyclic operation chain A -> B is accepted'() {
         given:
         def smd = baseDef()
         smd.operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -115,7 +115,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         sm != null
     }
 
-    def 'a composite whose choice branch references it back is rejected'() {
+    def 'an operation whose choice branch references it back is rejected'() {
         given: 'a branch member dispatches through the same path a container member does'
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -135,7 +135,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.contains('a')
     }
 
-    def 'a cycle closed through two composites via a branch is rejected'() {
+    def 'a cycle closed through two operations via a branch is rejected'() {
         given:
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -176,7 +176,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.contains('cycle')
     }
 
-    def 'a branch referencing another composite acyclically still builds'() {
+    def 'a branch referencing another operation acyclically still builds'() {
         given:
         def smd = baseDef()
         smd.operation('b', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -230,7 +230,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message == "operation 'a' > choice 'route' > branch 'base' references unknown action id 'route': a reference reaches registered actions only, and an action declared in place is referenced by nothing"
     }
 
-    def 'a cycle closed from inside an inline container back to its enclosing one is rejected'() {
+    def 'a cycle closed from inside a container declared in place back to its enclosing one is rejected'() {
         given:
         def smd = baseDef()
         smd.operation('a', Ctx, { OperationDef<Entity, Ctx> c ->
@@ -248,7 +248,7 @@ class StateMachineDefImplNestedCycleDetectionSpec extends Specification {
         e.message.endsWith('cycle detected: a -> a')
     }
 
-    def 'an inline container referencing an SM-level container acyclically still builds'() {
+    def 'a container declared in place referencing a registered one acyclically still builds'() {
         given:
         def smd = baseDef()
         smd.step('leaf', Ctx, { Entity e, Ctx c, t -> } as Step)

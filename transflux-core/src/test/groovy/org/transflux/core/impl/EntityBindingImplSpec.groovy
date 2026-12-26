@@ -29,7 +29,7 @@ import spock.lang.Specification
 import static org.transflux.core.TestStateEnum.ACTIVE
 import static org.transflux.core.TestStateEnum.TRIAL
 
-class StateMachineImplEntityBindingSpec extends Specification {
+class EntityBindingImplSpec extends Specification {
 
     static class TestEntity {
         String id

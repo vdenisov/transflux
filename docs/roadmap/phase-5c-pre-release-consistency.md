@@ -241,7 +241,7 @@ Size: S - under a day, M - one to three days, L - more.
 | 24 | X8 (6): a transition-side listener sink | S | 23 | done |
 | 25 | X9 (6): every listener hook behind a sink keyed by phase | M | 24 | done |
 | 26 | X10 (6): one listener sink base | S | 25 | done |
-| 21 | X6: the vocabulary renames and the spec renames of appendix B | M | everything above | |
+| 21 | X6: the vocabulary renames and the spec renames of appendix B | M | everything above | done |
 | 22 | The sample's design and roadmap documents, per section 7 | M | 12, 18, 20 | |
 
 ## 9. Open questions
@@ -252,7 +252,7 @@ None.
 
 One commit or a few. A row is struck by deleting it; every row is struck.
 
-Kept, and why: `CompensationSink` has one owner but keeps `ActionDefImpl` readable. `StateMachineDefImpl.getTransition`, `TransitionDefImpl.getActionDef` and `OperationDefImpl.getMembers` are test seams several specs read. The "has no executor" and "unsupported condition descriptor" throws stay: a pattern `switch` over the sealed type is not available on Java 17.
+Kept, and why: `CompensationSink` has one owner but keeps `ActionDefImpl` readable. `StateMachineDefImpl.getTransition`, `TransitionDefImpl.getActionDef` and `OperationDefImpl.getMembers` are test seams several specs read. The "has no executable" and "unsupported condition descriptor" throws stay: a pattern `switch` over the sealed type is not available on Java 17.
 
 ## Appendix B. Spec names (item 21)
 
@@ -261,10 +261,10 @@ Kept, and why: `CompensationSink` has one owner but keeps `ActionDefImpl` readab
 | `StateMachineImplAsyncRejectionSpec` | Pool admission, an executor throwing something other than a rejection | Merge into `StateMachineImplAsyncExecutorSpec` |
 | `OperationDefImplNestedPassThroughSpec` | Qualified paths of nested and repeated operations | Rename after the paths; "composite" leaves its titles |
 | `OperationDefImplNestedMappingSpec` | Two features whose titles repeat `OperationDefImplMemberMappingSpec`'s | Compare the bodies; merge if they repeat |
-| `StateMachineDefImplNestedIdUniquenessSpec` | In-place ids under one parent | Rename after `SiblingIds`' rule |
+| `StateMachineDefImplNestedIdUniquenessSpec` | In-place ids under one parent | Merge into `SiblingIdsSpec` |
 | `StateMachineDefImplNestedCycleDetectionSpec` | Cycles among registrations | `DefinitionValidatorCycleSpec` |
 | `StateMachineImplEntityBindingSpec`, `TransitionImplVoidContextSpec` | `EntityBindingImpl` | `EntityBindingImpl*Spec` |
-| `ConditionContextHookSpec` | No production class of that prefix | Rename after the class it enters through |
+| `ConditionContextHookSpec` | No production class: two features test a lambda, the third repeats `SpelConditionEvaluatorSpec` | Delete |
 | `StateDefImplSpec`, `StateDefImplLambdaConfigurerSpec` | Two features each, overlapping | One spec |
 
 `DefinitionValidator`, `TransitionEngine`, `ListenerNotifier` and `BuildContext` get no spec of their own: their behaviour is pinned through the `StateMachineImpl*` and `StateMachineDefImpl*` specs, and a spec per class would repeat them.

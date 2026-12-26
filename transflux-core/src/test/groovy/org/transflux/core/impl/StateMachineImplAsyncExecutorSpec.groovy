@@ -28,15 +28,18 @@ import org.transflux.core.state.StateListener
 import org.transflux.core.state.StateResolver
 import spock.lang.Specification
 
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
 
 /**
- * Who owns the executor, and what closing the state machine does to it.
+ * Who owns the executor, what closing the state machine does to it, and what a transition's async
+ * actions do when their submission does not go through.
  */
 class StateMachineImplAsyncExecutorSpec extends Specification {
 
@@ -247,6 +250,73 @@ class StateMachineImplAsyncExecutorSpec extends Specification {
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains('thread count must be positive')
+    }
+
+    def 'the pool admits everything it has room for, running plus queued'() {
+        given: 'one worker and one queue slot, so two submissions fit with none run inline'
+        def release = new CountDownLatch(1)
+        def done = new CountDownLatch(2)
+        def sm = build({ smd ->
+            smd.step('hold', { e, c, t ->
+                release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                done.countDown()
+            } as Step)
+        }, { t -> t.asyncActions({ tail -> tail.run('hold') } as Consumer) }, { smd -> smd.withAsyncPool(1, 1) })
+        capture = LogCapture.start('org.transflux.execution.async')
+
+        when: 'the first transition occupies the worker and the second takes the empty queue slot'
+        def first = sm.entity(new Entity('s1')).transitionTo('s2')
+        def second = sm.entity(new Entity('s1')).transitionTo('s2')
+        release.countDown()
+
+        then: 'neither is refused - the executor decides admission, and nothing shadows it'
+        first.success
+        second.success
+        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
+        capture.messages().every { !it.startsWith('Async work running inline') }
+
+        cleanup:
+        sm?.close()
+    }
+
+    def 'an executor throwing something other than a rejection loses the async actions, not the transition'() {
+        given: 'a host executor whose first submission blows up in a way no refusal covers'
+        def attempts = new ConcurrentLinkedQueue<String>()
+        ExecutorService hostPool = new ThreadPoolExecutor(
+            1, 1, 60L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4)) {
+            @Override
+            void execute(Runnable command) {
+                attempts.add('x')
+                if (attempts.size() == 1) {
+                    throw new IllegalStateException('cannot start a thread')
+                }
+                super.execute(command)
+            }
+        }
+        def done = new CountDownLatch(1)
+        def sm = buildAsync(done, { smd -> smd.withAsyncExecutor(hostPool) })
+        capture = LogCapture.start('org.transflux.execution.async')
+        def entity = new Entity('s1')
+
+        when: 'the first transition commits, and its submission fails'
+        def first = sm.entity(entity).transitionTo('s2')
+
+        then: 'it committed, so the failure is a warning'
+        first.success
+        capture.messagesAtOrAbove(Level.WARN) ==
+            ["Async actions not started, transitionId=t, errorType=java.lang.IllegalStateException"]
+
+        when: 'a second transition submits to the same executor'
+        entity.state = 's1'
+        def second = sm.entity(entity).transitionTo('s2')
+
+        then: 'nothing was left behind by the failed submission'
+        second.success
+        done.await(WAIT_SECONDS, TimeUnit.SECONDS)
+
+        cleanup:
+        sm?.close()
+        hostPool.shutdownNow()
     }
 
     private StateMachine<Entity> buildAsync(CountDownLatch done, Closure asyncConfig) {

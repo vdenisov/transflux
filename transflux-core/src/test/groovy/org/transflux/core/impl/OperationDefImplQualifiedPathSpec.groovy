@@ -32,7 +32,7 @@ import spock.lang.Specification
 
 import java.util.function.Consumer
 
-class OperationDefImplNestedPassThroughSpec extends Specification {
+class OperationDefImplQualifiedPathSpec extends Specification {
 
     static class Entity {
         String state
@@ -155,7 +155,7 @@ class OperationDefImplNestedPassThroughSpec extends Specification {
         entity.trail.contains('-cs')
     }
 
-    def 'composite with only operation members (no steps) builds and runs'() {
+    def 'an operation holding only operations builds and runs'() {
         given:
         def applied = []
         def sm = build(applied,

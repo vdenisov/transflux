@@ -18,9 +18,15 @@
 
 package org.transflux.core.impl
 
+import org.transflux.core.Transflux
 import org.transflux.core.exception.TransfluxValidationException
+import org.transflux.core.state.StateDef
 import org.transflux.core.state.StateListener
 import spock.lang.Specification
+
+import java.util.function.Consumer
+
+import static org.transflux.core.TestStateEnum.TRIAL
 
 class StateDefImplSpec extends Specification {
 
@@ -33,18 +39,30 @@ class StateDefImplSpec extends Specification {
         e.message == 'State ID cannot be null or blank'
     }
 
-    def 'mutator should throw after configurer returns'() {
+    def 'StateDef captured outside the configurer is inert'() {
         given:
-        def s = new StateDefImpl<Object>('S')
-        s.beginConfigurer()
-        s.endConfigurer()
+        def smd = Transflux.defineStateMachine(Object) as StateMachineDefImpl
+        StateDef<Object> captured = null
+        smd.state(TRIAL.id, { s -> captured = s })
 
         when:
-        s.onEntry('late', { e, c, ch -> } as StateListener)
+        captured.onEntry('late', { e, c, ch -> } as StateListener)
 
         then:
         def e = thrown(TransfluxValidationException)
         e.message.contains("'onEntry'")
-        e.message.contains("'S'")
+        e.message.contains("'${TRIAL.id}'")
+    }
+
+    def 'null configurer is rejected'() {
+        given:
+        def smd = Transflux.defineStateMachine(Object)
+
+        when:
+        smd.state(TRIAL.id, (Consumer<StateDef<Object>>) null)
+
+        then:
+        def e = thrown(TransfluxValidationException)
+        e.message == 'State configurer cannot be null'
     }
 }
