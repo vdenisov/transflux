@@ -61,11 +61,11 @@ final class BranchDefImpl<T, C> extends IdentifiedDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
         // The gate runs against the branch's context, which is the choice's - and a
         // choice may have declared one of its own, so this is a real boundary.
-        validator.checkConditionRef(branchCondition.descriptor(), scopeContext, positionLabel(), "branch condition");
-        members.checkRefs(scopeContext, validator);
+        validator.checkConditionRef(branchCondition.descriptor(), enclosingContext, positionLabel(), "branch condition");
+        members.checkRefs(enclosingContext, validator);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

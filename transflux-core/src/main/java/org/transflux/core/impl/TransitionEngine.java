@@ -291,9 +291,9 @@ final class TransitionEngine<T> {
         }
 
         try {
-            List<CompositeMember<T, C>> members = ((CompositeOperationExecutor<T, C>) asyncActions.action()).members();
+            List<BoundMember<T, C>> members = ((OperationExecutable<T, C>) asyncActions.action()).members();
             List<AsyncActionsTask.Unit<T>> units = new ArrayList<>(members.size());
-            for (CompositeMember<T, C> member : members) {
+            for (BoundMember<T, C> member : members) {
                 try {
                     units.add(execution.asyncActionUnit(member));
                 } catch (Exception | Error e) {
@@ -399,8 +399,8 @@ final class TransitionEngine<T> {
      * <p>
      * Invoked directly rather than through {@link LiveExecution#runAction}, because the
      * body is not an action: it has no id in the action namespace, so there is nothing to qualify
-     * a path with, nothing to capture a compensation for, and no listener to notify. The executor
-     * dispatches each member, and every member takes the one execution path from there.
+     * a path with, nothing to capture a compensation for, and no listener to notify. Its
+     * executable dispatches each member, and every member takes the one execution path from there.
      *
      * @param execution the transition's execution
      * @param body the transition's body

@@ -162,7 +162,7 @@ class StateMachineDefImplTriggerRegistrationSpec extends Specification {
 
         then: 'it exists - it is just visible to the transition that declared it'
         def e = thrown(TransfluxValidationException)
-        e.message.contains("declared inline on transition 'first'")
+        e.message.contains("declared in place on transition 'first'")
         e.message.contains('register it')
     }
 

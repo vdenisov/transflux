@@ -73,7 +73,7 @@ final class OperationDefImpl<T, C>
 
     /**
      * Creates the member list a transition runs as its body. It is an ordinary container in every
-     * respect the build cares about - one executor, the same member grammar - and differs only in
+     * respect the build cares about - one executable, the same member grammar - and differs only in
      * what it calls itself: the transition's id under the kind {@code transition}, so every
      * diagnostic reads {@code transition 't'} rather than naming a container the author never wrote.
      *
@@ -171,11 +171,11 @@ final class OperationDefImpl<T, C>
     }
 
     /**
-     * Produces the {@link BoundAction} carrying this container's executor, listeners and
+     * Produces the {@link BoundAction} carrying this container's executable, listeners and
      * compensation table. The members it will iterate are installed by
-     * {@link #bindMembers}; until then the executor holds none.
+     * {@link #bindMembers}; until then the executable holds none.
      *
-     * @param build the build in progress, which keeps the executor for {@link #bindMembers}
+     * @param build the build in progress, which keeps the executable for {@link #bindMembers}
      *
      * @return the bound operation
      *
@@ -189,12 +189,12 @@ final class OperationDefImpl<T, C>
                     + " at least once before build");
         }
 
-        // A fresh executor per build: the members a later pass installs belong to the machine
+        // A fresh executable per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's container keeps the members it was built with.
-        CompositeOperationExecutor<T, C> executor = new CompositeOperationExecutor<>();
-        build.putExecutor(this, executor);
+        OperationExecutable<T, C> executable = new OperationExecutable<>();
+        build.putExecutable(this, executable);
 
-        return new BoundAction<>(getId(), executor, ActionKind.OPERATION, buildBoundListeners(build),
+        return new BoundAction<>(getId(), executable, ActionKind.OPERATION, buildBoundListeners(build),
                                  buildCompensationRouter(), buildLoop(build));
     }
 
@@ -205,30 +205,30 @@ final class OperationDefImpl<T, C>
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
-        members.checkRefs(scopeContext, validator);
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
+        members.checkRefs(enclosingContext, validator);
     }
 
     /**
-     * Binds every member and installs them on the executor.
+     * Binds every member and installs them on the executable.
      *
-     * @param build the build in progress, holding this operation's executor
+     * @param build the build in progress, holding this operation's executable
      *
      * @throws TransfluxValidationException if a referenced id names no registered action
      */
     @Override
     void bindMembers(BuildContext<T> build) {
-        CompositeOperationExecutor<T, C> executor = build.executorOf(this);
-        if (executor == null) {
+        OperationExecutable<T, C> executable = build.executableOf(this);
+        if (executable == null) {
             throw new TransfluxValidationException(
-                positionLabel() + " has no executor; state-machine construction did not build it");
+                positionLabel() + " has no executable; state-machine construction did not build it");
         }
 
-        executor.bind(members.bindMembers(build));
+        executable.bind(members.bindMembers(build));
     }
 
     @Override
-    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
-        members.collectMemberContexts(scopeContext, sink);
+    void collectMemberContexts(Class<?> enclosingContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
+        members.collectMemberContexts(enclosingContext, sink);
     }
 }

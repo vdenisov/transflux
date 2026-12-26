@@ -29,7 +29,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * One attachment at a listener hook: a listener declared in place, or the id of a registered one.
  * <p>
  * Both shapes share a list so that a hook notifies in declaration order however each of its
- * listeners was written - a reference declared between two inline listeners is delivered between
+ * listeners was written - a reference declared between two listeners declared in place is delivered between
  * them. A reference carries the id alone and resolves at build, so it may name a registration
  * made further down.
  *

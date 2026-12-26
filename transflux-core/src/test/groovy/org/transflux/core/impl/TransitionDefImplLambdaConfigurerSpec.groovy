@@ -75,14 +75,14 @@ class TransitionDefImplLambdaConfigurerSpec extends Specification {
                 t.preCondition('pre', { e -> true })
                 t.postCondition('post', { e -> true })
             })
-            .transition('t-composite', TRIAL.id, ACTIVE.id, { t -> t.operation('co', { co -> }) })
+            .transition('t-operation', TRIAL.id, ACTIVE.id, { t -> t.operation('co', { co -> }) })
 
         then:
         def simple = smd.getTransition('t-simple')
         simple.actionDef != null
         simple.preConditionDescriptors.size() == 1
         simple.postConditionDescriptors.size() == 1
-        smd.getTransition('t-composite').actionDef != null
+        smd.getTransition('t-operation').actionDef != null
     }
 
     @Unroll

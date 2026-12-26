@@ -21,27 +21,27 @@ package org.transflux.core.impl;
 import java.util.List;
 
 /**
- * What an operation runs: its members, in order, each through {@link CompositeMember#dispatch}.
+ * What an operation runs: its members, in order, each through {@link BoundMember#dispatch}.
  * The members arrive after construction, since binding them is a later build pass.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the operation runs against
  */
-final class CompositeOperationExecutor<T, C> implements Executable<T, C> {
-    private List<CompositeMember<T, C>> members;
+final class OperationExecutable<T, C> implements Executable<T, C> {
+    private List<BoundMember<T, C>> members;
 
-    void bind(List<CompositeMember<T, C>> members) {
+    void bind(List<BoundMember<T, C>> members) {
         this.members = members;
     }
 
     /** @return the bound members, in declaration order */
-    List<CompositeMember<T, C>> members() {
+    List<BoundMember<T, C>> members() {
         return members;
     }
 
     @Override
     public void execute(T entity, C context, LiveExecution<T, C> execution) {
-        for (CompositeMember<T, C> member : members) {
+        for (BoundMember<T, C> member : members) {
             member.dispatch(execution, context);
         }
     }

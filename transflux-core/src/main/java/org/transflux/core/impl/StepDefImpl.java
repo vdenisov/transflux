@@ -99,7 +99,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
         // An imperative action declares no members, so there is nothing to check.
     }
 
@@ -109,7 +109,7 @@ final class StepDefImpl<T, C> extends ActionDefImpl<T, C, StepDef<T, C>> impleme
     }
 
     @Override
-    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
+    void collectMemberContexts(Class<?> enclosingContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         // An imperative action declares no members.
     }
 

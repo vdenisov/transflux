@@ -115,11 +115,11 @@ public record TransitionResult<T>(boolean success,
     @Override
     public String toString() {
         if (success) {
-            return String.format("TransitionResult{success=true, transition=%s, executionId=%s, %s -> %s, steps=%d, duration=%s}",
+            return String.format("TransitionResult{success=true, transition=%s, executionId=%s, %s -> %s, actions=%d, duration=%s}",
                                transitionId, executionId, sourceStateId, targetStateId,
                                executedPath.size(), duration());
         } else {
-            return String.format("TransitionResult{success=false, transition=%s, executionId=%s, %s -> %s, steps=%d, compensated=%d, compensationFailures=%d, error=%s}",
+            return String.format("TransitionResult{success=false, transition=%s, executionId=%s, %s -> %s, actions=%d, compensated=%d, compensationFailures=%d, error=%s}",
                                transitionId, executionId, sourceStateId, targetStateId,
                                executedPath.size(), compensatedPath.size(), compensationFailures.size(),
                                // The type, never the message: a host's exception can carry anything.

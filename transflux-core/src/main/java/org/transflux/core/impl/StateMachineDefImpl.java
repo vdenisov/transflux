@@ -86,7 +86,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     private final Map<String, ConditionDescriptor> conditionRegistrations = new LinkedHashMap<>();
 
-    private final Map<String, ActionDefImpl<T, ?, ?>> smCompositeOperations = new LinkedHashMap<>();
+    private final Map<String, ActionDefImpl<T, ?, ?>> declarativeRegistrations = new LinkedHashMap<>();
 
     /**
      * Registered listeners, per category, sharing the state-machine-wide listener namespace. A
@@ -372,7 +372,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotNull(contextType, "Context type");
         requireNotNull(configurer, "Operation configurer");
         OperationDefImpl<T, C> operation = new OperationDefImpl<>(id, contextType);
-        registerComposite(operation, configurer, contextType, "Operation");
+        registerDeclarative(operation, configurer, contextType, "Operation");
         return this;
     }
 
@@ -387,7 +387,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
         requireNotNull(contextType, "Context type");
         requireNotNull(configurer, "Choice configurer");
         ChoiceDefImpl<T, C> choice = new ChoiceDefImpl<>(id, contextType);
-        registerComposite(choice, configurer, contextType, "Choice");
+        registerDeclarative(choice, configurer, contextType, "Choice");
         return this;
     }
 
@@ -402,12 +402,12 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param kind the registration's kind, capitalised as it leads a message
      * @param <D> the def type
      */
-    private <D extends ActionDefImpl<T, ?, ?>> void registerComposite(D def, Consumer<? super D> configurer,
-                                                                    Class<?> contextType, String kind) {
+    private <D extends ActionDefImpl<T, ?, ?>> void registerDeclarative(D def, Consumer<? super D> configurer,
+                                                                        Class<?> contextType, String kind) {
         ConfigurableDefImpl.runConfigurer(def, configurer);
         // Claimed once the configurer returned, so one that throws leaves the id free for a retry.
         claimCanonical(def.getId(), def, kind);
-        smCompositeOperations.put(def.getId(), def);
+        declarativeRegistrations.put(def.getId(), def);
         tagContextType(def.getId(), contextType, kind);
     }
 
@@ -532,9 +532,9 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
      * @param build the build in progress
      * @param afterBuild receives each bound container and choice
      */
-    void buildBoundOperations(BuildContext<T> build, Consumer<BoundAction<T, ?>> afterBuild) {
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            afterBuild.accept(composite.buildBound(build));
+    void buildDeclarativeRegistrations(BuildContext<T> build, Consumer<BoundAction<T, ?>> afterBuild) {
+        for (ActionDefImpl<T, ?, ?> registration : declarativeRegistrations.values()) {
+            afterBuild.accept(registration.buildBound(build));
         }
     }
 
@@ -645,8 +645,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
     }
 
     /** @return the registered operations and choices, by id */
-    Map<String, ActionDefImpl<T, ?, ?>> getCompositeRegistrations() {
-        return smCompositeOperations;
+    Map<String, ActionDefImpl<T, ?, ?>> getDeclarativeRegistrations() {
+        return declarativeRegistrations;
     }
 
     /** @return the registered conditions, by id */
@@ -1101,7 +1101,7 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     /**
      * Visits every action def in this definition: registered steps and containers, transition
-     * bodies, and every action declared inline beneath any of them, at any depth.
+     * bodies, and every action declared in place beneath any of them, at any depth.
      * <p>
      * The three roots are what a def is reachable through - a registration, an SM-level container,
      * or a transition's body - and the recursion beneath each is the def's own. Registered steps
@@ -1117,8 +1117,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
                 registration.def().visitDefs(visitor);
             }
         }
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.visitDefs(visitor);
+        for (ActionDefImpl<T, ?, ?> registration : declarativeRegistrations.values()) {
+            registration.visitDefs(visitor);
         }
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> sequence : td.getSequenceDefs()) {
@@ -1252,13 +1252,13 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
 
     /**
      * Binds every member - a container's own, and those of anything declared in place within it -
-     * and installs the bound members on the executors that iterate them.
+     * and installs the bound members on the executables that iterate them.
      * <p>
      * Members cannot bind during {@link OperationDefImpl#buildBound}: a member may name any
      * registration, and binding here, once every registration is on the build, frees it to name
      * one declared after its own position.
      *
-     * @param build the build in progress, holding the executors the members are installed on
+     * @param build the build in progress, holding the executables the members are installed on
      *
      * @throws TransfluxValidationException if a member names an id no registered action carries
      */
@@ -1269,8 +1269,8 @@ public class StateMachineDefImpl<T> implements StateMachineDef<T> {
             }
         }
 
-        for (ActionDefImpl<T, ?, ?> composite : smCompositeOperations.values()) {
-            composite.bindMembers(build);
+        for (ActionDefImpl<T, ?, ?> registration : declarativeRegistrations.values()) {
+            registration.bindMembers(build);
         }
     }
 

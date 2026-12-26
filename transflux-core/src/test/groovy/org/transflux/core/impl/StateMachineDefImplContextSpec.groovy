@@ -137,7 +137,7 @@ class StateMachineDefImplContextSpec extends Specification {
 
     // ---- build-time context-compatibility check ----
 
-    def 'SM-level composite referencing a step declared for the same context builds cleanly'() {
+    def 'a registered operation referencing a step declared for the same context builds cleanly'() {
         given:
         def smd = baseDef()
         smd.step('s', CtxA, new StepA())
@@ -150,7 +150,7 @@ class StateMachineDefImplContextSpec extends Specification {
         sm != null
     }
 
-    def 'SM-level composite referencing a step declared for a different context is rejected at build'() {
+    def 'a registered operation referencing a step declared for a different context is rejected at build'() {
         given:
         def smd = baseDef()
         smd.step('s', CtxB, new StepB())
@@ -227,7 +227,7 @@ class StateMachineDefImplContextSpec extends Specification {
             .step('legacy-step', new StepA())
             .state('s1')
             .transition('t', 's1', 's2', { t ->
-                t.operation('legacy-composite',
+                t.operation('legacy-operation',
                     { OperationDef<Entity, Object> c -> c.run('legacy-step') })
             })
             .state('s2')

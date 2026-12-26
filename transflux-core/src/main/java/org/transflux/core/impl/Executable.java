@@ -21,15 +21,15 @@ package org.transflux.core.impl;
 import org.transflux.core.action.Compensation;
 
 /**
- * What a bound action runs: a host's step, adapted by {@link StepExecutable}, or the executor the
- * framework synthesizes for an operation ({@link CompositeOperationExecutor}) or a choice
- * ({@link ChoiceBranchExecutor}), each exposing the children it runs. Only the framework's own executors are handed
- * the live execution, which is what keeps dispatch out of a host's reach.
+ * What a bound action runs: a host's step, adapted by {@link StepExecutable}, or the executable the
+ * framework synthesizes for an operation ({@link OperationExecutable}) or a choice
+ * ({@link ChoiceExecutable}), each exposing the children it runs. Only the framework's own
+ * executables are handed the live execution, which is what keeps dispatch out of a host's reach.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the action runs against
  */
-sealed interface Executable<T, C> permits StepExecutable, CompositeOperationExecutor, ChoiceBranchExecutor {
+sealed interface Executable<T, C> permits StepExecutable, OperationExecutable, ChoiceExecutable {
 
     /**
      * Runs the action.

@@ -112,7 +112,7 @@ class StateMachineSnapshot<T> {
         for (BoundAction<T, ?> bs : def.buildBoundActions(build).values()) {
             registerAction(def, build, bs);
         }
-        def.buildBoundOperations(build, bo -> registerAction(def, build, bo));
+        def.buildDeclarativeRegistrations(build, bo -> registerAction(def, build, bo));
         this.componentCount = build.conditions().size() + build.actionCount();
 
         BoundTransitionListeners<T, Object> globalTransitionListeners = bindGlobalTransitionListeners(def, build);

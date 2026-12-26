@@ -49,7 +49,7 @@ class OperationDefImplSpec extends Specification {
         id << [null, '', '  ']
     }
 
-    def "build should reject composite with no members"() {
+    def "build should reject an operation with no members"() {
         given:
         def sm = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -57,10 +57,10 @@ class OperationDefImplSpec extends Specification {
             .transition('t1', TRIAL.id, ACTIVE.id, {})
             .state(ACTIVE.id)
             .build()
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null)
+        def operation = new OperationDefImpl<TestEntity, TestContext>('op1', null)
 
         when:
-        composite.buildBound(BuildFixtures.standaloneBuild())
+        operation.buildBound(BuildFixtures.standaloneBuild())
 
         then:
         def e = thrown(TransfluxValidationException)
@@ -70,16 +70,16 @@ class OperationDefImplSpec extends Specification {
 
     def "step(...) overloads should be appendable in any combination and order"() {
         given:
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
+        def operation = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .step('a-id', new AppendStep('a'))
             .run('b-id')
             .step('c-id', { it.using(new AppendStep('c')) } as Consumer)
 
         expect:
-        composite.members.size() == 3
-        composite.members[0] instanceof ActionRef.InlineInstance
-        composite.members[1] instanceof ActionRef.ById
-        composite.members[2] instanceof ActionRef.InlineDef
+        operation.members.size() == 3
+        operation.members[0] instanceof ActionRef.InPlaceInstance
+        operation.members[1] instanceof ActionRef.ById
+        operation.members[2] instanceof ActionRef.InPlaceDef
     }
 
     def "build should iterate steps in declaration order"() {
@@ -115,12 +115,12 @@ class OperationDefImplSpec extends Specification {
             .state(ACTIVE.id)
             .build()
 
-        def composite = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
+        def operation = new OperationDefImpl<TestEntity, TestContext>('op1', null).tap { beginConfigurer() }
             .withCompensation(compensation)
             .run('a-id')
 
         expect:
-        composite.buildBound(BuildFixtures.standaloneBuild()).compensationRouter()?.fallback().is(compensation)
+        operation.buildBound(BuildFixtures.standaloneBuild()).compensationRouter()?.fallback().is(compensation)
     }
 
     def "build should reject reference to unknown step id"() {
@@ -211,7 +211,7 @@ class OperationDefImplSpec extends Specification {
         result.error instanceof RuntimeException
         result.error.message == 'mapTo-boom'
         // mapTo failure surfaces as parent failure; the nested op never starts, so only the
-        // outer composite's own entry is recorded. mapTo throws before the child's compensation
+        // outer operation's own entry is recorded. mapTo throws before the child's compensation
         // is captured, so there is nothing to unwind either.
         result.executedPath*.toString() == ['outer']
         result.compensatedPath*.toString() == []

@@ -494,7 +494,7 @@ class StateMachineImplSpec extends Specification {
         'blank target state'  | new TestEntity("e1", "TRIAL")    | '  '          | 'Target state ID cannot be null or blank'
     }
 
-    def "composite operation invoked directly should run a registered step against the captured scope"() {
+    def "an operation invoked directly should run a registered step against the captured scope"() {
         given:
         def smd = Transflux.defineStateMachine(TestEntity)
             .withStateResolver({ e -> e.state } as StateResolver<TestEntity>)
@@ -539,7 +539,7 @@ class StateMachineImplSpec extends Specification {
         }
     }
 
-    def "transitionTo should run the attached composite operation and populate executedPath in order"() {
+    def "transitionTo should run the attached operation and populate executedPath in order"() {
         given:
         def appliedState = [:] as Map<TestEntity, String>
         def smd = Transflux.defineStateMachine(TestEntity)
@@ -625,8 +625,8 @@ class StateMachineImplSpec extends Specification {
         'operation' | { d -> d.operation('attached', TestContext, { c -> c.run('stamp') }) } || ['attached', 'attached/stamp']
     }
 
-    def "attaching a step directly needs no wrapper composite, and the executed path shows it"() {
-        given: 'the same action attached directly, and through the single-step composite that used to be the only way'
+    def "attaching a step directly needs no wrapper operation, and the executed path shows it"() {
+        given: 'the same action attached directly, and through the single-step operation that used to be the only way'
         def direct = smWith({ t -> t.step('charge', new ContextStampStep()) })
         def wrapped = smWith({ t -> t.operation('wrapper', { c -> c.step('charge', new ContextStampStep()) }) })
 
@@ -788,7 +788,7 @@ class StateMachineImplSpec extends Specification {
 
         then:
         result.success
-        // Registered op id appears verbatim — no wrapper composite, no synthesized id.
+        // Registered op id appears verbatim — no wrapper operation, no synthesized id.
         result.executedPath*.toString() == ['sm-level-activate']
         captured == ['e1']
         context.tag == 'sm-op-ran'

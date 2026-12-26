@@ -57,7 +57,7 @@ class LiveExecution<T, C> {
 
     private final Deque<BoundCompensation<T, C>> compensationStack = new ArrayDeque<>();
 
-    private final Deque<String> operationStack = new ArrayDeque<>();
+    private final Deque<String> nestingStack = new ArrayDeque<>();
 
     private final Transition readOnly;
 
@@ -120,7 +120,7 @@ class LiveExecution<T, C> {
      *   <li>capture the action's compensation and push it onto the rollback stack, against the same
      *       context {@code execute} will see;</li>
      *   <li>record the action's id on the executed path;</li>
-     *   <li>push the id onto the operation-nesting stack;</li>
+     *   <li>push the id onto the nesting stack;</li>
      *   <li>execute;</li>
      *   <li>pop the nesting stack.</li>
      * </ol>
@@ -228,7 +228,7 @@ class LiveExecution<T, C> {
         pushCompensation(path, (BoundCompensationRouter) resolveRouter(bound, effective),
                          (C) effective);
         recordExecutedPath(path);
-        enterOperation(bound.id());
+        enterNesting(bound.id());
         long startedNanos = System.nanoTime();
         try {
             // The mapping decision, not the mapped value: the child context is the host's and may
@@ -259,7 +259,7 @@ class LiveExecution<T, C> {
             }
             throw e;
         } finally {
-            exitOperation();
+            exitNesting();
         }
     }
 
@@ -316,7 +316,7 @@ class LiveExecution<T, C> {
      *         one the callee cannot accept
      */
     @SuppressWarnings("unchecked")
-    AsyncActionsTask.Unit<T> asyncActionUnit(CompositeMember<T, ?> member) {
+    AsyncActionsTask.Unit<T> asyncActionUnit(BoundMember<T, ?> member) {
         String id = member.action().id();
         Object active = getContext();
         Object memberContext = acquireAsyncContext(active, member.mapper(), id);
@@ -384,7 +384,7 @@ class LiveExecution<T, C> {
     /**
      * Refuses a mapped dispatch whose mapper produced something the callee cannot run against.
      * <p>
-     * The mapper's own child type cannot be checked at build time - it is erased on an inline
+     * The mapper's own child type cannot be checked at build time - it is erased on a
      * lambda - so this is the first moment the two are comparable. Without it the mismatch
      * surfaces as a bare {@code ClassCastException} thrown from the callee's bridge method, naming
      * neither the action nor the boundary it crossed.
@@ -441,13 +441,13 @@ class LiveExecution<T, C> {
         return new ActionPath(nestingSegments(0));
     }
 
-    private ActionPath qualifyActionPath(String localStepId) {
-        if (operationStack.isEmpty()) {
-            return ActionPath.of(localStepId);
+    private ActionPath qualifyActionPath(String actionId) {
+        if (nestingStack.isEmpty()) {
+            return ActionPath.of(actionId);
         }
 
         List<String> segments = nestingSegments(1);
-        segments.add(localStepId);
+        segments.add(actionId);
         return new ActionPath(segments);
     }
 
@@ -455,9 +455,9 @@ class LiveExecution<T, C> {
      * Returns the nesting stack outermost first, in a list with room for {@code extra} more.
      */
     private List<String> nestingSegments(int extra) {
-        List<String> segments = new ArrayList<>(operationStack.size() + extra);
+        List<String> segments = new ArrayList<>(nestingStack.size() + extra);
         // The deque iterates most-recent-first; a path reads outermost first.
-        Iterator<String> descending = operationStack.descendingIterator();
+        Iterator<String> descending = nestingStack.descendingIterator();
         while (descending.hasNext()) {
             segments.add(descending.next());
         }
@@ -494,23 +494,22 @@ class LiveExecution<T, C> {
     }
 
     /**
-     * Pushes the supplied nested-operation id onto this execution's operation-nesting stack.
-     * While the stack is non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
-     * {@code parent-op-id/.../child-step-id}. Each push must be paired with a matching
-     * {@link #exitOperation()} call.
+     * Pushes the running action's id onto this execution's nesting stack. While the stack is
+     * non-empty {@link #qualifyActionPath(String)} qualifies an action's id as
+     * {@code parent-id/.../child-id}. Each push must be paired with a matching
+     * {@link #exitNesting()} call.
      *
-     * @param operationId the nested-operation id to push
+     * @param actionId the running action's id
      */
-    private void enterOperation(String operationId) {
-        operationStack.push(operationId);
+    private void enterNesting(String actionId) {
+        nestingStack.push(actionId);
     }
 
     /**
-     * Pops the most recently pushed nested-operation id from this execution's operation-nesting
-     * stack.
+     * Pops the most recently pushed action id from this execution's nesting stack.
      */
-    private void exitOperation() {
-        operationStack.pop();
+    private void exitNesting() {
+        nestingStack.pop();
     }
 
     /**

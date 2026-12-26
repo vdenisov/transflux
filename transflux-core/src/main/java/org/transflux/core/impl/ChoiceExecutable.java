@@ -26,27 +26,27 @@ import java.util.List;
 /**
  * What a choice runs: its branches' conditions in declaration order, and the members of the first
  * that holds - or of the default branch, or its no-match behaviour when there is none. The branch
- * conditions arrive with the executor and the members are installed by a later build pass; both are
+ * conditions arrive with the executable and the members are installed by a later build pass; both are
  * in place before the machine is handed to a host.
  *
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the context type the choice runs against
  */
-final class ChoiceBranchExecutor<T, C> implements Executable<T, C> {
+final class ChoiceExecutable<T, C> implements Executable<T, C> {
     private final List<BoundCondition<T, C>> conditions;
 
     // Captured at construction rather than read from the def at dispatch: an earlier machine keeps what it was built with.
     private final NoMatchBehavior noMatchBehavior;
 
     private List<ResolvedBranch<T, C>> branches;
-    private List<CompositeMember<T, C>> defaultMembers;
+    private List<BoundMember<T, C>> defaultMembers;
 
-    ChoiceBranchExecutor(NoMatchBehavior noMatchBehavior, List<BoundCondition<T, C>> conditions) {
+    ChoiceExecutable(NoMatchBehavior noMatchBehavior, List<BoundCondition<T, C>> conditions) {
         this.noMatchBehavior = noMatchBehavior;
         this.conditions = conditions;
     }
 
-    void bind(List<ResolvedBranch<T, C>> branches, List<CompositeMember<T, C>> defaultMembers) {
+    void bind(List<ResolvedBranch<T, C>> branches, List<BoundMember<T, C>> defaultMembers) {
         this.branches = branches;
         this.defaultMembers = defaultMembers;
     }
@@ -62,7 +62,7 @@ final class ChoiceBranchExecutor<T, C> implements Executable<T, C> {
     }
 
     /** @return the default branch's bound members, or {@code null} when the choice declared none */
-    List<CompositeMember<T, C>> defaultMembers() {
+    List<BoundMember<T, C>> defaultMembers() {
         return defaultMembers;
     }
 
@@ -95,9 +95,9 @@ final class ChoiceBranchExecutor<T, C> implements Executable<T, C> {
         }
     }
 
-    private static <T, C> void dispatchMembers(List<CompositeMember<T, C>> members, LiveExecution<T, C> execution,
+    private static <T, C> void dispatchMembers(List<BoundMember<T, C>> members, LiveExecution<T, C> execution,
                                                C context) {
-        for (CompositeMember<T, C> member : members) {
+        for (BoundMember<T, C> member : members) {
             member.dispatch(execution, context);
         }
     }

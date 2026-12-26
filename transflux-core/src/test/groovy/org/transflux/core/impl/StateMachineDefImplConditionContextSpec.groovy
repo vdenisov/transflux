@@ -150,7 +150,7 @@ class StateMachineDefImplConditionContextSpec extends Specification {
     }
 
     def 'inline condition forms are not subject to the reference check'() {
-        when: 'the pre-condition is declared inline against the transition own context'
+        when: 'the pre-condition is declared in place against the transition own context'
         def sm = build({ d -> d
             .condition('paid', OtherContext, { e, c -> true } as BiPredicate)
             .state('s1')

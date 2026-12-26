@@ -55,12 +55,12 @@ final class DefinitionValidator<T> {
      * The context each action declared in place runs against, collected per build: it names none,
      * and the listener check needs the one it inherits.
      */
-    private final Map<ActionDefImpl<?, ?, ?>, Class<?>> inlineDefContexts = new IdentityHashMap<>();
+    private final Map<ActionDefImpl<?, ?, ?>, Class<?>> inPlaceDefContexts = new IdentityHashMap<>();
 
     private final Map<String, StateDefImpl<T>> states;
     private final Map<String, TransitionDefImpl<T, ?>> transitionsById;
     private final Map<String, ConditionDescriptor> conditionRegistrations;
-    private final Map<String, ActionDefImpl<T, ?, ?>> smCompositeOperations;
+    private final Map<String, ActionDefImpl<T, ?, ?>> declarativeRegistrations;
     private final Map<String, StateListenerDefImpl<T>> stateListenerRegistrations;
     private final Map<String, TransitionListenerDefImpl<T, ?>> transitionListenerRegistrations;
     private final Map<String, ActionListenerDefImpl<T, ?>> actionListenerRegistrations;
@@ -72,7 +72,7 @@ final class DefinitionValidator<T> {
         this.states = def.getStates();
         this.transitionsById = def.getTransitionsById();
         this.conditionRegistrations = def.getConditionRegistrations();
-        this.smCompositeOperations = def.getCompositeRegistrations();
+        this.declarativeRegistrations = def.getDeclarativeRegistrations();
         this.stateListenerRegistrations = def.getStateListenerRegistrations();
         this.transitionListenerRegistrations = def.getTransitionListenerRegistrations();
         this.actionListenerRegistrations = def.getActionListenerRegistrations();
@@ -88,7 +88,7 @@ final class DefinitionValidator<T> {
     void validate() {
         checkTransitionEndpoints();
         checkTriggerAttachments();
-        collectInlineMemberContexts();
+        collectInPlaceMemberContexts();
         checkListenerAttachments();
         def.visitActionDefs(ad -> ad.checkLoop(actionContext(ad), this));
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
@@ -105,11 +105,11 @@ final class DefinitionValidator<T> {
             td.getDeclaredTriggers().forEach(trigger -> checkTriggerMapping(trigger, td));
         }
         checkRegisteredTriggerConditionRefs();
-        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
-            Class<?> scopeContext = def.getComponentContextType(e.getKey());
-            e.getValue().checkRefs(scopeContext, this);
+        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : declarativeRegistrations.entrySet()) {
+            Class<?> enclosingContext = def.getComponentContextType(e.getKey());
+            e.getValue().checkRefs(enclosingContext, this);
         }
-        detectCompositeCycles();
+        detectRegistrationCycles();
     }
 
     private void checkTransitionEndpoints() {
@@ -162,7 +162,7 @@ final class DefinitionValidator<T> {
      * The context an action actually runs against, which is not what {@code getContextType()}
      * reports: that answers with the {@code Object} sentinel for a declaration naming no context,
      * where an action declared in place inherits the enclosing one, which
-     * {@code collectInlineMemberContexts} recorded. A registration naming none runs against
+     * {@code collectInPlaceMemberContexts} recorded. A registration naming none runs against
      * {@code Object}.
      *
      * @param ad the action def
@@ -174,8 +174,8 @@ final class DefinitionValidator<T> {
             return ad.declaredContext();
         }
 
-        Class<?> inline = inlineDefContexts.get(ad);
-        return inline != null ? inline : Object.class;
+        Class<?> inPlace = inPlaceDefContexts.get(ad);
+        return inPlace != null ? inPlace : Object.class;
     }
 
     /**
@@ -290,9 +290,9 @@ final class DefinitionValidator<T> {
      * @throws TransfluxValidationException on the first attachment that breaks one of those
      */
     private void checkTriggerAttachments() {
-        Map<String, String> declaredInline = new HashMap<>();
+        Map<String, String> declaredInPlace = new HashMap<>();
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
-            td.getDeclaredTriggers().forEach(t -> declaredInline.put(t.getId(), td.getId()));
+            td.getDeclaredTriggers().forEach(t -> declaredInPlace.put(t.getId(), td.getId()));
         }
 
         Map<String, Map<String, String>> attachedBySource = new HashMap<>();
@@ -307,12 +307,12 @@ final class DefinitionValidator<T> {
 
                 TriggerDefImpl<T, ?> registered = triggerRegistrations.get(ref);
                 if (registered == null) {
-                    String owner = declaredInline.get(ref);
+                    String owner = declaredInPlace.get(ref);
                     throw new TransfluxValidationException(owner == null
                         ? "Transition '" + td.getId() + "' attaches trigger '" + ref
                             + "', which is not registered on this state machine"
                         : "Transition '" + td.getId() + "' attaches trigger '" + ref
-                            + "', which is declared inline on transition '" + owner
+                            + "', which is declared in place on transition '" + owner
                             + "'; register it under its own id to attach it elsewhere");
                 }
 
@@ -442,17 +442,17 @@ final class DefinitionValidator<T> {
         }
     }
 
-    private void checkConditionRefs(List<ConditionDescriptor> descriptors, Class<?> scopeContext,
-                                    String scopeLabel, String kind) {
+    private void checkConditionRefs(List<ConditionDescriptor> descriptors, Class<?> enclosingContext,
+                                    String siteLabel, String kind) {
         for (ConditionDescriptor descriptor : descriptors) {
-            checkConditionRef(descriptor, scopeContext, scopeLabel, kind);
+            checkConditionRef(descriptor, enclosingContext, siteLabel, kind);
         }
     }
 
     /**
      * Rejects a reference to no registered condition, and one to a registered condition whose
      * declared context type cannot accept the referencing site's context. Only the reference form is
-     * checkable — the inline forms are typed against the referencing def's own context by the
+     * checkable — the forms declared in place are typed against the referencing def's own context by the
      * compiler, and expressions are dynamic. Conditions registered through the untyped overloads
      * are registered against {@code Object}, which fits every site.
      * <p>
@@ -461,16 +461,16 @@ final class DefinitionValidator<T> {
      * own choice crossed, and a condition takes no mapper to get back.
      *
      * @param descriptor the condition as declared at the referencing site
-     * @param scopeContext the context the referencing site runs against, or {@code null} for one that
-     *                     runs before any context exists - a data trigger's gate
-     * @param scopeLabel names the referencing site in a rejection
+     * @param enclosingContext the context the referencing site runs against, or {@code null} for one
+     *                         that runs before any context exists - a data trigger's gate
+     * @param siteLabel names the referencing site in a rejection
      * @param kind names the condition's role in a rejection, such as {@code "branch condition"}
      *
      * @throws TransfluxValidationException if the referenced condition is not registered, or declares
      *         a context the referencing site's does not satisfy
      */
-    void checkConditionRef(ConditionDescriptor descriptor, Class<?> scopeContext,
-                           String scopeLabel, String kind) {
+    void checkConditionRef(ConditionDescriptor descriptor, Class<?> enclosingContext,
+                           String siteLabel, String kind) {
         if (!(descriptor instanceof ConditionDescriptor.Reference ref)) {
             return;
         }
@@ -480,33 +480,33 @@ final class DefinitionValidator<T> {
                 ? "; a String names a registered condition, and an expression is written spel(\"" + ref.id() + "\")"
                 : "";
             throw new TransfluxValidationException(
-                scopeLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition" + hint);
+                siteLabel + " references " + kind + " '" + ref.id() + "', which is not a registered condition" + hint);
         }
         Class<?> componentContext = def.getComponentContextType(ref.id());
         if (componentContext == Object.class
-                || scopeContext != null && componentContext.isAssignableFrom(scopeContext)) {
+                || enclosingContext != null && componentContext.isAssignableFrom(enclosingContext)) {
             return;
         }
-        if (scopeContext == null) {
+        if (enclosingContext == null) {
             throw new TransfluxValidationException(
-                "Context type mismatch: " + scopeLabel + " references " + kind + " '" + ref.id() + "' declared for context "
+                "Context type mismatch: " + siteLabel + " references " + kind + " '" + ref.id() + "' declared for context "
                     + componentContext.getName() + "; a gate runs before any context exists, so it references a"
                     + " condition registered against Object, or declares one in place");
         }
         throw new TransfluxValidationException(
-            "Context type mismatch: " + scopeLabel + " (context " + scopeContext.getName()
+            "Context type mismatch: " + siteLabel + " (context " + enclosingContext.getName()
                 + ") references " + kind + " '" + ref.id() + "' declared for context "
                 + componentContext.getName() + "; conditions take no mapper — register the condition"
-                + " against a compatible context or declare it inline on " + scopeLabel);
+                + " against a compatible context or declare it in place on " + siteLabel);
     }
 
-    private void detectCompositeCycles() {
+    private void detectRegistrationCycles() {
         Map<String, List<String>> nodes = collectCycleNodes();
         Set<String> visited = new HashSet<>();
         Deque<String> stack = new ArrayDeque<>();
         for (String id : nodes.keySet()) {
             if (!visited.contains(id)) {
-                dfsComposite(id, nodes, visited, stack);
+                dfsRegistration(id, nodes, visited, stack);
             }
         }
     }
@@ -526,14 +526,14 @@ final class DefinitionValidator<T> {
      */
     private Map<String, List<String>> collectCycleNodes() {
         Map<String, List<String>> nodes = new LinkedHashMap<>();
-        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
+        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : declarativeRegistrations.entrySet()) {
             nodes.put(e.getKey(), e.getValue().ownByIdReferenceIds());
         }
         return nodes;
     }
 
-    private void dfsComposite(String id, Map<String, List<String>> nodes, Set<String> visited,
-                              Deque<String> stack) {
+    private void dfsRegistration(String id, Map<String, List<String>> nodes, Set<String> visited,
+                                 Deque<String> stack) {
         if (stack.contains(id)) {
             // The stack is LIFO, so it iterates most-recent-first; reverse it to walk the path the
             // way the definition reads, then keep everything from the repeated id onwards.
@@ -554,7 +554,7 @@ final class DefinitionValidator<T> {
         stack.push(id);
         for (String refId : edges) {
             if (nodes.containsKey(refId)) {
-                dfsComposite(refId, nodes, visited, stack);
+                dfsRegistration(refId, nodes, visited, stack);
             }
         }
         stack.pop();
@@ -568,8 +568,8 @@ final class DefinitionValidator<T> {
      * transition's member lists and a registration - each seeding the walk with the context that
      * position runs against.
      */
-    private void collectInlineMemberContexts() {
-        BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink = inlineDefContexts::put;
+    private void collectInPlaceMemberContexts() {
+        BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink = inPlaceDefContexts::put;
 
         for (TransitionDefImpl<T, ?> td : transitionsById.values()) {
             for (ActionDefImpl<T, ?, ?> op : td.getSequenceDefs()) {
@@ -577,7 +577,7 @@ final class DefinitionValidator<T> {
             }
         }
 
-        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : smCompositeOperations.entrySet()) {
+        for (Map.Entry<String, ActionDefImpl<T, ?, ?>> e : declarativeRegistrations.entrySet()) {
             e.getValue().collectMemberContexts(def.getComponentContextType(e.getKey()), sink);
         }
     }

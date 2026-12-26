@@ -57,8 +57,8 @@ final class DefaultBranchDefImpl<T, C> extends ConfigurableDefImpl
         members.visitAllMembers(visitor);
     }
 
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
-        members.checkRefs(scopeContext, validator);
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
+        members.checkRefs(enclosingContext, validator);
     }
 
     void visitDefs(Consumer<ActionDefImpl<?, ?, ?>> visitor) {

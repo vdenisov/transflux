@@ -275,8 +275,8 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
 
     /**
      * Build-time hook: visits this action and, for the declarative forms, every action declared
-     * beneath it - a container's members, a choice's branch members, at any depth. Inline
-     * declarations are reached; by-id references are not, since the def they name is visited where
+     * beneath it - a container's members, a choice's branch members, at any depth. Declarations in
+     * place are reached; by-id references are not, since the def they name is visited where
      * it was declared.
      * <p>
      * One walk serves every per-def build check, so a check added later cannot reach a position the
@@ -289,11 +289,11 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
     }
 
     /**
-     * Resolves this action into a runtime {@link BoundAction}. A composite's members are not
-     * resolved here - {@link #bindMembers} installs them afterwards, once every registration is
-     * built - so what comes back may still be waiting for them.
+     * Resolves this action into a runtime {@link BoundAction}. An operation's or a choice's members
+     * are not resolved here - {@link #bindMembers} installs them afterwards, once every registration
+     * is built - so what comes back may still be waiting for them.
      *
-     * @param build the build in progress; an executor waiting for members is recorded there
+     * @param build the build in progress; an executable waiting for members is recorded there
      *
      * @return the bound action
      */
@@ -303,19 +303,19 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * Build-time hook: validates this action's member references (if any) against the supplied
      * context and the state machine's registrations. A step no-ops.
      *
-     * @param scopeContext the context type this action's members run against
+     * @param enclosingContext the context type this action's members run against
      * @param validator the build's validator, which reads the registrations the check consults
      */
-    abstract void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator);
+    abstract void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator);
 
     /**
      * Build-time hook: binds every member this action declares - its own, and those inside any
-     * choice or container declared among them - and installs them on the executors that will
+     * choice or container declared among them - and installs them on the executables that will
      * iterate them. Runs once every registration's bound action is on the build, which
      * is why it is separate from {@link #buildBound}: a member may name a registration declared
      * after it. A step no-ops.
      *
-     * @param build the build in progress, holding the executors {@link #buildBound} created
+     * @param build the build in progress, holding the executables {@link #buildBound} created
      */
     abstract void bindMembers(BuildContext<T> build);
 
@@ -324,11 +324,11 @@ sealed abstract class ActionDefImpl<T, C, SELF extends ActionDef<T, C, SELF>>
      * registration declares its context; a declaration takes the enclosing one, which only the walk
      * from a root knows, and the listener check reads it.
      *
-     * @param scopeContext the context type this action's own members run against; {@code null} is
-     *                     read as {@code Object}
+     * @param enclosingContext the context type this action's own members run against; {@code null}
+     *                         is read as {@code Object}
      * @param sink receives each declared def with its context
      */
-    abstract void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink);
+    abstract void collectMemberContexts(Class<?> enclosingContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink);
 
     /**
      * Returns the ids this action reaches by reference, across its whole subtree - its outgoing

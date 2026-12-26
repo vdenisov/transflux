@@ -350,7 +350,7 @@ class StateMachineDefImplSpec extends Specification {
         when:
         def result = sm.entity(new Object()).transitionTo(ACTIVE.id)
 
-        then: 'the SM-level operation runs through the composite reference'
+        then: 'the SM-level operation runs through the reference'
         result.success
         ran == ['op']
 

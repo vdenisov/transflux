@@ -175,48 +175,48 @@ final class ChoiceDefImpl<T, C>
      * Build-time hook: runs the shared member check over every branch, exactly as the enclosing
      * operation runs it over its own members.
      *
-     * @param scopeContext the enclosing operation's context type
+     * @param enclosingContext the enclosing operation's context type
      * @param validator the build's validator, which reads the registrations the check consults
      */
     @Override
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.checkRefs(scopeContext, validator);
+            branch.checkRefs(enclosingContext, validator);
         }
         if (defaultBranch != null) {
-            defaultBranch.checkRefs(scopeContext, validator);
+            defaultBranch.checkRefs(enclosingContext, validator);
         }
     }
 
     /**
-     * Second build pass: binds every branch member and installs the bound members on the executor
+     * Second build pass: binds every branch member and installs the bound members on the executable
      * built by the first pass.
      *
-     * @param build the build in progress, holding this choice's executor
+     * @param build the build in progress, holding this choice's executable
      *
      * @throws TransfluxValidationException if a branch names an id no registered action carries,
-     *         or if no executor was built for this choice
+     *         or if no executable was built for this choice
      */
     @Override
     void bindMembers(BuildContext<T> build) {
-        ChoiceBranchExecutor<T, C> executor = build.executorOf(this);
-        if (executor == null) {
+        ChoiceExecutable<T, C> executable = build.executableOf(this);
+        if (executable == null) {
             throw new TransfluxValidationException(
-                positionLabel() + " has no executor; state-machine construction did not build it");
+                positionLabel() + " has no executable; state-machine construction did not build it");
         }
 
         List<ResolvedBranch<T, C>> resolved = new ArrayList<>(branches.size());
         for (int i = 0; i < branches.size(); i++) {
             BranchDefImpl<T, C> branch = branches.get(i);
             resolved.add(new ResolvedBranch<>(
-                executor.conditions().get(i),
+                executable.conditions().get(i),
                 branch.sequenceSink().bindMembers(build)));
         }
 
-        List<CompositeMember<T, C>> defaultMembers = defaultBranch == null ? null
+        List<BoundMember<T, C>> defaultMembers = defaultBranch == null ? null
             : defaultBranch.sequenceSink().bindMembers(build);
 
-        executor.bind(resolved, defaultMembers);
+        executable.bind(resolved, defaultMembers);
     }
 
     /**
@@ -226,9 +226,9 @@ final class ChoiceDefImpl<T, C>
      * {@link #bindMembers}. The branch conditions resolve against the build's registered conditions,
      * as the loop does.
      *
-     * @param build the build in progress, which keeps the executor for {@link #bindMembers}
+     * @param build the build in progress, which keeps the executable for {@link #bindMembers}
      *
-     * @return the bound action wrapping this choice's executor, carrying
+     * @return the bound action wrapping this choice's executable, carrying
      *         {@link ActionKind#CHOICE}
      *
      * @throws TransfluxValidationException if validation rules on the choice, its
@@ -262,21 +262,21 @@ final class ChoiceDefImpl<T, C>
                 defaultBranch.positionLabel() + " must declare at least one action");
         }
 
-        // A fresh executor per build: the members a later pass installs belong to the machine
+        // A fresh executable per build: the members a later pass installs belong to the machine
         // being built, so an earlier machine's choice keeps the members it was built with.
-        ChoiceBranchExecutor<T, C> executor = new ChoiceBranchExecutor<>(noMatchBehavior, conditions);
-        build.putExecutor(this, executor);
-        return new BoundAction<>(getId(), executor, ActionKind.CHOICE, buildBoundListeners(build),
+        ChoiceExecutable<T, C> executable = new ChoiceExecutable<>(noMatchBehavior, conditions);
+        build.putExecutable(this, executable);
+        return new BoundAction<>(getId(), executable, ActionKind.CHOICE, buildBoundListeners(build),
                                  buildCompensationRouter(), buildLoop(build));
     }
 
     @Override
-    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
+    void collectMemberContexts(Class<?> enclosingContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         for (BranchDefImpl<T, C> branch : branches) {
-            branch.sequenceSink().collectMemberContexts(scopeContext, sink);
+            branch.sequenceSink().collectMemberContexts(enclosingContext, sink);
         }
         if (defaultBranch != null) {
-            defaultBranch.sequenceSink().collectMemberContexts(scopeContext, sink);
+            defaultBranch.sequenceSink().collectMemberContexts(enclosingContext, sink);
         }
     }
 

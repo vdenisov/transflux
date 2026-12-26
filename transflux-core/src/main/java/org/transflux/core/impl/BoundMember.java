@@ -22,8 +22,8 @@ import org.transflux.core.action.ContextMapper;
 
 /**
  * A member of an ordered action list, resolved: the bound action and its call-site context mapping.
- * Every position that holds such a list — a declarative container and a choice's branches —
- * dispatches through {@link #dispatch}.
+ * A declarative container, a choice's branches and a transition's body dispatch theirs through
+ * {@link #dispatch}; a transition's async actions run each on an execution of its own.
  *
  * @param action the bound action this position invokes
  * @param mapper the call-site mapping, or {@code null} for pass-through
@@ -33,8 +33,8 @@ import org.transflux.core.action.ContextMapper;
  * @param <T> the entity type the surrounding state machine manages
  * @param <C> the host-supplied context type carried through transition execution
  */
-record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Object, Object> mapper,
-                              Class<?> calleeContext, boolean reference) {
+record BoundMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Object, Object> mapper,
+                         Class<?> calleeContext, boolean reference) {
 
     /**
      * Binds a member referencing a registered action.
@@ -47,9 +47,9 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
      * @return the bound member
      */
     @SuppressWarnings("unchecked")
-    static <T, C> CompositeMember<T, C> of(BuildContext.RegisteredAction<T> callee,
-                                           ContextMapper<Object, Object, Object> mapper) {
-        return new CompositeMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType(), true);
+    static <T, C> BoundMember<T, C> of(BuildContext.RegisteredAction<T> callee,
+                                       ContextMapper<Object, Object, Object> mapper) {
+        return new BoundMember<>((BoundAction<T, C>) callee.bound(), mapper, callee.contextType(), true);
     }
 
     /**
@@ -62,10 +62,10 @@ record CompositeMember<T, C>(BoundAction<T, C> action, ContextMapper<Object, Obj
      * folds back through {@code mapFrom} on success.
      *
      * <p>Mapper failure attribution: a {@code mapTo} failure throws before the member starts
-     * and therefore surfaces as a parent member failure at the member's position — no child
-     * step ids are recorded for it, and no compensation is captured for it either. A
-     * {@code mapFrom} failure throws after the member has returned successfully, so any inner
-     * step ids the member drove are already on the executed list; the failure attaches to the
+     * and therefore surfaces as a parent member failure at the member's position — no
+     * action paths are recorded for it, and no compensation is captured for it either. A
+     * {@code mapFrom} failure throws after the member has returned successfully, so its
+     * action paths are already on the executed path; the failure attaches to the
      * parent's position and is treated as a parent failure. The child's own completion stands,
      * but its compensations still run: a compensation is captured before the action executes and
      * the enclosing transition drains the whole stack on any failure, whatever completed.

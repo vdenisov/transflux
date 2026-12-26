@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * What one build hands every def it builds - the listener resolver, the expression evaluator, the
- * registered conditions and actions - and the executors its first pass creates for the second to
+ * registered conditions and actions - and the executables its first pass creates for the second to
  * fill, so nothing a build produces is written onto a definition and one definition may be built by
  * several threads.
  *
@@ -37,7 +37,7 @@ final class BuildContext<T> {
     private final Map<String, RegisteredAction<T>> actions = new LinkedHashMap<>();
 
     // By identity, as the def objects are what a pass holds; ids declared in place repeat.
-    private final Map<ActionDefImpl<?, ?, ?>, Object> executors = new IdentityHashMap<>();
+    private final Map<ActionDefImpl<?, ?, ?>, Object> executables = new IdentityHashMap<>();
 
     /**
      * @param listeners the build's listener resolver
@@ -97,25 +97,25 @@ final class BuildContext<T> {
     }
 
     /**
-     * Records the executor the first pass built for a def, for the second pass to install its
+     * Records the executable the first pass built for a def, for the second pass to install its
      * members on.
      *
      * @param def the operation or choice
-     * @param executor its executor for this build
+     * @param executable its executable for this build
      */
-    void putExecutor(ActionDefImpl<?, ?, ?> def, Object executor) {
-        executors.put(def, executor);
+    void putExecutable(ActionDefImpl<?, ?, ?> def, Object executable) {
+        executables.put(def, executable);
     }
 
     /**
      * @param def the operation or choice
-     * @param <E> the executor's type
+     * @param <E> the executable's type
      *
-     * @return the executor the first pass built for it, or {@code null} when it built none
+     * @return the executable the first pass built for it, or {@code null} when it built none
      */
     @SuppressWarnings("unchecked")
-    <E> E executorOf(ActionDefImpl<?, ?, ?> def) {
-        return (E) executors.get(def);
+    <E> E executableOf(ActionDefImpl<?, ?, ?> def) {
+        return (E) executables.get(def);
     }
 
     /**

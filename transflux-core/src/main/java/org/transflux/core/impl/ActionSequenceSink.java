@@ -113,7 +113,7 @@ final class ActionSequenceSink<T, C> {
         owner.requireConfigurerActive("step");
         requireNotBlank(id, "Step ID");
         requireNotNull(step, "Step");
-        add(ActionRef.inline(id, step, owner.positionLabel() + " > step '" + id + "'"));
+        add(ActionRef.inPlace(id, step, owner.positionLabel() + " > step '" + id + "'"));
     }
 
     void step(String id, Consumer<StepDef<T, C>> configurer) {
@@ -122,7 +122,7 @@ final class ActionSequenceSink<T, C> {
         requireNotNull(configurer, "Step configurer");
         StepDefImpl<T, C> def = StepDefImpl.inPlace(id, owner);
         ConfigurableDefImpl.runConfigurer(def, configurer);
-        add(ActionRef.inline(id, def));
+        add(ActionRef.inPlace(id, def));
     }
 
     void choice(String id, Consumer<ChoiceDef<T, C>> configurer) {
@@ -193,8 +193,8 @@ final class ActionSequenceSink<T, C> {
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    List<CompositeMember<T, C>> bindMembers(BuildContext<T> build) {
-        List<CompositeMember<T, C>> bound = new ArrayList<>(members.size());
+    List<BoundMember<T, C>> bindMembers(BuildContext<T> build) {
+        List<BoundMember<T, C>> bound = new ArrayList<>(members.size());
         String position = owner.positionLabel();
         for (ActionRef<T, C> ref : members) {
             bound.add(ref.bind(build, position));
@@ -206,19 +206,19 @@ final class ActionSequenceSink<T, C> {
      * Records the context each def declared in this sequence runs against - the enclosing
      * sequence's - descending into the two forms that hold members of their own.
      *
-     * @param scopeContext the context type this sequence's members run against
+     * @param enclosingContext the context type this sequence's members run against
      * @param sink receives each declared def with its context
      */
-    void collectMemberContexts(Class<?> scopeContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
+    void collectMemberContexts(Class<?> enclosingContext, BiConsumer<ActionDefImpl<?, ?, ?>, Class<?>> sink) {
         for (ActionRef<T, C> ref : members) {
             if (ref.def() != null) {
-                sink.accept(ref.def(), scopeContext);
+                sink.accept(ref.def(), enclosingContext);
             }
 
             if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().collectMemberContexts(scopeContext, sink);
-            } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().collectMemberContexts(scopeContext, sink);
+                choice.def().collectMemberContexts(enclosingContext, sink);
+            } else if (ref instanceof ActionRef.InPlaceOperation<T, C> nested) {
+                nested.def().collectMemberContexts(enclosingContext, sink);
             }
         }
     }
@@ -227,25 +227,25 @@ final class ActionSequenceSink<T, C> {
      * Build-time check over every member: that a by-id reference's context crossing is legal, and
      * that a nested declaration's members are checked too.
      *
-     * @param scopeContext the enclosing context type
+     * @param enclosingContext the enclosing context type
      * @param validator the build's validator, which reads the registrations the check consults
      */
-    void checkRefs(Class<?> scopeContext, DefinitionValidator<T> validator) {
+    void checkRefs(Class<?> enclosingContext, DefinitionValidator<T> validator) {
         for (ActionRef<T, C> ref : members) {
             if (ref instanceof ActionRef.ById<T, ?> byId) {
                 Class<?> componentCtx = validator.componentContextTypeOrDefault(byId.id());
                 // A mapping's types are erased; what it produces is checked against the callee at each dispatch.
                 if (byId.mapper() == null && componentCtx != Object.class
-                        && !componentCtx.isAssignableFrom(scopeContext)) {
+                        && !componentCtx.isAssignableFrom(enclosingContext)) {
                     throw new TransfluxValidationException(
-                        "Context type mismatch: " + owner.positionLabel() + " (context " + scopeContext.getName()
+                        "Context type mismatch: " + owner.positionLabel() + " (context " + enclosingContext.getName()
                             + ") references action '" + byId.id() + "' declared for context "
                             + componentCtx.getName() + " without a mapper; supply a mapper to bridge the boundary");
                 }
             } else if (ref instanceof ActionRef.Choice<T, C> choice) {
-                choice.def().checkRefs(scopeContext, validator);
-            } else if (ref instanceof ActionRef.InlineOperation<T, C> nested) {
-                nested.def().checkRefs(scopeContext, validator);
+                choice.def().checkRefs(enclosingContext, validator);
+            } else if (ref instanceof ActionRef.InPlaceOperation<T, C> nested) {
+                nested.def().checkRefs(enclosingContext, validator);
             }
         }
     }
@@ -255,19 +255,19 @@ final class ActionSequenceSink<T, C> {
      * context with the host, which goes on using it once the transition returns. Nothing is
      * rejected: a shared context may be exactly what the author intended.
      *
-     * @param scopeContext the transition's context type
+     * @param enclosingContext the transition's context type
      * @param transitionId the transition's id
      */
-    void warnSharedAsyncContexts(Class<?> scopeContext, String transitionId) {
+    void warnSharedAsyncContexts(Class<?> enclosingContext, String transitionId) {
         for (ActionRef<T, C> ref : members) {
             // A mapper produces the member's own context, so there is nothing left to share.
             if (ref.mapper() != null
-                    || scopeContext == Void.class
-                    || ForkableContext.class.isAssignableFrom(scopeContext)) {
+                    || enclosingContext == Void.class
+                    || ForkableContext.class.isAssignableFrom(enclosingContext)) {
                 continue;
             }
 
-            if (scopeContext == Object.class) {
+            if (enclosingContext == Object.class) {
                 Loggers.BUILD_VALIDATION.warn(
                     "Async action may share the transition's context; the transition declares no"
                         + " context type, so forkability cannot be checked - declare one, implement"
@@ -279,7 +279,7 @@ final class ActionSequenceSink<T, C> {
                     "Async action shares the transition's context; implement ForkableContext, or"
                         + " register the action and map at a run call site, transitionId={}, actionId={},"
                         + " contextType={}",
-                    transitionId, ref.id(), scopeContext.getName());
+                    transitionId, ref.id(), enclosingContext.getName());
             }
         }
     }

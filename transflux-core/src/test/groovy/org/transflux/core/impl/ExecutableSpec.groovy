@@ -54,7 +54,7 @@ class ExecutableSpec extends Specification {
             .build() as StateMachineImpl<Entity>
 
         when:
-        def body = machine.snapshot().transitions['t'].boundAction().action() as CompositeOperationExecutor
+        def body = machine.snapshot().transitions['t'].boundAction().action() as OperationExecutable
         def members = body.members()
 
         then: 'the body lists its members in order, each marked as a reference or a declaration'
@@ -62,12 +62,12 @@ class ExecutableSpec extends Specification {
         members*.reference() == [true, false, false]
 
         and: 'an operation exposes its members'
-        def op = members[1].action().action() as CompositeOperationExecutor
+        def op = members[1].action().action() as OperationExecutable
         op.members()*.action()*.id() == ['inner']
         op.members()*.reference() == [false]
 
         and: 'a choice exposes its branches, its default branch and its no-match behaviour'
-        def choice = members[2].action().action() as ChoiceBranchExecutor
+        def choice = members[2].action().action() as ChoiceExecutable
         choice.branches().size() == 1
         choice.branches()[0].members()*.reference() == [true]
         choice.defaultMembers()*.action()*.id() == ['fallback']

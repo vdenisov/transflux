@@ -58,14 +58,14 @@ class ActionSequenceDelegateSpec extends Specification {
         (member.mapper() != null) == mapped
 
         where:
-        verb                  | call                                                    || ref               | mapped
-        'run'                 | { d -> d.run('x') }                                     || 'ById'            | false
-        'run inline mapper'   | { d -> d.run('x', MAPPER) }                             || 'ById'            | true
-        'run with write-back' | { d -> d.run('x', { e, c -> new Ctx() }, { c, n -> }) } || 'ById'            | true
-        'step instance'       | { d -> d.step('x', ACTION) }                            || 'InlineInstance'  | false
-        'step configurer'     | { d -> d.step('x', STEP) }                              || 'InlineDef'       | false
-        'choice'              | { d -> d.choice('x', CHOICE) }                          || 'Choice'          | false
-        'operation'           | { d -> d.operation('x', OPERATION) }                    || 'InlineOperation' | false
+        verb                  | call                                                    || ref                | mapped
+        'run'                 | { d -> d.run('x') }                                     || 'ById'             | false
+        'run inline mapper'   | { d -> d.run('x', MAPPER) }                             || 'ById'             | true
+        'run with write-back' | { d -> d.run('x', { e, c -> new Ctx() }, { c, n -> }) } || 'ById'             | true
+        'step instance'       | { d -> d.step('x', ACTION) }                            || 'InPlaceInstance'  | false
+        'step configurer'     | { d -> d.step('x', STEP) }                              || 'InPlaceDef'       | false
+        'choice'              | { d -> d.choice('x', CHOICE) }                          || 'Choice'           | false
+        'operation'           | { d -> d.operation('x', OPERATION) }                    || 'InPlaceOperation' | false
     }
 
     @Unroll

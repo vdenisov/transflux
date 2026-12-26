@@ -726,7 +726,7 @@ Why a verb rather than inferring from content: `id` would otherwise mean two opp
 | a listener | within its hook's list | nothing; a hook's references name registrations only, so a listener serving several hooks is registered |
 | a trigger | across the state machine | its transition alone; a host fires it by its id |
 
-A reference that reaches for a trigger declared inline from outside is an error that says so - *declared inline on transition 't'* - rather than an unknown id. What is shared is registered.
+A reference that reaches for a trigger declared inline from outside is an error that says so - *declared in place on transition 't'* - rather than an unknown id. What is shared is registered.
 
 **Class-valued keys.** Where a key's value can only ever be a class, it is the bare class name: `context:`, `compensation:`, a route's `exception:`, and the `mapper:` of a `run:` entry or a trigger. `class:` and `bean:` appear as keys in two roles only — as the defining key of a component entry, one excluding the other, and as alternatives among several (`class` / `bean` / `spel` on a state resolver, a filter or a condition) (§3.1.5). A bare string is therefore an id wherever a pool exists to resolve it and a class name where none does; the two never share a position.
 

@@ -35,7 +35,7 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * A member is either named by id - the callee is registered on the state machine, and which form it
  * was authored in is a property of that registration rather than of this call site - or declared in
  * place, in which case it is built where it is bound and nothing else can reach it. Either way
- * {@link #bind} hands back one {@link CompositeMember}; the executor holding it never has to ask
+ * {@link #bind} hands back one {@link BoundMember}; the executable holding it never has to ask
  * what kind of member it is.
  * <p>
  * A by-id reference may carry the call-site mapping that builds the callee's context; without one
@@ -46,8 +46,8 @@ import static org.transflux.core.Preconditions.requireNotNull;
  * @param <C> the host-supplied context type carried through transition execution
  */
 sealed interface ActionRef<T, C>
-    permits ActionRef.ById, ActionRef.InlineInstance, ActionRef.InlineDef,
-            ActionRef.Choice, ActionRef.InlineOperation {
+    permits ActionRef.ById, ActionRef.InPlaceInstance, ActionRef.InPlaceDef,
+            ActionRef.Choice, ActionRef.InPlaceOperation {
 
     String id();
 
@@ -91,7 +91,7 @@ sealed interface ActionRef<T, C>
      *
      * @throws TransfluxValidationException if a reference names no registered action
      */
-    CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition);
+    BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition);
 
     /**
      * Visits the def this reference carries, and everything declared beneath it, so the build can
@@ -106,7 +106,7 @@ sealed interface ActionRef<T, C>
 
     /**
      * Visits every member nested beneath this reference. Only a {@link Choice} and an
-     * {@link InlineOperation} nest anything, so every other variant no-ops. A by-id reference is
+     * {@link InPlaceOperation} nest anything, so every other variant no-ops. A by-id reference is
      * deliberately not followed: it names a component bound elsewhere, and following it would turn
      * a finite source tree into a graph that can cycle.
      *
@@ -119,11 +119,11 @@ sealed interface ActionRef<T, C>
     /**
      * Binds a member declared in place: built here, once per build, and run pass-through.
      */
-    private static <T, C> CompositeMember<T, C> declared(BoundAction<T, C> bound, Supplier<String> position) {
+    private static <T, C> BoundMember<T, C> declared(BoundAction<T, C> bound, Supplier<String> position) {
         if (Loggers.BUILD_BINDING.isDebugEnabled()) {
             Loggers.BUILD_BINDING.debug("Action bound in place, position={}", position.get());
         }
-        return new CompositeMember<>(bound, null, null, false);
+        return new BoundMember<>(bound, null, null, false);
     }
 
     static <T, C> ActionRef<T, C> byId(String id) {
@@ -135,12 +135,12 @@ sealed interface ActionRef<T, C>
         return new ById<>(id, requireNotNull(mapper, "Context mapping"));
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, Step<? super T, ? super C> step, String position) {
-        return new InlineInstance<>(id, step, position);
+    static <T, C> ActionRef<T, C> inPlace(String id, Step<? super T, ? super C> step, String position) {
+        return new InPlaceInstance<>(id, step, position);
     }
 
-    static <T, C> ActionRef<T, C> inline(String id, StepDefImpl<T, C> def) {
-        return new InlineDef<>(id, def);
+    static <T, C> ActionRef<T, C> inPlace(String id, StepDefImpl<T, C> def) {
+        return new InPlaceDef<>(id, def);
     }
 
     static <T, C> ActionRef<T, C> choice(String id, ChoiceDefImpl<T, C> def) {
@@ -148,7 +148,7 @@ sealed interface ActionRef<T, C>
     }
 
     static <T, C> ActionRef<T, C> operation(String id, OperationDefImpl<T, C> def) {
-        return new InlineOperation<>(id, def);
+        return new InPlaceOperation<>(id, def);
     }
 
     /**
@@ -163,7 +163,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+        public BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             BuildContext.RegisteredAction<T> action = build.action(id);
             if (action == null) {
                 if (build.conditions().containsKey(id)) {
@@ -174,7 +174,7 @@ sealed interface ActionRef<T, C>
                     + "': a reference reaches registered actions only, and an action declared in place"
                     + " is referenced by nothing");
             }
-            return CompositeMember.of(action, mapper);
+            return BoundMember.of(action, mapper);
         }
     }
 
@@ -186,10 +186,10 @@ sealed interface ActionRef<T, C>
      * @param position where the step is declared, composed by the sequence declaring it
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineInstance<T, C>(String id, Step<? super T, ? super C> step, String position)
+    record InPlaceInstance<T, C>(String id, Step<? super T, ? super C> step, String position)
         implements ActionRef<T, C> {
 
-        public InlineInstance {
+        public InPlaceInstance {
             requireNotBlank(id, "Action reference ID");
             requireNotNull(step, "Step");
             requireNotNull(position, "Position");
@@ -201,22 +201,22 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+        public BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             return declared(BoundAction.of(id, step), () -> position);
         }
     }
 
     /**
-     * An inline declaration made through a configurer, which - unlike the bare instance form -
+     * A step declared in place through a configurer, which - unlike the bare instance form -
      * has a def behind it and can therefore carry listeners and a compensation.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineDef<T, C>(String id, StepDefImpl<T, C> def)
+    record InPlaceDef<T, C>(String id, StepDefImpl<T, C> def)
         implements ActionRef<T, C> {
 
-        public InlineDef {
+        public InPlaceDef {
             requireNotBlank(id, "Action reference ID");
-            requireNotNull(def, "Inline step def");
+            requireNotNull(def, "Step def");
         }
 
         @Override
@@ -225,7 +225,7 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+        public BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
             return declared(def.buildBound(build), def::positionLabel);
         }
 
@@ -250,8 +250,8 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
-            CompositeMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
+        public BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+            BoundMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
             // After the choice is built, so a failure names the outer position first.
             def.bindMembers(build);
             return member;
@@ -272,12 +272,12 @@ sealed interface ActionRef<T, C>
      * A declarative container declared in place.
      */
     @SuppressWarnings("ClassEscapesDefinedScope")
-    record InlineOperation<T, C>(String id, OperationDefImpl<T, C> def)
+    record InPlaceOperation<T, C>(String id, OperationDefImpl<T, C> def)
         implements ActionRef<T, C> {
 
-        public InlineOperation {
+        public InPlaceOperation {
             requireNotBlank(id, "Action reference ID");
-            requireNotNull(def, "Inline operation def");
+            requireNotNull(def, "Operation def");
         }
 
         @Override
@@ -286,8 +286,8 @@ sealed interface ActionRef<T, C>
         }
 
         @Override
-        public CompositeMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
-            CompositeMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
+        public BoundMember<T, C> bind(BuildContext<T> build, String sequencePosition) {
+            BoundMember<T, C> member = declared(def.buildBound(build), def::positionLabel);
             def.bindMembers(build);
             return member;
         }

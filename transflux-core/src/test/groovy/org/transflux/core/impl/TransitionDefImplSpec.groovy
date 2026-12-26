@@ -141,7 +141,7 @@ class TransitionDefImplSpec extends Specification {
         then:
         returned.is(transitionDef)
         memberIds(transitionDef) == ['op1']
-        transitionDef.actionDef.getMembers()[0] instanceof ActionRef.InlineOperation
+        transitionDef.actionDef.getMembers()[0] instanceof ActionRef.InPlaceOperation
     }
 
     def 'operation(id, Consumer) should reject null configurer'() {

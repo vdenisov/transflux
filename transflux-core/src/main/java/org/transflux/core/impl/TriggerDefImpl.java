@@ -127,7 +127,7 @@ sealed abstract class TriggerDefImpl<T, C>
 
     /**
      * Returns the conditions this trigger carries, which the build claims and checks like any
-     * other inline condition.
+     * other condition declared in place.
      *
      * @return the descriptors, in declaration order; possibly empty
      */

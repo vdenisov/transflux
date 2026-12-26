@@ -21,9 +21,9 @@ package org.transflux.core.impl;
 import java.util.List;
 
 /**
- * Resolved view of a choice branch held by the choice executor — its resolved
+ * Resolved view of a choice branch held by the choice executable — its resolved
  * {@link BoundCondition} and the bound members the branch dispatches
- * when its condition matches. The members are the same {@link CompositeMember} records a
+ * when its condition matches. The members are the same {@link BoundMember} records a
  * declarative container holds, so a branch member reaches the runtime the way every other
  * member does.
  *
@@ -33,5 +33,5 @@ import java.util.List;
  * @param <C> the host-supplied context type carried through transition execution
  */
 record ResolvedBranch<T, C>(BoundCondition<T, C> condition,
-                            List<CompositeMember<T, C>> members) {
+                            List<BoundMember<T, C>> members) {
 }

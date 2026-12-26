@@ -221,7 +221,7 @@ class StateMachineImplCompensationSpec extends Specification {
         }
     }
 
-    def 'three-step composite, step 3 throws: compensations run in reverse and applier is skipped'() {
+    def 'three-step operation, step 3 throws: compensations run in reverse and applier is skipped'() {
         given:
         def applied = []
         def sm = build(applied, { t -> t.operation('op', { OperationDef<Entity, TestContext> c ->
@@ -533,7 +533,7 @@ class StateMachineImplCompensationSpec extends Specification {
         applied.isEmpty()
     }
 
-    def 'action dispatched in operation position compensates: composite member, under the composite path'() {
+    def 'action dispatched in operation position compensates: an operation member, under the operation path'() {
         given:
         def applied = []
         def smd = new StateMachineDefImpl<Entity>(Entity)
