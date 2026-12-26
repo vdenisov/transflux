@@ -1,4 +1,4 @@
-> Part of the [Transflux roadmap](../../todo.md). Forward-looking; starts once the work items of [Phase 5c](phase-5c-pre-release-consistency.md) are done.
+> Part of the [Transflux roadmap](../../todo.md). Forward-looking; not yet started. [Phase 5c](../history/phase-5c-pre-release-consistency.md), which it waited for, has shipped.
 
 ## Phase 6: Integration, Polish & Release Prep (v0.6.0 → v1.0.0)
 *Target: 1.0-grade integration, infrastructure, and documentation.*

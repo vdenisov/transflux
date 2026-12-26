@@ -1,4 +1,4 @@
-> Part of the [Transflux roadmap](../../todo.md). Forward-looking; not yet started. Combined design and work list: sections 2-6 are the design, section 8 is the work.
+> Part of the [Transflux roadmap](../../todo.md). Shipped as v0.5.x; kept verbatim as the record of what landed. Combined design and work list: sections 2-6 are the design, section 8 is the work.
 
 ## Phase 5c: Pre-Release Consistency (v0.5.x, before Phase 6)
 
